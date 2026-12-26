@@ -1,5 +1,5 @@
 // ----- server/05-stk.js: stock / index / crypto card data (Round 5 5.1.1, task 85): name -> symbol on this server, Yahoo chart -----
-// SNIPPETS.md Round 5 5.1.1 + V5: the words ("apple", "aapl", "dow", "bitcoin") are resolved HERE: company names from
+// SPEC.md Category cards 1 + V5: the words ("apple", "aapl", "dow", "bitcoin") are resolved HERE: company names from
 // Nasdaq Trader's symbol directory (every US-listed security, no key, downloaded once and kept a week in the data
 // dir), indices and coins from the short lists below. Only the symbol goes to Yahoo's chart JSON (no key, like ESPN).
 // Replies cached 60 s while the market trades, 15 min otherwise; the last one stays as the answer (its own time) when
@@ -152,7 +152,7 @@ export const stkShape = (j, r = "1d", now = Date.now()) => {
   }
   return out;
 };
-const _stk = new Map(), STKN = { ok: 0, all: 0 };
+const _stk = new Lru(300), STKN = { ok: 0, all: 0 };
 const yahoo = (sym, range, interval, extra = "") => net(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(sym)}?range=${range}&interval=${interval}${extra}`, { timeout: 2500, max: 1_500_000, accept: "application/json", headers: { "User-Agent": UA_BROWSER }, imp: true });
 export const stkFor = async (words, r = "1d", now = Date.now()) => {
   const p = String(words || "").trim().slice(0, 60);
@@ -170,6 +170,6 @@ export const stkFor = async (words, r = "1d", now = Date.now()) => {
   if (!s && r === "1d" && res.status === 200) { res = await yahoo(at.sym, "5d", "5m", "&includePrePost=true"); try { s = res.status === 200 ? stkShape(JSON.parse(res.text), r, now) : null; } catch {} }
   if (s) STKN.ok++;
   why("stk", `${res.status !== 200 ? `Yahoo ${res.status ? `http ${res.status}` : "no answer"}` : s ? "ok" : "reply not understood"} (ok ${STKN.ok}/${STKN.all})`);
-  if (s) { const v = { at: now, ...s }; _stk.set(key, v); if (_stk.size > 300) _stk.delete(_stk.keys().next().value); return { ...at, ...v, name: at.name || s.name }; }
+  if (s) { const v = { at: now, ...s }; _stk.set(key, v); return { ...at, ...v, name: at.name || s.name }; }
   return hit ? { ...at, ...hit, name: at.name || hit.name } : null; // Yahoo down: the last answer, with its own time
 };

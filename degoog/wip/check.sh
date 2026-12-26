@@ -1,11 +1,13 @@
 #!/bin/sh
-# NEXT task 130 (Alex 2026-12-11: "prioritize preventing bugs now"): ONE pre-release check. release.sh runs it on the
+# NEXT task 130 (Alex 2026-12-11: "prioritize preventing bugs now"): ONE pre-release check. GitHub runs it on the
 # normal path; run it by hand any time:   sh check.sh vNNN      (vNNN = the version being built; default: main's + 1)
 # Stages (a failed stage never stops the others, so one run shows every problem; exit 1 if any failed):
 #   build    build.py rebuilds the generated files (files/index.js, ct-page*.js, MAP.md) + patch_installer.py (install.ps1)
 #   tests    bun test (every test/*.test.js). Skips are counted: only the ones that need Alex's private rec/ may skip, and the
 #            count is printed; any other skip, or a skip total that differs from the rec-only tests, fails (audit M4: silent skips)
-#   checks   test/lane_check.sh, release_check.sh, lanecost_check.py, ctl_check.py  (chat_check/embed_check need torch + a model stack: they stay manual, QUICKSTART)
+#            --isolate: every test file starts clean (GitHub reads the files in another order; gallery.test.js left state that
+#            failed three page tests there and hid here, 2026-12-22)
+#            (chat_check/embed_check need torch + a model stack: they stay manual)
 #   consist  test/consistency_check.py: a comment/doc naming a removed function or route, a route with no caller
 #   render   headless phone 390 + PC 1280: Web with every answer-card kind (python software card, steps, best, place,
 #            contested, knowledge cards, command cards, AI answers) + Forums/News/Science, plus the same-page check (reload,
@@ -39,18 +41,16 @@ r1() { hl web env CT_CASES="$CARDS" CT_TABS="web"; }
 r2() { hl tabs env CT_CASES="python|how to reset airpods" CT_TABS="forums|news|science"; }
 r3() { hl same env CT_SAME=1 CT_CASES="python|pittsburgh steelers" CT_TABS="web|forums"; }
 
-# ---- the slow stages run side by side (4 cores): tests, three headless runs, the quick checks
-( stage tests sh -c 'bun test 2>&1 | tee "$0/bun.out" | tail -40; grep -q "^ *0 fail" "$0/bun.out" || exit 1
+# ---- tests first, alone: many wait only 10-60 ms for the page, which three browsers beside them could use up. Then the three headless runs and the quick checks side by side (4 cores)
+( stage tests sh -c 'bun test --isolate 2>&1 | tee "$0/bun.out" | tail -40; grep -q "^ *0 fail" "$0/bun.out" || exit 1
   sk=$(sed -n "s/^ *\([0-9][0-9]*\) skip.*/\1/p" "$0/bun.out" | tail -1); sk=${sk:-0}
   rec=$(grep -h "HAS_RECS ? test : test.skip" test/*.test.js | wc -l); [ -d rec ] && rec=0
   echo "skips: $sk (only the $rec tests that need the private rec/ may skip)"
-  [ "$sk" -le "$rec" ] || { echo "SKIP: $sk tests skipped, more than the $rec rec-only ones: a test is silently off"; exit 1; }' "$L" ) >"$L/o-tests" 2>&1 &
+  [ "$sk" -le "$rec" ] || { echo "SKIP: $sk tests skipped, more than the $rec rec-only ones: a test is silently off"; exit 1; }' "$L" ) >"$L/o-tests" 2>&1
 ( stage render-cards r1 ) >"$L/o-r1" 2>&1 &
 ( stage render-tabs r2 ) >"$L/o-r2" 2>&1 &
 ( stage render-same r3 ) >"$L/o-r3" 2>&1 &
-c() { sh test/lane_check.sh && sh test/release_check.sh && python3 test/lanecost_check.py && python3 test/ctl_check.py; }
-stage checks c >"$L/o-c" 2>&1
-stage consist python3 test/consistency_check.py >>"$L/o-c" 2>&1
+stage consist python3 test/consistency_check.py >"$L/o-c" 2>&1
 wait
 cat "$L/o-c" "$L/o-tests" "$L/o-r1" "$L/o-r2" "$L/o-r3"
 for f in tests render-cards render-tabs render-same; do grep -q "check: $f FAILED" "$L"/o-* && fails="$fails $f"; done

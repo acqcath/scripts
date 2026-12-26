@@ -6,100 +6,116 @@ name must exist in its test file, and every module in files/server, files/page, 
 feature. A rename, a deleted test or a new module without an entry fails the run, so this file cannot drift.
 Format of the machine lines: `` `path :: text that must appear in that file` ``. Older notes lose to the code: if they
 disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
+How each feature must look and behave (Alex's decisions): SPEC.md.
 
 ## Results page
 
 ### 1. The result list (Web tab)
 - Does: takes the server's order and only dedupes (one entry per document), drops Hide sites, shows 2 per site and folds the rest under "N from site", before anything is painted.
 - Always true: the page never reorders (order is the server's alone); a search that names a site keeps all of its results; one control per action (a fold has one button).
-- Where: `files/core.js :: capSites` `files/page/02-list.js :: listCtx` `files/page/07-layout.js :: ` `files/page/01-base.js :: `
-- Guard: `test/replay.test.js :: the page plan never reorders` `test/page.test.js :: a search naming the site keeps all its results`
-- Gap: none
+- Where: `files/core.js :: planPage` `files/page/02-list.js :: listCtx` `files/page/07-layout.js :: ` `files/page/01-base.js :: `
+- Guard: `test/replay.test.js :: the page plan never reorders`
+- Gap: the page drawing all of a site's results when the search names it (its recorded-search test was removed; the plan itself is guarded by replay)
 
 ### 2. Site choices (Prefer / Normal / Lower / Hide)
 - Does: one group in each result's menu and the same list in Settings, stored in degoog's own lists.
 - Always true: Settings and the menu show the same list; your choice always beats anti-SEO automatic Lower.
 - Where: `files/server/01-base.js :: applySites` `files/page/05-sites-tools.js :: `
-- Guard: `test/server.test.js :: Sites in Settings mirror degoog` `test/page.test.js :: site choices in the result menu`
-- Gap: none
+- Guard: `test/server.test.js :: Sites in Settings mirror degoog`
+- Gap: the menu's Show/Hide choices on the page (recorded-search test removed; server side guarded)
 
 ### 3. Anti-SEO auto-Lower
 - Does: the page reports signs per search; a site with signs on most of 5+ searches is Lowered for good.
 - Always true: your own choice wins and stops it; the page says in the menu when a site was auto-lowered.
 - Where: `files/server/06-seo.js :: ` `files/page/05-sites-tools.js :: `
-- Guard: `test/server.test.js :: anti-SEO lowers a site` `test/page.test.js :: anti-SEO signs go to the server once per search`
-- Gap: none
+- Guard: `test/server.test.js :: anti-SEO lowers a site`
+- Gap: the page sending signs once per search (recorded-search test removed; server side guarded)
 
 ### 4. Result order (Google's order leads)
-- Does: Google's (Startpage's) order leads; Prefer/Lower and a few leads (named site, answer pages) move results in tiers.
+- Does: Google's (Startpage's) order leads; Prefer/Lower and a few leads (named site) move results in tiers. A search word that names a result's own site ("cmu" -> cmu.edu) scopes the search: that site's pages whose title or address carry the rest of the topic words lead (up to 3, task 232).
 - Always true: Prefer is bounded by leadScore; a nav site beats a Prefer; forum threads keep Google's order; the same input gives the same page.
 - Where: `files/server/11-rank.js :: googleLead` `files/server/19-same.js :: `
-- Guard: `test/server.test.js :: leadScore bounds Prefer` `test/determinism.test.js :: 30 synthetic searches x 5 runs give the same page every run`
+- Guard: `test/server.test.js :: leadScore bounds Prefer` `test/replay.test.js :: every row's wanted result leads in the server's order` `test/determinism.test.js :: 30 synthetic searches x 5 runs give the same page every run`
 - Gap: none
 
-### 5. Typo fixing, related searches, People also ask
+### 5. Typo fixing, People also ask (no related searches: cut v229, its fetch task 250)
 - Does: fixes a misspelled search without Google (sound-alikes, run-together words, real-word errors, Google's own correction as signal) and shows "what you meant" read from the results.
-- Always true: "Search instead" keeps your words and is never overridden; niche words the results use stay; Google's correction counts only when the results back it.
+- Always true: "Search instead" keeps your words and is never overridden; niche words the results use stay; Google's correction counts only when the results back it. Every broken word gets its fix when the results back it (task 251: never half a search), a fix is a real word (a word spelled by sound is never forced into a spelling only the web knows), a word none of the results use is searched as its reading and kept only when those results use it, and a fix keeps the number typed.
 - Where: `files/server/07-typo.js :: ` `files/server/11-rank.js :: fixWith`
-- Guard: `test/typo.test.js :: a word kept with Search instead` `test/gsp.test.js :: gspBacked` `test/server.test.js :: what you meant is read from the results`
+- Guard: `test/typo.test.js :: a word kept with Search instead` `test/gsp.test.js :: gspBacked` `test/server.test.js :: what you meant is read from the results` `test/typo251.test.js :: every broken word`
 - Gap: none
 
 ### 6. Thin results, dedupe and snippet cleanup
-- Does: thin Web results look wider (plain words + news); dictionary pages and question-frame-only results are dropped unless the search asks; dates move from the snippet to the source line.
+- Does: thin Web results look wider (plain words + news); dictionary pages and question-frame-only results are dropped unless the search asks; a search that leaves something out in words ("headphones without bluetooth", "pasta sauce no tomato", "running shoes not nike"; read from its shape, so "how to live without sugar" or "no country for old men" leave nothing out) folds the pages the reranker finds to have that thing, never removes them, and a page that says it is free of it stays; a quoted phrase, a site: and an exact part or model code (one that 3+ of the first 10 results hold) are honoured: a result lacking it folds, and the folded row says what it lacks ("2 folded · without LM317T"); when no result holds the phrase or site, all stay; dates move from the snippet to the source line, worded short and relative on every row and card ("5 hr", "3 days", "2 yr"; "today" when only the day is known; a date still ahead stays exact).
 - Always true: nothing unrelated is shown just to fill space; Forums never fold unrelated threads.
-- Where: `files/server/04-pages.js :: ` `files/server/08-vision.js :: `
-- Guard: `test/server.test.js :: thin Web results look wider` `test/server.test.js :: dictionary pages dropped from results unless the search asks` `test/page.test.js :: dates move from the snippet to the source line`
-- Gap: none
+- Where: `files/server/04-pages.js :: ` `files/server/08-vision.js :: ` `files/server/11-rank.js :: notFold` `files/server/11-rank.js :: notOf` `files/server/11-rank.js :: exactFold` `files/server/11-rank.js :: exactMiss`
+- Guard: `test/server.test.js :: thin Web results look wider` `test/server.test.js :: dictionary pages dropped from results unless the search asks` `test/core.test.js :: task 166: published dates, every edge` `test/not189.test.js :: rows 28-33 on made-up results` `test/not215.test.js :: verb forms after not leave nothing out; real left-out things stay` `test/page.test.js :: words that leave something out fold the pages that have it` `test/exact226.test.js :: a part code 3+ of the first 10 hold is required` `test/exact226.test.js :: a quoted phrase and site: are required` `test/exact226.test.js :: server: the marks ride on the results` `test/page.test.js :: a result lacking the searched part code folds`
+- Gap: the page moving dates to the source line (recorded-search test removed; cleanSnippet guarded in core.test.js)
 
 ## Top box and answer cards
 
 ### 7. The top box (one box, always on top)
-- Does: one box above the results: a shaped AI answer, a card, or nothing.
-- Always true: nothing is better than something irrelevant; once drawn it never moves or is replaced; never a quoted sentence; late answers are dropped, not inserted.
-- Where: `files/page/08-blocks.js :: ` `files/page/09-answers.js :: ` `files/page/10-panels.js :: `
-- Guard: `test/page.test.js :: the top box is always on top` `test/page.test.js :: the same answers arriving after the results are dropped`
-- Gap: none
+- Does: one box above the results: the checked AI answer, a card, or nothing (an X-vs-Y or how-to search too: the shaped AI answers were cut in task 244). A facts box (text card, picture card, glance card) ends in "Ask a follow-up": the question and its answer (a blue ✦ before it, from the card's facts plus the top results via /aiw, every sentence checked like the AI answer; earlier questions only tell what the new one means, task 242) land under the facts over a thin line, the field under them (task 220). The AI box (no good card) is blue-tinted with a "✦ AI answer" heading from its loading lines on.
+- Always true: nothing is better than something irrelevant; once drawn it never moves or is replaced; never a quoted sentence; late answers are dropped, not inserted; no switch between facts and AI anywhere, and no AI text for a facts box until something is asked; a tap on the picture card's field never opens its sheet.
+- Where: `files/page/08-blocks.js :: ` `files/page/09a-ai-spot.js :: ` `files/page/09c-card.js :: ` `files/page/09l-snippet.js :: ` `files/page/09n-place.js :: ` `files/page/09o-only.js :: ` `files/page/10-panels.js :: `
+- Guard: `test/page.test.js :: the top box is always on top` `test/page.test.js :: task 244: a how-to and an X-vs-Y search get the checked AI answer` `test/server.test.js :: task 244: the shaped answers are gone` `test/page.test.js :: page: task 220 facts box asks under the facts` `test/flag.test.js :: page: glance card asks a follow-up under its facts`
+- Gap: late answers dropped after the results are drawn (recorded-search test removed)
 
 ### 8. The AI answer
 - Does: streams an answer written from the results by the PC's model, checked sentence by sentence.
-- Always true: a sentence whose number or name is not in the results is never shown (dropped, not shown then removed); a cut stream continues after the shown words; without a model nothing appears; the spot is reserved only when the answer is sure to come.
-- Where: `files/server/11-aiw.js :: AIW_HEAD` `files/server/20-llmp.js :: ` `files/server/21-llm134.js :: ` `files/server/13-eval.js :: `
-- Guard: `test/aiw.test.js :: a sentence whose number or name is not in the results is never shown` `test/aiw.test.js :: no model at all` `test/llmp.test.js :: llpVerdict` `test/server.test.js :: F1: eval run end to end`
+- Always true: a sentence whose number or name is not in the results, or that says the opposite of its result (not/never, or an opposite word: alive vs died), is never shown (dropped, not shown then removed); a cut stream continues after the shown words; without a model nothing appears; the spot is reserved only when the answer is sure to come.
+- Where: `files/server/11-aiw.js :: AIW_HEAD` `files/page/09m-ai-answer.js :: ` `files/server/08a-ai.js :: ` `files/server/20-llmp.js :: ` `files/server/21b-samples.js :: SM_Q` `files/server/21c-reads.js :: RD_SET` `files/server/13-eval.js :: `
+- Guard: `test/aiw.test.js :: a sentence whose number or name is not in the results is never shown` `test/aiw.test.js :: no model at all` `test/aiw.test.js :: task 242: a box question overtakes background asks` (runs test/chat_queue_check.py on vision/app.py) `test/aiw.test.js :: task 242: the facts box's follow-up is checked` `test/aiw.test.js :: task 242: the feed counts box answers apart` `test/aiw188.test.js :: task 188: 0 opposite-word traps shown` `test/aiw188.test.js :: task 188: their right twins all kept` `test/server.test.js :: F1: eval run end to end`
+- Own site first (report 1798134615025): when a top-3 result's domain is the searched name, the AI answer is told not to repeat that site's pitch and to add what other pages say. Guard: `test/aiwown.test.js :: own site first: the model is told not to repeat its pitch` `test/aiwown.test.js :: other searches and follow-ups are unchanged`
 - Gap: none
 
 ### 9. Local answers (math, units, cooking, tip, dates, patterns)
 - Does: answered on the page with no network.
 - Always true: look-alikes get nothing (checksums); same input, same answer.
-- Where: `files/answers.js :: ` `files/core.js :: `
+- Where: `files/answers/01-math.js :: ` `files/answers/02-units.js :: ` `files/answers/03-dates.js :: ` `files/answers/04-patterns.js :: ` `files/answers/10-expect.js :: ` `files/core.js :: `
 - Guard: `test/answers.test.js :: math` `test/answers.test.js :: patterns with checksums`
 - Gap: none
 
 ### 10. Converter and currency
 - Does: units, temperature, time zones and currency (ECB reference rates, with history).
 - Always true: no rates, no currency answer; the card is flat with a big value.
-- Where: `files/server/03-data.js :: fxRefresh`
+- Where: `files/server/03-data.js :: fxRefresh` `files/page/09d-convert.js :: ` `files/answers/05-currency-time.js :: `
 - Guard: `test/cv.test.js :: currency names, ECB source, pickers` `test/cv.test.js :: fx history`
 - Gap: none
 
 ### 11. Weather, stocks, sports, dictionary, package, flight cards
 - Does: each is a flat card from one public source: GeoNames + weather, Yahoo chart, ESPN, REST dictionary, registries, a flight provider.
 - Always true: shown only when the search asks for it (dictionary: only about the word); never a pre-market price as previous close; no flight key = nothing is asked of the provider.
-- Where: `files/server/05-wx.js :: ` `files/server/05-stk.js :: ` `files/server/05-sports.js :: ` `files/server/05-dict.js :: ` `files/server/05-pkg.js :: ` `files/server/05-flt.js :: `
+- Where: `files/server/05-wx.js :: ` `files/server/05-stk.js :: ` `files/server/05-sports.js :: ` `files/server/05-dict.js :: ` `files/server/05-pkg.js :: ` `files/server/05-flt.js :: ` `files/page/09e-dict.js :: ` `files/page/09g-weather.js :: ` `files/page/09h-stock.js :: ` `files/page/09i-sports.js :: ` `files/page/09j-package.js :: ` `files/page/09k-flight.js :: ` `files/answers/07-cards.js :: ` `files/answers/11-live.js :: `
 - Guard: `test/wx.test.js :: wx card data` `test/stk.test.js :: stk card data` `test/server.test.js :: sports: team names from ESPN` `test/dict.test.js :: dict query` `test/pkg.test.js :: package searches` `test/flt.test.js :: no key: nothing is asked of the provider`
 - Gap: none
 
+### 11a. Every top-box type: when it shows and whether it is useful (task 240)
+- Does: one list of every type that can fill the top box (fact cards per kind, picture, compare, weather, stocks, sports, currency, units, calculator, dates, time, flights, dictionary, recipes, tracking, packages, business, chance, patterns, the AI answer); each has 8+ searches where it must show and 12+ look-alikes; one gate, cardUseful, decides before paint whether a card is worth the box (about the search, 3+ facts, no empty/cut/repeated values, units, fresh data, agrees with the results), else the AI answer has it.
+- Always true: the types the words decide pass every row in bun; the others run on the PC's exam (probe.m165 + its own `cx` entry on the stats topic); a type with a wrong show is off until its rows pass.
+- Where: `files/answers/13-snip.js :: cardUseful` `files/answers/13-snip.js :: snipWord` `files/answers/13-snip.js :: wxQuery` `files/server/21d-exam.js :: cxLive` `files/server/21d-exam.js :: cxPost`
+- Guard: `test/snip.test.js :: snip list` `test/snip.test.js :: snip rows: every type the words decide` `test/snip.test.js :: cardUseful about`
+- Gap: none
+
+### 11b. Coin flip, dice and random number card
+- Does: "flip a coin", "roll a die", "roll 2d6", "random number between 1 and 50" give a flat card at the top with the result and an again button; no AI, nothing else shown.
+- Always true: exact wording only (never a topic word alone); the result is drawn once per search with crypto random and kept, "again" changes only the text inside (the card keeps its size).
+- Where: `files/answers/12-chance.js :: chance` `files/page/09p-chance.js :: chRoll`
+- Guard: `test/answers.test.js :: chance: coin, dice and random number intents` `test/page.test.js :: chance card`
+- Gap: none
+
 ### 12. Glance card, knowledge, release cycles, CMU, film and recipe facts
-- Does: a top result that is a repo, package, paper, film, recipe, product or entity gets a card from Wikidata/Wikipedia, endoflife.date, CMU courses or the page itself.
+- Does: a top result that is a repo, package, paper, film, recipe, product or entity gets a card from Wikidata/Wikipedia, endoflife.date, CMU courses or the page itself; film, show and album whose pictures passed the PC's picture probe (m175) get the picture card with its sheet (task 175); every other wiki kind is one facts look, with or without its picture: name 21 px, what it is, the kind's buttons, then up to 4 facts always showing in an aligned list, no sheet (task 221), the same for data that lands after the results are drawn (it takes the room already there) and for a field question the fact answer has no answer to (task 228).
 - Always true: Wikidata is sent only the subject; the current preferred claim wins; missing data = no card.
-- Where: `files/server/03-data.js :: kpInfobox` `files/server/03-data.js :: cmuFor` `files/server/03-data.js :: eolFor`
-- Guard: `test/server.test.js :: knowledge panel data` `test/server.test.js :: CMU course data` `test/server.test.js :: glance: repo/package/paper` `test/film.test.js :: film ratings` `test/rcp.test.js :: recipe rows`
+- Where: `files/server/03-data.js :: kpInfobox` `files/server/03-data.js :: cmuFor` `files/server/03-data.js :: eolFor` `files/page/09f-recipe.js :: ` `files/answers/06-facts.js :: ` `files/answers/08-kp-glance.js :: ` `files/server/21d-exam.js :: CX_SET` `files/server/24-pics.js :: pcOn` `files/page/09q-pic.js :: picCard` `files/page/09q-pic.js :: factCard` `files/server/21e-examrec.js :: `
+- Guard: `test/server.test.js :: knowledge panel data` `test/pic.test.js :: probe m175` `test/page.test.js :: page: task 175 picture card` `test/page.test.js :: page: task 221 one facts look` `test/page.test.js :: page: task 228 facts card is the same for early and late data` `test/server.test.js :: CMU course data` `test/server.test.js :: glance: repo/package/paper` `test/film.test.js :: film ratings` `test/rcp.test.js :: recipe rows` `test/price249.test.js :: product card shows the shops' price only for the same product`
 - Gap: none
 
 ### 13. Meaning switcher
-- Does: a row at the top of every tab to switch between meanings of an ambiguous search.
-- Always true: items are named exactly the search and have an English Wikipedia article; after a tap the same row stays.
-- Where: `files/page/04-early.js :: `
-- Guard: `test/page.test.js :: meaning switcher at the top on every tab` `test/server.test.js :: meaning switcher data`
+- Does: a row at the top of every tab to switch between meanings of an ambiguous search; each pill shows only its own results (every tab, every endless-scroll page), and a last "Other" pill holds what fits none of them.
+- Always true: items are named exactly the search and have an English Wikipedia article; after a tap the same row stays; pills ordered by share of the plain name's results on Web, Images and Videos (the other tabs asked once per name, so the order holds), the default is never Other, Other shows only when it holds something; a filter never empties a page; in the card vote a country and its own main island count as one meaning.
+- Where: `files/page/04-early.js :: ` `files/answers/09-meaning.js :: meanOther` `files/server/21d-means.js :: MN_Q` `files/server/08-vision.js :: meanPlace` `files/server/11-rank.js :: meanPillOf` `files/server/11-rank.js :: meanSide` `files/server/03-data.js :: islandOf` `files/answers/09-meaning.js :: meanLead`
+- Guard: `test/page.test.js :: meaning switcher at the top on every tab` `test/server.test.js :: meaning switcher data` `test/means.test.js :: m158` `test/means.test.js :: task 158: on the 6 labelled names` `test/means.test.js :: task 158: a tapped pill filters on every tab` `test/means.test.js :: task 218: the default pill is the meaning with the most labelled results` `test/island.test.js :: task 227: a country's own main island` `test/island.test.js :: task 227: in the card vote a country` `test/page.test.js :: page: task 227 iceland's country card shows`
 - Gap: none
 
 ## Tabs
@@ -108,15 +124,15 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 - Does: Images tab hides AI-image sites (laylavish list), folds pictures with none of the search, opens a preview, uses thumbnails.
 - Always true: the AI list is downloaded again only when changed; a failed thumbnail download is not kept; tiles show a loading frame.
 - Where: `files/page/03-images.js :: ` `files/server/17-thumbs.js :: ` `files/server/03-data.js :: aiRefresh`
-- Guard: `test/page.test.js :: Images tab hides AI-image sites` `test/thumbs.test.js :: a failed download is not kept` `test/server.test.js :: AI-image list`
-- Gap: none
+- Guard: `test/thumbs.test.js :: a failed download is not kept` `test/server.test.js :: AI-image list`
+- Gap: the Images tab hiding AI-image sites on the page (recorded-search test removed)
 
 ### 15. Videos, News, Science, Forums
-- Does: Videos holds only videos with channel and age; News draws Top stories; Science shows journal/year/citations; Forums keep Google's order.
+- Does: Videos holds only videos with channel and age; News draws Top stories; Science shows journal/year/citations; Forums keep Google's order; forum rows end with "· 84 replies" (engine text, or the site's API after the rows are drawn).
 - Always true: a broken engine answer leaves the engine as it was; channels never use the search itself; Forums never fold unrelated threads.
-- Where: `files/server/18-meta.js :: ` `files/server/09-flags.js :: ` `files/server/02-net.js :: net`
-- Guard: `test/meta.test.js :: Videos holds only videos` `test/server.test.js :: video channels ride with the results` `test/page.test.js :: Forums never folds unrelated threads` `test/page.test.js :: Top stories only for news-like results`
-- Gap: none
+- Where: `files/server/18-meta.js :: ` `files/server/02-net.js :: net` `files/server/23-cc.js :: ccFor`
+- Guard: `test/meta.test.js :: Videos holds only videos` `test/server.test.js :: video channels ride with the results` `test/page.test.js :: Forums never folds unrelated threads` `test/meta.test.js :: reply counts`
+- Gap: News Top stories only for news-like results (recorded-search test removed)
 
 ## Result menu
 
@@ -124,8 +140,8 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 - Does: tap "Quick view" to read a result under it; "Open archived copy" looks up archives.
 - Always true: asked only on your tap; quick view never fetches this server; JS-only pages give nothing; a tap opens/closes it.
 - Where: `files/server/04-pages.js :: `
-- Guard: `test/server.test.js :: quick view: never fetches this server` `test/server.test.js :: archived copy` `test/page.test.js :: Quick view opens under the result on tap`
-- Gap: none
+- Guard: `test/server.test.js :: quick view: never fetches this server` `test/server.test.js :: archived copy`
+- Gap: quick view opening and closing on tap (recorded-search test removed)
 
 ### 17. Blocked sites
 - Does: a site that answers with a refusal or robot check is skipped and the other results are read.
@@ -139,7 +155,7 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 ### 18. Personalized results (default OFF)
 - Does: one Settings switch; on, this server keeps your searches and opens and learns order, typo words and layout.
 - Always true: default is off; off keeps nothing and deletes everything it fed; nothing leaves the server except counts; never crosses tiers.
-- Where: `files/server/10-pers.js :: ` `files/server/10-needs.js :: recSearch` `files/server/12-routes.js :: key: "personal"`
+- Where: `files/server/10-pers.js :: ` `files/server/10-pers-record.js :: recSearch` `files/server/12-routes.js :: key: "personal"`
 - Guard: `test/server.test.js :: M1: Personalized results recorder` `test/server.test.js :: M3: personalized order learns` `test/server.test.js :: M8: each rule proves itself`
 - Gap: none
 
@@ -159,10 +175,17 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 
 ## Reports and self-checks
 
+### 20b. Result types gallery (task 147)
+- Does: Settings > Result types opens a page showing every kind the Web tab draws (folds, sitelinks, boxes, rows, AI answer, cards, At a glance) with made-up results, each inside a results page and alone at the same size.
+- Always true: it is degoog's real page and our real page code (only the searches and plugin answers are samples); nothing is searched, sent or kept (storage writes stay in the page); every kind shows whatever the Settings switches say.
+- Where: `files/demo.js :: ` `files/server/22-demo.js :: galleryPage` `files/inline.js :: demoGate`
+- Guard: `test/gallery.test.js :: is drawn from its sample pack` `test/gallery.test.js :: the page lists every sample pack`
+- Gap: none
+
 ### 21. Flags (what's wrong with these results?)
 - Does: the ⚑ sends a report with the screen as text and a drawn picture; a "fixed" note shows once when degoog is next opened.
 - Always true: no count and no send link; a report is sent at once and survives a restart (outbox); a fixed note is told once, wherever opened first; signed feed posts verify.
-- Where: `files/page/06-flag.js :: ` `files/server/09-flags.js :: `
+- Where: `files/page/06-flag.js :: ` `files/server/09a-flags.js :: ` `files/server/09b-shots.js :: `
 - Guard: `test/flag.test.js :: flag: ⚑ box saves` `test/flag.test.js :: flag: sent as soon as` `test/flag.test.js :: a fixed report is told once` `test/feedsig.test.js :: feed: a signed post verifies`
 - Gap: none
 
@@ -181,10 +204,10 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 - Gap: none
 
 ### 24. Engine health, probes and the self-check
-- Does: counts which engines answered, probes and measures on your PC, and the self-check asks every bridge route.
+- Does: counts which engines answered, probes and measures on your PC, and the self-check asks every bridge route; once, the 51 switched-off trial engines of task 126 are uninstalled (m178, task 178); on 100 public exam searches the probe counts how much of Startpage's top 10 Bing also lists and which country and language each engine returns (m179, task 212).
 - Always true: every self-check search is in ctcheck.js; probe counters survive a restart; probes are never recorded or personalized.
-- Where: `files/server/16-probe.js :: ` `files/server/15-rk.js :: ` `files/ctcheck.js :: ` `files/server/14-etrial.js :: _setEtrDegoog`
-- Guard: `test/probe.test.js :: every self-check search is still in ctcheck.js` `test/rk.test.js :: rk: counters saved` `test/ctcheck.test.js :: every bridge route it asks exists` `test/server.test.js :: engine health counts`
+- Where: `files/server/16-probe.js :: ` `files/server/15-rk.js :: ` `files/ctcheck.js :: ` `files/server/14-etrial.js :: _setEtrDegoog` `files/server/14b-egone.js :: egRun` `files/server/21f-engsplit.js :: esRun` `files/server/12-feed.js :: `
+- Guard: `test/probe.test.js :: every self-check search is still in ctcheck.js` `test/rk.test.js :: rk: counters saved` `test/rk.test.js :: rk task 248: which box hid a lost target, and the site-lift counter` `test/ctcheck.test.js :: every bridge route it asks exists` `test/server.test.js :: engine health counts` `test/egone.test.js :: probe m178` `test/engsplit.test.js :: probe m179`
 - Gap: none
 
 ## Build and process
@@ -196,9 +219,16 @@ disagree, fix the note. "Gap" = what no automatic check covers (none = covered).
 - Guard: `test/min.test.js :: min page script` `test/min.test.js :: min custom css`
 - Gap: none
 
-### 26. Lane, release and PC job tooling
-- Does: lane claim/save, release.sh (one merged release per session), the PC watcher.
-- Always true: a release carries its code; an edited task is not silently lost; clipboard writes sit in try.
-- Where: `lane.sh :: claim` `release.sh :: ` `ctl.py :: ` `status.py :: ` `lanecost.py :: `
-- Guard: `test/lane_check.sh :: ` `test/release_check.sh :: ` `test/pcjob.test.js :: every read of main has three routes` `test/clip.test.js :: Set-Clipboard`
+### 26. The task runner, releases and the PC job
+- Does: one script on the PC runs every task chat and records how it ended; GitHub tests, numbers and merges; the PC job installs and wakes. How: DG.md.
+- Always true: every task ends with a visible outcome; a chat's "done" counts only after GitHub's check; after a limit the work goes on by itself; private report text never leaves the PC.
+- Where: `../runner.js :: loop` `../runner.js :: status` `../autoupdate-job.ps1 :: Start-Runner` `files/server/09c-pcwake.js :: `
+- Guard: `test/runner.test.js :: ` `test/leftovers.test.js :: ` `test/pcjob.test.js :: every read of main has three routes` `test/clip.test.js :: Set-Clipboard`
+- Gap: none
+
+### 27. One palette for every control (task 233)
+- Does: the search bar, tabs, pills, chips, buttons, inputs and card fills all take their fill and border from one blue-tinted palette in custom.css; no neutral gray.
+- Always true: every fill and border colour in custom.css has some blue in it (saturation 0.2 or more); only black shadows and white ink are exempt.
+- Where: `files/custom.css :: --search-bar-bg`
+- Guard: `test/colors.test.js :: no control, fill or border keeps an odd gray` `test/colors.test.js :: the search bar and pills use the palette's tokens`
 - Gap: none

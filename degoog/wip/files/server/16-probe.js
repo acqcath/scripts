@@ -26,20 +26,23 @@ export const probeKind = (q, now = Date.now()) => {
 export const probeMark = (q, now = Date.now()) => { PROBE_LIVE.set(prNorm(q), now + PROBE_HOLD); for (const [k, u] of PROBE_LIVE) if (u <= now) PROBE_LIVE.delete(k); };
 
 // ----- saved counters -----
-const CTR_TAGS = { pb: "v203", rk: "v211", rel: "v210", spd: "v217", fill: "v220" }; // spd: change the tag to start the speed numbers afresh (a before/after)
+const CTR_TAGS = { pb: "v203", rk: "v211", spd: "v217", fill: "v220" }; // spd: change the tag to start the speed numbers afresh (a before/after)
 const PRB = { at: 0, err: "" };
 const ctrFile = () => `${DIR}/counters.json`;
-export const ctrSnap = () => ({ tags: CTR_TAGS, pb: PB, pbp: PBP, rk: RK, rkp: RKP, rel: REL, spd: SPDS, fill: FILL, meas: MEAS_R });
+export const ctrSnap = () => ({ tags: CTR_TAGS, pb: PB, pbp: PBP, rk: RK, rkp: RKP, sc: RKSC, spd: SPDS, fill: FILL, meas: MEAS_R, cx: cxSnap(), pc: pcSnap(), eng: engSnap() });
 const ctrPut = (into, from) => { if (from && typeof from === "object") for (const k in into) if (k in from && typeof from[k] === typeof into[k]) into[k] = Array.isArray(into[k]) ? from[k].slice(-100) : from[k]; };
 export const ctrApply = (j) => {
   if (!j || typeof j !== "object") return;
   const t = j.tags || {};
   if (t.pb === CTR_TAGS.pb) { ctrPut(PB, j.pb); ctrPut(PBP, j.pbp); }
   if (t.rk === CTR_TAGS.rk || t.rk === "v207") { ctrPut(RK, j.rk); ctrPut(RKP, j.rkp); rkFix(t.rk); } // v211: v207 kept, nav reset
-  if (t.rel === CTR_TAGS.rel) ctrPut(REL, j.rel);
+  ctrPut(RKSC, j.sc); // task 248
   if (t.spd === CTR_TAGS.spd) ctrPut(SPDS, j.spd);
   if (t.fill === CTR_TAGS.fill) ctrPut(FILL, j.fill); // v220 (task 21): fields filled per kind
   measPut(j.meas); // task 70
+  cxPut(j.cx); // task 170: the card exam
+  pcPut(j.pc); // task 175: the picture probe
+  engPut(j.eng); // task 250: engine health
 };
 let _ctrT = null, CTR_LOADED = false;
 export const ctrWrite = () => { try { fs.writeFileSync(`${ctrFile()}.tmp`, JSON.stringify(ctrSnap())); fs.renameSync(`${ctrFile()}.tmp`, ctrFile()); } catch {} };
@@ -60,7 +63,7 @@ export const MEAS = {};
 //   degoog searched>" (g = what Startpage's answer carried for the search it got), so the lane sees on the feed whether
 //   Startpage's answer has the correction at all (g never set = layout not found: see `typo.gn/g`) and whether using it
 //   would win. Public made-up searches, never Alex's.
-MEAS.m75 = { v: "v2", type: "web", e: {
+MEAS.m75 = { v: "v3", type: "web", e: {
   "recieve pakage tracking": "receive package tracking", "accomodation rome": "accommodation rome",
   "definately maybe album": "definitely maybe album", "seperate bank acount": "separate bank account",
   "restraunt near times square": "restaurant near times square", "begginer guitar chords": "beginner guitar chords",
@@ -84,12 +87,16 @@ export const measTypo = (q, j, want) => {
   const b = g ? gspWhy(pre || qn) : ""; // task 78: why Google's correction was or wasn't used
   return `${end === norm(want) ? "ok" : "x"} g:${g || "-"} d:${end}${b ? ` b:${b}` : ""}`;
 };
-const measNew = (id) => ({ v: MEAS[id].v, n: 0, s: {} });
+// task 193: the code a measurement's rule is made of; a saved result made by other code (hash `h` differs) is measured again.
+// The plugin version it ran on (`ver`, a number) and when (`at`) go on its status line.
+MEAS.m75.rule = () => [gspBacked, meantDocs, meantCommon, MW, norm, isFunc, meantSwap, meantFrom, readMeant, meantAll, unseenRead, usedBy, numAsTyped, bingFix, slipFix]; // task 251: the whole path a search takes
+export const measHash = (id) => createHash("sha256").update((MEAS[id].rule ? MEAS[id].rule() : []).map((f) => String(f)).join(String.fromCharCode(0))).digest("hex").slice(0, 16);
+const measNew = (id) => ({ v: MEAS[id].v, h: measHash(id), n: 0, s: {} });
 export const MEAS_R = Object.fromEntries(Object.keys(MEAS).map((k) => [k, measNew(k)]));
 export const _measReset = () => { for (const k of Object.keys(MEAS)) MEAS_R[k] = measNew(k); };
-const measPut = (j) => { if (j && typeof j === "object") for (const k of Object.keys(MEAS)) if (j[k] && j[k].v === MEAS[k].v) MEAS_R[k] = { ...measNew(k), ...j[k] }; };
+const measPut = (j) => { if (j && typeof j === "object") for (const k of Object.keys(MEAS)) if (j[k] && j[k].v === MEAS[k].v && j[k].h === measHash(k)) MEAS_R[k] = { ...measNew(k), ...j[k] }; };
 const measSearch = async (q, type) => {
-  const r = await fetch(`http://127.0.0.1:${process.env.DEGOOG_PORT || 4444}/api/search?q=${encodeURIComponent(q)}${type === "web" ? "" : `&type=${type}`}`, { signal: AbortSignal.timeout(30000) });
+  const r = await fetch(`${selfUrl("/api/search")}?q=${encodeURIComponent(q)}${type === "web" ? "" : `&type=${type}`}`, { signal: AbortSignal.timeout(30000) });
   if (!r.ok) return { status: r.status };
   return { status: 200, j: await r.json() };
 };
@@ -104,7 +111,7 @@ export const measRun = async (search = measSearch) => {
       try { got = await search(q, M.type); } catch (e) { PRB.err = `meas ${String((e && e.message) || e).slice(0, 70)}`; return; }
       if (!got || got.status !== 200 || !got.j) { PRB.err = `meas ${id}: search answered ${got ? got.status : 0}`; return; }
       R.s[q] = measTypo(q, got.j, M.e[q]);
-      R.n++; PRB.err = ""; PRB.at = Date.now();
+      R.n++; R.ver = pluginVer(); R.at = new Date().toISOString(); PRB.err = ""; PRB.at = Date.now();
       ctrSave();
       await prSleep(PROBE_GAP);
     }
@@ -113,12 +120,34 @@ export const measRun = async (search = measSearch) => {
 export const measStatus = (id) => {
   const R = MEAS_R[id];
   const v = Object.values(R.s); const gb = Object.fromEntries(Object.entries(R.s).filter(([, x]) => / b:/.test(x)).map(([q, x]) => [q.slice(0, 14), x.split(" b:")[1]]));
-  return { v: R.v, n: R.n, ok: v.filter((x) => x.startsWith("ok")).length, g: v.filter((x) => !x.includes(" g:- ")).length, gb, ...R.s };
+  return { v: R.v, gb, ...(R.ver !== undefined ? { ver: R.ver, at: R.at } : {}), n: R.n, ok: v.filter((x) => x.startsWith("ok")).length, g: v.filter((x) => !x.includes(" g:- ")).length, ...R.s };
 };
 let PRB_RUN = null;
 export const probeKick = () => {
   if (PRB_RUN) return PRB_RUN;
-  PRB_RUN = measRun().catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
+  PRB_RUN = measRun().then(() => mnKick()).then(() => cxRun()).then(() => exKick()).then(() => pcRun()).then(() => esKick()).catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
   return PRB_RUN;
 };
-export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m95: llpStatus(), m134: l134Status() });
+// task 155: how far each unfinished measuring job is, small enough for the feed's first post: {id: [done, total, since, from]} =
+// `from` were done at `since` (ms), when this process first saw it or after a restart of the job; the dg chat's status makes the done-by time
+const PROG = {};
+export const progStatus = (now = Date.now(), st = probeStatus()) => {
+  const out = {};
+  const all = { m75: [MEAS_R.m75.n, MEAS.m75.q.length] };
+  const sm = Object.values(st.m154.rows).map((x) => parseInt(x, 10)); // "a/b" = a of b texts
+  all.m154 = ["done", "failed"].includes(st.m154.st) ? [0, 0] : [sm.reduce((a, x) => a + x, 0), Object.values(st.m154.rows).reduce((a, x) => a + Number(String(x).split("/")[1]), 0)];
+  all.m162 = rdProg();
+  all.m158 = mnProg();
+  all.m165 = cxProg();
+  all.m174 = exProg();
+  all.m175 = pcProg();
+  all.m179 = esProg();
+  for (const [k, [d, n]] of Object.entries(all)) {
+    if (d >= n) { delete PROG[k]; continue; }
+    if (!PROG[k] || d < PROG[k].d) PROG[k] = { at: now, from: d };
+    PROG[k].d = d;
+    out[k] = [d, n, PROG[k].at, PROG[k].from];
+  }
+  return out;
+};
+export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m154: smStatus(), m162: rdStatus(), m158: mnStatus(), m165: cxStatus(), m174: exStatus(), m175: pcStatus(), m178: egStatus(), m179: esStatus() });

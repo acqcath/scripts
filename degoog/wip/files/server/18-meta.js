@@ -5,8 +5,8 @@
 
 const MT_ENGINE = /video|youtube|crossref|openalex|pubmed|semantic|arxiv|europe.?pmc|(?:^|[-_ ])core(?:[-_ ]|$)/i;
 const MT_MAX = 4000, MT_BIG = 3_000_000;
-const MTV = new Map(); // video address key -> { ch, t }
-const MTS = new Map(); // paper title key -> { j, y, c }
+const MTV = new Lru(MT_MAX); // video address key -> { ch, t }
+const MTS = new Lru(MT_MAX); // paper title key -> { j, y, c }
 const MTN = {}; // status: engine -> { n: results seen, d: with data, shape? }
 
 const mtEnt = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -23,16 +23,12 @@ export const mtVidKey = (u) => {
 export const mtTitleKey = (t) => mtText(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
 // "2 years ago", "Streamed 3 weeks ago", "May 3, 2022", "2021-05-03T..", seconds or milliseconds -> ms, else 0
-const MT_UNIT = { second: 1e3, sec: 1e3, minute: 6e4, min: 6e4, hour: 36e5, hr: 36e5, day: 864e5, week: 6048e5, wk: 6048e5, month: 2629800e3, mo: 2629800e3, year: 31557600e3, yr: 31557600e3 };
+// (core pubStamp: a source that gives only the day gets that day's noon UTC, which the page never words as hours)
 export const mtWhen = (v, now = Date.now()) => {
-  if (typeof v === "number") { const t = v < 1e11 ? v * 1000 : v; return t > 6e11 && t <= now + 864e5 ? t : 0; }
   const s = String(v || "").trim();
-  if (!s || s.length > 60) return 0;
-  const m = /(\d+)\s*(second|sec|minute|min|hour|hr|day|week|wk|month|mo|year|yr)s?\.?\s+ago/i.exec(s);
-  if (m) return now - Number(m[1]) * MT_UNIT[m[2].toLowerCase()];
-  if (!/\b(?:19|20)\d\d\b/.test(s)) return 0; // no year: not a date we can trust
-  const t = Date.parse(s);
-  return Number.isFinite(t) && t > 6e11 && t <= now + 864e5 ? t : 0;
+  if (typeof v !== "number" && (s.length > 60 || !/\d\s*[a-z]+\.?\s+ago\b|\b(?:19|20)\d\d\b/i.test(s))) return 0; // no year: not a date we can trust
+  const t = typeof v === "number" ? (v < 1e11 ? v * 1000 : v) : pubStamp(s, now);
+  return (t > 6e11 || /\bago\b/i.test(s)) && t <= now + 864e5 ? t : 0;
 };
 
 const mtVid = (url, ch, when) => {
@@ -44,7 +40,6 @@ const mtVid = (url, ch, when) => {
   if (c) o.ch = c;
   if (t) o.t = t;
   MTV.set(k, o);
-  if (MTV.size > MT_MAX) MTV.delete(MTV.keys().next().value);
 };
 const mtPaper = (title, journal, year, cites) => {
   const k = mtTitleKey(Array.isArray(title) ? title[0] : title);
@@ -58,7 +53,6 @@ const mtPaper = (title, journal, year, cites) => {
   if (Number.isFinite(c) && c >= 0 && (o.c == null || c > o.c)) o.c = c;
   if (!o.j && !o.y && o.c == null) return;
   MTS.set(k, o);
-  if (MTS.size > MT_MAX) MTS.delete(MTS.keys().next().value);
 };
 const mtJson = (t) => { try { return JSON.parse(t); } catch { return null; } };
 const mtArr = (x) => (Array.isArray(x) ? x : []);

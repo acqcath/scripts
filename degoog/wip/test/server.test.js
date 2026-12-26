@@ -51,7 +51,7 @@ test("server: Sites in Settings mirror degoog's lists, and only rows changed the
   cmd.configure({ sites: edited });
   await srv._sitesIdle();
   expect(lists.domainBlockList).toBe("/.*\\.spam\\..*/\nwww.example.org\nw3schools.com");
-  expect(lists.domainScoreList).toBe("wikipedia.org|40");
+  expect(lists.domainScoreList).toBe("wikipedia.org|40\nw3schools.com|-15"); // SA2: Hide/Show leave old score lines as they were
   expect(JSON.parse(stored["clean-titles-command"].sites).map((r) => r.site)).toEqual(["w3schools.com", "www.example.org"]);
   // A change made from a result's menu (lists changed elsewhere) reaches Settings through /sites, and a start-up
   // afterwards with the old stored rows would be stale -- but rows were refreshed, so nothing is undone
@@ -72,7 +72,9 @@ test("server: Sites in Settings mirror degoog's lists, and only rows changed the
   cmd.configure({ sites: "{not json" });
   await srv._sitesIdle();
   expect(writes.length).toBe(n);
-  expect(srv.applySites("a.com\n", "b.com|5\n", { "b.com": "normal", "c.com": "lower" })).toEqual({ block: "a.com", score: "c.com|-40" });
+  expect(srv.applySites("a.com\n", "b.com|5\n", { "b.com": "normal", "c.com": "lower" })).toEqual({ block: "a.com\n", score: "c.com|-40" });
+  // SA2: Show (hide -> normal) edits the block list only; a score line saved before task 88 stays
+  expect(srv.applySites("a.com\nb.com", "a.com|40\nb.com|-15", { "a.com": "show", "c.com": "hide" })).toEqual({ block: "b.com\nc.com", score: "a.com|40\nb.com|-15" });
 });
 
 test("server: anti-SEO lowers a site with signs on most of 5+ searches; your choice wins and stops it", async () => {
@@ -172,6 +174,7 @@ test("M1: Personalized results recorder keeps searches and opens only when on; o
 
 test("server: shared fetch helper survives slow, empty, malformed and error answers", async () => {
   const srv = await import("../files/index.js");
+  let pulls = 0;
   const answers = {
     "https://t/slow": (init) => new Promise((r, no) => { const t = setTimeout(() => r(new Response("late")), 300); init.signal.addEventListener("abort", () => { clearTimeout(t); no(init.signal.reason); }); }),
     "https://t/empty": () => new Response(""),
@@ -179,6 +182,10 @@ test("server: shared fetch helper survives slow, empty, malformed and error answ
     "https://t/throw": () => { throw new Error("dns"); },
     "https://t/etag": (init) => (init.headers["If-None-Match"] === '"v1"' ? new Response(null, { status: 304 }) : new Response("body", { headers: { etag: '"v1"' } })),
     "https://t/big": () => new Response("x".repeat(3000)),
+    // audit P3/SA1: refused on a stated length, and a stream with none is cut as soon as it passes max (never read whole)
+    "https://t/stated": () => new Response("small", { headers: { "content-length": "5000000" } }),
+    "https://t/endless": () => new Response(new ReadableStream({ pull(c) { if (++pulls > 1000) return c.close(); c.enqueue(new Uint8Array(500).fill(120)); } })),
+    "https://t/uni": () => new Response("caf\u00e9 \u2713"),
   };
   srv.default.init({ id: "clean-titles", fetch: async (u, init) => answers[u](init) });
   expect((await srv.net("https://t/slow", { timeout: 50 })).status).toBe(0);
@@ -188,6 +195,10 @@ test("server: shared fetch helper survives slow, empty, malformed and error answ
   expect(await srv.net("https://t/etag")).toEqual({ status: 200, text: "body", etag: '"v1"' });
   expect((await srv.net("https://t/etag", { etag: '"v1"' })).status).toBe(304);
   expect((await srv.net("https://t/big", { max: 1000 })).status).toBe(0);
+  expect((await srv.net("https://t/stated")).status).toBe(0);
+  expect((await srv.net("https://t/endless", { max: 10000 })).status).toBe(0);
+  expect(pulls).toBeLessThan(40);
+  expect((await srv.net("https://t/uni")).text).toBe("caf\u00e9 \u2713");
 });
 
 test("server: AI-image list: every list format parsed; downloaded again only when changed; a bad download keeps the old list", async () => {
@@ -242,22 +253,18 @@ test("installer: ai-summary's 2-minute cache line becomes degoog's TTL_MS (exact
   expect(run()).toContain("found 0 copies");
 });
 
-test("server: ai-summary status mirrors its trigger (model set, not off, questions only)", async () => {
+test("server: AI status reads only our own model, never ai-summary's settings (task 132)", async () => {
   const srv = await import("../files/index.js");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-aist-"));
-  const put = (v) => fs.writeFileSync(path.join(dir, "plugin-settings.json"), JSON.stringify(v));
-  srv.aiClSet({ aiModel: "" }); // our own AI model unset: only ai-summary's counts (task 123)
-  expect(srv.aiStatus(dir)).toEqual({ on: false, model: false });
-  put({ "ai-summary-slot": { model: "llama3", questionMarkOnly: "false" } });
-  expect(srv.aiStatus(dir)).toEqual({ on: true, qmark: false, model: true });
-  put({ "ai-summary-slot": { model: "llama3", questionMarkOnly: "true" } });
-  expect(srv.aiStatus(dir)).toEqual({ on: true, qmark: true, model: true });
-  put({ "ai-summary-slot": { model: "llama3", disabled: "true" } });
-  expect(srv.aiStatus(dir)).toEqual({ on: false, model: true }); // panel off, the model still answers /sumai
-  put({ "ai-summary-slot": { model: " " } });
-  expect(srv.aiStatus(dir)).toEqual({ on: false, model: false });
-  srv.aiClSet({}); // our own default model (qwen3:8b) answers /sumai with ai-summary's panel absent
-  expect(srv.aiStatus(dir)).toEqual({ on: false, model: true });
+  fs.writeFileSync(path.join(dir, "plugin-settings.json"), JSON.stringify({ "ai-summary-slot": { model: "llama3", disabled: "true" } }));
+  process.env.DEGOOG_PLUGIN_SETTINGS_FILE = path.join(dir, "plugin-settings.json");
+  srv.aiClSet({ aiModel: "" });
+  expect(srv.aiStatus()).toEqual({ on: false, model: false }); // ai-summary's model no longer counts
+  srv.aiClSet({}); // our own default model (qwen3:8b)
+  expect(srv.aiStatus()).toEqual({ on: true, model: true }); // ai-summary off: the AI spot still on
+  expect(srv.aiWith({ on: false, model: false }, () => "chat")).toEqual({ on: true, model: true }); // ct-vision's chat model
+  expect(srv.aiWith({ on: false, model: false }, () => "")).toEqual({ on: false, model: false });
+  delete process.env.DEGOOG_PLUGIN_SETTINGS_FILE;
 });
 
 test("server: ECB rates: parsed with a shape check, fetched only when a newer publication is due, kept on failure", async () => {
@@ -504,6 +511,25 @@ test("archived copy: parallel lookup, paywall order, save page when none has it"
   expect((await srv.archFind("https://w.com/e", true)).src).toBe("save");
 });
 
+// updateIssue 2026-12-22: the self-check's "Archived copy" row FAILed on every install with only "4014 ms", and a lookup
+// that timed out was kept for 10 min as "not archived"
+test("archived copy: an archive that gave no answer is named and asked again next time; all answered 'none' = kept; the self-check prints it", async () => {
+  const srv = await import("../files/index.js");
+  let n = 0;
+  const use = (f) => { n = 0; srv.default.init({ id: "clean-titles", fetch: async (u) => { n++; return f(new URL(u).hostname); } }); };
+  const nothing = (h) => (h === "archive.org" ? new Response('{"archived_snapshots":{}}') : new Response("none", { status: 404 }));
+  use((h) => { if (h === "archive.org") throw new Error("timeout"); return new Response("", { status: h === "ghostarchive.org" ? 403 : 404 }); });
+  expect((await srv.archFind("https://a.example/one")).why).toBe("Ghostarchive 403, Wayback Machine no answer");
+  use((h) => (h === "archive.org" ? new Response('{"archived_snapshots":{"closest":{"available":true,"url":"http://web.archive.org/web/20200101/https://a.example/one"}}}') : nothing(h)));
+  expect((await srv.archFind("https://a.example/one")).src).toBe("Wayback Machine");
+  use(nothing);
+  const v = await srv.archFind("https://a.example/two");
+  expect([v.src, v.why]).toEqual(["save", undefined]);
+  await srv.archFind("https://a.example/two");
+  expect(n).toBe(3);
+  expect(fs.readFileSync(new URL("../files/ctcheck.js", import.meta.url), "utf8")).toContain("g.j.a.why");
+});
+
 test("quick view: JSON-LD recipe/FAQ/article/product, main text fallback, JS-only pages give nothing", async () => {
   const srv = await import("../files/index.js");
   expect(["PT1H30M", "PT45M", "P0DT2H", "PT0S", "bad", "P1D"].map(srv.isoDur)).toEqual(["1 hr 30 min", "45 min", "2 hr", "", "", "24 hr"]);
@@ -571,7 +597,7 @@ test("typo fixer data is fetched by the plugin when missing (not by the installe
   const ok = await srv.ensureData((cmd) => { spawned.push(cmd); fs.writeFileSync(path.join(dir, "names.txt"), "openai"); return { exited: Promise.resolve(0) }; });
   expect(ok).toBe(true);
   expect(asked.map((u) => u.split("/").pop())).toEqual(["frequency_dictionary_en_82_765.txt", "frequency_bigramdictionary_en_243_342.txt"]);
-  expect(spawned[0]).toEqual(["bun", path.join(dir, "names.js")]);
+  expect(spawned[0].map((x) => x.replaceAll("\\", "/"))).toEqual(["bun", path.join(dir, "names.js").replaceAll("\\", "/")]);
   expect(fs.readFileSync(path.join(dir, "words.txt"), "utf8").split("\n").length).toBe(50001);
 });
 
@@ -649,21 +675,18 @@ test("load timings: only numbers kept, last 60, nothing else stored", async () =
   expect(JSON.stringify(saved)).not.toContain("secret");
 });
 
-test("server: DOI publisher names (Crossref prefix list), trending words, slow rank kept for the next request", async () => {
+test("server: DOI prefixes, trending words, slow rank kept for the next request", async () => {
   const srv = await import("../files/index.js");
-  expect(srv.doiNice("Elsevier BV")).toBe("Elsevier");
-  expect(srv.doiNice("Institute of Electrical and Electronics Engineers (IEEE)")).toBe("IEEE");
-  expect(srv.doiNice("Springer Science and Business Media LLC")).toBe("Springer Science and Business Media");
   expect(srv.doiPrefixOf("https://doi.org/10.9999/abc.1")).toBe("10.9999");
   expect(srv.doiPrefixOf("https://example.com/10.9999/abc")).toBe("");
   expect(srv.trendWords(["Main_Page", "Special:Search", "Kalimba", "Taylor_Swift", "AI", "2026_in_film", "Dune_(2021_film)"]).sort()).toEqual(["ai", "dune", "film", "kalimba", "swift", "taylor"].sort());
   // Fake network: Crossref answers at once; ct-vision answers after 2.2 s (longer than the 1.6 s wait)
-  const real = globalThis.fetch; let ranks = 0;
+  const real = globalThis.fetch; let ranks = 0, rankAt = 0;
   globalThis.fetch = async (url) => {
     const u = String(url);
     if (u === "https://doi.org/10.9999/x.1") return new Response("", { status: 302, headers: { location: "https://press.acme.org/article/x1" } });
     if (u.startsWith("https://press.acme.org/")) return new Response("<html>paper</html>", { status: 200 });
-    if (u.includes("/rank")) { ranks++; await new Promise((r) => setTimeout(r, 2200)); return new Response(JSON.stringify({ s: [0.9, 0.1], ms: 2200 })); }
+    if (u.includes("/rank")) { ranks++; await new Promise((r) => setTimeout(r, 2200)); rankAt = Date.now(); return new Response(JSON.stringify({ s: [0.9, 0.1], ms: 2200 })); }
     return new Response("", { status: 404 });
   };
   srv._setVis("http://ct-vision:8077"); // an earlier test's search may have marked ct-vision down (M2 vectors)
@@ -675,7 +698,9 @@ test("server: DOI publisher names (Crossref prefix list), trending words, slow r
     expect(a.results[0].ctPub).toBe("press.acme.org"); // the site the DOI leads to (v121)
     expect(a.ctPub).toBe(1);
     expect(a.ctAi).toBeUndefined(); // too slow for this response...
-    await new Promise((r) => setTimeout(r, 1000));
+    // task 141 (audit tests 9): until the slow answer is in (was a fixed 1 s), plus a tick for the server to keep it
+    for (let t0 = Date.now(); !rankAt && Date.now() - t0 < 3000;) await new Promise((r) => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 20));
     const b = mk(); await globalThis.__ctResults(b, "kalimba physics", { type: "science" });
     expect(b.ctAi).toBe(1); // ...but kept, so the same results one request later have it at once
     expect(b.results[0].ctRel).toBe(0.9);
@@ -756,16 +781,20 @@ test("M2: first-screen cutoff store keeps a running median", async () => {
   srv2.default.configure({});
 });
 
-test("M4: shaped answers are parsed strictly", async () => {
+test("task 244: the shaped answers are gone: no /shape route, no shape group in the needs call, old profiles folded", async () => {
   const S = await import("../files/index.js");
-  expect(S.shapeParse("steps", 'ok {"steps": ["Cross the wide end", "Loop it", "Pull tight"], "src": [1, 9]}', 3)).toEqual({ k: "steps", steps: ["Cross the wide end", "Loop it", "Pull tight"], src: [0] });
-  expect(S.shapeParse("steps", "{}", 3)).toBe(null);
-  expect(S.shapeParse("compare", '{"cols": ["A", "B"], "rows": [["Price", "$1", "$2"], ["Size", "S", "L"], ["bad", "x"]]}', 3).rows.length).toBe(2);
-  expect(S.shapeParse("chart", '{"unit": "%", "bars": [["a", 10], ["b", "x"], ["c", 5]]}', 3).bars).toEqual([["a", 10], ["c", 5]]);
-  expect(S.shapeParse("timeline", '{"events": [["1933", "Construction starts"], ["1937", "Opens"]]}', 3).events.length).toBe(2);
-  expect(S.shapeParse("nope", '{"steps": ["a", "b"]}', 3)).toBe(null);
+  expect(S.shapeParse).toBeUndefined();
+  expect(S.shapeFor).toBeUndefined();
+  expect(S.routes.some((r) => r.path === "/shape")).toBe(false);
+  expect(S.routes.some((r) => r.path === "/aiw")).toBe(true); // the checked answer they get instead
+  expect(Object.keys(S.NEEDS)).toEqual(["f", "n", "b"]); // one fewer reranker group per search
   const n = S.needsParse(Array.from({ length: Object.values(S.NEEDS).reduce((a, [, o]) => a + Object.keys(o).length, 0) }, () => 0.5));
-  expect(Object.values(n.s).reduce((a, b) => a + b, 0)).toBeCloseTo(1);
+  expect(n.s).toBeUndefined();
+  expect(Object.values(n.f).reduce((a, b) => a + b, 0)).toBeCloseTo(1);
+  // learn.json saved before the cut: "video|doing|steps" and "video|doing|plain" are one profile now
+  const L = S.learnFold({ log: [{ t: 1, q: "a", k: "video|doing|steps", open: "" }], stat: { "video|doing|steps": { video: 2 }, "video|doing|plain": { video: 1, forums: 1 }, "text|knowing": { web: 3 } } });
+  expect(L.stat).toEqual({ "video|doing": { video: 3, forums: 1 }, "text|knowing": { web: 3 } });
+  expect(L.log[0].k).toBe("video|doing");
 });
 
 import { median, rankWait } from "../files/index.js";
@@ -781,7 +810,7 @@ test("search time: the reranker wait is skipped once its measured median run is 
 import { needsKey, nudgeNeeds, learnFactors, learnWindow, sameParse, learnSearch, learnOpen, learnNudge, _learnReset } from "../files/index.js";
 test("M5: profile key, factors and nudge keep each group's total; no solves = unchanged", () => {
   const n = { f: { video: 0.5, image: 0.1, text: 0.4 }, n: { doing: 0.9, knowing: 0.2 }, s: { steps: 0.6, plain: 0.1 }, b: { forums: 0.2, web: 0.5, answer: 0.3 } };
-  expect(needsKey(n)).toBe("video|doing|steps");
+  expect(needsKey(n)).toBe("video|doing"); // task 244: the answer shape is no longer part of the profile
   expect(learnFactors({}, ["a", "b"])).toEqual({ a: 1, b: 1 });
   expect(nudgeNeeds(n, {})).toEqual(n);
   const m = nudgeNeeds(n, { answer: 4 });
@@ -912,12 +941,16 @@ test("server: engine health counts which engines answered, and why one didn't", 
   await run({ name: "startpage", time: 500, resultCount: 10, status: "ok" });
   await run({ name: "startpage", time: 2000, resultCount: 0, status: "error", errorReason: "captcha" });
   const e = srv.engStatus();
-  expect(e.bing).toEqual({ n: 2, empty: 0, ms: 600 });
-  expect(e.startpage).toEqual({ n: 2, empty: 1, ms: 500, why: "captcha" });
+  expect(e.bing).toEqual({ n: 2, empty: 0, ms: 600, p90: 600 });
+  expect(e.startpage).toEqual({ n: 2, empty: 1, ms: 500, p90: 2000, why: "captcha" }); // task 250: p90 counts the failed wait too
   expect(posted).toBe(1); // Startpage starting to fail is posted at once
   await run({ name: "startpage", time: 2000, resultCount: 0, status: "error", errorReason: "captcha" });
   expect(posted).toBe(1); // still failing: nothing new to post
   globalThis.__ctStatusSoon = was;
+  // task 250: kept with the saved counters, so an install doesn't start every engine at n 0
+  expect(srv.ctrSnap().eng.startpage.length).toBe(3);
+  srv.engPut({ "Slow Papers": [{ ok: false, ms: 5000, why: "Engine timeout" }, { ok: true, ms: 4400 }] });
+  expect(srv.engStatus()["Slow Papers"]).toMatchObject({ n: 2, empty: 1, p90: 5000, why: "Engine timeout" });
 });
 
 // v153: Google's (Startpage's) order leads; agreement between engines never beats it; site rules and pictures still win
@@ -980,7 +1013,7 @@ test("M2: each distinct search gets one meaning vector line (ct-vision /embed), 
     const b = await req.json();
     return Response.json({ v: b.q.map((q) => Buffer.from(q.padEnd(8, "x").slice(0, 8)).toString("base64")), model: "Qwen/Qwen3-Embedding-0.6B", dim: 4 });
   } });
-  srv._setVis(`http://localhost:${fake.port}`);
+  srv._setVis(`http://127.0.0.1:${fake.port}`);
   const res = () => ({ results: [{ url: "https://a.com/x", ctPos: { startpage: 1 } }] });
   const log = () => fs.readFileSync(path.join(dir, "personal", "log.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
   const settle = () => new Promise((r) => setTimeout(r, 120));
@@ -988,7 +1021,7 @@ test("M2: each distinct search gets one meaning vector line (ct-vision /embed), 
   expect(srv.recSearch(res(), "Rust traits", {})).toBe(true); await settle();
   expect(log().map((e) => e.k)).toEqual(["s"]);
   up = true;
-  srv._setVis(`http://localhost:${fake.port}`);
+  srv._setVis(`http://127.0.0.1:${fake.port}`);
   // Up: the same words get their vector now (retried), once; a repeat search adds no second vector
   expect(srv.recSearch(res(), "rust  TRAITS", {})).toBe(true); await settle();
   expect(srv.recSearch(res(), "rust traits", {})).toBe(true); await settle();
@@ -1024,7 +1057,7 @@ test("M2b: this tab's earlier searches pick the meaning only when they pull towa
   const vec = (a, b) => Buffer.concat([h(a), h(b)]).toString("base64");
   const V = { "python": vec(S87, HALF), "Python: genus of snakes": vec(ONE, ZERO), "Python: programming language": vec(ZERO, ONE), "pandas dataframe\npython": vec(HALF, S87), "weather\npython": vec(ZERO, ZERO) };
   const fake = Bun.serve({ port: 0, async fetch(req) { if (req.method !== "POST") return Response.json({ ok: true }); const b = await req.json(); return Response.json({ v: b.q.map((q) => V[q] || vec(ZERO, ZERO)), model: "m" }); } });
-  srv._setVis(`http://localhost:${fake.port}`);
+  srv._setVis(`http://127.0.0.1:${fake.port}`);
   const alts = [{ id: "Q1", label: "Python", desc: "genus of snakes" }, { id: "Q2", label: "Python", desc: "programming language" }];
   expect(await srv.ctxFor("python", ["pandas dataframe"], alts)).toBe("Q2");
   expect(await srv.ctxFor("python", ["weather"], alts)).toBe("");
@@ -1350,32 +1383,6 @@ test("M3b: forgetting rate learned from your own signs; model judgments at idle,
   expect(B._ll.indexOf(Math.max(...B._ll))).toBeGreaterThan(0);
   const u = { seen: 0, hits: 0 }; for (let i = 0; i < 20; i++) srv.seoStep(B, u, i >= 8);
   expect(srv.seoIs(B, u)).toBe(true);
-  // Page kinds: queued after a search, read at idle, never while a search is in flight (v183: no SEO judgment)
-  srv._seoReset();
-  const calls = [];
-  srv._setVis("http://fake");
-  const realFetch = globalThis.fetch;
-  globalThis.fetch = async (url, o) => { if (String(url).endsWith("/health")) return new Response("{}"); const b = JSON.parse(o.body); calls.push(b); return new Response(JSON.stringify({ s: b.docs.map((d) => (d.includes("farm") ? 0.9 : 0.1)) })); };
-  try {
-    const res = () => ({ results: [{ url: "https://farm.io/a", title: "Best x", snippet: "buy now" }, { url: "https://ok.org/b", title: "X explained", snippet: "how it works" }, { url: "https://p.io/i.jpg", title: "pic", snippet: "s", visual: true }] });
-    expect(srv.seoQueue(res())).toBe(2);
-    srv.seoBusy(1);
-    await srv.seoDrain();
-    expect(calls.length).toBe(0);
-    srv.seoBusy(-1);
-    await srv.seoDrain();
-    // M6's 7 kind calls (one per kind) for the same 2 results, no SEO call
-    expect(calls.length).toBe(7);
-    expect(calls.every((c) => c.docs.length === 2 && !/SEO/.test(c.tasks[0]))).toBe(true);
-    expect(srv.kindStatus().judged).toBe(2);
-    expect(Object.keys(srv.kindOf("https://farm.io/a")).sort()).toEqual(["forum", "news", "paper", "paywall", "puzzle", "shop", "social"]);
-    // side-by-side counts: "buy now"/"Best x" is COMMERCE by the list; the fake model says yes to farm.io for every kind
-    expect(srv.kindStatus().shop).toMatch(/^\d+\/\d+\/\d+$/);
-    expect(srv.listKinds("www.nytimes.com", "x")).toMatchObject({ paywall: true, paper: false });
-    expect(srv.listKinds("old.reddit.com", "x").forum).toBe(true);
-    expect(srv.seoMark).toBeUndefined();
-    expect(srv.seoQueue(res())).toBe(0);
-  } finally { globalThis.fetch = realFetch; srv._setVis("http://ct-vision:8077"); srv._seoReset(); }
   // Quick backs: a site you keep leaving quickly, more than your rate at its Google position predicts
   const L = [];
   let tm = 1e12;
@@ -1406,8 +1413,8 @@ test("M3b: forgetting rate learned from your own signs; model judgments at idle,
 });
 
 // v172 ⚑ ("the ai summary shouldnt be off"): no ai-summary model -> ct-vision's own chat model answers the AI box
-test("server: the AI falls back to ct-vision's chat model; status counts it as a model", () => {
-  expect(srvAiWith({ on: false, model: false }, () => "Qwen/Qwen3-4B-Instruct-2507")).toEqual({ on: false, model: true });
+test("server: the AI falls back to ct-vision's chat model; status counts it as a model (and the AI on)", () => {
+  expect(srvAiWith({ on: false, model: false }, () => "Qwen/Qwen3-4B-Instruct-2507")).toEqual({ on: true, model: true });
   expect(srvAiWith({ on: false, model: false }, () => "")).toEqual({ on: false, model: false });
 });
 
@@ -1422,12 +1429,12 @@ test("F6: arms, counts, Thompson pick and flag", () => {
   let on = 0; for (let i = 0; i < 200; i++) on += armPick(log, "N");
   expect(on).toBeLessThan(10); // losing rule: nearly always off, still tried now and then
   expect(armPick([], "N", () => 0.3)).toBe(1); // no data: a fair draw (ties keep the rule)
-  _learnReset({ log, stat: { "video|doing|steps": { forums: 3 } } });
+  _learnReset({ log, stat: { "video|doing": { forums: 3 } } });
   const p = layoutProve();
   expect(p.layout).toBe("2/20 vs 20/2");
   expect(p.flag).toContain("layout");
   expect(p.flag).not.toContain("cut");
-  const n = { f: { video: 1 }, n: { doing: 1 }, s: { steps: 1 } };
+  const n = { f: { video: 1 }, n: { doing: 1 } };
   const a = layoutArms(n, "new words");
   expect(Object.keys(a)).toEqual(["N"]); // no cutoff kept: the cutoff gets no arm
   _learnReset({ log: [{ q: "same", a: { N: 0 } }], stat: {} });
@@ -1468,7 +1475,7 @@ test("F1: eval run end to end on fake sets and a fake ct-vision", async () => {
     if (u.pathname === "/rank") return req.json().then((b) => Response.json({ s: b.docs.map((d) => (/relevant/.test(d) ? 0.3 : 0.001)) }));
     return new Response("no", { status: 404 });
   } });
-  const b = `http://localhost:${srv.port}`;
+  const b = `http://127.0.0.1:${srv.port}`;
   _evalUrls({ qrels: b + "/qrels", top: b + "/top", core: b + "/core", zenodo: b + "/zen" });
   _setVis(b); _evalIdleMs(0);
   const ix = await import("../files/index.js");
@@ -1530,11 +1537,8 @@ test("v185: listed sites move down 8 places (task 88: once, on the server); no G
   const n = { results: [r("spam.com", null), r("x.org", null), r("y.org", null)] };
   expect(ix.googleLead(n)).toBe(false);
   expect(n.results.map((x) => x.url)).toEqual(["https://x.org/", "https://y.org/", "https://spam.com/"]);
-  // the base-rate arithmetic from the saved benchmark sites
-  fs4.mkdirSync(`${dir}/eval-data`); fs4.writeFileSync(`${dir}/eval-data/seo-bench-v2.json`, JSON.stringify({ i: 300, rows: [["spam.com", 1], ...Array.from({ length: 60 }, (_, i) => [`s${i}.org`, 0])] }));
-  expect(ix.seoListBase()).toEqual({ sites: "1/61", needLR: 1140, maxLR: 10 });
   expect(ix.seoListStatus()).toMatchObject({ n: 3, per: [2, 0, 1, 0, 0, 0, 0], moved: 4 });
-  ix.SEOL.by = null; ix.SEOL.map = new Map(); ix.SEOL.n = 0; ix.SEOL.base = null;
+  ix.SEOL.by = null; ix.SEOL.map = new Map(); ix.SEOL.n = 0;
 });
 
 test("v189: what you meant is read from the results; niche words the results use stay; Search instead keeps it", async () => {
@@ -1561,6 +1565,13 @@ test("v189: what you meant is read from the results; niche words the results use
   expect(srv.forceFix("kelpery", "kelpify")).toBe(false); // 2 letters off
   expect(srv.forceFix("restraunt near me", "restaurant near me")).toBe(false); // 2 off: the results switch it (meantSwap)
   expect(srv.forceFix("blorpie", "blorpey")).toBe(false);
+  // task 140 (d): fewer words is forced only when a half is no word ("blen der"); two real words joined, or a word
+  // dropped, are only offered
+  srv._typoSet({ best: 900000, blender: 300000, sun: 900000, day: 900000, sunday: 900000, shoes: 500000, red: 900000, bull: 400000, drink: 500000 }, {});
+  expect(srv.forceFix("best blen der", "best blender")).toBe(true);
+  expect(srv.forceFix("sun day shoes", "sunday shoes")).toBe(false);
+  expect(srv.forceFix("red bull drink", "red drink")).toBe(false);
+  srv._typoSet(null);
   // the hook runs the search again as meant; Search instead (KEPT) stops it
   const asked = [];
   const hs = async (p) => { asked.push(p.query); return { results: Array.from({ length: 5 }, (_, i) => R(`x${i}`, "", `https://n${i}.example`)) }; };
@@ -1578,14 +1589,16 @@ test("v189: what you meant is read from the results; niche words the results use
   expect(res3.ctMeant).toBe(undefined);
 });
 
-import { relKeep, REL } from "../files/index.js";
-test("v210: related searches keep only suggestions that share a word with the search; counters exist", () => {
-  expect(relKeep("something borrowed blooms", "zayah")).toBe(false);
-  expect(relKeep("something borrowed blooms", "nina")).toBe(false);
-  expect(relKeep("something borrowed blooms", "something borrowed blooms coupon")).toBe(true);
-  expect(relKeep("ecoflow river3", "ecoflow river 3 plus")).toBe(true);
-  expect(relKeep("python", "pythons snake")).toBe(true);
-  expect(REL).toEqual({ n: 0, click: 0 });
+// task 250: the Related searches row was cut in v229; /fix no longer fetches or sends related searches
+test("task 250: /fix sends no related searches and keeps no related counter", async () => {
+  const srv = await import("../files/index.js");
+  srv._typoSug((q) => [q, `${q} history`, `${q} tips`, `${q} near me`]);
+  try {
+    const j = await (await srv.routes.find((x) => x.path === "/fix").handler(new Request("http://l/fix?q=zorbel%20quandry&w=1"))).json();
+    expect("related" in j).toBe(false);
+    expect("REL" in srv).toBe(false);
+    expect("rel" in srv.ctrSnap()).toBe(false);
+  } finally { srv._typoSug(null); }
 });
 
 // v216 (NEXT task 17): the server drops dictionary pages on every tab unless the search asks about the word
@@ -1645,7 +1658,7 @@ test("server: Images/Videos/News carry the default meaning pill's words (task 56
   expect(globalThis.__ctQ("something", { type: "images" })).toBe("something Beatles song");
 });
 
-test("v256 task 58: question-frame-only results dropped on every tab; answer pages before generic ones", async () => {
+test("v256 task 58: question-frame-only results dropped on every tab; the rest keep their order (task 169)", async () => {
   const srv = await import("../files/index.js");
   const q = "why is it called zorblex";
   const mk = (url, title, snippet, extra = {}) => ({ url, title, snippet, ...extra });
@@ -1661,9 +1674,7 @@ test("v256 task 58: question-frame-only results dropped on every tab; answer pag
   srv.qOnlyDrop(result, q);
   expect(result.results.length).toBe(4);
   expect(srv.QAN.drop).toBe(before + 2);
-  expect(srv.answerFirst(result, q)).toBe(true);
-  expect(result.results.map((r) => r.url)).toEqual(["https://en.wikipedia.org/wiki/Zorblex", "https://faq.example/zorblex-name", "https://zorblex.com/", "https://blog.example/what-is-zorblex"]);
-  expect(srv.answerFirst({ results: result.results.slice() }, "zorblex")).toBe(false);
+  expect(result.results.map((r) => r.url)).toEqual(["https://zorblex.com/", "https://blog.example/what-is-zorblex", "https://en.wikipedia.org/wiki/Zorblex", "https://faq.example/zorblex-name"]);
 });
 
 // v262 ⚑ (phone Images: no "Did you mean" where Web had one): the typo answer rides with the results on every tab,
@@ -1845,4 +1856,63 @@ test("B3 + B11: history re-import with fractional times adds nothing; Delete all
   await srv.persSet(false);
   await new Promise((r) => setTimeout(r, 1300));
   expect(fs.existsSync(path.join(dir, "learn.json"))).toBe(false);
+});
+
+test("⚑ 1797665350225: the default meaning pill filters: another pill's results drop, unrelated ones go to Other", async () => {
+  const srv = await import("../files/index.js");
+  const alts = [
+    { id: "Q2", label: "Zorbel", desc: "salutation or greeting", wiki: "Zorbel" },
+    { id: "Q3", label: "Zorbel", desc: "2015 single by Quillan", wiki: "Zorbel (Quillan song)" },
+    { id: "Q4", label: "Zorbel", desc: "British glam rock band", wiki: "Zorbel (band)" },
+  ];
+  const ms = { Q2: 0.5, Q3: 0.4, Q4: 0.1 };
+  const texts = ["Quillan - Zorbel (Official Music Video). Listen here", "ZORBEL magazine. Latest celebrity news", "Zorbel - song and lyrics by Quillan", "Zorbel is a greeting. A salutation used", "Zorbel by Quillan"];
+  // task 158: each result's place from server/08 meanNear (meaning index, -1 = Other, null = no vector)
+  const places = [1, -1, 1, 0, null];
+  srv.kpSeed("zorbel", { alts }); srv.meanSeed("zorbel", ms);
+  const rs = texts.map((t) => ({ title: t.split(". ")[0], snippet: t.split(". ")[1] || "", url: "https://x.test/" + t.length }));
+  const near = async () => places;
+  const gone = await srv.meanDrop("zorbel", rs, null, null, near);
+  expect(gone.oth).toBe(1);
+  const result = { results: rs.slice() };
+  srv.meanCut(result, gone);
+  expect(result.results.map((r) => r.title)).toEqual(["Zorbel is a greeting", "Zorbel by Quillan"]);
+  // the song pill's own search keeps the song's; the Other pill's only the magazine
+  expect([...(await srv.meanDrop("zorbel Quillan song", rs, null, null, near))].map((r) => r.title)).toEqual(["ZORBEL magazine", "Zorbel is a greeting"]);
+  expect([...(await srv.meanDrop("zorbel Other", rs, null, null, near))].map((r) => r.title)).toEqual(["Quillan - Zorbel (Official Music Video)", "Zorbel - song and lyrics by Quillan", "Zorbel is a greeting"]);
+  // /embed down: unchanged; a filter that would empty the page: unchanged
+  expect(await srv.meanDrop("zorbel", rs, null, null, async () => null)).toBeFalsy();
+  expect(await srv.meanDrop("zorbel", rs, null, null, async () => rs.map(() => 2))).toBeFalsy();
+});
+
+// Task 139 (d): a site: search keeps only the named site's pages; Wikipedia is asked directly when the engines gave few
+import { siteOnly, siteOf } from "../files/index.js";
+test("server task 139: site: operator honored, Wikipedia asked directly", async () => {
+  expect(siteOf("paris site:wikipedia.org")).toBe("wikipedia.org");
+  expect(siteOf("site:https://www.Example.com/x paris")).toBe("example.com");
+  const travel = [{ title: "Paris trip", url: "https://travel.example/paris", score: 3 }, { title: "Paris hotels", url: "https://hotels.example/p", score: 2 }];
+  const wiki = JSON.stringify({ query: { search: [{ title: "Paris", snippet: "<span>Paris</span> is the capital" }, { title: "Paris Commune", snippet: "x" }] } });
+  const r = { results: travel.slice() };
+  let asked = "";
+  expect(await siteOnly(r, "paris site:wikipedia.org", {}, async (u) => { asked = u; return { status: 200, text: wiki }; })).toBe(true);
+  expect(asked).toContain("srsearch=paris&");
+  expect(r.results.map((x) => x.url)).toEqual(["https://en.wikipedia.org/wiki/Paris", "https://en.wikipedia.org/wiki/Paris_Commune"]);
+  expect(r.results[0].snippet).toBe("Paris is the capital");
+  // another site: only its pages; none at all -> unchanged
+  const r2 = { results: [...travel, { title: "Paris", url: "https://www.example.com/paris", score: 1 }] };
+  expect(await siteOnly(r2, "paris site:example.com", {}, async () => ({ status: 0 }))).toBe(true);
+  expect(r2.results.length).toBe(1);
+  const r3 = { results: travel.slice() };
+  expect(await siteOnly(r3, "paris site:nowhere.example", {}, async () => ({ status: 0 }))).toBe(false);
+  expect(r3.results.length).toBe(2);
+  expect(await siteOnly({ results: travel.slice() }, "paris", {})).toBe(false);
+});
+
+test("task 143: nat counts the optional degoog card extensions installed next to the plugin (names only)", async () => {
+  const srv = await import("../files/index.js");
+  const fs5 = require("fs"), os5 = require("os"), path5 = require("path");
+  const root = fs5.mkdtempSync(path5.join(os5.tmpdir(), "ct-nat-"));
+  for (const d of ["clean-titles", "degoog-org-official-extensions-weather-command", "math-slot", "speedtest", "timer-command"]) fs5.mkdirSync(`${root}/${d}`);
+  expect(srv.natCards(`${root}/clean-titles`)).toEqual({ n: 2, ext: "degoog-org-official-extensions-weather-command,math-slot" });
+  expect(srv.natCards(`${root}/missing/x`)).toBe(null);
 });

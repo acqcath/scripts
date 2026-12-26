@@ -78,6 +78,22 @@ const enterPass = () => {
 const safe = (name, fn) => { const t = performance.now(); try { fn(); } catch (e) { console.error(`clean-titles ${name}:`, e); } PASS_MS.set(name, (PASS_MS.get(name) || 0) + performance.now() - t); };
 // A tab tapped while degoog's first search is still starting is ignored by degoog (it has no current search yet), so the
 // page seemed stuck until it finished loading. The tap is kept and repeated until degoog takes it (its tab turns
+// task 179: degoog shows the x (#results-search-clear-btn, hidden in its template) only after you type or delete, so a
+// results page whose box already holds the search had no x. It is shown whenever the box holds text, from the first
+// paint, and re-checked on every input; an empty box is left to degoog. A tap empties the box and puts the cursor in it.
+const clearX = () => {
+  const b = document.getElementById("results-search-clear-btn"), box = document.getElementById("results-search-input");
+  if (!b || !box) return;
+  if (box.value && b.style.display === "none") b.style.display = "";
+  if (!b.dataset.ctX) {
+    b.dataset.ctX = "1";
+    b.addEventListener("click", () => {
+      box.value = "";
+      box.dispatchEvent(new Event("input", { bubbles: true }));
+      box.focus();
+    }, true);
+  }
+};
 // active); degoog then drops the search that was loading and opens the tab. A later tap on another tab cancels it.
 let rescueId = 0, repeating = false;
 const tabRescue = () => {
@@ -95,6 +111,30 @@ const tabRescue = () => {
   }, true);
 };
 
+// One pass list for the first run (muts = null) and every DOM change (audit U30). Order matters: cards are drawn "in
+// the same pass" as the results. when: "init" = first run only, "obs" = DOM changes only, "node" = fn(el) on the
+// whole page at first, then on each added element; none = both.
+const PASSES = [
+  ["tabrescue", tabRescue, "init"], ["fixed", fixedNote, "init"],
+  ["query", readQuery], ["early", earlyStart], ["answer", ansPass], ["list", listPass], ["tabs", tabPass], ["rel", relPass], ["cardcheck", cardCheck],
+  ["scan", scan, "node"], ["thumbs", thumbLoad, "node"], ["skeleton", skel, "node"], ["usage", noUsage, "node"],
+  ["extras", extras], ["groups", groups], ["forums", forumPass], ["folds", foldPass], ["foldend", ufCheck], ["ask", paa], ["tools", tools], ["tabsee", tabSee], ["flag", flagBtn],
+  ["gap", topGap, "init"], ["gap", (muts) => { if (!gapSkip(muts)) gapSoon(); }, "obs"],
+  ["clearx", clearX], ["tabkeep", tabKeep], ["enter", enterPass], ["card", glance],
+  ["kp", kpPass], ["vs", vsPass], ["only", onlyPass], ["mean", meanPass], ["stars", starsPass], ["preview", previewPass, "obs"], ["prod", productPass],
+  ["drawn", markDrawn], ["skellearn", skelLearn, "obs"],
+  ["ai", () => { const g = document.getElementById("at-a-glance"); if (g) aiPass(g, searchId()); }, "obs"],
+];
+const runPasses = (muts) => {
+  for (const [name, f, when] of PASSES) {
+    if (when === (muts ? "init" : "obs")) continue;
+    if (when === "node") {
+      if (!muts) safe(name, () => f(document.body));
+      else for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) safe(name, () => f(n));
+    } else safe(name, () => (when === "obs" ? f(muts) : f()));
+  }
+};
+
 const init = () => {
   // iOS zooms the page into any text box under 16px on focus; maximum-scale=1 stops that (iOS still allows
   // pinch zoom), so boxes can use the page's text size. iOS only: elsewhere it would block pinch zoom.
@@ -102,38 +142,13 @@ const init = () => {
     const vp = document.querySelector('meta[name="viewport"]');
     if (vp && !/maximum-scale/.test(vp.content)) vp.content += ", maximum-scale=1";
   }
-  safe("tabrescue", tabRescue);
-  safe("fixed", fixedNote);
-  safe("query", readQuery);
-  safe("early", earlyStart);
-  safe("usage", () => noUsage(document.body));
-  safe("card", glance);
-  safe("answer", ansPass);
-  safe("list", listPass);
-  safe("tabs", tabPass);
-  safe("rel", relPass);
-  safe("cardcheck", cardCheck);
-  safe("scan", () => scan(document.body));
-  safe("thumbs", () => thumbLoad(document.body));
-  safe("skeleton", () => skel(document.body));
-  safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("foldend", ufCheck); safe("ask", paa); safe("tools", tools); safe("tabsee", tabSee); safe("flag", flagBtn); safe("gap", topGap); safe("tabkeep", tabKeep); safe("enter", enterPass);
-  safe("kp", kpPass); safe("vs", vsPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("prod", productPass);
-  safe("drawn", markDrawn);
-  // Runs right after degoog inserts results and before the screen updates; only looks inside what was added
+  runPasses(null);
+  document.addEventListener("input", (e) => { if (e.target && e.target.id === "results-search-input") safe("clearx", clearX); }, true);
+  document.addEventListener("focusin", (e) => { if (e.target && e.target.id === "results-search-input") safe("clearx", clearX); }, true);
+  // Runs right after degoog inserts results and before the screen updates; node passes only look inside what was added
   new MutationObserver((muts) => {
     passReset();
-    safe("query", readQuery);
-    safe("early", earlyStart);
-    safe("answer", ansPass);
-    safe("list", listPass);
-    safe("tabs", tabPass);
-    safe("rel", relPass);
-    safe("cardcheck", cardCheck);
-    for (const m of muts) for (const n of m.addedNodes) if (n.nodeType === 1) { safe("scan", () => scan(n)); safe("thumbs", () => thumbLoad(n)); safe("skeleton", () => skel(n)); safe("usage", () => noUsage(n)); }
-    safe("extras", extras); safe("groups", groups); safe("forums", forumPass); safe("folds", foldPass); safe("foldend", ufCheck); safe("ask", paa); safe("tools", tools); safe("tabsee", tabSee); safe("flag", flagBtn); if (!gapSkip(muts)) gapSoon(); safe("tabkeep", tabKeep); safe("enter", enterPass); safe("card", glance);
-    safe("kp", kpPass); safe("vs", vsPass); safe("only", onlyPass); safe("mean", meanPass); safe("stars", starsPass); safe("preview", previewPass); safe("prod", productPass);
-    safe("drawn", markDrawn); safe("skellearn", skelLearn);
-    safe("ai", () => { const g = document.getElementById("at-a-glance"); if (g) aiPass(g, searchId()); });
+    runPasses(muts);
   }).observe(document.body, { childList: true, subtree: true });
   // The gap is measured again whenever something above the results changes size without a DOM change (a box
   // hidden by a style, a picture or font arriving, a card filling in place) and when scrolling ends at the top (iOS

@@ -3,9 +3,9 @@
 // the page can fetch and place blocks (Videos, Images, Forums, Top stories, Papers, info panel, answer card) on one
 // scale with the results. Each question is a described option scored with its own instruction; no word lists.
 // Groups: f = format shares (sum 1), n = needs (each 0..1, independent), b = block fits (each 0..1). Cached per search.
+// (s = answer shape, for the shaped AI answers, was cut in task 244.)
 const NEED_TASK = "Given a web search query, judge whether the searcher needs this to be satisfied";
 const FMT_TASK = "Given a web search query, judge whether this kind of result is the best way to give the searcher what they need";
-const SHAPE_TASK = "Given a web search query, judge whether an answer in this shape would serve the searcher best";
 const BLOCK_TASK = "Given a web search query, judge whether this block of results would help the searcher";
 export const NEEDS = {
   f: [FMT_TASK, { video: "A video that shows it being done or demonstrated, step by step, in motion", image: "Pictures, photos, diagrams or charts that show what it looks like", text: "A written web page that explains or answers it in words" }],
@@ -18,8 +18,6 @@ export const NEEDS = {
     related: "Other searches people make about this, to narrow it down or look at it from another side",
     questions: "Questions other people ask about this, each with a short answer",
     web: "A list of ordinary web pages about it" }],
-  s: [SHAPE_TASK, { steps: "Numbered steps to follow in order", compare: "A side-by-side table comparing two or more options", timeline: "A timeline of dates and events in order",
-    chart: "A chart of numbers, amounts or shares", plain: "A short written summary paragraph" }],
 };
 export const needsParse = (s) => {
   let i = 0;
@@ -28,7 +26,7 @@ export const needsParse = (s) => {
     out[g] = {};
     for (const k of Object.keys(opts)) { const v = s[i++]; if (typeof v !== "number") return null; out[g][k] = v; }
   }
-  for (const g of ["f", "s"]) { const t = Object.values(out[g]).reduce((a, b) => a + b, 0); if (t > 0) for (const k of Object.keys(out[g])) out[g][k] /= t; }
+  for (const g of ["f"]) { const t = Object.values(out[g]).reduce((a, b) => a + b, 0); if (t > 0) for (const k of Object.keys(out[g])) out[g][k] /= t; }
   return out;
 };
 // First-screen cutoff (M2): the worth (text share x AI score) of the last result each page showed on its first screen,
@@ -41,12 +39,12 @@ const readCuts = () => { if (CUTS) return CUTS; try { const j = JSON.parse(fs.re
 export const cutAdd = (w) => { if (!PERSONAL) return false; w = +w; if (!Number.isFinite(w) || w < 0 || w > 1) return false; const c = readCuts(); c.push(Math.round(w * 1e4) / 1e4); if (c.length > 200) c.splice(0, c.length - 200); try { fs.writeFileSync(`${cutFile()}.tmp`, JSON.stringify(c)); fs.renameSync(`${cutFile()}.tmp`, cutFile()); } catch {} return true; };
 export const cutNow = () => { if (!PERSONAL) return null; const v = [...readCuts()].sort((a, b) => a - b); if (!v.length) return null; const m = v.length >> 1; return v.length % 2 ? v[m] : (v[m - 1] + v[m]) / 2; };
 export const _cutReset = () => { CUTS = null; };
-const NEEDC = new Map(), NEEDI = new Map();
+const NEEDC = new Lru(2000), NEEDI = new Map();
 
 // ===== Unsolved-search learning (M5): layout only, keyed by the needs profile, never sites or viewpoints =====
-// The profile of a search: its top format, top need and top answer shape from the needs call ("video|doing|steps")
+// The profile of a search: its top format and top need from the needs call ("video|doing"; the answer shape went with task 244)
 const topOf = (o) => { if (!o || typeof o !== "object") return ""; const e = Object.entries(o).filter(([, v]) => typeof v === "number").sort((a, b) => b[1] - a[1]); return e.length ? e[0][0] : ""; };
-export const needsKey = (n) => (n ? [topOf(n.f), topOf(n.n), topOf(n.s)].join("|") : "");
+export const needsKey = (n) => (n ? [topOf(n.f), topOf(n.n)].join("|") : "");
 // Which block a tapped link sat in, by the page's own block classes (videos and pictures are formats, the rest blocks)
 export const LEARN_KINDS = { video: "f", image: "f", text: "f", forums: "b", news: "b", papers: "b", info: "b", answer: "b", web: "b" };
 // Each kind's factor = (searches it solved + 1) / (the mean solves per kind in that group + 1): no solves -> 1 for all;
@@ -75,7 +73,15 @@ export const nudgeNeeds = (n, st) => {
 // from it, and whether the next search was the same need. Words are kept 30 days, the per-profile counts for good.
 const learnFile = () => `${DIR}/learn.json`;
 let UNS = null;
-const learnLoad = () => { if (!UNS) { try { UNS = JSON.parse(fs.readFileSync(learnFile(), "utf8")); } catch {} if (!UNS || !Array.isArray(UNS.log)) UNS = { log: [], stat: {} }; } return UNS; };
+// Profiles saved before task 244 had a third part (the answer shape): folded into their two-part profile on load
+export const learnFold = (L) => {
+  const two = (k) => String(k).split("|").slice(0, 2).join("|"), st = {};
+  for (const [k, o] of Object.entries(L.stat || {})) { const t = (st[two(k)] ||= {}); for (const [b, v] of Object.entries(o || {})) t[b] = (t[b] || 0) + (+v || 0); }
+  L.stat = st;
+  for (const e of L.log) if (e && e.k) e.k = two(e.k);
+  return L;
+};
+const learnLoad = () => { if (!UNS) { try { UNS = JSON.parse(fs.readFileSync(learnFile(), "utf8")); } catch {} if (!UNS || !Array.isArray(UNS.log)) UNS = { log: [], stat: {} }; else learnFold(UNS); } return UNS; };
 let _lsT = 0;
 const learnSave = () => { clearTimeout(_lsT); _lsT = setTimeout(() => { if (UNS == null) return; try { fs.writeFileSync(`${learnFile()}.tmp`, JSON.stringify(UNS)); fs.renameSync(`${learnFile()}.tmp`, learnFile()); } catch {} }, 1000); if (_lsT.unref) _lsT.unref(); };
 // "Within minutes" = shorter than the median gap between your searches (measured from the log; 5+ gaps needed)
@@ -155,129 +161,9 @@ export const needsFor = async (q) => {
     for (const [task, opts] of Object.values(NEEDS)) for (const d of Object.values(opts)) { docs.push(d); tasks.push(task); }
     const j = await vis("/rank", { q, docs, tasks }, 1500);
     const v = j && Array.isArray(j.s) && j.s.length === docs.length ? needsParse(j.s) : null;
-    if (v) { v.ms = j.ms; NEEDC.set(k, v); if (NEEDC.size > 2000) NEEDC.delete(NEEDC.keys().next().value); }
+    if (v) { v.ms = j.ms; NEEDC.set(k, v); }
     return v;
   })().finally(() => NEEDI.delete(k));
   NEEDI.set(k, run);
   return run;
-};
-
-
-// ===== Personalized results (M1, user 2026-12-03): one Settings switch, default OFF =====
-// Off: nothing about your searches is kept beyond the open tab, and every feature works from the page in hand
-// (typo fixer: dictionary + trends + names; layout: the needs call alone; anti-SEO: this page's own signs, lowered
-// within this page; block cutoff: none kept; quick view: failures remembered by the running process only).
-// On: the recorder below keeps, on this server only (never the repo or the status feed, which gets counts):
-// each search (normalized words, tab, page, the shown order with each result's Google position) and each result
-// opened (its place, and how long you were away when you came back). Turning it off deletes everything it fed.
-let PERSONAL = false;
-const persDir = () => `${DIR}/personal`;
-const persLog = () => `${persDir()}/log.jsonl`;
-const PERS_N = { s: 0, o: 0, b: 0, e: 0, read: false };
-// Normalized searches that already have a meaning vector in the log (M2: one "e" line per distinct search, not per
-// search: the vector depends only on the words)
-const PERS_EQ = new Set();
-export const normQ = (q) => String(q || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().slice(0, 200);
-// Google's (Startpage's) position of a merged result (ctPos from inline.js), null when Google didn't have it
-export const gPos = (r) => { const p = r && r.ctPos; let b = null; if (p) for (const k in p) if (GOOGLE.test(k) && !/image/i.test(k) && typeof p[k] === "number" && (b == null || p[k] < b)) b = p[k]; return b; };
-const persCount = () => {
-  if (PERS_N.read) return PERS_N;
-  PERS_N.read = true;
-  PERS_EQ.clear();
-  try {
-    for (const l of fs.readFileSync(persLog(), "utf8").split("\n")) {
-      const k = l.slice(6, 7);
-      if (!l.startsWith('{"k":"') || !(k in PERS_N)) continue;
-      PERS_N[k]++;
-      if (k === "e") try { PERS_EQ.add(JSON.parse(l).q); } catch {}
-    }
-  } catch {}
-  return PERS_N;
-};
-// The log is capped by its size on disk (a 5 MB file holds ~10,000 searches): past it, the older half goes
-const PERS_MAX = 5 * 1024 * 1024;
-const persAppend = (e) => {
-  if (!PERSONAL) return false;
-  try {
-    fs.mkdirSync(persDir(), { recursive: true });
-    persCount();
-    fs.appendFileSync(persLog(), JSON.stringify(e) + "\n");
-    PERS_N[e.k]++;
-    if (fs.statSync(persLog()).size > PERS_MAX) {
-      const ls = fs.readFileSync(persLog(), "utf8").split("\n").filter(Boolean), keep = ls.slice(ls.length >> 1);
-      fs.writeFileSync(`${persLog()}.tmp`, keep.join("\n") + "\n"); fs.renameSync(`${persLog()}.tmp`, persLog());
-      PERS_N.read = false; PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0;
-    }
-    return true;
-  } catch { return false; }
-};
-// One search as shown: the order after googleLead (what the page draws), each result's Google position
-export const recSearch = (result, query, params, now = Date.now(), live = null) => {
-  if (!PERSONAL || !result || !Array.isArray(result.results)) return false;
-  const q = normQ(query);
-  if (!q || String(query).trim().startsWith("!")) return false;
-  const page = Math.max(1, Number((params && params.page) || 1) || 1);
-  // M4: an interleaved search is logged in Google's order, each place's team in il, moved ones marked (never learned from)
-  const ok_ = (x) => x && /^https?:\/\//.test(x.url || "");
-  const src = live ? live.list.concat(result.results.filter((x) => ok_(x) && x.ctWide)).slice(0, 60) : result.results.slice(0, 60).filter(ok_);
-  const r = src.map((x, i) => { const e = [String(x.url).slice(0, 500), gPos(x)], t = persTier(x); if (live && live.moved.has(i)) e.push(t, 1); else if (t !== 1) e.push(t); return e; });
-  if (!r.length) return false;
-  const s = { k: "s", t: now, q, tab: mtType(params).slice(0, 20), page, r };
-  if (live) s.il = live.il + "-".repeat(r.length - live.il.length); // widened results take no part
-  // M8: what touched each result, for the per-feature proof (indices into r): S = judged mass-produced SEO (lowered
-  // within the page), L = on a site anti-SEO lowered by itself, W = added by widen
-  let auto = null;
-  try { auto = new Set(autoList()); } catch { auto = new Set(); }
-  const f = { S: [], L: [], W: [] };
-  src.forEach((x, i) => { if (x.ctSeo) f.S.push(i); if (x.ctWide) f.W.push(i); if (persTier(x) === 2 && auto.size) { let h = ""; try { h = new URL(x.url).hostname.replace(/^www\./, ""); } catch {} for (const d of auto) if (h === d || h.endsWith(`.${d}`)) { f.L.push(i); break; } } });
-  for (const k of Object.keys(f)) if (!f[k].length) delete f[k];
-  if (Object.keys(f).length) s.f = f;
-  const ok = persAppend(s);
-  if (ok) { persVec(q); persShadowSoon(); }
-  return ok;
-};
-// M2: the search's meaning vector (ct-vision /embed, Qwen3-Embedding), written once per distinct search as
-// {k: "e", q, v (base64 fp16), m (model)}. ct-vision down -> no line, and the scorer matches exact normalized words;
-// the next search with those words tries again.
-const persVec = async (q) => {
-  persCount();
-  if (PERS_EQ.has(q)) return false;
-  PERS_EQ.add(q);
-  const e = await embFor([q]);
-  if (!e || !e[0] || !PERSONAL) { PERS_EQ.delete(q); return false; }
-  return persAppend({ k: "e", t: Date.now(), q, v: e[0], m: e.m });
-};
-// From the page: {k: "o", q, u, i} a result opened (i = its place among the shown results), {k: "b", q, u, away}
-// you came back to the results after `away` ms
-export const recEvent = (raw, now = Date.now()) => {
-  if (!PERSONAL) return false;
-  let j = null;
-  try { j = typeof raw === "string" ? JSON.parse(raw) : raw; } catch { return false; }
-  if (!j || (j.k !== "o" && j.k !== "b")) return false;
-  const q = normQ(j.q), u = String(j.u || "").slice(0, 500);
-  if (!q || !/^https?:\/\//.test(u)) return false;
-  const e = { k: j.k, t: now, q, u };
-  if (j.k === "o") { const i = Number(j.i); e.i = Number.isInteger(i) && i >= 0 && i < 500 ? i : null; e.tab = String(j.tab || "web").slice(0, 20); if (j.sub) e.sub = 1; }
-  else { const a = Number(j.away); if (!(a >= 0 && a < 864e5)) return false; e.away = Math.round(a); }
-  return persAppend(e);
-};
-export const persStatus = () => { const n = persCount(); return { on: PERSONAL, searches: n.s, opens: n.o, backs: n.b, vectors: n.e, ...persGate() }; };
-// Everything the switch covers, deleted: the recorder, typo words, layout learning, block cutoffs, quick-view
-// failures, and the anti-SEO counts (sites it set to Lower go back to Normal; your own choices stay)
-const rmf = (f) => { try { fs.rmSync(f, { recursive: true, force: true }); } catch {} };
-export const persDrop = async () => {
-  rmf(persDir()); PGATE = null; PQUICK = new Set(); PM = null; PROVE = null; PERS_N.s = PERS_N.o = PERS_N.b = PERS_N.e = 0; PERS_N.read = true; PERS_EQ.clear();
-  rmf(`${DIR}/learned.json`); rmf(`${DIR}/learned.json.tmp`); learned = EMPTY(); dirty = false;
-  clearTimeout(_lsT); rmf(learnFile()); UNS = null; // a pending save would write learn.json = null back (audit SB20)
-  rmf(cutFile()); CUTS = null;
-  rmf(`${DIR}/qv-domains.json`);
-  await seoGiveBack();
-};
-const persHas = () => [persDir(), `${DIR}/learned.json`, learnFile(), cutFile(), `${DIR}/qv-domains.json`, autoFile()].some((f) => fs.existsSync(f));
-export const persSet = (on) => {
-  on = !!on;
-  const was = PERSONAL;
-  PERSONAL = on;
-  if (!on && (was || persHas())) return persDrop();
-  return Promise.resolve();
 };

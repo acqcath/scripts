@@ -1,4 +1,5 @@
 // v212 speed (NEXT task 19): where the wait is, measured; the product card's page reads shared, never done twice
+import { python, fromUrl, fwd } from "./winenv.js";
 import { test, expect } from "bun:test";
 import fs from "fs";
 import os from "os";
@@ -25,6 +26,14 @@ test("speed: the hook's parts and the page's timings become p50/p90 per tab and 
   expect(st.pg["weirdx|pc"].n).toBe(1);
   expect(S.quantile([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], 0.9)).toBe(10);
   expect(S.quantile([], 0.5)).toBe(null);
+});
+
+test("speed (task 157): page start -> placeholder p50/p90, loads with none, and in-hand switches that still drew one", () => {
+  S.spdPage({ ty: "sk", dev: "pc", first: 900, load: 1600, ph: 120 });
+  S.spdPage({ ty: "sk", dev: "pc", first: 900, load: 1700, nph: 1 });
+  S.spdPage({ ty: "sk", dev: "pc", first: 80, hit: 1, hph: 0 });
+  S.spdPage({ ty: "sk", dev: "pc", first: 80, hit: 1, hph: 1 });
+  expect(S.spdStatus().pg["sk|pc"]).toMatchObject({ n: 4, hit: 2, hph: 1, nph: 1, ph: [120, 120] });
 });
 
 test("speed: the page's product ask joins the results hook's run for the same search instead of reading its pages again", async () => {
@@ -54,7 +63,7 @@ test("speed: results go out when the reranker is done, not when the slow card/pr
     const u = String(url);
     if (u.includes("/rank")) { await slow(40); return new Response(JSON.stringify({ s: [0.9, 0.8, 0.7, 0.6], ms: 40 })); }
     if (u.includes("ct-vision")) return new Response("", { status: 404 });
-    // v232 (SNIPPETS Round 2 rule 1): the meanings row's Wikidata lookup IS waited for (it starts before the engines,
+    // v232 (SPEC.md Meanings): the meanings row's Wikidata lookup IS waited for (it starts before the engines,
     // __ctPre), so here it answers at once (no meanings); the card's page reads stay slow and are not waited for
     if (u.includes("wikidata.org")) return new Response(JSON.stringify({ search: [] }), { status: 200 });
     await slow(1500); // result pages, Wikipedia: slow
@@ -71,6 +80,10 @@ test("speed: results go out when the reranker is done, not when the slow card/pr
     expect(took).toBeLessThan(700); // v212 waited ~1500 ms here
     expect(r.ctAi).toBe(1); // the reranker's part is still waited for
     expect(r.ctT.h).toBeLessThan(700);
+    // task 224: the pill row's wait is counted in its own field (a search without the row has none: stays 0)
+    expect(S2.spdStatus().mean).toEqual({ mn: expect.any(Number), mmiss: expect.any(Number), mw: [expect.anything(), expect.anything()] });
+    S2.meanWaited(120, true); S2.meanWaited(40, false);
+    const mm = S2.spdStatus().mean; expect(mm.mmiss).toBeGreaterThanOrEqual(1); expect(mm.mn).toBeGreaterThanOrEqual(2); expect(mm.mw[1]).toBeGreaterThanOrEqual(40);
     expect(typeof S2.spdStatus().late).toBe("number"); // (v232: Wikidata answers at once here, so nothing counts as late)
   } finally { globalThis.fetch = real; }
 }, 10000);
@@ -85,9 +98,9 @@ test("speed: ct-vision's chat uses prompt lookup decoding with a plain fallback 
   expect(fn).toContain("prompt_lookup_num_tokens=CH_LOOKUP");
   expect(fn).toMatch(/CH_STAT\["lookup"\] = False/);
   expect(fn).toMatch(/if out is None: out = m\.generate\(\*\*x, .*\*\*kw\)/);
-  const py = Bun.spawnSync(["python3", "-c", "import torch, transformers"]);
+  const py = Bun.spawnSync([python(), "-c", "import torch, transformers"]);
   if (py.exitCode !== 0) return; // no torch in this sandbox
-  const r = Bun.spawnSync(["python3", "test/chat_check.py", "files/vision/app.py"], { cwd: new URL("..", import.meta.url).pathname });
+  const r = Bun.spawnSync([python(), "test/chat_check.py", "files/vision/app.py"], { cwd: fromUrl("..", import.meta.url) });
   expect(r.stdout.toString()).toContain("chat lookup ok");
   // v282 (task 42): streamed answers match the whole answer, the stop event ends one, the box's asks go first
   for (const ok of ["chat stream ok, lookup", "chat stream ok, plain", "chat stop ok", "chat lock ok"]) expect(r.stdout.toString()).toContain(ok);
@@ -97,7 +110,7 @@ test("speed: ct-vision's chat uses prompt lookup decoding with a plain fallback 
 // (degoog's `/public/*.js` cache rule misses files in folders) nor 148 KB of inline custom CSS: inline.js adds one
 // cache rule to degoog's server and links custom.css as a content-named file where degoog's <style> went.
 test("v335 page assets cached: public cache rule + custom.css as a cached file at degoog's own spot", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ct-inl-"));
+  const root = fwd(fs.mkdtempSync(path.join(os.tmpdir(), "ct-inl-")));
   const src = `${root}/app/src`, tmp = `${root}/tmp/`;
   fs.mkdirSync(`${src}/public/themes/degoog-theme`, { recursive: true }); fs.mkdirSync(`${src}/server`, { recursive: true }); fs.mkdirSync(tmp, { recursive: true });
   const layout = `<html><head>\n<link rel="stylesheet" href="/public/themes/degoog-theme/style.css?v=1" />\n    __THEME_CSS__ __PLUGIN_ASSETS__ __CUSTOM_CSS__\n  </head><body>__PAGE_CONTENT__</body></html>`;

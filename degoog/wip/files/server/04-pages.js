@@ -2,10 +2,11 @@
 // ===== Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu =====
 // archive.today, the Wayback Machine and Ghostarchive are asked in parallel; the first that has the page in this
 // order wins: archive.today first for paywalled sites (it keeps the full text), else Wayback first (dead pages).
-// None has it -> archive.today's save page for that address. Endpoints from knowledge, NOT live-checked here.
+// None has it -> archive.today's save page for that address. An archive that gave no proper answer (timeout, block, error)
+// is named in `why`, and that result isn't kept: "couldn't ask" is never remembered as "not archived".
 const ARCH_UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36" };
 export const archSave = (u) => `https://archive.ph/?url=${encodeURIComponent(u)}`;
-const _arch = new Map();
+const _arch = new Lru(500);
 export const archFind = async (u, paywall) => {
   let url;
   try { url = new URL(u); } catch { return null; }
@@ -13,26 +14,27 @@ export const archFind = async (u, paywall) => {
   const key = createHash("sha256").update(`arch\n${u}`).digest("hex").slice(0, 24);
   const hit = _arch.get(key);
   if (hit && Date.now() - hit.t < (hit.v.src === "save" ? 600000 : TTL)) return hit.v;
+  const bad = [];
+  const said = (name, r) => { if (!(r.status >= 200 && r.status < 400) && r.status !== 404) bad.push(`${name} ${r.status || "no answer"}`); return r; };
   const today = async () => {
-    const r = await net(`https://archive.ph/newest/${u}`, { timeout: 4000, redirect: "manual", headers: ARCH_UA, max: 400000 });
+    const r = said("archive.today", await net(`https://archive.ph/newest/${u}`, { timeout: 4000, redirect: "manual", headers: ARCH_UA, max: 400000 }));
     const loc = r.location || "";
     return r.status >= 300 && r.status < 400 && /^https:\/\/archive\.(?:ph|today|is|li|vn|fo|md)\/(?:[A-Za-z0-9]{4,6}$|\d{14}\/|\d{4}\.\d{2}\.\d{2}-\d{6}\/)/.test(loc) ? loc : "";
   };
   const wayback = async () => {
-    const r = await net(`https://archive.org/wayback/available?url=${encodeURIComponent(u)}`, { timeout: 4000, accept: "application/json", max: 100000 });
+    const r = said("Wayback Machine", await net(`https://archive.org/wayback/available?url=${encodeURIComponent(u)}`, { timeout: 4000, accept: "application/json", max: 100000 }));
     try { const c = JSON.parse(r.text).archived_snapshots.closest; return c && c.available && /^https?:\/\/web\.archive\.org\/web\/\d+/.test(c.url) ? c.url.replace(/^http:/, "https:") : ""; } catch { return ""; }
   };
   const ghost = async () => {
-    const r = await net(`https://ghostarchive.org/search?term=${encodeURIComponent(u)}`, { timeout: 4000, headers: ARCH_UA, max: 600000 });
+    const r = said("Ghostarchive", await net(`https://ghostarchive.org/search?term=${encodeURIComponent(u)}`, { timeout: 4000, headers: ARCH_UA, max: 600000 }));
     const m = /href="(\/archive\/[A-Za-z0-9]+)"/.exec(r.text || "");
     return m ? `https://ghostarchive.org${m[1]}` : "";
   };
   const [a, w, g] = await Promise.all([today(), wayback(), ghost()]);
   const order = paywall ? [[a, "archive.today"], [w, "Wayback Machine"], [g, "Ghostarchive"]] : [[w, "Wayback Machine"], [a, "archive.today"], [g, "Ghostarchive"]];
   const f = order.find(([x]) => x);
-  const v = f ? { url: f[0], src: f[1] } : { url: archSave(u), src: "save" };
-  if (_arch.size > 500) _arch.clear();
-  _arch.set(key, { t: Date.now(), v });
+  const v = f ? { url: f[0], src: f[1] } : { url: archSave(u), src: "save", ...(bad.length ? { why: bad.sort().join(", ") } : {}) };
+  if (!v.why) _arch.set(key, { t: Date.now(), v });
   return v;
 };
 
@@ -57,7 +59,7 @@ export const isoDur = (d) => {
   const h = Math.floor(mins / 60), r = mins % 60;
   return h ? `${h} hr${r ? ` ${r} min` : ""}` : `${r} min`;
 };
-const ldRating = (o) => { const a = o && ld1(o.aggregateRating); const v = a && Number(a.ratingValue), best = a && Number(a.bestRating || 5); const n = a && Number(a.ratingCount || a.reviewCount || 0); return v > 0 && best > 0 ? { v: Math.round((v / best) * 50) / 10, n: Number.isFinite(n) ? n : 0 } : null; };
+const ldRating = (o) => { const a = o && ld1(o.aggregateRating); const v = a && Number(a.ratingValue), best = a && Number(a.bestRating || (v <= 5 ? 5 : NaN)); /* schema.org: no bestRating = out of 5; a higher value then has no known scale */ const n = a && Number(a.ratingCount || a.reviewCount || 0); return v > 0 && best > 0 ? { v: Math.round((v / best) * 50) / 10, n: Number.isFinite(n) ? n : 0 } : null; };
 const ldSteps = (ins) => {
   const out = [];
   const walk = (x) => {
@@ -145,7 +147,7 @@ export const qvFrom = (html, base = "") => {
       fact("By", ldTxt(pick.author, 80)); fact("Published", ldDay(pick.datePublished)); fact("Reading time", words > 0 ? `${Math.max(1, Math.round(words / 230))} min` : "");
       if (pick.isAccessibleForFree === false || String(pick.isAccessibleForFree).toLowerCase() === "false") fact("Access", "Paywall");
     }
-    if (facts.length || lists.length) return { kind, title, facts, lists, drink, text: kind === "article" ? mainText(html) : [] };
+    if (facts.length || lists.length) return { kind, title, facts, lists, drink, ...(ldImg(pick.image) ? { img: ldImg(pick.image) } : {}), text: kind === "article" ? mainText(html) : [] };
   }
   const text = mainText(html);
   return text.length ? { kind: "page", title: "", facts, lists, text } : null;
@@ -168,9 +170,18 @@ export const publicUrl = async (u) => {
   if (!/^https?:$/.test(url.protocol) || url.username || url.password || (url.port && !["80", "443"].includes(url.port))) return false;
   const h = url.hostname.replace(/^\[|\]$/g, "");
   if (/^(?:localhost|.*\.local|.*\.internal|.*\.lan|.*\.home)$/i.test(h)) return false;
-  try { const a = await lookup(h, { all: true }); return a.length > 0 && a.every((x) => !privateIp(x.address)); } catch { return false; }
+  const hit = _pub.get(h);
+  if (hit && Date.now() - hit.t < 600000) return hit.ok;
+  let ok = false;
+  try { const a = await _lookup(h, { all: true }); ok = a.length > 0 && a.every((x) => !privateIp(x.address)); } catch {}
+  _pub.set(h, { ok, t: Date.now() });
+  return ok;
 };
-const _qv = new Map();
+// a host's answer is kept 10 minutes (thumbnails ask it per picture, audit SB24); tests swap the resolver
+const _pub = new Lru(2000);
+let _lookup = lookup;
+export const _setLookup = (f) => { _lookup = f || lookup; _pub.clear(); };
+const _qv = new Lru(300);
 const QV_UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", "Accept-Language": "en-US,en;q=0.9" };
 // ===== Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead =====
 // A page fetch is blocked when the site refuses (401/403/429/503, after net()'s curl-impersonate retry) or answers 200
@@ -200,7 +211,7 @@ export const pageBlocked = (status, html, resTitle = "") => {
 // (status `blk.pr`), the installer's self-check searches' panels nowhere (page fetch counts stay shared: a site's
 // blocking doesn't depend on who searched)
 const pbNew = () => ({ fetched: 0, blocked: 0, skipped: 0, prod: 0, prod2: 0, prodP: 0, prodP2: 0, base: 0, base2: 0 });
-const BLK = new Map(), BLK_FIRST = 30 * 60000, PB = pbNew(), PBP = pbNew(), PROD_H = new Set();
+const BLK = new Lru(2000), BLK_FIRST = 30 * 60000, PB = pbNew(), PBP = pbNew(), PROD_H = new Set();
 export const hostBlocked = (h, now = Date.now()) => { const b = h && BLK.get(h); return !!b && now < b.until; };
 const hostSkip = (h) => { if (!hostBlocked(h)) return false; PB.skipped++; return true; };
 export const hostMark = (h, blocked, now = Date.now()) => {
@@ -213,7 +224,6 @@ export const hostMark = (h, blocked, now = Date.now()) => {
   const gaps = b.at.slice(1).map((t, i) => t - b.at[i]);
   b.until = now + (gaps.length ? median(gaps) : BLK_FIRST);
   BLK.delete(h); BLK.set(h, b);
-  if (BLK.size > 2000) BLK.delete(BLK.keys().next().value);
 };
 export const blkStatus = (now = Date.now()) => ({ pr: { alt: `${PBP.prod2}/${PBP.prod}`, altP: `${PBP.prodP2}/${PBP.prodP}`, base: `${PBP.base2}/${PBP.base}` }, hosts: [...BLK.values()].filter((b) => now < b.until).length, blocked: `${PB.blocked}/${PB.fetched}`, skipped: PB.skipped, alt: `${PB.prod2}/${PB.prod}`, altP: `${PB.prodP2}/${PB.prodP}`, base: `${PB.base2}/${PB.base}` });
 export const _blkReset = () => { BLK.clear(); PROD_H.clear(); for (const k in PB) PB[k] = 0; for (const k in PBP) PBP[k] = 0; };
@@ -235,8 +245,7 @@ export const qvFor = async (u, check = publicUrl) => {
     else why("qv", r.status >= 300 && r.status < 400 ? "redirect without address" : r.status ? `page http ${r.status}` : "no answer");
     break;
   }
-  if (_qv.size > 300) _qv.clear();
-  _qv.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
+  memoPut(_qv, key, v, TTL);
   return v;
 };
 
@@ -286,7 +295,7 @@ const nameKey = (t) => txtWords(t).join(" ");
 // a product page's result URL (the one shown in the list), else its own
 const pgUrl = (m) => (m && (m.ru || m.url)) || "";
 const listPrice = (m) => { const o = m && m.offers && m.offers.length ? [...m.offers].sort((a, b) => a.p - b.p)[0] : null; return o ? { lo: o.p, hi: o.p, cur: o.cur, list: true, us: [pgUrl(m)].filter(Boolean) } : null; };
-// v231 (SNIPPETS Round 2 rules 6 + 10: product Price was filled 2/16 times): no maker page = the shops' JSON-LD offers
+// v231 (SPEC.md The card: product Price was filled 2/16 times): no maker page = the shops' JSON-LD offers
 // among the results, one price per page (its lowest) in the most common currency; a clear majority (more than half the
 // pages) = that price, otherwise the range lo–hi, never one shop at random
 export const shopPrice = (ps) => {
@@ -344,29 +353,28 @@ const pageHtml = async (u, check = publicUrl, t = "") => {
   }
   return null;
 };
-const _prod = new Map();
+const _prod = new Lru(300);
 // urls: the top result pages in order (up to 10; titles[i] = result i's title, for the robot-check rule): the first 6
 // whose hosts aren't being skipped for blocking are read, so a blocked store's place goes to the next result
 // v213 (task 19): the results no longer wait for this (server/11 ctResults), so the page's own ask (its top 6, a
 // different list) comes while the results hook's run for the same search is still reading pages: it gets that run
 // (same search within 2 min, its pages among that run's) instead of reading the same pages a second time
-const _prodQ = new Map();
+const _prodQ = new Lru(200);
 export const productFor = async (q, urls, check = publicUrl, titles = []) => {
   const key = `${q.toLowerCase()}\n${urls.join("\n")}`;
-  const hit = _prod.get(key);
-  if (hit && Date.now() - hit.t < TTL) return hit.v;
+  const hit = memoHit(_prod, key, TTL);
+  if (hit) return hit.v;
   const qk = q.toLowerCase(), run = _prodQ.get(qk);
   if (run && Date.now() - run.t < 120000 && urls.every((u) => run.u.has(u))) return run.p;
   const t0 = Date.now();
   const p = (async () => { try { return await productRun(q, urls, check, key, titles); } finally { speedAdd(SPEED.prod, Date.now() - t0); } })();
   _prodQ.set(qk, { t: t0, p, u: new Set(urls) });
-  if (_prodQ.size > 200) _prodQ.delete(_prodQ.keys().next().value);
   return p;
 };
 const LD_KINDS = { recipe: "recipe", movie: "film", book: "book", app: "software", place: "business" };
-const LDQ = new Map();
+const LDQ = new Lru(300);
 export const ldFor = (q) => LDQ.get(String(q || "").toLowerCase()) || null;
-// Round 5 recipes (task 85, SNIPPETS 5.1 #11): an "x recipe" search compares recipes, not one recipe's facts: up to 3
+// Round 5 recipes (task 85, SPEC.md Category cards 11): an "x recipe" search compares recipes, not one recipe's facts: up to 3
 // of the top pages' own Recipe data, in the results' order, each with at least a rating, time or calories. Under 2
 // there is nothing to compare: no card. Every such search counted in WHY.rcp (kill signal: < 70% give a list).
 export const recipeRow = (d, u, drinkQ) => {
@@ -382,7 +390,7 @@ export const recipeRow = (d, u, drinkQ) => {
 };
 export const recipeList = (rows) => { const list = rows.filter(Boolean).slice(0, 3); return list.length >= (list.some((x) => x.drink) ? 1 : 2) ? { kind: "recipes", list } : null; };
 const RST = { n: 0, ok: 0 };
-// Round 5 films (task 85, SNIPPETS 5.1 #13): the film card's "Ratings" fact "8.1 IMDb · 93% RT · 74 Metacritic", each
+// Round 5 films (task 85, SPEC.md Category cards 13): the film card's "Ratings" fact "8.1 IMDb · 93% RT · 74 Metacritic", each
 // number off that site's own result page (its Movie/TVSeries aggregateRating, shown as the site shows it: IMDb /10, RT %,
 // Metacritic /100). A site not in the results, blocked or without the data drops out of the line; none = no fact.
 const FILM_SITES = [["imdb.com", "IMDb", ""], ["rottentomatoes.com", "RT", "%"], ["metacritic.com", "Metacritic", ""]];
@@ -412,7 +420,7 @@ const productRun = async (q, urls, check, key, titles = []) => {
     if (p) p.ru = x.u; // task 41 rule 13: the result it came from (pg.url may be a redirect's end)
     if (p) { PROD_H.add(x.h); if (PROD_H.size > 2000) PROD_H.delete(PROD_H.values().next().value); }
     if (pg && pg.html) try { frs[us.indexOf(x)] = filmRating(pg.html, x.h); } catch {}
-    if (pg && pg.html && (!p || rcp)) try { const d = qvFrom(pg.html, pg.url); if (rcp) rcs[us.indexOf(x)] = recipeRow(d, x.u, DRINK_RE.test(q)); if (!p && d && LD_KINDS[d.kind] && d.title && d.facts.length >= 2) lds[us.indexOf(x)] = { kind: d.kind, title: d.title, facts: d.facts.slice(0, 8), url: pg.url, ru: x.u }; } catch {}
+    if (pg && pg.html && (!p || rcp)) try { const d = qvFrom(pg.html, pg.url); if (rcp) rcs[us.indexOf(x)] = recipeRow(d, x.u, DRINK_RE.test(q)); if (!p && d && LD_KINDS[d.kind] && d.title && d.facts.length >= 2) lds[us.indexOf(x)] = { kind: d.kind, title: d.title, facts: d.facts.slice(0, 8), url: pg.url, ru: x.u, ...(d.img && pcUrl(d.img) ? { pic: pcUrl(d.img) } : {}) }; } catch {}
     return p;
   }));
   // v220 (NEXT task 21): the first top page (in the results' order) whose JSON-LD names its kind (a recipe, film, book,
@@ -423,7 +431,7 @@ const productRun = async (q, urls, check, key, titles = []) => {
     if (rt) ld.facts.unshift(["Ratings", rt]);
     if (!probeKind(q)) { FST.n++; if (rt) FST.ok++; why("flm", `ratings ${FST.ok}/${FST.n} film cards${rt ? "" : ` · last: ${frs.filter(Boolean).length} of ${us.length} pages gave a rating`}`); }
   }
-  LDQ.set(q.toLowerCase(), rcp ? many : ld); if (LDQ.size > 300) LDQ.delete(LDQ.keys().next().value);
+  LDQ.set(q.toLowerCase(), rcp ? many : ld);
   if (rcp && !probeKind(q)) { RST.n++; if (many) RST.ok++; why("rcp", `ok ${RST.ok}/${RST.n}${many ? "" : ` · last: ${rcs.filter(Boolean).length} of ${us.length} pages had recipe data`}`); }
   if (ld && !probeKind(q)) try { fillAdd("s", LD_KINDS[ld.kind], kindFacts(LD_KINDS[ld.kind], ld.facts.map(([k, v]) => ({ k, v })))); } catch {}
   const got = items.filter(Boolean);
@@ -434,6 +442,8 @@ const productRun = async (q, urls, check, key, titles = []) => {
     const j = await vis("/rank", { q, docs: got.map((p) => [p.brand, p.name].filter(Boolean).join(" ")) }, 2000);
     v = productMerge(got, j && Array.isArray(j.s) ? j.s : got.map((_, i) => -i));
   }
+  // task 249: the page product cards count in the feed's fill too (kind "product page": which fields the pages gave)
+  if (v && !probeKind(q)) try { fillAdd("s", "product page", [v.price && { k: "Price", v: 1 }, v.rating && { k: "Rating", v: 1 }, v.rel && { k: "Released", v: 1 }, v.brand && { k: "Made by", v: 1 }, ...v.specs.map((x) => ({ k: x[0], v: 1 }))].filter(Boolean)); } catch {}
   const two = !!v && (v.price ? 1 : 0) + (v.rating ? 1 : 0) + v.specs.length + (v.rel ? 1 : 0) >= 2;
   const pk = probeKind(q), C = pk === "probe" ? PBP : PB;
   if (pk === "self") {} else if (lost) {
@@ -441,8 +451,7 @@ const productRun = async (q, urls, check, key, titles = []) => {
     if (v || lostH.some((h) => PROD_H.has(h))) { C.prodP++; if (two) C.prodP2++; }
   } else if (v) { C.base++; if (two) C.base2++; }
   ctrSave();
-  if (_prod.size > 300) _prod.clear();
-  _prod.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
+  memoPut(_prod, key, v, TTL);
   return v;
 };
 
@@ -486,28 +495,27 @@ const num = (n) => Number(n).toLocaleString("en-US");
 export const srcCard = (kind, id, j, extra = {}, now = Date.now()) => {
   if (!j) return null;
   const F = (k, v) => (v || v === 0 ? [{ k, v: String(v) }] : []);
-  if (kind === "github" && j.full_name) return { name: j.full_name, what: j.description || "GitHub repository", facts: [...F("Stars", num(j.stargazers_count || 0)), ...F("Last update", j.pushed_at && ago(j.pushed_at, now)), ...F("Language", j.language), ...F("License", j.license && j.license.spdx_id !== "NOASSERTION" && j.license.spdx_id)].concat(j.archived ? [{ k: "Status", v: "Archived" }] : []), act: { t: "Open repo", u: j.html_url }, src: { t: "GitHub", u: j.html_url } };
+  if (kind === "github" && j.full_name) return { name: j.full_name, what: j.description || "GitHub repository", facts: [...F("Stars", Number.isFinite(j.stargazers_count) && num(j.stargazers_count)), ...F("Last update", j.pushed_at && ago(j.pushed_at, now)), ...F("Language", j.language), ...F("License", j.license && j.license.spdx_id !== "NOASSERTION" && j.license.spdx_id)].concat(j.archived ? [{ k: "Status", v: "Archived" }] : []), act: { t: "Open repo", u: j.html_url }, src: { t: "GitHub", u: j.html_url } };
   if (kind === "npm" && j.name) return { name: j.name, what: j.description || "npm package", facts: [...F("Latest", j.version), ...F("Weekly downloads", extra.dl != null && num(extra.dl)), ...F("License", typeof j.license === "string" && j.license), ...F("Node", j.engines && j.engines.node)], act: { t: "Install", u: `https://www.npmjs.com/package/${j.name}` }, src: { t: "npm", u: `https://www.npmjs.com/package/${j.name}` } };
   if (kind === "pypi" && j.info && j.info.name) { const i = j.info, rel = (j.urls || [])[0]; return { name: i.name, what: i.summary || "Python package", facts: [...F("Latest", i.version), ...F("Released", rel && rel.upload_time_iso_8601 && ago(rel.upload_time_iso_8601, now)), ...F("Python", i.requires_python), ...F("License", i.license && i.license.length <= 40 && i.license)], act: { t: "Install", u: `https://pypi.org/project/${i.name}/` }, src: { t: "PyPI", u: `https://pypi.org/project/${i.name}/` } }; }
-  if (kind === "paper" && j.title) { const v = j.primary_location && j.primary_location.source && j.primary_location.source.display_name, au = (j.authorships || []).map((a) => a.author && a.author.display_name).filter(Boolean); const oa = j.open_access && j.open_access.oa_url; return { name: j.title, what: [au.length ? `${au[0]}${au.length > 1 ? " et al." : ""}` : "", j.publication_year].filter(Boolean).join(", ") || "Paper", facts: [...F("Cited by", num(j.cited_by_count || 0)), ...F("Published in", v), ...F("Open access", j.open_access ? (j.open_access.is_oa ? "Yes" : "No") : "")], act: { t: oa ? "Read free" : "Open paper", u: oa || j.doi || `https://doi.org/${id}` }, src: { t: "OpenAlex", u: j.id || "https://openalex.org" } }; }
+  if (kind === "paper" && j.title) { const v = j.primary_location && j.primary_location.source && j.primary_location.source.display_name, au = (j.authorships || []).map((a) => a.author && a.author.display_name).filter(Boolean); const oa = j.open_access && j.open_access.oa_url; return { name: j.title, what: [au.length ? `${au[0]}${au.length > 1 ? " et al." : ""}` : "", j.publication_year].filter(Boolean).join(", ") || "Paper", facts: [...F("Cited by", Number.isFinite(j.cited_by_count) && num(j.cited_by_count)), ...F("Published in", v), ...F("Open access", j.open_access ? (j.open_access.is_oa ? "Yes" : "No") : "")], act: { t: oa ? "Read free" : "Open paper", u: oa || j.doi || `https://doi.org/${id}` }, src: { t: "OpenAlex", u: j.id || "https://openalex.org" } }; }
   return null;
 };
-const _src = new Map();
+const _src = new Lru(300);
 export const srcFor = async (urls) => {
   // Only when the top result itself is a repo/package/paper: then that is what the search is about. When another page
   // ranks first (the product's own site for "tailscale"), the search is about that, not its code (v111: the
   // tailscale/tailscale repo card showed for a plain "tailscale")
   const hit = srcKind(urls[0] || "");
   if (!hit) return null;
-  const key = `${hit.kind}\n${hit.id.toLowerCase()}`, c = _src.get(key);
-  if (c && Date.now() - c.t < TTL) return c.v;
+  const key = `${hit.kind}\n${hit.id.toLowerCase()}`, c = memoHit(_src, key, TTL);
+  if (c) return c.v;
   const get = async (u, h = {}) => { const r = await net(u, { timeout: 3000, max: 1_000_000, accept: "application/json", headers: { ...WD_UA, ...h } }).catch(() => null); try { return r && r.status === 200 ? JSON.parse(r.text) : null; } catch { return null; } };
   let v = null;
   if (hit.kind === "github") v = srcCard("github", hit.id, await get(`https://api.github.com/repos/${hit.id}`, { Accept: "application/vnd.github+json" }));
   else if (hit.kind === "npm") { const e = encodeURIComponent(hit.id).replace("%40", "@"); const [j, d] = await Promise.all([get(`https://registry.npmjs.org/${e}/latest`), get(`https://api.npmjs.org/downloads/point/last-week/${e}`)]); v = srcCard("npm", hit.id, j, { dl: d && d.downloads }); }
   else if (hit.kind === "pypi") v = srcCard("pypi", hit.id, await get(`https://pypi.org/pypi/${encodeURIComponent(hit.id)}/json`));
   else v = srcCard("paper", hit.id, await get(`https://api.openalex.org/works/doi:${encodeURIComponent(hit.id)}`));
-  if (_src.size > 300) _src.clear();
-  _src.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
+  memoPut(_src, key, v, TTL);
   return v;
 };

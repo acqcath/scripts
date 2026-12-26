@@ -4,6 +4,9 @@ import { createHash, createCipheriv, createDecipheriv, randomBytes, generateKeyP
 import { lookup } from "node:dns/promises";
 import { createServer as netServer } from "node:net";
 
+// task 240: the one card gate and the live types' rules, shared with the page (answers/13-snip.js puts them on cardGood)
+export const { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer } = cardGood.live;
+
 const INFO_HTML =
   `<div class="command-result"><p>Tidies result titles and loads sharper news/video thumbnails on every search page.</p></div>`;
 
@@ -29,6 +32,28 @@ const braveOriginal = (u) => {
   } catch { return null; }
   out = out.replace(/&amp;/g, "&").trim();
   return /^https?:\/\/[^\s]+$/i.test(out) ? out : null;
+};
+
+// ===== One bounded cache (audit U1: SA4, SA23, SB32; task 129) =====
+// Lru(n): a Map that keeps its n most recently used entries: get and set refresh an entry, the least recently used one
+// goes past n (one at a time: never the old whole-cache clear() that dropped every hit at once, and no FIFO by accident).
+// memoHit/memoPut: the {t, v} entry the lookup caches keep: fresh for ttl, a failure (no v) for NEG_MS (10 min) only.
+// shareRun(k, fn): the same key asked while its run is going gets that run (in-flight sharing, as kpFor did by hand).
+export class Lru extends Map {
+  constructor(n) { super(); this.n = n; }
+  get(k) { if (!super.has(k)) return undefined; const v = super.get(k); super.delete(k); super.set(k, v); return v; }
+  set(k, v) { super.delete(k); super.set(k, v); while (this.size > this.n) super.delete(super.keys().next().value); return this; }
+}
+const NEG_MS = 600000;
+export const memoHit = (m, k, ttl, now = Date.now()) => { const e = m.get(k); return e && now - e.t < ttl ? e : null; };
+export const memoPut = (m, k, v, ttl, now = Date.now()) => { m.set(k, { t: v ? now : now - ttl + Math.min(ttl, NEG_MS), v }); return v; };
+const RUNS = new Map();
+export const shareRun = (k, fn) => {
+  const had = RUNS.get(k);
+  if (had) return had;
+  const p = Promise.resolve().then(fn).finally(() => { if (RUNS.get(k) === p) RUNS.delete(k); });
+  RUNS.set(k, p);
+  return p;
 };
 
 // Only these image hosts get upgraded, so this can never act as an open proxy
@@ -90,14 +115,12 @@ export const PAGE_MISSING = pagePartMissing(_pageHtml);
 _pageHtml = undefined;
 if (PAGE_MISSING) console.warn("[clean-titles] the page part is missing (a degoog update replaced it): run the installer again");
 
-// ===== Sites in Settings: the same Prefer / Normal / Lower / Hide list as each result's menu =====
+// ===== Sites in Settings: the same Show / Hide list as each result's menu =====
 // degoog's own block and score lists stay the one truth (degoog filters with them on the server, every tab). The
 // "Sites" setting is a view of them: refreshed from the lists (each page load and at start), and when you save
 // Settings, only the rows you changed there are written back into the lists. sites-mirror.json (this plugin's
 // folder) holds what the setting last showed, so a start-up or an unrelated Settings save never undoes an edit
 // made elsewhere (the menu, or degoog's own list fields).
-export const SITE_SCORE = { prefer: 40, lower: -40 };
-const CHOICES = ["prefer", "normal", "lower", "hide"];
 // Kept as typed apart from the address bits ("www.x.com" stays: a block on x.com would also cover its subdomains)
 const cleanSite = (x) => String(x || "").trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/[/?#:].*$/, "").replace(/\.$/, "");
 // Settings rows (JSON text, [{site, choice}]) -> {domain: choice}; Normal and unreadable rows left out
@@ -108,26 +131,34 @@ export const sitesOfRows = (raw) => {
   const out = {};
   for (const r of rows) {
     const d = cleanSite(r && r.site), c = String((r && r.choice) || "").toLowerCase();
-    if (plainHost(d) && CHOICES.includes(c) && c !== "normal") out[d] = c;
+    if (plainHost(d) && c === "hide") out[d] = c; // task 88: Hide only (an old Prefer/Lower row reads as Normal)
   }
   return out;
 };
 export const rowsOfSites = (sites) => JSON.stringify(Object.keys(sites).sort().map((d) => ({ site: d, choice: sites[d] })));
 const sameSites = (a, b) => rowsOfSites(a) === rowsOfSites(b);
-// The lists' text with each changed site set to its new choice; every other line (patterns, comments) untouched
+// The lists' text with each changed site set to its new choice; every other line (patterns, comments) untouched.
+// Each choice edits one list: hide/show your block list, lower/normal the score lines anti-SEO's auto-Lower writes
+// (server/06). So showing a site never erases a "domain|N" line saved before task 88 (SA2). Score lines change no
+// order: degoog adds them only with domainScoreEnabled, which the install leaves off; they stay readable (reversible).
+export const SEO_LOWER = -40;
 export const applySites = (block, score, delta) => {
   const ds = Object.keys(delta).sort();
+  const bs = ds.filter((d) => delta[d] === "hide" || delta[d] === "show"), ss = ds.filter((d) => delta[d] === "lower" || delta[d] === "normal");
   const mine = (l, d) => { const t = l.trim().toLowerCase(); return t === d || t === `www.${d}`; };
-  let b = String(block || "").split("\n"), s = String(score || "").split("\n");
-  b = b.filter((l) => !ds.some((d) => mine(l, d)));
-  s = s.filter((l) => !ds.some((d) => mine(l.split("|")[0], d)));
   const tidy = (a) => { while (a.length && !a[a.length - 1].trim()) a.pop(); return a; };
-  b = tidy(b); s = tidy(s);
-  for (const d of ds) {
-    if (delta[d] === "hide") b.push(d);
-    else if (SITE_SCORE[delta[d]]) s.push(`${d}|${SITE_SCORE[delta[d]]}`);
+  let b = String(block || ""), s = String(score || "");
+  if (bs.length) {
+    const a = tidy(b.split("\n").filter((l) => !bs.some((d) => mine(l, d))));
+    for (const d of bs) if (delta[d] === "hide") a.push(d);
+    b = a.join("\n");
   }
-  return { block: b.join("\n"), score: s.join("\n") };
+  if (ss.length) {
+    const a = tidy(s.split("\n").filter((l) => !ss.some((d) => mine(l.split("|")[0], d))));
+    for (const d of ss) if (delta[d] === "lower") a.push(`${d}|${SEO_LOWER}`);
+    s = a.join("\n");
+  }
+  return { block: b, score: s };
 };
 // degoog's own list and settings code (same process), so a write is seen by its filter at once. Missing in a
 // future degoog -> the Settings list just stays read-only (the menu still works through degoog's Settings routes).
@@ -164,7 +195,7 @@ export const sitesFromSettings = (raw) => queueSites(async () => {
   const rows0 = sitesOfRows(raw), m0 = readMirror(), rows = rows0 && hideOnly(rows0), m = m0 && hideOnly(m0);
   if (rows && m && !sameSites(rows, m)) {
     const delta = {};
-    for (const d of new Set([...Object.keys(rows), ...Object.keys(m)])) if ((rows[d] || "normal") !== (m[d] || "normal")) delta[d] = rows[d] || "normal";
+    for (const d of new Set([...Object.keys(rows), ...Object.keys(m)])) if (!rows[d] !== !m[d]) delta[d] = rows[d] ? "hide" : "show";
     const lists = await dg.readDomainLists();
     const next = applySites(lists.domainBlockList, lists.domainScoreList, delta);
     if (next.block !== (lists.domainBlockList || "")) await dg.writeDomainList("domainBlockList", next.block);

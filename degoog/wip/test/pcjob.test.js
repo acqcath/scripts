@@ -1,12 +1,15 @@
 // NEXT task 45 (2026-12-08): the PC job kept running while job.lanes went silent for hours and v229 never installed.
 // The PC job is PowerShell (not runnable here), so these are static checks on ../autoupdate-job.ps1 that FAIL on the
-// build before task 45 (CT_PCJOB=<old copy> bun test test/pcjob.test.js) and pass now. GATE.md v230 names them.
+// build before task 45 (CT_PCJOB=<old copy> bun test test/pcjob.test.js) and pass now.
+import { fwd } from "./winenv.js";
 import { test, expect } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
 
 const file = process.env.CT_PCJOB || path.join(import.meta.dir, "..", "..", "autoupdate-job.ps1");
 const src = fs.readFileSync(file, "utf8");
+// task 141 (audit M19): the job's repo reader lives in pc-lib.ps1, dot-sourced by the job
+const lib = fs.readFileSync(process.env.CT_PCLIB || path.join(import.meta.dir, "..", "..", "pc-lib.ps1"), "utf8");
 const watcher = src.slice(src.indexOf("$watcher = @'"), src.indexOf("\n'@", src.indexOf("$watcher = @'")));
 // a function's body: from its "function X" line to the next top-level "function " or "try {" line
 const body = (txt, name) => {
@@ -33,38 +36,39 @@ test("main's commit: git ls-remote, else GitHub's API", () => {
 });
 
 test("every read of main has three routes: raw, git, GitHub's API", () => {
-  for (const [txt, name] of [[watcher, "Fetch"], [src, "Read-Main"]]) {
+  for (const [txt, name] of [[watcher, "Fetch"], [lib, "Read-Main"]]) {
     const b = body(txt, name);
     expect(b, name).toMatch(/raw\.githubusercontent\.com/);
     expect(b, name).toMatch(/fetch -q --depth 1 origin \$ref/);
     expect(b, name).toMatch(/api\.github\.com\/repos\/acqcath\/scripts\/contents/);
   }
-  // NEXT.md and install.ps1 go through it (no raw-only read of either left)
-  expect(body(src, "Get-NextMd")).toMatch(/Read-Main 'degoog\/wip\/NEXT\.md'/);
+  // install.ps1 and the runner go through it (no raw-only read left)
+  expect(body(src, "Start-Runner")).toMatch(/Read-Main 'degoog\/runner\.js'/);
   expect(src).toMatch(/Read-Main 'degoog\/install\.ps1'/);
-  expect(src).not.toMatch(/Invoke-WebRequest "https:\/\/raw\.githubusercontent\.com[^"]*(NEXT\.md|install\.ps1)"/);
+  expect(src).not.toMatch(/Invoke-WebRequest "https:\/\/raw\.githubusercontent\.com[^"]*(runner\.js|install\.ps1)"/);
 });
 
-test("Start-Lanes: every early return and its error path write a feed line", () => {
-  const b = body(src, "Start-Lanes");
-  expect(b.length).toBeGreaterThan(1000);
-  const rets = b.split("\n").filter((l) => /\breturn\b/.test(l));
-  expect(rets.length).toBeGreaterThan(2);
-  for (const l of rets) expect(l, l.trim().slice(0, 120)).toMatch(/Stop-Log|Lane-Log/);
-  const c = b.slice(b.lastIndexOf("} catch {"));
-  expect(c).toMatch(/Stop-Log|Lane-Log/);
-  // a wake that started nothing and skipped nothing still says so
-  expect(b).toMatch(/nothing startable/);
-  // git/claude found from any PATH the job was started with
-  expect(b).not.toMatch(/Get-Command git/);
-  expect(src.slice(0, 2000)).toMatch(/\$env:Path = "\$env:Path;\$env:USERPROFILE\\\.local\\bin/);
+test("task 141 (audit M19): one reader: the job dot-sources pc-lib.ps1, the watcher fetches it with the job, no copy left in the job", () => {
+  expect(src).toMatch(/^try \{ \. \$libF \}/m);
+  expect(body(watcher, "Get-Files")).toMatch(/Fetch 'degoog\/pc-lib\.ps1' \$ref \$lib/);
+  for (const f of ["Read-Main", "Git-Out", "Repo-Dir", "Http-Text", "Job-Git"]) expect(new RegExp(`^function ${f}[ (]`, "m").test(src), f).toBe(false);
+  // the sparse clone is made in one place only (pc-lib Repo-Dir; the watcher's Fetch is its own on purpose)
+  expect((src.replace(watcher, "").match(/clone -q --depth 1/g) || []).length).toBe(0);
+  expect((lib.match(/clone -q --depth 1/g) || []).length).toBe(1);
 });
+
+test("task 141 (audit M22): bridge calls run the plugin folder's bridge.js in place, no script written/copied per call", () => {
+  expect(src).not.toMatch(/\/tmp\/ct-(flags|status)\.js|TEMP 'ct-(flags|status)\.js'/);
+  expect(body(src, "Bridge")).toMatch(/\/app\/data\/plugins\/clean-titles\/bridge\.js/);
+  expect(body(src, "PostStatus")).toMatch(/Bridge \$c status/);
+});
+
 
 test("install path: every early return and the failure path write a feed line", () => {
   const main = src.slice(src.lastIndexOf("\ntry {"));
   // (Judge, which logs each outcome, may be the line before)
   const ls = main.split("\n");
-  const rets = ls.map((l, i) => (/SendReports; return/.test(l) ? ls[i - 1] + "\n" + l : null)).filter(Boolean);
+  const rets = ls.map((l, i) => (/Finish-Wake; return/.test(l) ? ls[i - 1] + "\n" + l : null)).filter(Boolean);
   expect(rets.length).toBeGreaterThan(3);
   for (const l of rets) expect(l, l.trim().slice(-120)).toMatch(/Stop-Log|^\s*Judge /m);
   expect(main.slice(main.indexOf("} catch {"))).toMatch(/Stop-Log 'install'/);
@@ -90,79 +94,58 @@ test("signed out: the note carries the URL and says to paste the code in the con
   expect(n).toMatch(/Start-Signin/);
   expect(n).toMatch(/Open \$u .*paste the code it shows into the degoog control chat/);
   expect(body(src, "Start-Signin")).toMatch(/-WindowStyle Hidden/);
-  expect(src).toMatch(/function SendReports \{ Check-Signin;/);
+  expect(src).toMatch(/function Finish-Wake \{\s*Check-Signin/);
   const c = body(src, "Check-Signin");
   expect(c).toMatch(/claude auth status --json/);
   expect(c).toMatch(/Clear-Note 'signin'/);
 });
-test("watcher hands a 'signin' wake's code to the helper and doesn't wait for idle", () => {
+test("watcher hands a 'signin' wake's code to the helper", () => {
   expect(watcher).toMatch(/\$ev\.kind -eq 'signin'/);
   expect(watcher).toMatch(/signin-code\.txt/);
   expect(watcher).toMatch(/signin-wake\.txt/);
-  expect(watcher).toMatch(/-notin 'reports', 'signin'/);
 });
-test("ct-wait.js: an ntfy 'signin <code>' wakes at once with the code; a release ping still waits for idle", async () => {
+// Alex 2026-12-23: "a couple times im confused why i cant search": 22 installs that day, each allowed 15 s after his last search
+test("an install waits for 10 quiet minutes; tasks, ⚑ and sign-ins start at once", async () => {
   const { spawn } = await import("node:child_process");
   const os = await import("node:os");
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctw-"));
-  fs.writeFileSync(path.join(dir, "pc.json"), JSON.stringify({ last: Date.now() }));
-  const run = (msg) => new Promise((res) => {
-    const srv = Bun.serve({ port: 0, fetch: () => new Response(JSON.stringify({ event: "message", id: "m1", message: msg }) + "\n" + "") });
-    const p = spawn("bun", [path.join(import.meta.dir, "..", "files", "ct-wait.js"), dir, "t", "-", "-", "0", "wait"], { env: { ...process.env, CT_NTFY: `http://localhost:${srv.port}`, CT_SOCK: path.join(dir, "none.sock") } });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ctw-")), sha = (c) => c.repeat(40);
+  let git = `003d${sha("a")} refs/heads/main\n003d${sha("b")} refs/heads/wake\n0000`, asked = 0;
+  const run = ({ msg = "", mode = "wait", ago = 0, rev = "", handled = "-", ms = 2500, idle = "", gitUp = true, look = "300" } = {}) => new Promise((res) => {
+    fs.writeFileSync(path.join(dir, "pc.json"), JSON.stringify({ last: Date.now() - ago, rev }));
+    const srv = Bun.serve({ port: 0, fetch: (q) => (new URL(q.url).pathname === "/git" ? (asked++, gitUp ? new Response(git) : new Response("x", { status: 503 })) : new Response(msg ? JSON.stringify({ event: "message", id: "m1", message: msg }) + "\n" : "")) });
+    const p = spawn("bun", [path.join(import.meta.dir, "..", "files", "ct-wait.js"), dir, "t", "s0", handled, "0", mode], { env: { ...process.env, CT_NTFY: `http://127.0.0.1:${srv.port}`, CT_REFS: `http://127.0.0.1:${srv.port}/git`, CT_LOOK: look, ...(idle ? { CT_IDLE: idle } : {}), CT_SOCK: path.join(dir, "none.sock") } });
     let o = ""; p.stdout.on("data", (d) => (o += d));
-    const k = setTimeout(() => p.kill(), 3000);
-    p.on("exit", () => { clearTimeout(k); srv.stop(true); res(o.trim()); });
+    const k = setTimeout(() => p.kill(), ms);
+    p.on("exit", () => { clearTimeout(k); srv.stop(true); res(o.trim() && JSON.parse(o)); });
   });
-  expect(JSON.parse(await run("signin abc#def"))).toEqual({ kind: "signin", id: "m1", code: "abc#def" });
-  expect(JSON.parse(await run("signin"))).toEqual({ kind: "signin", id: "m1", code: "" });
-  expect(await run("released v250")).toBe(""); // a release waits 15 s without a search: nothing within 3 s
-});
+  expect(await run({ mode: "start" })).toEqual({ kind: "update", id: "s0", idle: false }); // the watcher just began: look at everything once
+  expect(await run()).toBe(""); // nothing new on GitHub, nothing said
+  git = git.replace(sha("b"), sha("c"));
+  expect(await run()).toEqual({ kind: "update", id: "s0", idle: false }); // the dg chat's knock, no ntfy; he searched just now, so no install
+  expect(await run({ ago: 11 * 60000 })).toBe(""); // told once
+  git = git.replace(sha("a"), sha("d"));
+  expect(await run({ ago: 11 * 60000 })).toEqual({ kind: "update", id: "s0", idle: true }); // a release after 11 quiet minutes
+  expect(await run({ msg: "released v250" })).toEqual({ kind: "update", id: "m1", idle: false }); // the release check's ping
+  expect(await run({ msg: "signin abc#def" })).toEqual({ kind: "signin", id: "m1", code: "abc#def", idle: false });
+  expect(await run({ msg: "signin" })).toEqual({ kind: "signin", id: "m1", code: "", idle: false });
+  expect(await run({ mode: "due", ago: 30000 })).toBe(""); // an install waits: 30 s of quiet is not enough
+  expect(await run({ mode: "due", idle: "900" })).toEqual({ kind: "idle", idle: true });
+  expect(await run({ mode: "due", rev: "r5" })).toEqual({ kind: "reports", rev: "r5", idle: false }); // and it still hears everything else
+  git = git.replace(sha("c"), sha("e"));
+  expect(await run({ gitUp: false })).toBe(""); expect((await run()).kind).toBe("update"); // GitHub away: found at the next look
+  expect(asked).toBeGreaterThan(5);
+  // the watcher: only a quiet, game-free moment runs the whole job; anything else runs it without the install and keeps mode due
+  expect(watcher).toContain("$quiet = $ev.idle -and -not $game");
+  expect(watcher).toContain("if ($quiet) { $mode = 'wait' } else { $mode = 'due'; $env:CT_BUSY = '1' }");
+  expect(src).toContain("if ($env:CT_BUSY) { Finish-Wake; return }");
+}, 60000);
 test("a sign-in from afar into another account is signed out again (public topics)", () => {
   const c = body(src, "Check-Signin");
   expect(c).toMatch(/oauthAccount/);
   expect(c).toMatch(/signin-account\.txt/);
   expect(c).toMatch(/claude auth logout/);
 });
-// task 45, second finding (feed 2026-12-08 ~18:30 UTC): "lane started: task 45" at 12:58 and 13:19 ET, no claim ever
-// landed, then "4 starts in 24 h" paused tasks. A start now counts only once its chat claims.
-test("lane starts: auto mode, CLI kept attached, claim checked, no-claim = failed start", () => {
-  const ns = src.slice(src.indexOf("$newSessPs = @'"), src.indexOf("\n'@", src.indexOf("$newSessPs = @'")));
-  expect(ns).toMatch(/param\(\$promptFile, \$outFile, \$repo, \$waitSec, \$model, \$perm, \$hold\)/);
-  expect(ns).toMatch(/'--permission-mode', \$perm/);
-  expect(ns).toMatch(/\$id -and \[int\]\$hold -gt 0/);
-  const b = body(src, "Start-Lanes");
-  expect(b).toMatch(/\$perm = 'auto'/);
-  expect(b).toMatch(/'200', \$model, .*'60'\)/);
-  expect(b).toMatch(/Lane-Prompt \$k\.n/);
-  // the old "a start < 20 min old is running" rule is gone; a start has $claimWait min to claim
-  expect(b).not.toMatch(/TotalMinutes -lt 20\)/);
-  expect(b).toMatch(/\$since -ge \$claimWait/);
-  expect(b).toMatch(/`tnoclaim`t/);
-  expect(b).toMatch(/`tclaimed`t/);
-  expect(b).toMatch(/Lane-Log "lane start failed: task \$nm, chat/);
-  expect(b).toMatch(/Send-ToSession \$lastOk\[0\]\.id \(Lane-Prompt \$nm\) 120000/);
-  // the daily cap counts claimed chats; a no-claim retries like a failed start
-  expect(b).toMatch(/\$_\.how -eq 'claimed' -and \(\$nowU - \$_\.at\)\.TotalHours -lt 24/);
-  expect(b).toMatch(/\$_\.how -in 'fail', 'noclaim' \} \| Sort-Object at/);
-  expect(src).toMatch(/\$claimWait = 6\b/);
-  // the prompt has no double quote (it is passed as one quoted argument)
-  const lp = /function Lane-Prompt\(\$n\) \{ "([^"]*)" \}/.exec(src);
-  expect(lp).not.toBeNull();
-  expect(lp[1]).toMatch(/sh lane\.sh claim \$\{n\}/);
-});
 
-// task 71 (2026-12-10 job.lanes): never-claimed chats all claimed at the next 5-h usage reset, so after a noclaim no new
-// chat starts (any task) until some chat claims after it or 5 h pass; a claimed line is never "-1 min after its start".
-test("lane starts: a noclaim holds every new start until a claim lands or 5 h pass", () => {
-  const b = body(src, "Start-Lanes");
-  expect(b).toMatch(/\$nc\.Add\(\$nowU\)/);
-  expect(b).toMatch(/\$stallAt = .*'noclaim'.*TotalHours -lt 5 -and \(-not \$lastClaim\.Count -or \$_ -gt \$lastClaim\[0\]\)/);
-  const hold = b.indexOf("if ($stallAt.Count)"), start = b.indexOf("$ps1 = Join-Path $dir 'new-session.ps1'");
-  expect(hold).toBeGreaterThan(0);
-  expect(hold).toBeLessThan(start);
-  expect(b).toMatch(/held \(chats queued since/);
-  expect(b).toMatch(/\[math\]::Max\(0, \[int\]\(\$since - \$claimM\)\)/);
-});
 
 // ⚑ updateIssue 2026-12-10 22:12 UTC: "1 FAIL" arrived with no FAIL row; the PC job's Tail kept only the last 2800
 // characters of the installer output, and the FAIL row sits above the engine rows. Tail must keep FAIL rows first.
@@ -175,10 +158,37 @@ test("Tail keeps the self-check's FAIL rows when it cuts the installer output", 
   expect(src).not.toMatch(/function Tail\(\$t\) \{ if \(\$t\.Length -gt 2800\) \{ \$t\.Substring\(\$t\.Length - 2800\) \} else \{ \$t \} \}/);
 });
 
-// Audit B9 (M13): `$retired += $id;  # ... Lane-Log "..."` put the retire event's Lane-Log inside the comment, so it
-// never ran. No line may hide a Lane-Log call after a `#` comment.
-test("no Lane-Log call sits inside a trailing comment (reports retire is logged)", () => {
-  const bad = src.split(/\r?\n/).filter((l) => /#[^"'\n]*\bLane-Log "/.test(l));
-  expect(bad).toEqual([]);
-  expect(src).toMatch(/\n\s*Lane-Log "reports session \$id retired/);
+
+
+
+// 2026-12-23: Windows asked Alex to let "bun" through its firewall while a task ran the tests on the PC: a server without an
+// address listens on the whole network. test/setup.js makes this computer the default for every test
+test("a test's fake server answers this computer only, so Windows never asks", () => {
+  const s = Bun.serve({ port: 0, fetch: () => new Response("") });
+  try { expect(s.hostname).toBe("127.0.0.1"); } finally { s.stop(true); }
+});
+
+test("every wake starts the runner, hands over the waits and posts; a new runner must pass its own test first", () => {
+  expect(body(src, "Finish-Wake").replace(/\s+/g, " ")).toMatch(/Check-Signin Start-Runner Setup-Watcher; Push-Needs; PostStatus/);
+  const r = body(src, "Start-Runner");
+  expect(r.indexOf("selftest ok")).toBeLessThan(r.indexOf("Move-Item $newF $liveF")); expect(r).toMatch(/liveF`" check"/); expect(r).toMatch(/error\.txt/);
+  expect(body(src, "Push-Needs")).toMatch(/runner\\waits\.json/);
+});
+
+// search was gone ~13 s at every update; 9.3 s of it was the start script's chown over 7000 files (2026-12-23)
+test("an update sets the files' owner before the restart, so degoog's start script skips it once", async () => {
+  const os = await import("node:os"), { spawnSync } = await import("node:child_process");
+  const inst = fs.readFileSync(path.join(import.meta.dir, "../../install.ps1"), "utf8"), line = inst.match(/^docker exec -u 0 \$c sh -c '(grep -q ct-owned .*)'$/m)[1].replaceAll("''", "'");
+  expect(line).not.toContain('"'); // Windows PowerShell drops double quotes on the way to a program
+  expect(inst.indexOf("ct-owned")).toBeLessThan(inst.indexOf("docker restart -t 2 $c"));
+  const d = fwd(fs.mkdtempSync(path.join(os.tmpdir(), "own-"))), at = (x) => x.replaceAll("/entrypoint.sh", `${d}/entry.sh`).replaceAll("/tmp/ct-owned", `${d}/ct-owned`).replaceAll("/app/data", `${d}/data`);
+  fs.mkdirSync(`${d}/bin`); for (const n of ["chown", "su-exec"]) fs.writeFileSync(`${d}/bin/${n}`, `#!/bin/sh\necho ${n} >> ${d}/calls\n`, { mode: 0o755 });
+  fs.writeFileSync(`${d}/entry.sh`, at("#!/bin/sh\nPUID=${PUID:-1000}\nPGID=${PGID:-1000}\n\nmkdir -p /app/data\nchown -R ${PUID}:${PGID} /app/data\n\nexec su-exec ${PUID}:${PGID} bun run src/server/index.ts\n"));
+  const sh = (a) => { const r = spawnSync("sh", a, { encoding: "utf8", env: { ...process.env, PATH: `${d}/bin:${process.env.PATH}` } }); expect([r.status, r.stderr]).toEqual([0, ""]); };
+  const calls = () => { const c = fs.readFileSync(`${d}/calls`, "utf8").trim().split("\n"); fs.rmSync(`${d}/calls`); return c; };
+  for (let i = 0; i < 2; i++) { // the second update meets a start script that is already changed
+    sh(["-c", at(line)]); expect(calls()).toEqual(["chown"]); // while degoog still answers
+    sh([`${d}/entry.sh`]); expect(calls()).toEqual(["su-exec"]); // the update's restart
+    sh([`${d}/entry.sh`]); expect(calls()).toEqual(["chown", "su-exec"]); // any other restart
+  }
 });

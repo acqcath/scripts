@@ -11,13 +11,13 @@ test("replay: every row's wanted result leads in the server's order", () => {
   const miss = [];
   for (const row of REPLAY) { const r = fresh(row); S.googleLead(r, row.q); if (!hits(row, r.results)) miss.push(`${row.id}: ${r.results.map((x) => x.url).join(" ")}`); }
   expect(miss).toEqual([]);
-  expect(REPLAY.length).toBeGreaterThanOrEqual(17);
+  expect(REPLAY.length).toBeGreaterThanOrEqual(18);
 });
 
-test("replay: pushes left = named site + anti-SEO (+ relLead after the reranker); nothing else moves Google's order", () => {
-  expect(Object.keys(S.LEADW)).toEqual(["nav", "seo"]);
-  for (const k of ["FORUMW"]) expect(S[k]).toBeUndefined();
-  for (const k of ["relLead", "seoListed", "seoSigns"]) expect(typeof S[k]).toBe("function");
+test("replay: pushes left = named site + anti-SEO; nothing else moves Google's order", () => {
+  expect(Object.keys(S.LEADW)).toEqual(["nav", "seo", "scope"]); // task 232: site scope
+  for (const k of ["FORUMW", "relLead", "RELW", "RELD", "answerFirst"]) expect(S[k]).toBeUndefined(); // tasks 152, 169: probe m89 relLead 11 wins / 15 losses, answerFirst 2 / 6
+  for (const k of ["seoListed", "seoSigns"]) expect(typeof S[k]).toBe("function");
   // Google's order in, Google's order out, whatever the other engines, stored rules or snippets say
   for (const row of REPLAY.filter((x) => !/site|brand|desmos|tailscale|pictures|silent|anti-SEO/i.test(x.id))) {
     const r = fresh(row); S.googleLead(r, row.q);
@@ -37,4 +37,13 @@ test("replay: the page plan never reorders (Hide drops, caps fold, order kept)",
   const p = C.planPage(items.map((x) => ({ ...x })), ctx);
   expect(p.shown.map((r) => r.url)).toEqual(items.filter((x) => !/c\.example/.test(x.url)).map((x) => x.url));
   expect(p.hidden.map((r) => r.url)).toEqual(["https://c.example/3"]);
+});
+
+test("replay: the personal order moves nothing without a profile that passed its own replay gate", () => {
+  for (const row of REPLAY) {
+    const r = fresh(row); S.googleLead(r, row.q);
+    const before = r.results.map((x) => x.url);
+    expect(S.persLive(r, row.q, { type: "web", page: 1 })).toBe(null);
+    expect(r.results.map((x) => x.url)).toEqual(before);
+  }
 });

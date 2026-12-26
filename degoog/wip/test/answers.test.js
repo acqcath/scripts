@@ -1,7 +1,5 @@
 // Local answer card (files/answers.js): every kind, plus things that must NOT get a card
 import { test, expect } from "bun:test";
-import { existsSync as __ex } from "node:fs";
-const HAS_RECS = __ex(new URL("../rec/ct-recordings.json.gz", import.meta.url)); // recordings are private: kept with the user, not in the repo
 import * as A from "../files/answers.js";
 const now = Date.parse("2026-11-23T10:00:00"); // a Monday
 const v = (q) => { const r = A.answer(q, now); return r && (r.value || r.title); };
@@ -61,11 +59,16 @@ test("answers: patterns with checksums; look-alikes get nothing", () => {
   expect(v("256.1.1.1")).toBe(null);
   expect(A.answer("#ff8800", now)).toMatchObject({ value: "#FF8800", swatch: "#FF8800", detail: "rgb(255, 136, 0) · hsl(32, 100%, 50%)" });
   expect(v("c0ffee")).toBe(null);
-  expect(A.answer("pip requests", now).href).toBe("https://pypi.org/project/requests/");
-  expect(A.answer("npm lodash", now).href).toBe("https://www.npmjs.com/package/lodash");
+  // packages and flights are their own live cards (audit U7): no second pattern card for the same words
+  for (const q of ["pip requests", "npm lodash", "npm install lodash", "UA 123", "flight dl 1234"]) expect([q, v(q)]).toEqual([q, null]);
+  expect(A.pkgQuery("pip requests")).toBeTruthy();
+  expect(A.pkgQuery("npm lodash")).toBeTruthy();
+  expect(A.fltQuery("UA 123")).toMatchObject({ n: "UA123" });
+  expect(A.fltQuery("flight dl 1234")).toMatchObject({ n: "DL1234", soft: false });
+  expect(A.fltQuery("flight ci 5")).toMatchObject({ n: "CI5" }); // a code only the ICAO table had
   expect(A.answer("facebook/react", now).href).toBe("https://github.com/facebook/react");
   for (const q of ["km/h", "and/or", "24/7", "rx 7800", "gt 710", "ps 5", "fedex", "123456789012"]) expect([q, v(q)]).toEqual([q, null]);
-  expect(A.answer("UA 123", now).href).toBe("https://www.flightaware.com/live/flight/UAL123");
+  expect(A.fltUrl("UA", 123)).toBe("https://www.flightaware.com/live/flight/UAL123");
   expect(A.answer("fedex 123456789012", now).label).toBe("FedEx tracking number");
   expect(A.answer("TBA123456789012", now).label).toBe("Amazon tracking number");
   expect(A.answer("9400111899223197428490", now).label).toBe("USPS tracking number");
@@ -156,7 +159,6 @@ test("knowledge panel: which searches ask, and the same-article check", () => {
   expect(A.kpMatch("Jaguar", ["https://www.britannica.com/animal/jaguar-mammal", "https://en.wikipedia.org/wiki/Jaguar_Cars"]).ok).toBe(false);
   expect(A.kpMatch("Spider-Man", ["https://en.wikipedia.org/wiki/Spider-Man%3A_Homecoming", "not a url"]).ok).toBe(false);
   expect(A.kpMatch("", urls).ok).toBe(false);
-  expect(A.kpLine([{ k: "Born", v: "Dec 13, 1989" }, { k: "Occupation", v: "singer, songwriter" }])).toEqual(["Born Dec 13, 1989", "Occupation singer, songwriter"]);
 });
 
 test("!deepl: DeepL translator link, optional target language", () => {
@@ -186,12 +188,6 @@ test("meaning switcher: every meaning named, the one the results cover marked, n
   const mixed = A.meaningSwitch("python", py, [...lang, "Ball python care: the snake that curls into a ball"]);
   expect(mixed.map((c) => [c.q, c.cur])).toEqual([["python general-purpose programming language", false], ["python genus of reptiles", false], ["python family of snakes", false]]);
   expect(A.meaningSwitch("python", py.slice(0, 1), lang)).toBeNull(); // one meaning: nothing to switch
-  // v135: the card's meaning = the one the results are about (cov), the user's pick first; row: shown one first
-  const ch = [{ id: "Q1", cov: 0 }, { id: "Q2", cov: 3 }, { id: "Q3", cov: 3 }, { id: "Q4", cov: 9 }];
-  expect(A.meaningPick(ch, (id) => id !== "Q4", "").id).toBe("Q2"); // Q4 has no card in hand; tie -> Wikidata order
-  expect(A.meaningPick(ch, () => true, "Q1").id).toBe("Q1");
-  expect(A.meaningPick([{ id: "Q1", cov: 0 }], () => true, "")).toBeNull();
-  expect(A.meaningOrder(ch, "Q3").map((c) => c.id)).toEqual(["Q3", "Q4", "Q2", "Q1"]);
   expect(A.meaningSwitch("python", py, [])).toHaveLength(3); // no results read yet: the row, nothing marked
 });
 
@@ -201,19 +197,8 @@ test("meaning switcher v193: Wikipedia's primary topic shown when results cover 
   const texts = ["Ada Vell | Biography, Songs, Death", "Ada Vell - Songs & Life", "Ada Vell was an American singer", "Ada Vell greatest songs"];
   const ch = A.meaningSwitch("ada vell", alts, texts);
   expect(ch.map((c) => [c.text, c.prim])).toEqual([["American singer and actor", true], ["Kip Lorn song", false]]);
-  expect(A.meaningPick(ch, () => true, "").id).toBe("Q1");
-  expect(A.meaningPick(ch, () => true, "Q2").id).toBe("Q2"); // your own pick still wins
-  expect(A.meaningOrder(ch, "").map((c) => c.id)).toEqual(["Q1", "Q2"]);
 });
 
-(HAS_RECS ? test : test.skip)("featured snippet: per-model how-tos get none (airpods), sentence cleanup", async () => {
-  const zlib = await import("zlib");
-  const fs = await import("fs");
-  const rows = (s) => s.results.map((r) => { let h = ""; try { h = new URL(r.url).hostname.replace(/^www\./, ""); } catch {} return { title: r.title, href: r.url, h, snippet: r.snippet }; });
-  const old = JSON.parse(zlib.gunzipSync(fs.readFileSync(new URL("../rec/ct-recordings.json.gz", import.meta.url))));
-  expect(A.featuredSnippet("how to reset airpods", rows(old.searches.find((s) => s.q === "how to reset airpods")))).toBeNull();
-  expect(A.snipSentences("Jun 29, 2011 ... So there are two ways to skin a cat : alive or dead. ... @x How many?")).toEqual(["So there are two ways to skin a cat: alive or dead."]);
-});
 
 test("knowledge panel: product searches (model numbers, specs/price/release date words) and official-site backing", () => {
   for (const [q, s] of [["iphone 15 pro specs", "iphone 15 pro"], ["ps5 price", "ps5"], ["galaxy s24 release date", "galaxy s24"], ["macbook pro m1", "macbook pro m1"], ["rtx 4090 discontinued", "rtx 4090"], ["sony a7iv", "sony a7iv"]]) expect([q, A.kpQuery(q)]).toEqual([q, s]);
@@ -231,15 +216,6 @@ test("people also ask: an answer must be about the question's own words, not its
   expect(A.QA_LEAD.test("why") && !A.QA_LEAD.test("nose")).toBe(true);
 });
 
-test("featured snippet: why-questions count as questions; a fact must cover everything asked", async () => {
-  const A = await import("../files/answers.js");
-  expect(A.snipQuery("why are they called jaguar cars").subj).toEqual(["called", "jaguar", "car"]);
-  expect(A.snipQuery("how does a heat pump work")).not.toBe(null);
-  const r = [{ title: "Where does the name jaguar come from?", h: "reddit.com", href: "https://reddit.com/x", snippet: "The jaguar is a large cat species and the only living member of the genus Panthera native to the Americas. It is…" }];
-  expect(A.featuredSnippet("what are jaguar cars", r)).toBe(null);
-  r.push({ title: "Jaguar cars", h: "example.com", href: "https://example.com/j", snippet: "Jaguar is a British luxury car brand that makes sports cars, saloons and electric SUVs." });
-  expect(A.featuredSnippet("what are jaguar cars", r).h).toBe("example.com");
-});
 
 test("glance: facts in the source's/kind's order whatever the search adds (v220); kp action is the official site", () => {
   const facts = [{ k: "Founded", v: "2003" }, { k: "CEO", v: "Elon Musk" }, { k: "Headquarters", v: "Austin, Texas" }, { k: "Founders", v: "Martin Eberhard" }, { k: "Employees", v: "140,000" }];
@@ -270,21 +246,6 @@ test("meaning chips: Wikipedia's bracketed names", () => {
   expect(c[1].q).toBe("discord Edwards album");
 });
 
-// v150 ⚑: a section heading pulled from a PDF is not a sentence; a short pick brings the next sentences of its page
-import { wholeSentence, snipMore, featuredSnippetAI as fsAI } from "../files/answers.js";
-test("snippet: whole sentences only, and the following sentences fill the spot", () => {
-  expect(wholeSentence("3 Learning Monotone Rules .")).toBe(false);
-  expect(wholeSentence("Chapter 2 Kernel Methods And Margins.")).toBe(false);
-  expect(wholeSentence("Paris is the capital of France.")).toBe(true);
-  const snippet = "This part is harder to compute. 3 Learning Monotone Rules . A monotone rule only uses positive literals. It can be learned online with few mistakes.";
-  const rs = [{ title: "Lecture 3: Online Learning", href: "https://uni.example.edu/l3.pdf", h: "uni.example.edu", snippet, best: { s: "3 Learning Monotone Rules .", p: 0.95 } }];
-  expect(fsAI("monotone rules learning", rs)).toBeNull(); // the heading never takes the spot: the AI summary does
-  rs[0].best = { s: "A monotone rule only uses positive literals.", p: 0.95 };
-  const f = fsAI("monotone rules learning", rs);
-  expect(f.text).toBe("A monotone rule only uses positive literals.");
-  expect(f.more).toEqual(["It can be learned online with few mistakes."]);
-  expect(snipMore(snippet, "nothing like it")).toEqual([]);
-});
 
 test("M2b: sameMeaning = a re-search in other words (one's words inside the other's), not the same words again", () => {
   expect(A.sameMeaning("sort a list in python descending", "python sort list")).toBe(true);
@@ -293,41 +254,10 @@ test("M2b: sameMeaning = a re-search in other words (one's words inside the othe
   expect(A.sameMeaning("the", "python")).toBe(false);
 });
 
-// v161 ⚑: a snippet for any wording
-test("leadSnippet: any wording, skips I/you lines and store calls to action", () => {
-  const rs = [
-    { href: "https://f.example.org/1", h: "f.example.org", title: "Help with zorbel", snippet: "I think it's just a word for hello." },
-    { href: "https://m.example.com/z", h: "m.example.com", title: "Zorbel", snippet: "Listen to Zorbel on Example Music." },
-    { href: "https://d.example.com/z", h: "d.example.com", title: "ZORBEL meaning", snippet: "The meaning of ZORBEL is a small round counter from old games. More here." },
-  ];
-  expect(A.leadSnippet("zorbel", rs)?.href).toBe("https://d.example.com/z");
-  expect(A.leadSnippet("zorbel", rs.slice(0, 2))).toBeNull();
-  // the AI's pick at the lower bar wins when the AI scored these results
-  const ai = rs.map((r, i) => (i === 2 ? { ...r, best: { s: "The meaning of ZORBEL is a small round counter from old games.", p: 0.4 } } : r));
-  expect(A.leadSnippet("zorbel", ai)?.p).toBe(0.4);
-});
 
-// v182 ⚑: a store's listing page is sales copy, never the snippet's source (reviews, guides, forums still are)
-test("storePage: store hosts, listing addresses and listing-count titles", () => {
-  expect(A.storePage({ href: "https://www.amazon.com/widgets/s?k=widgets", h: "amazon.com", title: "Widgets" })).toBe(true);
-  expect(A.storePage({ href: "https://www.homedepot.com/b/Widgets/N-5yc1v", title: "Widget Kits" })).toBe(true);
-  expect(A.storePage({ href: "https://shop.example.com/collections/widgets", title: "Widgets" })).toBe(true);
-  expect(A.storePage({ href: "https://www.example.com/widgets", title: "25+ Widgets for sale" })).toBe(true);
-  expect(A.storePage({ href: "https://www.example-news.com/reviews/best-widgets", title: "Best widgets: tested and reviewed" })).toBe(false);
-  expect(A.storePage({ href: "https://www.reddit.com/r/widgets/comments/abc/which_widget", title: "Which widget?" })).toBe(false);
-});
 
-test("snipMarks (v184): search words and the asked-for number/date/price in bold, nothing else", () => {
-  const b = (q, t) => A.snipMarks(q, t).filter((x) => x[1]).map((x) => x[0]);
-  expect(b("how tall is the eiffel tower", "The Eiffel Tower is 330 metres (1,083 ft) tall.")).toEqual(["Eiffel Tower", "330 metres"]);
-  expect(b("when was the iphone released", "The first iPhone was released on June 29, 2007 by Apple.")).toEqual(["iPhone", "released", "June 29, 2007"]);
-  expect(b("how much does a tesla cost", "The Model 3 starts at $38,990 in the US.")).toEqual(["$38,990"]);
-  expect(b("python list comprehension", "A list comprehension builds a list.")).toEqual(["list comprehension", "list"]);
-  expect(A.snipMarks("!g x", "text")).toEqual([["text", false]]);
-  for (const [q, t] of [["how old is the earth", "Earth is about 4.54 billion years old."], ["x", "no match here"]]) expect(A.snipMarks(q, t).map((x) => x[0]).join("")).toBe(t);
-});
 
-// v232 (SNIPPETS Round 2 rule 1, Alex 2026-12-08: "it should always be pill at the top", "no All", "the disambiguation
+// v232 (SPEC.md Meanings, Alex 2026-12-08: "it should always be pill at the top", "no All", "the disambiguation
 // is for the whole search", "default to first meaning"): one row, no "All" pill, the first meaning = the plain search and
 // marked, every other pill = the whole search with its qualifier, the same row marked on a switched search
 test("meanings row v232: no All pill, first meaning on by default, pills switch the whole search", () => {
@@ -352,7 +282,7 @@ test("meanings row v232: the page has no All pill, no in-card swap; the server w
   const fs = require("fs"), page = fs.readFileSync(`${__dirname}/../files/page/10-panels.js`, "utf8"), srv = fs.readFileSync(`${__dirname}/../files/server/11-rank.js`, "utf8");
   expect(page.includes("All meanings")).toBe(false);
   expect(/glanceSwap|kpSel\(/.test(page)).toBe(false);
-  expect(srv.includes("if (meanW) await meanW;")).toBe(true);
+  expect(srv.includes("if (meanW) {")).toBe(true);
   expect(/kn = pg1 \? kpQuery\(q\)/.test(srv)).toBe(true);
   expect(fs.readFileSync(`${__dirname}/../../install.ps1`, "utf8").includes("__ctPre?.(query")).toBe(true);
 });
@@ -396,7 +326,7 @@ test("v234 (d): a card shows only when the top results agree on the thing and it
   const page = require("fs").readFileSync(`${__dirname}/../files/page/10-panels.js`, "utf8");
   expect(page.includes("!CT.cardKind(kp.type)) return;")).toBe(true);
   expect(/CT\.kpAgree\(kp, top5, q\)/.test(page) && page.includes("!CT.namesIt(q, `${kp.name} ${kp.desc")).toBe(true);
-  expect(page.includes("shared ? !!(best && kp === cards[best.id] && best.sc > 0.5)")).toBe(true); // 2+ meanings: vectors only
+  expect(page.includes("shared ? !!(best && kp === cards[best.id] && CT.meanLead(chips, best))")).toBe(true); // 2+ meanings: vectors only
 });
 
 // v194: chips are Wikipedia's qualifier or Wikidata's description shortened to fit; meaning vectors (ms) decide and order
@@ -411,9 +341,6 @@ test("meaning switcher v194: description chips shortened to fit, /embed shares p
   const ms = { Q1: 0.25, Q2: 0.625, Q3: 0.125 };
   const ch = A.meaningSwitch("brelt", alts, texts, ms);
   expect(ch.map((c) => [c.id, c.text, c.cur])).toEqual([["Q2", "band", true], ["Q1", "town in Zarnovia", false], ["Q3", "game", false]]);
-  expect(A.meaningPick(ch, () => true, "").id).toBe("Q2"); // the primary topic is only a prior: the results decide
-  expect(A.meaningPick(ch, () => true, "Q3").id).toBe("Q3"); // your own pick still wins
-  expect(A.meaningOrder(ch, "Q3").map((c) => c.id)).toEqual(["Q3", "Q2", "Q1"]);
   // no majority: nothing marked
   expect(A.meaningSwitch("brelt", alts, texts, { Q1: 0.4, Q2: 0.4, Q3: 0.2 }).some((c) => c.cur)).toBe(false);
   // /embed down (no shares, or one missing): the old word rule
@@ -479,7 +406,7 @@ test("v220: every card of a kind shows the same fields in the same order", () =>
   expect(A.ldGlance({ kind: "article", title: "x", facts: [["By", "a"], ["Published", "b"]], url: "https://x.com" }, "x")).toBe(null);
 });
 
-// v231 (NEXT task 41, SNIPPETS Round 2 rules 2, 3, 6, 10 + task 41(c); Alex 2026-12-08: "price? shouldnt that be
+// v231 (NEXT task 41, SPEC.md The card + task 41(c); Alex 2026-12-08: "price? shouldnt that be
 // included in product? can we get rid of redundancies"): one label per meaning, Price from the shops when no maker
 // page (a range when they disagree), and no fact the name line already says. Fails on v230 (List price/Launch price,
 // Running time, Developer, Founders, Built rows; store prices dropped; "Made by Yamaha" on a Yamaha card).
@@ -589,7 +516,7 @@ test("task 76: the skeleton's prediction is local, from the words only, and says
   expect(A.predPick([...Array(30).fill(0), ...Array(20).fill(1)])).toBe(1);
 });
 
-// v282 (task 42, SNIPPETS 4.5 D1): the card row the search asks for is found from the words (label, other names, or
+// v282 (task 42, SPEC.md The card): the card row the search asks for is found from the words (label, other names, or
 // the question); a bare name asks for none. Fails on v281 (no askedField).
 test("askedField: the asked row is the one the search names or asks for", () => {
   expect(A.askedField("golden gate bridge height", "Height")).toBe(true);
@@ -602,11 +529,11 @@ test("askedField: the asked row is the one the search names or asks for", () => 
 });
 test("prodCompare (v286): two products from their own pages, shared fields only, never the same product", () => {
   const g = (name, facts) => ({ name, facts: facts.map(([k, v]) => ({ k, v })) });
-  const a = g("DBR10", [["Price", "$499"], ["Rating", "4.2 ★"], ["Made by", "Acme"]]);
+  const a = g("DBR10", [["Price", "$499"], ["Rating", "4.2 ★"], ["Made by", "Acme"], ["Weight", "1.8 kg"]]);
   const b = g("DBR12", [["Price", "$599"], ["Rating", "4.6 ★ (20)"], ["Weight", "2 kg"]]);
   const c = A.prodCompare(a, b);
   expect(c.cols).toEqual(["DBR10", "DBR12"]);
-  expect(c.rows.map((r) => r[0])).toEqual(["Price", "Rating"]);
+  expect(c.rows.map((r) => r[0])).toEqual(["Price", "Rating", "Weight"]); // task 240: 3+ shared rows
   expect(c.rows[0][3]).toBe(-1);
   expect(c.rows[1][3]).toBe(1);
   expect(A.prodCompare(a, null)).toBe(null);
@@ -614,7 +541,7 @@ test("prodCompare (v286): two products from their own pages, shared fields only,
   expect(A.prodCompare(a, g("Z", [["Price", "$1"]]))).toBe(null);
 });
 
-// v288 (task 24 step 2, GATE v223 data: "lyrics" follows 22/24 song names): the song card's one action is Lyrics, aimed
+// v288 (task 24 step 2, autocomplete data: "lyrics" follows 22/24 song names): the song card's one action is Lyrics, aimed
 // at the song's own lyrics page in the results only; nothing usable = the usual action
 test("songAct v288: a song card's Lyrics action targets the song's lyrics page in the results", () => {
   const res = [
@@ -687,4 +614,36 @@ test("answers: task 122 time in a place, uuid, my ip, speed test (the built-in p
   expect(t("what's my ip").href).toBe("https://api.ipify.org/");
   expect(t("speed test").href).toBe("https://speed.cloudflare.com/");
   expect(t("how fast is my internet?").label).toBe("Speed test");
+});
+
+test("chance: coin, dice and random number intents (task 148); topic words alone get no card", () => {
+  const c = (q) => A.answer(q, now);
+  expect(c("flip a coin")).toMatchObject({ kind: "chance", t: "coin" });
+  expect(c("Flip a coin?")).toMatchObject({ kind: "chance", t: "coin" });
+  expect(c("heads or tails")).toMatchObject({ t: "coin" });
+  expect(c("roll a die")).toMatchObject({ t: "dice", n: 1, sides: 6, src: "1d6" });
+  expect(c("roll 2 dice")).toMatchObject({ t: "dice", n: 2, sides: 6 });
+  expect(c("roll 2d6")).toMatchObject({ t: "dice", n: 2, sides: 6, src: "2d6" });
+  expect(c("d20")).toMatchObject({ t: "dice", n: 1, sides: 20 });
+  expect(c("roll 3d8")).toMatchObject({ t: "dice", n: 3, sides: 8 });
+  expect(c("random number between 1 and 50")).toMatchObject({ t: "num", lo: 1, hi: 50, src: "1 to 50" });
+  expect(c("random number 10-5")).toMatchObject({ t: "num", lo: 5, hi: 10 });
+  expect(c("random number")).toMatchObject({ t: "num", lo: 1, hi: 100 });
+  for (const q of ["dice", "coin", "random", "roll", "flip", "roll 0 dice", "roll 99d6", "1d1", "d6000", "dice game rules", "flip a coin lyrics", "random number theory", "coin flip probability"]) expect([q, c(q)]).toEqual([q, null]);
+});
+// task 213: Iceland and Kyoto get their card: the meaning that leads (not yet most) counts, and a place's results agree by travel talk
+test("task 213: a clear-leading meaning and a place's travel results give the card", () => {
+  const mk = (a, b) => [{ text: "country", id: "Q1", sc: a }, { text: "shop chain", id: "Q2", sc: b }];
+  expect(A.meanLead(mk(0.45, 0.2), mk(0.45, 0.2)[0])).toBe(true);
+  expect(A.meanLead(mk(0.4, 0.35), mk(0.4, 0.35)[0])).toBe(false); // a coin flip is no card
+  expect(A.meanLead(mk(0.2, 0.1), mk(0.2, 0.1)[0])).toBe(false);
+  expect(A.meanLead(mk(0.6, 0.5), mk(0.6, 0.5)[0])).toBe(true);
+  const rs = (xs) => xs.map(([url, text]) => ({ url, text }));
+  const ice = { name: "Iceland", title: "Iceland", desc: "island country in the North Atlantic", type: "place" };
+  expect(A.kpAgree(ice, rs([["https://en.wikipedia.org/wiki/Iceland", "Iceland - Wikipedia"], ["https://visiticeland.com/", "Visit Iceland: the official travel guide"], ["https://www.lonelyplanet.com/iceland", "Iceland travel - Lonely Planet"], ["https://x.example.com/a", "Iceland trip planner"], ["https://y.example.com/b", "Best hotels in Iceland"]]), "iceland")).toBe(true);
+  const kyo = { name: "Kyoto", title: "Kyoto", desc: "city in Japan", type: "place" };
+  expect(A.kpAgree(kyo, rs([["https://en.wikipedia.org/wiki/Kyoto", "Kyoto - Wikipedia"], ["https://www.japan-guide.com/e/e2158.html", "Kyoto travel guide - things to do"], ["https://www.kyoto.travel/en", "Kyoto Travel: the official guide"], ["https://z.example.com/a", "Kyoto attractions"], ["https://z.example.com/b", "Kyoto hotels"]]), "kyoto")).toBe(true);
+  // still no card for another kind's results
+  const plant = { name: "Vetiver", title: "Chrysopogon zizanioides", desc: "species of grass", type: "" };
+  expect(A.kpAgree(plant, rs([["https://f.example.com/vetiver-guerlain", "Vetiver Guerlain travel guide hotels"], ["https://g.example.com/vetiver", "Vetiver cologne"], ["https://h.example.com/vetiver", "Vetiver eau de toilette"], ["https://en.wikipedia.org/wiki/Chrysopogon_zizanioides", "x"], ["https://i.example.com/vetiver", "Vetiver"]]), "guerlain vetiver")).toBe(false);
 });

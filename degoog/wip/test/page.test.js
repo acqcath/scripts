@@ -2,14 +2,12 @@
 // template (test/fixtures/result.html, degoog-org/degoog e006d50) into a DOM (happy-dom). Checks what the user sees
 // once the observer pass ran: copies merged, 2 per site with "N more" folds, dates on the source line.
 import { test, expect } from "bun:test";
-import { existsSync as __ex } from "node:fs";
-const HAS_RECS = __ex(new URL("../rec/ct-recordings.json.gz", import.meta.url)); // recordings are private: kept with the user, not in the repo
 import fs from "node:fs";
-import zlib from "node:zlib";
 import { Window } from "happy-dom";
-const REC_FILE = new URL("../rec/ct-recordings.json.gz", import.meta.url);
-const HAS_REC = fs.existsSync(REC_FILE); // recordings are private: kept with the user, not in the repo
-const REC = HAS_REC ? JSON.parse(zlib.gunzipSync(fs.readFileSync(REC_FILE))) : { searches: [], page: "", css: {} };
+// task 141 (audit tests 9: ~10 s of this file was fixed sleeps): wait for the state the test needs, not a set time;
+// gives up after `max` (longer than any old sleep), and the expect after it then fails as before. Waits that check
+// something does NOT happen stay fixed sleeps.
+const until = async (ok, max = 4000) => { const t0 = Date.now(); while (!ok() && Date.now() - t0 < max) await new Promise((r) => setTimeout(r, 10)); };
 const TPL = fs.readFileSync(new URL("./fixtures/result.html", import.meta.url), "utf8");
 const IMG_TPL = fs.readFileSync(new URL("./fixtures/image-card.html", import.meta.url), "utf8");
 const PSL = fs.readFileSync(new URL("../psl.enc", import.meta.url), "utf8");
@@ -19,8 +17,9 @@ const { render, ctx } = require("./render.js");
 const run = async (q, opts = {}) => {
   const win = new Window({ url: `https://degoog.local/search?q=${encodeURIComponent(q)}${opts.type ? `&type=${opts.type}` : ""}` });
   const { document } = win;
-  document.body.innerHTML = '<div id="at-a-glance"></div><div id="results-list"></div>';
+  document.body.innerHTML = '<div id="results-main"><div id="at-a-glance"></div><div id="results-list"></div></div>'; // degoog's search.html
   if (!opts.noPsl) win.CT_PSL = PSL;
+  if (opts.pre) opts.pre(win, document);
   if (opts.sites) win.localStorage.setItem("ct-sites", JSON.stringify(opts.sites));
   for (const [k, v] of Object.entries(opts.store || {})) win.localStorage.setItem(k, v);
   for (const [k, v] of Object.entries(opts.session || {})) if (v != null) win.sessionStorage.setItem(k, v);
@@ -32,9 +31,9 @@ const run = async (q, opts = {}) => {
       const a = opts.settings ? opts.settings(String(url), init && init.body ? JSON.parse(init.body) : null, init && init.headers) : { status: 404 };
       return new win.Response(JSON.stringify(a.json || {}), { status: a.status || 200, headers: { "Content-Type": "application/json" } });
     }
-    // The News search (Top stories): opts.news = {delay}, answered with the recorded news results for this search
+    // The News search (Top stories): opts.news = {delay}, answered with opts.news.results for this search
     if (/^\/api\/search\?.*type=news/.test(String(url))) {
-      const nr = opts.news && REC.searches.find((x) => x.type === "news" && q.includes(x.q));
+      const nr = opts.news && opts.news.results && { results: opts.news.results };
       if (!nr) return new win.Response("{}", { status: 404 });
       await new Promise((r) => setTimeout(r, opts.news.delay || 0));
       return new win.Response(JSON.stringify({ results: nr.results }), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -51,7 +50,7 @@ const run = async (q, opts = {}) => {
     // The Images search (images row): opts.images = {delay}, answered with the recorded image results for this search
     if (/^\/api\/search\?.*type=images/.test(String(url))) {
       if (opts.imgCalls) opts.imgCalls.push(String(url));
-      const ir = opts.images && REC.searches.find((x) => x.type === "images" && q.includes(x.q));
+      const ir = opts.images && opts.images.results && { results: opts.images.results };
       if (!ir) return new win.Response("{}", { status: 404 });
       await new Promise((r) => setTimeout(r, opts.images.delay || 0));
       return new win.Response(JSON.stringify({ results: ir.results }), { status: 200, headers: { "Content-Type": "application/json" } });
@@ -73,7 +72,11 @@ const run = async (q, opts = {}) => {
     if (!a) return new win.Response("{}", { status: 404 });
     await new Promise((r) => setTimeout(r, a.delay || 0));
     let bd = {}; try { bd = JSON.parse(new URLSearchParams(query.replace(/^!cleantitles bridge \w+ ?/, "")).get("__body") || "{}"); } catch {}
-    const html = JSON.stringify(typeof a.data === "function" ? a.data(bd) : a.data).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+    // the server's cxSend (task 240): every card's data carries when it was read
+    const stamp = (o) => (o && typeof o === "object" && !Array.isArray(o) && !o.at ? { ...o, at: Date.now() } : o);
+    let dv = typeof a.data === "function" ? a.data(bd) : a.data;
+    dv = m[1] === "kp" && dv && dv.kp ? { ...dv, kp: stamp(dv.kp) } : stamp(dv);
+    const html = JSON.stringify(dv).replace(/&/g, "&amp;").replace(/</g, "&lt;");
     return new win.Response(JSON.stringify({ html }), { status: 200, headers: { "Content-Type": "application/json" } });
   };
   win.IntersectionObserver = class { observe() {} unobserve() {} };
@@ -100,11 +103,13 @@ const run = async (q, opts = {}) => {
   globalThis.__ctAIW = win.__ctAIW = opts.aiw ? new Map(opts.aiw) : new Map(); // the page reads globalThis (the window, in a browser)
   globalThis.__ctPUBW = win.__ctPUBW = new Map(opts.pubw || []); // doi.org result -> publisher name from the server
   globalThis.__ctPRW = win.__ctPRW = new Map(opts.prw || []); // search -> product/repo card data from the server (v149)
+  globalThis.__ctMISSW = win.__ctMISSW = new Map(opts.missw || []); // result -> what it lacks of the search (task 226)
   globalThis.__ctCHW = win.__ctCHW = new Map(opts.chw || []); // video address / thumbnail -> channel from the server (v164)
   globalThis.__ctIMGU = win.__ctIMGU = new Map((opts.res || []).filter((r) => r.thumbnail).map((r) => [r.thumbnail, r.url]));
   new Function("scope", `with (scope) {\nconst __PLUGIN_ID__="clean-titles";\n${CODE}\n}`)(scope);
+  for (const k of Object.keys(opts.globals || {})) delete globalThis[k]; // read at load: never leaks into the next test
   const fire = (nodes) => { for (const m of mos) m.cb([{ type: "childList", addedNodes: nodes }], m); };
-  const res = opts.res || REC.searches.find((x) => x.q === q && (opts.type ? x.type === opts.type : !x.type || x.type === "web")).results;
+  const res = opts.res;
   // The page script starts at page load, before any results (as in degoog: results come from a later fetch)
   if (document.readyState === "loading") await new Promise((r) => document.addEventListener("DOMContentLoaded", r, { once: true }));
   await new Promise((r) => setTimeout(r, opts.engines || 0)); // the engines' time, while early answers arrive
@@ -121,655 +126,33 @@ const run = async (q, opts = {}) => {
   return { win, document, res, items, visible, errors, fire, folds: [...document.querySelectorAll(".ct-fold")] };
 };
 
-(HAS_RECS ? test : test.skip)("page: real 'how to reset airpods' shows each document once and at most 2 per site", async () => {
-  const { visible, errors } = await run("how to reset airpods");
-  expect(errors).toEqual([]);
-  const urls = visible.map((el) => el.querySelector("a.result-title").href);
-  expect(urls).not.toContain("https://support.apple.com/en-gb/118531");
-  expect(urls).not.toContain("https://m.youtube.com/watch?v=D0LZz3Zxk00");
-  const per = {};
-  for (const u of urls) { const h = new URL(u).hostname.split(".").slice(-2).join("."); per[h] = (per[h] || 0) + 1; }
-  expect(Math.max(...Object.values(per))).toBeLessThanOrEqual(2);
-});
-(HAS_RECS ? test : test.skip)("page: real 'is windows 10 supported' folds the 3rd+ microsoft.com results under the 2nd; tap opens in place", async () => {
-  const { folds, document } = await run("is windows 10 supported");
-  expect(folds.length).toBe(1);
-  const f = folds[0];
-  expect(f.textContent).toBe("6 more from microsoft.com⌄");
-  expect(f.previousElementSibling.querySelector("a.result-title").href).toBe("https://www.microsoft.com/en-us/windows/end-of-support");
-  f.querySelector("button").click();
-  expect(document.querySelectorAll(".ct-fold").length).toBe(0);
-  const after = [...document.querySelectorAll("#results-list .result-item")];
-  const i = after.findIndex((el) => el.querySelector("a.result-title").href === "https://www.microsoft.com/en-us/windows/end-of-support");
-  const next6 = after.slice(i + 1, i + 7);
-  expect(next6.every((el) => el.style.display === "" && /microsoft\.com/.test(new URL(el.querySelector("a.result-title").href).hostname))).toBe(true);
-});
-(HAS_RECS ? test : test.skip)("page: dates move from the snippet to the source line; snippet text keeps no leading date", async () => {
-  const { items, res } = await run("steelers");
-  let moved = 0;
-  items.forEach((el, i) => {
-    const d = el.querySelector(".result-url-row .ct-date");
-    if (res[i].publishedAt && el.style.display !== "none") { expect(d).not.toBeNull(); moved++; }
-    expect(el.querySelector(".result-snippet .result-date")).toBeNull();
-  });
-  expect(moved).toBeGreaterThan(0);
-});
-(HAS_RECS ? test : test.skip)("page: a search naming the site keeps all its results (mdn array map)", async () => {
-  const { visible, folds } = await run("mdn array map");
-  expect(visible.filter((el) => /developer\.mozilla\.org/.test(el.querySelector("a.result-title").href)).length).toBeGreaterThan(2);
-  expect(folds.some((f) => /mozilla/.test(f.textContent))).toBe(false);
-});
-(HAS_RECS ? test : test.skip)("page: site prefs from the server (Hide, Prefer) apply before paint", async () => {
-  const { visible } = await run("how to reset airpods", { sites: { "youtube.com": "hide", "wikihow.com": "prefer" } });
-  expect(new URL(visible[0].querySelector("a.result-title").href).hostname).toBe("www.wikihow.com");
-  expect(visible.some((el) => /youtube/.test(el.querySelector("a.result-title").href))).toBe(false);
-});
-(HAS_RECS ? test : test.skip)("page: public suffix file missing -> still works, sites = host names", async () => {
-  const { visible } = await run("how to reset airpods", { noPsl: true });
-  expect(visible.length).toBeGreaterThan(10);
-});
-(HAS_RECS ? test : test.skip)("page: arXiv copies merge into one result with version links", async () => {
-  const { visible, document } = await run("attention is all you need pdf");
-  const ax = visible.filter((el) => /arxiv\.org/.test(el.querySelector("a.result-title").href));
-  expect(ax.length).toBe(1);
-  expect(document.querySelectorAll(".ct-alts").length).toBeGreaterThan(0);
-});
-(HAS_RECS ? test : test.skip)("page: all recorded web searches replay without a single page-script error; merges and folds counted", async () => {
-  const rows = [];
-  for (const s of REC.searches.filter((x) => !x.type || x.type === "web")) {
-    const { win, items, visible, folds, errors: errs } = await run(s.q);
-    // safe() reports every step's error through console.error / console.warn
-    const dups = items.filter((el) => el.dataset.ctDup).length, capped = items.filter((el) => el.dataset.ctCap).length;
-    rows.push(`${s.q.padEnd(34)} ${String(items.length).padStart(2)} in · ${String(dups).padStart(2)} merged · ${String(visible.length).padStart(2)} shown · ${folds.length} fold lines`);
-    win.close();
-    expect(errs).toEqual([]);
-  }
-  if (process.env.CT_REPORT) console.log(rows.join("\n"));
-  expect(rows.length).toBe(50);
-}, 60000);
-
-// Early answers: in hand when results arrive -> drawn in the same pass; late -> never drawn
-const FIX = { fix: null, words: [], dym: "pyhton tutorial", related: ["python download", "python tutorial"] };
-const QS = { q: ["What is Python used for?", "Is Python hard to learn?"] };
-(HAS_RECS ? test : test.skip)("page: typo line, related searches and People also ask drawn with the results when their answers came first", async () => {
-  const { document, win } = await run("python", { engines: 40, bridge: { fix: { data: FIX, delay: 5 }, qs: { data: QS, delay: 5 } } });
-  expect(document.getElementById("ct-related")).not.toBeNull();
-  expect(document.getElementById("ct-related").parentElement.id).toBe("results-list"); // v193: end of page 1, not under every endless-scroll page
-  expect(document.getElementById("ct-qa")).not.toBeNull();
-  expect(document.getElementById("ct-qa").querySelectorAll("details").length).toBe(2);
-  win.close();
-});
-(HAS_RECS ? test : test.skip)("page: the same answers arriving after the results are dropped (nothing inserted later)", async () => {
-  const { document, win, fire } = await run("python", { engines: 0, bridge: { fix: { data: FIX, delay: 60 }, qs: { data: QS, delay: 60 } } });
-  await new Promise((r) => setTimeout(r, 120));
-  const d = document.createElement("div");
-  document.getElementById("results-list").append(d);
-  fire([d]); // another pass after they came
-  expect(document.getElementById("ct-related")).toBeNull();
-  expect(document.getElementById("ct-qa")).toBeNull();
-  expect(document.getElementById("ct-fix")).toBeNull();
-  win.close();
-});
-(HAS_RECS ? test : test.skip)("page: a command card (weather at the end of the search) goes in only before the results are drawn", async () => {
-  const card = { html: '<div class="wx">Pittsburgh 41°F</div>' };
-  const a = await run("weather pittsburgh", { engines: 40, command: { ...card, delay: 5 } });
-  expect(a.document.querySelector("#at-a-glance .ct-card")).not.toBeNull();
-  a.win.close();
-  const b = await run("weather pittsburgh", { engines: 0, command: { ...card, delay: 60 } });
-  await new Promise((r) => setTimeout(r, 120));
-  const d = b.document.createElement("div");
-  b.document.getElementById("results-list").append(d);
-  b.fire([d]);
-  expect(!!b.document.querySelector("#at-a-glance .ct-card")).toBe(false);
-  b.win.close();
-});
-
-(HAS_RECS ? test : test.skip)("page: Top stories only for news-like results, drawn before paint, never inserted later", async () => {
-  // Not news-like (v49's rule fired here): nothing remembered, no News search
-  const pers = { "ct-show": JSON.stringify({ pers: true }) }; // M1: kept past the tab only with Personalized results on
-  const calm = await run("time in tokyo", { news: {}, store: pers });
-  expect(calm.win.localStorage.getItem("ct-newsy")).toBeNull();
-  // First visit to a news-like search: no News search was started, so nothing is added; the search is remembered
-  const a = await run("steelers", { news: {}, store: pers });
-  expect(a.errors).toEqual([]);
-  expect(!!a.document.querySelector(".ct-news")).toBe(false);
-  const store = { ...pers, "ct-newsy": a.win.localStorage.getItem("ct-newsy") };
-  expect(store["ct-newsy"]).not.toContain("steelers"); // a hash, not the words
-  // Next visit: the News search starts at page load; in hand before the results -> drawn in the same pass
-  const b = await run("steelers", { news: { delay: 0 }, store, engines: 20 });
-  expect(b.errors).toEqual([]);
-  const box = b.document.querySelector(".ct-news");
-  expect(box).not.toBeNull();
-  expect(box.previousElementSibling.classList.contains("result-item")).toBe(true);
-  // News answer slower than the engines: dropped, and nothing appears after the results are on screen
-  const c = await run("steelers", { news: { delay: 60 }, store, engines: 0 });
-  await new Promise((r) => setTimeout(r, 120));
-  c.fire([]);
-  expect(!!c.document.querySelector(".ct-news")).toBe(false);
-});
-
-(HAS_RECS ? test : test.skip)("page: News tab layout is decided before paint; recorded News pictures (upgradable hosts) keep the banner", async () => {
-  for (const q of ["steelers", "nvidia"]) {
-    const { items, errors } = await run(q, { type: "news" });
-    expect(errors).toEqual([]);
-    expect(items.length).toBeGreaterThan(40);
-    expect(items.filter((el) => el.classList.contains("ct-lowres")).length).toBe(0);
-  }
-});
-
-(HAS_RECS ? test : test.skip)("page: site choices in the result menu: one group of four, saved in degoog's lists, applied on the page", async () => {
-  const calls = [];
-  const lists = { domainBlockList: "example.org\nyoutube.com", domainScoreList: "" };
-  const settings = (url, body, headers) => { calls.push([url, body, headers && headers["x-settings-token"]]); return url.endsWith("/general") ? { json: lists } : { json: { ok: true } }; };
-  const { document, win, errors } = await run("how to reset airpods", { settings });
-  win.sessionStorage.setItem("degoog-settings-token", "tok");
-  expect(errors).toEqual([]);
-  const yt = [...document.querySelectorAll("#results-list .result-item")].find((el) => /youtube\.com/.test(el.querySelector(".result-actions")?.dataset.host || ""));
-  const seg = yt.querySelector(".result-actions-menu .ct-seg");
-  expect([...seg.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Prefer", "Normal", "Lower", "Hide"]);
-  expect(seg.querySelector('[aria-pressed="true"]').textContent).toBe("Normal");
-  // Hide: degoog's block list gets the site (not the subdomain); its results leave this page
-  seg.querySelector('[data-ct-site="hide"]').click();
-  await new Promise((r) => setTimeout(r, 20));
-  expect(calls.at(-1)).toEqual(["/api/settings/domain-action", { kind: "block", source: "youtube.com" }, "tok"]);
-  const ytRows = [...document.querySelectorAll("#results-list .result-item")].filter((el) => /youtube\.com/.test(el.querySelector(".result-actions")?.dataset.host || ""));
-  expect(ytRows.every((el) => el.style.display === "none")).toBe(true);
-  expect(JSON.parse(win.localStorage.getItem("ct-sites"))["youtube.com"]).toBe("hide");
-  // Back to Prefer: the block line goes (other lines kept), then a +score line
-  calls.length = 0;
-  seg.querySelector('[data-ct-site="prefer"]').click();
-  await new Promise((r) => setTimeout(r, 20));
-  expect(calls.map((c) => c[0])).toEqual(["/api/settings/general", "/api/settings/field", "/api/settings/domain-action"]);
-  expect(calls[1][1]).toEqual({ key: "domainBlockList", value: "example.org" });
-  expect(calls[2][1]).toEqual({ kind: "score", source: "youtube.com", score: 40 });
-  // Not signed in to Settings: nothing changes, the menu says why
-  const b = await run("how to reset airpods", { settings: () => ({ status: 401 }) });
-  const s2 = b.document.querySelector(".result-actions-menu .ct-seg");
-  s2.querySelector('[data-ct-site="lower"]').click();
-  await new Promise((r) => setTimeout(r, 20));
-  expect(s2.parentElement.querySelector(".ct-seg-note").textContent).toBe("Sign in to Settings first");
-  expect(b.win.localStorage.getItem("ct-sites")).toBeNull();
-});
-(HAS_RECS ? test : test.skip)("page: un-hiding never writes back a block list degoog left out for being too long", async () => {
-  const calls = [];
-  const settings = (url, body) => { calls.push(url); return url.endsWith("/general") ? { json: { domainBlockList: "", degoogOversizedFields: { domainBlockList: { chars: 70000, lines: 5000 } } } } : { json: { ok: true } }; };
-  const { document } = await run("how to reset airpods", { settings, sites: { "youtube.com": "hide" } });
-  const yt = [...document.querySelectorAll("#results-list .result-item")].find((el) => /youtube\.com/.test(el.querySelector(".result-actions")?.dataset.host || ""));
-  const seg = yt.querySelector(".result-actions-menu .ct-seg");
-  expect(seg.querySelector('[aria-pressed="true"]').textContent).toBe("Hide");
-  seg.querySelector('[data-ct-site="normal"]').click();
-  await new Promise((r) => setTimeout(r, 20));
-  expect(calls).toEqual(["/api/settings/general"]);
-  expect(seg.parentElement.querySelector(".ct-seg-note").textContent).toMatch(/too long/);
-});
-
-(HAS_RECS ? test : test.skip)("page: anti-SEO signs go to the server once per search, after the pass; auto-lowered sites say so in the menu", async () => {
-  const calls = [];
-  const { document, errors } = await run("mdn array map", { calls, store: { "ct-show": JSON.stringify({ pers: true }), "ct-sites-auto": JSON.stringify({ auto: ["w3schools.com"], seo: true }) }, sites: { "w3schools.com": "lower" } });
-  expect(calls.filter((c) => c.route === "seo").length).toBe(0); // not inside the pass
-  await new Promise((r) => setTimeout(r, 10));
-  const seo = calls.filter((c) => c.route === "seo");
-  expect(seo.length).toBe(1);
-  const body = JSON.parse(seo[0].params.get("__body"));
-  expect(body.hit["mdn2.netlify.app"]).toEqual(["copy"]);
-  expect(body.seen).toContain("mozilla.org");
-  const w3 = [...document.querySelectorAll(".result-item")].find((el) => (el.querySelector(".result-actions")?.dataset.host || "").includes("w3schools"));
-  expect(w3 && w3.querySelector(".ct-seg-note")?.textContent).toBe("Lowered automatically (SEO signs). Your choice here wins.");
-  expect(errors).toEqual([]);
-  // Checks off in Settings: nothing sent
-  const c2 = [];
-  await run("mdn array map", { calls: c2, store: { "ct-sites-auto": JSON.stringify({ auto: [], seo: false }) } });
-  await new Promise((r) => setTimeout(r, 10));
-  expect(c2.filter((c) => c.route === "seo").length).toBe(0);
-});
-
-(HAS_RECS ? test : test.skip)("page: real '$AAPL' results from wsj.com carry the Paywall word on the source line, others don't", async () => {
-  const { items, errors } = await run("$AAPL");
-  const host = (el) => { try { return new URL(el.querySelector("a.result-title").href).hostname; } catch { return ""; } };
-  const tagged = items.filter((el) => el.querySelector(".result-url-row .ct-paywall"));
-  expect(tagged.length).toBeGreaterThan(0);
-  for (const el of tagged) expect(/(^|\.)(wsj|marketwatch)\.com$/.test(host(el))).toBe(true);
-  expect(tagged[0].querySelector(".ct-paywall").textContent).toBe("Paywall");
-  expect(items.filter((el) => el.style.display !== "none" && /(^|\.)wsj\.com$/.test(host(el))).every((el) => el.querySelector(".ct-paywall"))).toBe(true);
-  expect(errors).toEqual([]);
-});
-
-(HAS_RECS ? test : test.skip)("page: Images tab hides AI-image sites from the server's list before paint; the Web tab never uses it", async () => {
-  const store = { "ct-aiimg": JSON.stringify({ v: "a1", list: ["canva.com", "magnific.com"] }) };
-  const calls = [];
-  const { document, errors } = await run("eiffel tower", { type: "images", store, calls });
-  const cards = [...document.querySelectorAll(".image-card")];
-  const src = (c) => c.querySelector(".image-source").textContent;
-  expect(cards.filter((c) => c.style.display === "none").map(src).sort()).toEqual(cards.map(src).filter((h) => /(^|\.)(canva|magnific)\.com$/.test(h)).sort());
-  expect(cards.some((c) => src(c) === "unsplash.com" && c.style.display !== "none")).toBe(true);
-  expect(calls.find((c) => c.route === "aiimg").params.get("v")).toBe("a1");
-  expect(errors).toEqual([]);
-  const w = await run("how to reset airpods", { store, calls: [] });
-  expect(w.errors).toEqual([]);
-});
-
-(HAS_RECS ? test : test.skip)("page: Images tab folds images with none of the search's words ('graphic' doesn't bring porn in); on-topic ones stay", async () => {
-  const R = (title, url) => ({ title, url, thumbnail: "" });
-  const res = [
-    R("Inductive Sensor Proximity Sensor", "https://favpng.com/a"), R("Photo computer graphic video card", "https://www.freepik.com/b"),
-    R("Researchers have created a bendable transparent display", "https://newatlas.com/c"), R("Proximity Sensor - Sensor Clipart", "https://flyclipart.com/d"),
-    R("Gigi Rivera Cum Drenched Bukkake", "https://ge.xhamster.desi/e"), R("Cum drenched Foto Porno", "https://es.eporner.com/f"),
-    R("A semi-transparent Sony camera", "https://petapixel.com/g"), R("Q26 Clear Object Detection Sensor", "https://www.bannerengineering.com/h"),
-  ];
-  const { document, errors } = await run("sensors graphic transparent", { type: "images", res });
-  const cards = [...document.querySelectorAll(".image-card")];
-  const hidden = cards.filter((c) => c.style.display === "none").map((c) => c.querySelector(".image-source").textContent).sort();
-  expect(hidden).toEqual(["es.eporner.com", "ge.xhamster.desi"]);
-  await new Promise((r) => setTimeout(r, 1700)); // v199: the row waits for endless scroll to run out
-  const b = document.querySelector(".ct-fold-img .ct-fold-b");
-  expect(b.textContent).toContain("2 folded · off-topic");
-  b.click();
-  expect(cards.every((c) => c.style.display !== "none")).toBe(true);
-  expect(document.querySelector(".ct-fold-img")).toBe(null);
-  expect(errors).toEqual([]);
-});
-
-(HAS_RECS ? test : test.skip)("page: Videos tab folds videos with none of the search's words, same rule as Images", async () => {
-  const R = (title, url) => ({ title, url });
-  const res = [R("How ultrasonic sensors work", "https://youtube.com/a"), R("Transparent graphic design tutorial", "https://vimeo.com/b"),
-    R("Hot cum drenched compilation video", "https://xvideos.com/c"), R("Sensor basics explained simply", "https://youtube.com/d")];
-  const { document, errors } = await run("sensors graphic transparent", { type: "videos", res });
-  const hidden = [...document.querySelectorAll(".video-card")].filter((c) => c.style.display === "none").map((c) => c.querySelector(".video-source").textContent);
-  expect(hidden).toEqual(["xvideos.com"]);
-  await new Promise((r) => setTimeout(r, 1700)); // v199: the row waits for endless scroll to run out
-  expect(document.querySelector(".ct-fold-img .ct-fold-b").textContent).toContain("1 folded · off-topic");
-  expect(errors).toEqual([]);
-});
-
-(HAS_RECS ? test : test.skip)("page: image preview: picture and title open the page; 'more images' are the ones like the opened image, folded ones never", async () => {
-  const R = (title, url, th) => ({ title, url, thumbnail: th });
-  const res = [
-    R("Fame FK-1 Mahogany Kalimba 17 keys", "https://musicstore.de/a", "/t/a"), R("Download Big Black Cock", "https://pngkit.com/b", "/t/b"),
-    R("50+ Easy Kalimba Songs For Beginners", "https://carvedculture.com/c", "/t/c"), R("Kalimba 17 keys mahogany wood thumb piano", "https://amazon.com/d", "/t/d"),
-    R("KALIMBA or calimba - Musical Instrument", "https://kaypacha.com.ar/e", "/t/e"), R("Mahogany 17 keys kalimba with hammer", "https://seeds.com/f", "/t/f"),
-  ];
-  const { document, win, fire, errors } = await run("kalimba", { type: "images", res });
-  const cards = [...document.querySelectorAll(".image-card")];
-  cards[0].classList.add("selected");
-  const panel = document.createElement("div");
-  panel.innerHTML = `<img id="media-preview-img" src="/big"><div id="media-preview-info"><h3 class="media-preview-title">Fame FK-1 Mahogany Kalimba 17 keys</h3><a class="media-preview-link" href="https://musicstore.de/a">musicstore.de</a></div><div id="media-preview-more"><div class="media-preview-more-grid">${cards.slice(1).map((c) => `<button class="media-preview-more-item"><img src="${c.querySelector("img").getAttribute("src")}"></button>`).join("")}</div></div>`;
-  document.body.append(panel);
-  fire([panel]);
-  await new Promise((r) => setTimeout(r, 30)); // the AI isn't there (bridge fails): words order
-  const strip = [...document.querySelectorAll("#media-preview-more .media-preview-more-img")].map((i) => i.getAttribute("src"));
-  expect(strip.slice(0, 2).sort()).toEqual(["/t/d", "/t/f"]); // same 17 keys / mahogany first
-  expect(strip).not.toContain("/t/b"); // folded (no "kalimba") never shown
-  const a = document.querySelector("#media-preview-info .media-preview-title a");
-  expect(a.getAttribute("href")).toBe("https://musicstore.de/a");
-  expect(errors).toEqual([]);
-});
-
-(HAS_RECS ? test : test.skip)("page: image AI folds pictures that don't show the search (even titled with it), brings back ones the words rule folded, orders related images by look", async () => {
-  const R = (title, url, th) => ({ title, url, thumbnail: th });
-  const res = [
-    R("Kalimba 17 keys mahogany", "https://a.com/1", "/t/1"), R("Kalimba thumb piano beginner", "https://b.com/2", "/t/2"),
-    R("kalimba kalimba kalimba hot pics", "https://spam.com/3", "/t/3"), R("Kalimba songs for beginners", "https://c.com/4", "/t/4"),
-    R("IMG 2231 wooden instrument photo", "https://d.com/5", "/t/5"), R("Kalimba with hammer and bag", "https://e.com/6", "/t/6"),
-    R("Kalimba tuning chart", "https://f.com/7", "/t/7"),
-  ];
-  const p = [0.31, 0.22, 0.0002, 0.18, 0.4, 0.27, 0.12];
-  const { document, fire, errors } = await run("kalimba", { type: "images", res, bridge: { vis: { data: { p }, delay: 5 }, near: { data: { sim: [0.9, 0.5, 0.8, 0.1, 0.2] }, delay: 5 } } });
-  const cards = [...document.querySelectorAll(".image-card")];
-  expect(cards.every((c) => c.classList.contains("ct-vpend") || c.style.display === "none")).toBe(true); // waiting, picture hidden
-  await new Promise((r) => setTimeout(r, 40));
-  const src = (c) => c.querySelector(".image-source").textContent;
-  expect(cards.filter((c) => c.style.display === "none").map(src)).toEqual(["spam.com"]); // its title says kalimba, its picture doesn't
-  expect(cards.find((c) => src(c) === "d.com").style.display).toBe(""); // words rule folded it, the AI sees a kalimba
-  expect(cards.some((c) => c.classList.contains("ct-vpend"))).toBe(false);
-  await new Promise((r) => setTimeout(r, 1700)); // v199: the row waits for endless scroll to run out
-  expect(document.querySelector(".ct-fold-img .ct-fold-b").textContent).toContain("1 folded · off-topic");
-  cards[0].classList.add("selected");
-  const panel = document.createElement("div");
-  panel.innerHTML = `<div id="media-preview-info"></div><div id="media-preview-more"><div class="media-preview-more-grid"><button class="media-preview-more-item"><img src="/x"></button></div></div>`;
-  document.body.append(panel);
-  fire([panel]);
-  await new Promise((r) => setTimeout(r, 30));
-  const strip = [...document.querySelectorAll("#media-preview-more .media-preview-more-img")].map((i) => i.getAttribute("src"));
-  expect(strip.slice(0, 3)).toEqual(["/t/2", "/t/5", "/t/4"]); // most alike first (by the AI's similarity)
-  expect(strip).not.toContain("/t/3");
-  expect(errors).toEqual([]);
-});
-
 const aiKeyT = (u) => { try { const x = new URL(u); return (x.host.replace(/^www\./, "") + x.pathname.replace(/\/$/, "") + x.search).toLowerCase(); } catch { return u; } };
-(HAS_RECS ? test : test.skip)("page: answer AI's verdicts (from the server, in degoog's search answer) decide relevance and the featured snippet", async () => {
-  const rec = REC.searches.find((x) => x.q === "how tall is the eiffel tower" && !x.type).results;
-  const off = rec[5].url;
-  const best = { s: "The Eiffel Tower is 330 metres (1,083 ft) tall, about the same height as an 81-storey building.", p: 0.93 };
-  const aiw = rec.map((r, i) => [aiKeyT(r.url), { p: r.url === off ? 0.001 : 0.6, best: i === 2 ? best : i === 0 ? { s: "Visit the tower every day of the year.", p: 0.2 } : null }]);
-  const { document, items, errors, win } = await run("how tall is the eiffel tower", { aiw, engines: 40 });
-  const hidden = items.filter((el) => el.dataset.ctUnrel).map((el) => el.dataset.resultUrl || el.querySelector("a.result-title").href);
-  expect(hidden.map(aiKeyT)).toEqual([aiKeyT(off)]); // only the one the AI scored as off-topic folds
-  const card = document.querySelector("#at-a-glance .ct-ans");
-  expect(card && card.textContent).toContain("330 metres"); // the AI's best-answering sentence, not the word rule's pick
-  expect(errors).toEqual([]);
-});
-
-(HAS_RECS ? test : test.skip)("page: AI snippet on a search not worded as a question only when the AI is sure (>= 0.8)", async () => {
-  const rec = REC.searches.find((x) => x.q === "golden gate bridge" && !x.type).results;
-  const mk = (p) => rec.map((r, i) => [aiKeyT(r.url), { p: 0.6, best: i === 1 ? { s: "The Golden Gate Bridge is a suspension bridge spanning the Golden Gate strait in San Francisco.", p } : null }]);
-  let { document } = await run("golden gate bridge", { aiw: mk(0.92), engines: 40 });
-  expect(document.querySelector("#at-a-glance .ct-ans")?.textContent || "").toContain("suspension bridge spanning");
-  ({ document } = await run("golden gate bridge", { aiw: mk(0.6), engines: 40 }));
-  expect(document.querySelector("#at-a-glance .ct-ans")?.textContent || "").not.toContain("suspension bridge spanning");
-});
-
-(HAS_RECS ? test : test.skip)("page: local answer card is in the panel area in the same pass as the results; back after degoog clears it; none on other searches", async () => {
-  const { document, win, fire, errors } = await run("5 mi in km");
-  const g = document.getElementById("at-a-glance");
-  const card = g.querySelector(".ct-ans");
-  expect(card && card.querySelector(".ct-ans-value").textContent).toBe("8.04672 km");
-  expect(card.querySelector(".ct-ans-label").textContent).toContain("Unit converter");
-  expect(card.dataset.copy).toBe("8.04672");
-  expect(g.firstElementChild).toBe(card);
-  // degoog clears the panel area at the start of each search: the card is put back in the same pass
-  g.innerHTML = "";
-  fire([]);
-  expect(g.querySelector(".ct-ans .ct-ans-value").textContent).toBe("8.04672 km");
-  // Pattern answer: a blue title link
-  const p = await run("CVE-2021-44228");
-  expect(p.document.querySelector("#at-a-glance .ct-ans a.ct-ans-title").getAttribute("href")).toBe("https://nvd.nist.gov/vuln/detail/CVE-2021-44228");
-  const n = await run("how to reset airpods");
-  expect(!!n.document.querySelector(".ct-ans")).toBe(false);
-  // Tap copies and says so in the label line
-  let copied = "";
-  win.navigator.clipboard.writeText = async (t) => { copied = t; };
-  g.querySelector(".ct-ans .ct-ans-value").dispatchEvent(new win.MouseEvent("click", { bubbles: true }));
-  await new Promise((r) => setTimeout(r, 5));
-  expect(copied).toBe("8.04672");
-  expect(g.querySelector(".ct-ans").classList.contains("ct-copied")).toBe(true);
-  expect(errors).toEqual([]);
-});
-
-(HAS_RECS ? test : test.skip)("page: AI spot kept at its final size before the results on AI-worded searches; ai-summary's panel laid over it; failure says so in place", async () => {
-  const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true } }) };
-  const { document, fire, errors } = await run("why is the sky blue", { store });
-  const g = document.getElementById("at-a-glance");
-  expect(g.firstElementChild.className).toBe("ct-ai");
-  expect(g.querySelectorAll(".ct-ai .ct-ai-line").length).toBe(3);
-  expect(g.querySelector(".ct-ai-label").textContent).toBe("✦ AI summary");
-  // degoog places the panel after the results: first panel clears the area (search-utils _placeGlancePanel)
-  const panel = () => { const w = document.createElement("div"); w.className = "results-slot-panel degoog-panel"; w.setAttribute("data-slot-order", "0"); w.innerHTML = '<div class="results-slot-panel-body"><div class="glance-ai" data-stream="1"><div class="glance-ai-summary-wrap"><div class="glance-ai-body glance-ai-body--clamped"><div class="glance-ai-stream" data-state="pending"></div></div><button class="glance-ai-expand">Read more</button></div></div></div>'; return w; };
-  g.innerHTML = "";
-  const w = panel();
-  g.append(w);
-  fire([w]);
-  expect([...g.children].some((c) => c.classList.contains("ct-ai"))).toBe(true);
-  expect(w.classList.contains("ct-ai-panel")).toBe(true);
-  expect(w.style.display).toBe("");
-  // degoog's sweep at the end removes what it didn't place (our spot): put back in the same pass
-  g.querySelector(".ct-ai").remove();
-  fire([]);
-  expect([...g.children].some((c) => c.classList.contains("ct-ai"))).toBe(true);
-  // The answer fails: same spot says so
-  w.querySelector(".glance-ai-stream").dataset.state = "error";
-  fire([]);
-  expect(g.querySelector(".ct-ai").classList.contains("ct-ai-fail")).toBe(true);
-  expect(errors).toEqual([]);
-  // A how-to search: no spot, and ai-summary's panel is never drawn
-  const h = await run("how to reset airpods", { store });
-  const hg = h.document.getElementById("at-a-glance");
-  expect(hg.querySelector(".ct-ai")).toBeNull();
-  const w2 = panel();
-  hg.append(w2);
-  h.fire([w2]);
-  expect(w2.style.display).toBe("none");
-  // ai-summary not set up: nothing reserved even on an AI-worded search
-  const off = await run("why is the sky blue");
-  expect(off.document.querySelector(".ct-ai")).toBeNull();
-  // ⌄ opens it (user's tap): ai-summary's own read-more is pressed
-  const o = await run("iphone 16 vs iphone 17", { store });
-  const og = o.document.getElementById("at-a-glance");
-  const w3 = panel(); let pressed = 0; w3.querySelector(".glance-ai-expand").addEventListener("click", () => pressed++);
-  og.append(w3); o.fire([w3]);
-  og.querySelector(".ct-ai-more").dispatchEvent(new o.win.MouseEvent("click", { bubbles: true }));
-  expect(pressed).toBe(1);
-  expect(og.classList.contains("ct-ai-opened")).toBe(true);
-});
-
-(HAS_RECS ? test : test.skip)("page: endoflife.date answer drawn with the results when in hand; dropped when it comes later", async () => {
-  const win = [{ cycle: "10-22h2-w", eol: "2025-10-14", latest: "10.0.19045" }];
-  const calls = [];
-  const a = await run("is windows 10 supported", { engines: 40, calls, bridge: { eol: { data: { cycles: win }, delay: 5 } } });
-  expect(calls.find((c) => c.route === "eol").params.get("p")).toBe("windows");
-  expect(a.document.querySelector("#at-a-glance .ct-ans .ct-ans-value").textContent).toBe("No");
-  expect(a.document.querySelector("#at-a-glance .ct-ans .ct-ans-l").textContent).toBe("Windows 10 support · endoflife.date");
-  const b = await run("is windows 10 supported", { engines: 0, bridge: { eol: { data: { cycles: win }, delay: 60 } } });
-  await new Promise((r) => setTimeout(r, 80));
-  b.fire([]);
-  // The late answer is dropped; what's there is the featured snippet, drawn with the results in the same pass
-  expect(b.document.querySelector(".ct-ans")?.dataset.kind ?? "none").toBe("snippet");
-  expect(b.document.querySelector(".ct-ans .ct-ans-text").textContent).toContain("Windows 10");
-  expect(a.errors.concat(b.errors)).toEqual([]);
-});
-
-(HAS_RECS ? test : test.skip)("page: Wikidata fact drawn with the results when in hand (pittsburgh population)", async () => {
-  const calls = [];
-  const d = { label: "Pittsburgh", desc: "city in Pennsylvania", v: [{ amount: "+302971", asOf: "+2020-04-01T00:00:00Z" }] };
-  const a = await run("pittsburgh population", { engines: 40, calls, bridge: { wd: { data: { d }, delay: 5 } } });
-  const c = calls.find((x) => x.route === "wd");
-  expect([c.params.get("f"), c.params.get("s")]).toEqual(["population", "pittsburgh"]);
-  expect(a.document.querySelector("#at-a-glance .ct-ans .ct-ans-value").textContent).toBe("302,971");
-  expect(a.document.querySelector("#at-a-glance .ct-ans .ct-ans-l").textContent).toBe("Pittsburgh · population · Wikidata");
-  expect(a.errors).toEqual([]);
-});
-
-(HAS_RECS ? test : test.skip)("page: CMU card for '15-213' and '15213' (server says the course exists), none for '15-213 malloc lab'", async () => {
-  const c = { course: { name: "Introduction to Computer Systems", units: "12", prereqs: "15-122" }, fces: [{ year: 2026, semester: "spring", instructor: "RAILING, BRIAN", numRespondents: 100, responseRate: "50%", hrsPerWeek: 14.3, rating: [0, 0, 0, 0, 0, 0, 0, 4.3, 4.0], location: "Pittsburgh" }] };
-  for (const q of ["15-213", "15213"]) {
-    const calls = [];
-    const a = await run(q, { engines: 40, calls, bridge: { cmu: { data: { c }, delay: 5 } } });
-    expect(calls.find((x) => x.route === "cmu").params.get("id")).toBe("15-213");
-    const card = a.document.querySelector("#at-a-glance .ct-ans");
-    expect(card.querySelector("a.ct-ans-title").textContent).toBe("15-213 Introduction to Computer Systems");
-    expect([...card.querySelectorAll(".ct-ans-detail")[0].children].map((x) => x.textContent)).toEqual(["12 units", "14.3 hrs/wk", "4.0 ★★★★★", "prereq 15-122"]);
-    expect(card.querySelector(".ct-stars").style.getPropertyValue("--r")).toBe("4");
-    expect(card.querySelectorAll(".ct-fit")[1].textContent).toContain("Spring 2026");
-    expect(card.querySelectorAll(".ct-fit")[1].querySelector(".ct-it").textContent).toBe("Brian Railing 4.3");
-    expect(a.errors).toEqual([]);
-  }
-  const calls = [];
-  const m = await run("15-213 malloc lab", { engines: 40, calls, bridge: { cmu: { data: { c }, delay: 5 } } });
-  expect(calls.some((x) => x.route === "cmu")).toBe(false);
-  expect(!!m.document.querySelector(".ct-ans")).toBe(false);
-});
-
-(HAS_RECS ? test : test.skip)("page: sports card for 'steelers' drawn with the results when in hand: logos boxed, scores, winner, status", async () => {
-  const g = { state: "post", detail: "Final", date: new Date(Date.now() - 4 * 3600000).toISOString(), league: "NFL", week: "Week 12", team: "PIT", away: { abbr: "CLE", name: "Browns", score: "17", record: "3-7", logo: "/api/proxy/image?url=x&sig=1", lines: ["0", "7", "3", "7"] }, home: { abbr: "PIT", name: "Steelers", score: "24", winner: true, record: "7-3", logo: "/api/proxy/image?url=y&sig=2", lines: ["7", "10", "0", "7"] } };
-  const calls = [];
-  const a = await run("steelers", { engines: 40, calls, bridge: { sports: { data: { g }, delay: 5 } } });
-  expect(calls.find((x) => x.route === "sports").params.get("q")).toBe("steelers");
-  const card = a.document.querySelector("#at-a-glance .ct-ans[data-kind=sports]");
-  expect(card.querySelector(".ct-ans-l").textContent).toBe("NFL · Week 12");
-  expect(card.querySelector(".ct-sp-status").textContent).toBe("Final");
-  expect([...card.querySelectorAll(".ct-sp-score")].map((x) => x.textContent)).toEqual(["17", "24"]);
-  expect([...card.querySelectorAll(".ct-sp-rec")].map((x) => x.textContent)).toEqual(["3–7", "7–3"]);
-  expect(card.querySelectorAll(".ct-sp-logo").length).toBe(2);
-  expect(card.querySelector(".ct-sp-team.ct-win .ct-sp-abbr").textContent).toBe("PIT");
-  expect(card.querySelectorAll(".ct-sp-ls tr").length).toBe(3);
-  expect(card.querySelector(".ct-ans-value")).toBeNull();
-  expect(a.errors).toEqual([]);
-  // A word that isn't a team: asked (the server knows team names) but no card
-  const b = await run("python", { engines: 40, bridge: { sports: { data: { g: null }, delay: 5 } } });
-  expect(!!b.document.querySelector(".ct-ans")).toBe(false);
-});
-
-(HAS_RECS ? test : test.skip)("page: knowledge panel for real 'taylor swift' (Britannica article in the results), compact on narrow screens; dropped when late; none without the article", async () => {
-  const kp = { qid: "Q26876", title: "Taylor Swift", name: "Taylor Swift", type: "person", desc: "American singer-songwriter (born 1989)", extract: "Taylor Alison Swift is an American singer-songwriter.", facts: [{ k: "Born", v: "Dec 13, 1989" }, { k: "Occupation", v: "singer-songwriter, record producer" }], photo: "/api/proxy/image?url=x&sig=1" };
-  const calls = [];
-  const a = await run("taylor swift", { engines: 40, calls, bridge: { kp: { data: { kp }, delay: 5 } } });
-  expect(calls.find((x) => x.route === "kp").params.get("q")).toBe("taylor swift");
-  // v172 ⚑: the card's data is the top box (one fixed-size box), not a card in the list
-  const card = a.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
-  expect(card).not.toBeNull();
-  expect(a.document.querySelector("#results-list > .ct-kp")).toBeNull();
-  expect(card.querySelector(".ct-info-n").textContent).toBe("Taylor Swift");
-  expect(card.querySelector(".ct-info-n").getAttribute("href")).toBe("https://en.wikipedia.org/wiki/Taylor_Swift");
-  expect(card.textContent).toContain("American singer-songwriter (born 1989)");
-  expect(card.textContent).toContain("Born: Dec 13, 1989");
-  expect(card.querySelector(".ct-ans-l").textContent).toBe("From Wikipedia");
-  expect(a.errors).toEqual([]);
-  // Same answer after the results are on screen: not put on top of them
-  const b = await run("taylor swift", { engines: 0, bridge: { kp: { data: { kp }, delay: 60 } } });
-  await new Promise((r) => setTimeout(r, 80));
-  b.fire([]);
-  expect(!!b.document.querySelector('.ct-kp, .ct-ans[data-kind="info"]')).toBe(false);
-  // Real 'jaguar': no Jaguar article in the results (cars first) -> no panel; how-to searches never ask
-  const c = await run("jaguar", { engines: 40, bridge: { kp: { data: { kp: { ...kp, title: "Jaguar", name: "Jaguar" } }, delay: 5 } } });
-  expect(!!c.document.querySelector('.ct-kp, .ct-ans[data-kind="info"]')).toBe(false);
-  const calls2 = [];
-  await run("how to reset airpods", { engines: 0, calls: calls2 });
-  expect(calls2.some((x) => x.route === "kp")).toBe(false);
-});
-
-(HAS_RECS ? test : test.skip)("page: same-shape results on real searches: reddit threads as plain results (no boxes, no PAA), PDF word, react.dev first", async () => {
-  const r = await run("best mechanical keyboard reddit", { engines: 0 });
-  expect(r.document.querySelectorAll(".ct-grp").length).toBe(0); // no Discussions / Videos box
-  expect(r.document.getElementById("ct-qa")).toBeNull();
-  expect(r.errors).toEqual([]);
-  const p = await run("attention is all you need pdf", { engines: 0 });
-  const pdfs = [...p.document.querySelectorAll(".result-item")].filter((el) => el.querySelector(".ct-pdf"));
-  expect(pdfs.length).toBeGreaterThan(0);
-  for (const el of pdfs) { const u = new URL(el.querySelector("a.result-title").href); expect(/\.pdf$/i.test(u.pathname) || /arxiv\.org$/.test(u.hostname)).toBe(true); }
-  expect(p.document.querySelectorAll(".ct-grp").length).toBe(0);
-  const d = await run("react useEffect cleanup", { engines: 0 });
-  expect(new URL(d.visible[0].querySelector("a.result-title").href).hostname).toBe("react.dev");
-  expect(!!d.document.querySelector(".ct-only")).toBe(false);
-  // Not shaped: boxes still come (airpods has Discussions + Videos)
-  const a = await run("how to reset airpods", { engines: 0 });
-  expect(a.document.querySelectorAll(".ct-grp").length).toBeGreaterThan(0);
-  expect(p.errors.concat(d.errors, a.errors)).toEqual([]);
-});
-
-(HAS_RECS ? test : test.skip)("page: 'Open archived copy' in each result's menu asks the server only on tap and opens what it found", async () => {
-  const calls = [];
-  const r = await run("$AAPL", { engines: 0, calls, bridge: { arch: { data: { a: { url: "https://archive.ph/AbC12", src: "archive.today" } }, delay: 5 } } });
-  const items = [...r.document.querySelectorAll("#results-list .result-item")];
-  expect(items.filter((el) => el.querySelector(".result-actions-menu .ct-arch")).length).toBe(items.filter((el) => el.querySelector(".result-actions-menu")).length);
-  expect(calls.some((c) => c.route === "arch")).toBe(false); // nothing asked before the tap
-  const wsj = items.find((el) => /(^|\.)wsj\.com$/.test(new URL(el.querySelector("a.result-title").href).hostname));
-  const opened = [];
-  r.win.open = () => { const w = { closed: false, document: { body: {} }, location: { replace: (u) => opened.push(u) } }; return w; };
-  wsj.querySelector(".ct-arch:not(.ct-qv-b)").click();
-  await new Promise((res) => setTimeout(res, 30));
-  const c = calls.find((x) => x.route === "arch");
-  expect(c.params.get("u")).toBe(wsj.querySelector("a.result-title").href);
-  expect(c.params.get("pw")).toBe("1");
-  expect(opened).toEqual(["https://archive.ph/AbC12"]);
-  expect(r.errors).toEqual([]);
-});
-
-(HAS_RECS ? test : test.skip)("page: images row for a search you opened the Images tab for (real 'golden gate bridge' pictures), drawn with the results or not at all", async () => {
-  const qh = (q) => { let h = 2166136261; for (const c of q) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); };
-  const store = { "ct-visual": JSON.stringify({ [qh("golden gate bridge")]: Date.now() }) };
-  const imgCalls = [];
-  const a = await run("golden gate bridge", { engines: 40, store, imgCalls, images: { delay: 5 } });
-  expect(imgCalls.length).toBe(1);
-  const sec = a.document.querySelector(".ct-imgs");
-  expect(sec).not.toBeNull();
-  expect(sec.querySelectorAll(".ct-im").length).toBe(12);
-  expect(sec.previousElementSibling.classList.contains("result-item")).toBe(true); // after the first result
-  expect(a.errors).toEqual([]);
-  // Late: dropped
-  const b = await run("golden gate bridge", { engines: 0, store, images: { delay: 60 } });
-  await new Promise((r) => setTimeout(r, 80));
-  b.fire([]);
-  expect(!!b.document.querySelector(".ct-imgs")).toBe(false);
-  // Not visual (no picture words, never opened the Images tab): no image search at all
-  const c = [];
-  await run("golden gate bridge", { engines: 0, imgCalls: c, images: { delay: 0 } });
-  expect(c.length).toBe(0);
-});
-
-(HAS_RECS ? test : test.skip)("page: Quick view opens under the result on tap (recipe: facts, 8 ingredients + 'N more', 3 steps), closes on a second tap", async () => {
-  const calls = [];
-  const v = { kind: "recipe", title: "Cookies", facts: [["Rating", "4.9 ★ (3,120)"], ["Total time", "1 hr 15 min"], ["Serves", "24"]], lists: [{ label: "ingredients", items: Array.from({ length: 11 }, (_, i) => `item ${i + 1}`) }, { label: "steps", items: ["a", "b", "c", "d"], ordered: true }], text: [] };
-  const r = await run("chocolate chip cookie recipe", { engines: 0, calls, bridge: { qv: { data: { v }, delay: 5 } } });
-  expect(calls.some((c) => c.route === "qv")).toBe(false);
-  const el = r.visible[0];
-  el.querySelector(".ct-qv-b").click();
-  await new Promise((res) => setTimeout(res, 30));
-  expect(calls.find((c) => c.route === "qv").params.get("u")).toBe(el.querySelector("a.result-title").href);
-  const box = el.querySelector(".result-body > .ct-qv");
-  expect([...box.querySelector(".ct-qv-facts").children].map((x) => x.textContent)).toEqual(["4.9 ★★★★★ (3,120)", "1 hr 15 min", "Serves 24"]);
-  expect(box.querySelector(".ct-qv-facts .ct-stars").style.getPropertyValue("--r")).toBe("4.9");
-  const [ing, st] = box.querySelectorAll(".ct-qv-list");
-  expect([...ing.children].filter((x) => !x.hidden).length).toBe(8);
-  expect(box.querySelector(".ct-qv-more").textContent).toBe("3 more ingredients ⌄");
-  expect(st.tagName).toBe("OL");
-  box.querySelector(".ct-qv-more").click();
-  expect([...ing.children].filter((x) => !x.hidden).length).toBe(11);
-  el.querySelector(".ct-qv-b").click();
-  expect(el.querySelectorAll(".ct-qv").length).toBe(0);
-  // A page with nothing readable says so
-  const r2 = await run("chocolate chip cookie recipe", { engines: 0, bridge: { qv: { data: { v: null }, delay: 1 } } });
-  r2.visible[1].querySelector(".ct-qv-b").click();
-  await new Promise((res) => setTimeout(res, 20));
-  expect(r2.visible[1].querySelector(".ct-qv").textContent).toBe("No quick view for this page");
-  expect(r.errors.concat(r2.errors)).toEqual([]);
-});
-
-(HAS_RECS ? test : test.skip)("page: recipe search: stars + time on the source line from this browser's copy before paint; others asked after and kept for next time", async () => {
-  const qh = (q) => { let h = 2166136261; for (const c of String(q).trim().toLowerCase()) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); };
-  const res = REC.searches.find((x) => x.q === "chocolate chip cookie recipe" && !x.type).results;
-  const first = res[0].url;
-  const store = { "ct-qvs": JSON.stringify({ [qh(first)]: ["4.9 ★ · 1 hr 15 min", Date.now()] }) };
-  const calls = [];
-  const r = await run("chocolate chip cookie recipe", { engines: 0, store, calls, bridge: { qvs: { data: { s: { [res[1].url]: "4.7 ★ · 40 min" } }, delay: 1 } } });
-  const lines = [...r.document.querySelectorAll(".ct-stars-l")].map((x) => x.textContent);
-  expect(lines).toEqual(["4.9 ★★★★★ · 1 hr 15 min"]);
-  await new Promise((res2) => setTimeout(res2, 30));
-  const c = calls.find((x) => x.route === "qvs");
-  expect(c).toBeTruthy();
-  expect(r.document.querySelectorAll(".ct-stars-l").length).toBe(1); // nothing added after paint
-  expect(JSON.parse(r.win.localStorage.getItem("ct-qvs"))[qh(res[1].url)][0]).toBe("4.7 ★ · 40 min");
-  // Not a recipe/review search: nothing asked
-  const calls2 = [];
-  await run("how to reset airpods", { engines: 0, calls: calls2 });
-  await new Promise((res2) => setTimeout(res2, 10));
-  expect(calls2.some((x) => x.route === "qvs")).toBe(false);
-  expect(r.errors).toEqual([]);
-});
-
 test("page: meaning switcher at the top on every tab; after a tap the same row with that meaning marked", async () => {
   const alts = [{ label: "Python", desc: "general-purpose programming language" }, { label: "Python", desc: "genus of reptiles" }, { label: "Pythonidae", desc: "family of snakes" }];
   const res = Array.from({ length: 8 }, (_, i) => ({ title: `Python tutorial ${i}`, url: `https://site${i}.com/python-${i}`, snippet: "Learn the programming language step by step.", sources: ["bing"] }));
   const store = {};
   const calls = [];
   const a = await run("python", { res, engines: 40, calls, bridge: { kp: { data: { kp: { alts } }, delay: 5 } } });
-  const row = a.document.querySelector("#results-list > .ct-mean");
-  expect(row && row === a.document.getElementById("results-list").firstElementChild).toBe(true);
+  const row = a.document.querySelector("#results-main > .ct-mean");
+  // ⚑ 1797708227452: the row is on top of everything (above the answer box), not inside the results under it
+  expect(row && row === a.document.getElementById("results-main").firstElementChild).toBe(true);
+  expect(row.nextElementSibling.id).toBe("at-a-glance");
   expect([...row.children].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["general-purpose programming language", true], ["genus of reptiles", false], ["family of snakes", false]]);
   expect(new URL(row.querySelector("a").href, "https://degoog.local").searchParams.get("q")).toBe("python genus of reptiles");
   store["ct-mean"] = a.win.sessionStorage.getItem("ct-mean");
   // News tab, same search: the row is there too (same data, asked on that tab)
   const n = await run("python", { res, engines: 40, type: "news", bridge: { kp: { data: { kp: { alts } }, delay: 5 } } });
-  expect(n.document.querySelectorAll("#results-list > .ct-mean").length).toBe(1);
+  expect(n.document.querySelectorAll("#results-main > .ct-mean").length).toBe(1);
   // after tapping "snakes" (v232 rule 1: the whole search switched): the same row, no "All", snakes marked, the first
   // pill back to the plain search; the Images tab of that search shows the same row
   const s2 = await run("python family of snakes", { res, session: store });
-  const r2 = s2.document.querySelector("#results-list > .ct-mean");
+  const r2 = s2.document.querySelector("#results-main > .ct-mean");
   expect([...r2.children].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["general-purpose programming language", false], ["genus of reptiles", false], ["family of snakes", true]]);
   expect(new URL(r2.querySelector("a").href, "https://degoog.local").searchParams.get("q")).toBe("python");
   // a search with one meaning: no row
   const one = await run("python", { res, engines: 40, bridge: { kp: { data: { kp: { alts: alts.slice(0, 1) } }, delay: 5 } } });
   expect(one.document.querySelectorAll(".ct-mean").length).toBe(0);
   expect(a.errors.concat(n.errors, s2.errors, one.errors)).toEqual([]);
-});
-
-(HAS_RECS ? test : test.skip)("page: each feature's Settings switch turns it off (instant answers, quick view, paywall word)", async () => {
-  const store = { "ct-show": JSON.stringify({ ans: false, qv: false, pw: false }) };
-  const a = await run("5 mi in km", { engines: 0, store });
-  expect(a.document.querySelectorAll(".ct-ans").length).toBe(0);
-  expect(a.document.querySelectorAll(".ct-qv-b").length).toBe(0);
-  expect(a.document.querySelectorAll(".ct-arch").length).toBeGreaterThan(0); // archive stays on
-  const p = await run("$AAPL", { engines: 0, store });
-  expect(p.document.querySelectorAll(".ct-paywall:not(.ct-pdf)").length).toBe(0);
-  expect(a.errors.concat(p.errors)).toEqual([]);
 });
 
 test("page: a doi.org result shows the site the DOI leads to (server), else doi.org", async () => {
@@ -790,14 +173,14 @@ test("page: a tab tapped before degoog can take it is tapped again until it take
   document.body.append(bar);
   const [web, img] = bar.querySelectorAll(".results-tab");
   let taps = 0; const t0 = Date.now();
-  // degoog ignores taps for the first ~700 ms (no current search yet), then takes them and marks the tab active
-  img.addEventListener("click", () => { taps++; if (Date.now() - t0 > 700) { web.classList.remove("active"); img.classList.add("active"); } });
+  // degoog ignores taps for the first ~200 ms (no current search yet), then takes them and marks the tab active
+  img.addEventListener("click", () => { taps++; if (Date.now() - t0 > 200) { web.classList.remove("active"); img.classList.add("active"); } });
   img.click();
-  await new Promise((r) => setTimeout(r, 1700));
+  await until(() => img.classList.contains("active") && taps >= 2);
   expect(img.classList.contains("active")).toBe(true);
   expect(taps).toBeGreaterThanOrEqual(2);
   const n = taps;
-  await new Promise((r) => setTimeout(r, 1000));
+  await new Promise((r) => setTimeout(r, 600)); // > one 450 ms repeat
   expect(taps).toBe(n); // stopped once taken
 });
 
@@ -851,26 +234,40 @@ test("the top box is always on top, whatever its worth, and never a quoted sente
   }
 });
 
-test("page M4: a shaped answer fills the AI spot (same box), falls back to ai-summary's text without one", async () => {
-  const res = Array.from({ length: 6 }, (_, i) => ({ title: `How to tie a tie step by step guide ${i + 1}`, url: `https://tie${i}.example.com/how-to-tie-${i}`, snippet: "Drape the tie, cross the wide end over, loop it up and through, pull tight." }));
-  const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true } }) };
-  const needs = { n: { f: { video: 0.5, image: 0.1, text: 0.4 }, n: { question: 0.1, doing: 0.9, knowing: 0.2 }, b: { web: 0.5 }, s: { steps: 0.6, compare: 0.1, timeline: 0.1, chart: 0.1, plain: 0.1 }, ms: 5, cut: 9 } };
-  const steps = { a: { k: "steps", steps: ["Drape the tie", "Cross the wide end over", "Pull tight"], src: [0] } };
-  const a = await run("how to tie a tie", { res, store, engines: 40, bridge: { needs: { data: needs, delay: 5 }, shape: { data: steps, delay: 5 } } });
-  await new Promise((r) => setTimeout(r, 40));
-  expect(a.errors).toEqual([]);
-  const box = a.document.querySelector("#at-a-glance > .ct-ai");
-  expect(box.classList.contains("ct-shaped")).toBe(true);
-  expect(box.querySelectorAll(".ct-sh-steps li").length).toBe(3);
-  expect(box.querySelector(".ct-ai-label").textContent).toContain("Steps");
-  const b = await run("how to tie a tie", { res, store, engines: 40, bridge: { needs: { data: needs, delay: 5 }, shape: { data: { a: null }, delay: 5 } } });
-  await new Promise((r) => setTimeout(r, 40));
-  const box2 = b.document.querySelector("#at-a-glance > .ct-ai");
-  expect(box2 && box2.classList.contains("ct-shape")).toBe(false); // the plain AI spot again
+// Task 244 (Alex 2026-12-24, found/234.md section 1): the shaped AI answers (steps list, compare table, timeline, bar
+// chart) are cut: unchecked cells, a wrong shape picked, the prompt's "Option A" copied. A how-to or X-vs-Y search gets
+// the plain checked AI answer (a how-to keeps its numbered steps there), even when the needs call still sends a shape group.
+test("task 244: a how-to and an X-vs-Y search get the checked AI answer, never a shaped one", async () => {
+  const oldS = { steps: 0.05, compare: 0.05, timeline: 0.05, chart: 0.05, plain: 0.05 };
+  const cases = [
+    ["how to tie a tie", "How to tie a tie step by step guide", "Drape the tie, cross the wide end over, loop it up and through, pull tight.", { ...oldS, steps: 0.8 },
+      "Here is how:\n1. Drape the tie around your neck.\n2. Cross the wide end over.\n3. Pull it tight.", "steps", { k: "steps", steps: ["Drape the tie", "Cross the wide end over", "Pull tight"], src: [0] }],
+    ["ollama vs llama.cpp", "Ollama vs llama.cpp compared", "Ollama wraps llama.cpp with a model library; llama.cpp is the engine itself.", { ...oldS, compare: 0.8 },
+      "Ollama is a wrapper around llama.cpp that adds a model library. llama.cpp is the engine itself.", null, { k: "compare", cols: ["Option A", "Option B"], rows: [["Speed", "fast", "faster"], ["Setup", "easy", "manual"]], src: [0] }],
+  ];
+  for (const [q, title, snippet, s, t, size, shaped] of cases) {
+    const res = Array.from({ length: 6 }, (_, i) => ({ title: `${title} ${i + 1}`, url: `https://s${i}.example.com/page-${i}`, snippet }));
+    const needs = { n: { f: { video: 0.2, image: 0.1, text: 0.7 }, n: { doing: 0.9, knowing: 0.3 }, b: { forums: 0, news: 0, papers: 0, info: 0, answer: 0.1, web: 0.5 }, s, ms: 5, cut: 9 } };
+    const calls = [], store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true } }) }; // the AI spot switched on
+    const a = await run(q, { res, calls, store, engines: 40, bridge: { needs: { data: needs, delay: 5 }, shape: { data: { a: shaped }, delay: 5 }, aiw: { data: { t, d: 1, x: 0, s: size || "medium" }, delay: 5 } } });
+    await new Promise((r) => setTimeout(r, 40));
+    expect(a.errors).toEqual([]);
+    const g = a.document.querySelector("#at-a-glance");
+    expect(calls.some((c) => c.route === "shape")).toBe(false);
+    expect(g.querySelector(".ct-shaped, .ct-shape, .ct-sh, table")).toBe(null);
+    expect(g.textContent).not.toContain("Option A");
+    const box = g.querySelector(".ct-aiw");
+    expect(box).not.toBe(null); // the checked answer (/aiw: every sentence checked against the results)
+    expect(box.querySelector(".ct-aiw-text").textContent).toContain(q.startsWith("how") ? "Cross the wide end over." : "engine itself");
+    if (size) {
+      expect(box.dataset.size).toBe(size);
+      expect([...box.querySelectorAll(".ct-aiw-ol > li")].map((l) => l.textContent)).toEqual(["Drape the tie around your neck.", "Cross the wide end over.", "Pull it tight."]);
+    }
+  }
 });
 
 // v188's glance formats test was removed in v282 (task 42): a search with no card now gets the streamed AI answer at
-// once (SNIPPETS 4.5 D4 = C), the page no longer asks /glance for its top box (model-filled cards: 1 in the v278 sample).
+// once (SPEC.md When it shows), the page no longer asks /glance for its top box (model-filled cards: 1 in the v278 sample).
 
 test("page M5: opening a result sends only its block kind (no address) for the learning log", async () => {
   const res = Array.from({ length: 4 }, (_, i) => ({ title: `Rust ownership explained clearly ${i + 1}`, url: `https://rs${i}.example.com/own-${i}`, snippet: "Ownership rules in Rust explained with examples." }));
@@ -1014,7 +411,7 @@ test("descriptions: one line-count token, 3 lines on phones, one phone size", ()
   const fixed = [...css.matchAll(/(\.result-snippet|\.ct-fs)[^{}]*\{[^{}]*-webkit-line-clamp:\s*(\d+)/g)].filter((m) => m[2] !== "1"); // 1 = folded copies (ct-sub), one line on purpose
   expect(fixed.map((m) => m[0].slice(0, 80))).toEqual([]);
   const phone = [...css.matchAll(/font-size: var\(--ct-b\)[^;]*; line-height: (var\(--ct-desc-lh-phone\))/g)].map((m) => m[1].trim());
-  expect(phone.length).toBeGreaterThanOrEqual(3);
+  expect(phone.length).toBeGreaterThanOrEqual(2); // task 142: the News tab copy was dead (a later rule of its selector set it) and is gone
   expect([...new Set(phone)]).toEqual(["var(--ct-desc-lh-phone)"]);
 });
 
@@ -1041,14 +438,14 @@ test("unrelated results fold even when the first batch had no shared search word
   expect(shown).toContain("Thing 25");
   // v199: no row mid-list; one row at the very bottom once endless scroll ran out (no "more" line here: 600 ms)
   expect(document.querySelector(".ct-fold-unrel")).toBe(null);
-  await new Promise((r) => setTimeout(r, 700));
+  await until(() => document.querySelector(".ct-fold-end"));
   const end = document.querySelector(".ct-fold-end");
   expect(end.textContent).toContain("13 folded · off-topic");
   expect(document.getElementById("results-list").lastElementChild).toBe(end);
 });
 test("Forums never folds unrelated threads (the user, v142)", async () => {
   const res = offTopicRes("qzxqz"), aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
-  const { visible, document } = await run("qzxqz", { res, aiw, type: "forums" });
+  const { visible, document } = await run("qzxqz", { globals: { CT_UF_MS: 60 }, res, aiw, type: "forums" });
   const shown = visible.map((e) => e.querySelector("a.result-title").textContent);
   expect(shown.filter((t) => /insurance/i.test(t)).length).toBe(10);
   expect([...document.querySelectorAll(".ct-fold")].map((e) => e.textContent).join(" ")).not.toContain("unrelated");
@@ -1058,10 +455,27 @@ test("Forums never folds unrelated threads (the user, v142)", async () => {
 test("a result naming nothing of the search folds despite an AI yes and two engines", async () => {
   const res = offTopicRes("qzxqz").filter((r, i) => [0, 4, 5, 14].includes(i));
   const aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
-  const { visible, document } = await run("qzxqz", { res, aiw });
+  const { visible, document } = await run("qzxqz", { globals: { CT_UF_MS: 60 }, res, aiw });
   expect(visible.map((e) => e.querySelector("a.result-title").textContent)).toEqual(["Thing 0", "Thing 4", "Thing 5"]);
-  await new Promise((r) => setTimeout(r, 700));
+  await until(() => document.querySelector(".ct-fold-end"));
   expect(document.querySelector(".ct-fold-end").textContent).toContain("1 folded · off-topic");
+});
+
+// Task 226 (task 159's exam: "LM317T pinout" showed LM337 and LM350 pages in Google's order, scored 0.99): a result
+// the server found lacking what the search insists on (ctMiss) folds, and the row says what it lacks. Made-up results.
+test("a result lacking the searched part code folds, and the folded row says so", async () => {
+  const on = (i) => ({ title: `LM317T pinout ${i}`, url: `https://parts${i}.example/lm317t`, snippet: `LM317T regulator pins ${i}.`, engines: ["a"] });
+  const off = (i) => ({ title: `LM337 pinout ${i}`, url: `https://other${i}.example/lm337`, snippet: `Negative regulator pinout ${i}.`, engines: ["a"] });
+  const res = [on(0), off(1), on(2), on(3), off(4), on(5)];
+  const aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
+  const missw = res.filter((r) => r.url.includes("lm337")).map((r) => [r.url.replace(/^https:\/\//, ""), "without LM317T"]);
+  const { visible, document } = await run("LM317T pinout", { globals: { CT_UF_MS: 60 }, res, aiw, missw });
+  expect(visible.map((e) => e.querySelector("a.result-title").textContent)).toEqual(["LM317T pinout 0", "LM317T pinout 2", "LM317T pinout 3", "LM317T pinout 5"]);
+  await until(() => document.querySelector(".ct-fold-end"));
+  expect(document.querySelector(".ct-fold-end").textContent).toContain("2 folded · without LM317T");
+  // a mark for what another search insisted on folds nothing here
+  const r2 = await run("lm317 regulator", { globals: { CT_UF_MS: 60 }, res, aiw, missw });
+  expect(r2.visible.length).toBe(6);
 });
 
 // v145 ⚑: a card for another place than the search means ("pgh" read as an airport code's city) is asked again for
@@ -1115,8 +529,8 @@ test("People also ask answers are in the rows before any tap", async () => {
 test("the bottom folded row opens in place and folds back", async () => {
   const res = offTopicRes("qzxqz").filter((r, i) => [0, 4, 5, 6, 14, 15].includes(i));
   const aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
-  const { document } = await run("qzxqz", { res, aiw });
-  await new Promise((r) => setTimeout(r, 700));
+  const { document } = await run("qzxqz", { globals: { CT_UF_MS: 60 }, res, aiw });
+  await until(() => document.querySelector(".ct-fold-end"));
   const row = document.querySelector(".ct-fold-end"), b = row.querySelector(".ct-fold-b");
   const hidden = () => [...document.querySelectorAll("#results-list > .result-item")].filter((e) => /insurance/i.test(e.textContent) && e.style.display === "none").length;
   const order = () => [...document.querySelectorAll("#results-list > .result-item")].map((e) => e.querySelector("a.result-title").textContent);
@@ -1131,20 +545,20 @@ test("the bottom folded row opens in place and folds back", async () => {
   expect(hidden()).toBe(2);
   expect(b.textContent).toContain("2 folded · off-topic");
 });
-// v199 (SNIPPETS.md 2026-12-05): while endless scroll can still load more (its "more" line is there) the row never
+// v199 (SPEC.md Results and folding): while endless scroll can still load more (its "more" line is there) the row never
 // shows; once degoog removes that line (no next page), it shows at the very bottom
 test("the folded row waits for endless scroll to run out", async () => {
   const res = offTopicRes("qzxqz").filter((r, i) => [0, 4, 5, 6, 14, 15].includes(i));
   const aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
-  const { document, fire } = await run("qzxqz", { res, aiw });
+  const { document, fire } = await run("qzxqz", { globals: { CT_UF_MS: 60 }, res, aiw });
   const sen = document.createElement("div"); sen.className = "degoog-infinite";
   document.getElementById("results-list").after(sen);
   fire([sen]);
-  await new Promise((r) => setTimeout(r, 700));
+  await new Promise((r) => setTimeout(r, 200)); // > CT_UF_MS + its timer: the row would be up by now without the line
   fire([]);
   expect(document.querySelector(".ct-fold-end")).toBe(null);
   sen.remove(); fire([]);
-  await new Promise((r) => setTimeout(r, 700));
+  await until(() => document.querySelector(".ct-fold-end"));
   expect(document.querySelector(".ct-fold-end").textContent).toContain("2 folded");
 });
 // v199 (a): a site's extra results become its own box when they fit the search well (worth the result the box pushes
@@ -1248,7 +662,7 @@ test("page: product card data with the results takes the top spot from a non-que
   ];
   const best = { s: "Delivering an accurate, controlled performance, the Acme ZX40 is a great speaker for every stage.", p: 0.92 };
   const aiw = res.map((r, i) => [aiKeyT(r.url), { p: 0.9, best: i === 1 ? best : null }]);
-  const v = { name: "ZX40 Powered Speaker", brand: "Acme", img: "", url: "https://acme.example.com/zx40", price: null, rating: { v: 4.7, n: 312 }, specs: [["Power", "700 W"], ["Woofer", "10 in"]], rel: "2016-01-21", from: ["acme.example.com", "shop.example.com"] };
+  const v = { name: "ZX40 Powered Speaker", brand: "Acme", img: "", url: "https://acme.example.com/zx40", price: { lo: 599, hi: 599, cur: "USD" }, rating: { v: 4.7, n: 312 }, specs: [["Power", "700 W"], ["Woofer", "10 in"]], rel: "2016-01-21", from: ["acme.example.com", "shop.example.com"] };
   let { document, errors } = await run("acme zx40", { res, aiw, prw: [["acme zx40", { n: "acme zx40", v, src: null }]] });
   expect(errors).toEqual([]);
   // v172 ⚑: ONE box on top, the same fixed size: the product's facts, with ✦ AI in it; no second card in the list
@@ -1256,15 +670,20 @@ test("page: product card data with the results takes the top spot from a non-que
   expect(top.length).toBe(1);
   expect(top[0].dataset.kind).toBe("info");
   expect(top[0].textContent).toContain("700 W");
-  expect(top[0].querySelector(".ct-snip-ai")?.textContent).toBe("✦ AI");
+  // task 220: no ✦ AI switch; the facts box ends in "Ask a follow-up"
+  expect(top[0].querySelector(".ct-snip-ai")).toBeNull();
+  expect(top[0].querySelector(".ct-fa .ct-aiw-in")?.placeholder).toBe("Ask a follow-up");
   expect(document.querySelector(".ct-gl-prod")).toBeNull();
   expect(document.querySelector("#at-a-glance .ct-ai")).toBeNull();
-  // ✦ AI and back in the same box
-  const sb = top[0].querySelector(".ct-snip-ai");
-  sb.dispatchEvent(new (top[0].ownerDocument.defaultView.MouseEvent)("click", { bubbles: true }));
-  expect(top[0].querySelector(".ct-snip-ai").textContent).toBe("Info");
-  top[0].querySelector(".ct-snip-ai").dispatchEvent(new (top[0].ownerDocument.defaultView.MouseEvent)("click", { bubbles: true }));
-  expect(top[0].textContent).toContain("700 W");
+  // task 165: the same card without its price (a product's must-have) is not good enough: the AI answer keeps the box
+  ({ document } = await run("acme zx40", { res, aiw, prw: [["acme zx40", { n: "acme zx40", v: { ...v, price: null }, src: null }]] }));
+  expect(document.querySelector("#at-a-glance .ct-ans")?.dataset.kind).toBe("nosnip");
+  expect(document.querySelector(".ct-gl-prod")).toBeNull();
+  // task 170: the card exam turned product cards off (server/21d cxOff, on the card data): the AI keeps the box; another kind off = no change
+  ({ document } = await run("acme zx40", { res, aiw, prw: [["acme zx40", { n: "acme zx40", v, src: null, off: ["product"] }]] }));
+  expect(document.querySelector("#at-a-glance .ct-ans")?.dataset.kind).toBe("nosnip");
+  ({ document } = await run("acme zx40", { res, aiw, prw: [["acme zx40", { n: "acme zx40", v, src: null, off: ["song"] }]] }));
+  expect(document.querySelector("#at-a-glance > .ct-ans")?.dataset.kind).toBe("info");
   // no product data: the top box (loading, then facts or the AI), never the store's quoted sentence (v187)
   ({ document } = await run("acme zx40", { res, aiw }));
   expect(document.querySelector("#at-a-glance .ct-ans")?.dataset.kind).toBe("nosnip");
@@ -1347,7 +766,7 @@ test("page: a definition card from '<word> def' stays the top box; no snippet sl
   r.win.close();
 });
 
-// Task 49 (SNIPPETS Round 2 rule 8): the snippet slot never loads forever. v282: the AI answer's long poll hangs =
+// Task 49 (SPEC.md AI answer): the snippet slot never loads forever. v282: the AI answer's long poll hangs =
 // by the slot's deadline the loading lines give way to "Couldn't write an answer yet. Load again" (never empty, never
 // loading on). Fails on v246 (the loading lines stay as long as the requests hang).
 test("page: the top box's loading lines end by a deadline when the server never answers", async () => {
@@ -1441,7 +860,7 @@ test("page: the Wikipedia card is the top box, not a second box under a snippet;
     { url: "https://games.example.com/zorbel", title: "Zorbel rules", snippet: "The zorbel is a small round counter used in old board games. Players move it clockwise." },
     { url: "https://shop.example.com/zorbel", title: "Buy zorbel sets", snippet: "Zorbel sets in stock." },
   ];
-  const kp = { qid: "Q999001", title: "Zorbel", name: "Zorbel", type: "game", desc: "small round counter used in board games", extract: "A zorbel is a small round counter. It was used in old board games.", facts: [{ k: "Made by", v: "Example Isles" }] };
+  const kp = { qid: "Q999001", title: "Zorbel", name: "Zorbel", type: "game", desc: "small round counter used in board games", extract: "A zorbel is a small round counter. It was used in old board games.", facts: [{ k: "Made by", v: "Example Isles" }, { k: "Released", v: "1890" }, { k: "Platforms", v: "Tabletop" }] };
   // v234 (Round 2 rule 10): the same card with a cut kind (animal / "other": no type) is no card at all
   const cut = await run("zorbel", { res, engines: 40, bridge: { kp: { data: { kp: { ...kp, type: "" } }, delay: 5 } } });
   expect(cut.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]')).toBeNull();
@@ -1450,9 +869,10 @@ test("page: the Wikipedia card is the top box, not a second box under a snippet;
   const top = a.document.querySelectorAll("#at-a-glance > .ct-ans");
   expect(top.length).toBe(1);
   expect(top[0].dataset.kind).toBe("info");
-  expect(top[0].querySelector(".ct-info-n")?.textContent).toBe("Zorbel");
-  expect(top[0].querySelector(".ct-ans-l").textContent).toBe("From Wikipedia");
-  expect(top[0].querySelector(".ct-snip-ai")).not.toBeNull();
+  expect(top[0].querySelector(".ct-pc-name")?.textContent).toBe("Zorbel"); // task 221: the one facts look
+  expect(top[0].querySelector(".ct-ans-l")).toBeNull(); // no source line
+  expect(top[0].querySelector(".ct-snip-ai")).toBeNull(); // task 220: no switch, the follow-up field instead
+  expect(top[0].querySelector(".ct-fa .ct-aiw-ask")).not.toBeNull();
   expect(a.document.querySelector("#results-list > .ct-kp")).toBeNull();
   // lyrics: no Wikipedia page among lyrics sites, but the song by that name is the card
   const lres = [
@@ -1460,7 +880,7 @@ test("page: the Wikipedia card is the top box, not a second box under a snippet;
     { url: "https://words.example.org/zorbel-waltz", title: "Zorbel Waltz lyrics", snippet: "Full lyrics of Zorbel Waltz by Example Band." },
     { url: "https://forum.example.net/t/zorbel-waltz", title: "What is Zorbel Waltz about?", snippet: "Thread about the song." },
   ];
-  const song = { qid: "Q999002", title: "Zorbel Waltz", name: "Zorbel Waltz", type: "song", desc: "2009 single by Example Band", extract: "Zorbel Waltz is a song by Example Band.", facts: [{ k: "Artist", v: "Example Band" }, { k: "Released", v: "2009" }] };
+  const song = { qid: "Q999002", title: "Zorbel Waltz", name: "Zorbel Waltz", type: "song", desc: "2009 single by Example Band", extract: "Zorbel Waltz is a song by Example Band.", facts: [{ k: "Artist", v: "Example Band" }, { k: "Released", v: "2009" }, { k: "Length", v: "3:41" }] };
   const calls = [];
   const b = await run("zorbel waltz lyrics", { res: lres, engines: 40, calls, bridge: { kp: { data: { kp: song }, delay: 5 } } });
   expect(calls.find((x) => x.route === "kp")?.params.get("q")).toBe("zorbel waltz");
@@ -1482,7 +902,9 @@ test("page: lyrics search: a leading thread joins Discussions; similar videos st
     { title: "Acme Band Zorbel Song meaning explained", url: "https://songfacts.example/acme-band-zorbel-song", snippet: "The story behind Zorbel Song by Acme Band and its lyrics." },
     { title: "Acme Band discography", url: "https://music.example/acme-band", snippet: "Every Acme Band album and song, Zorbel Song lyrics included." },
   ];
-  const { document, errors, visible } = await run("zorbel song lyrics", { res });
+  // task 139 (b): the Discussions box needs the needs call's sign that people's experience is asked for
+  const asked = { needs: { data: { n: { f: { video: 0.3, image: 0, text: 0.7 }, n: {}, b: { forums: 0.6, web: 0.5 } } }, delay: 1 } };
+  const { document, errors, visible } = await run("zorbel song lyrics", { res, bridge: asked });
   expect(errors).toEqual([]);
   expect(new URL(visible[0].querySelector("a.result-title").href).hostname).toBe("lyricsite.example");
   const f = document.querySelector(".ct-forum");
@@ -1503,7 +925,34 @@ test("page: lyrics search: a leading thread joins Discussions; similar videos st
   expect(new URL(o.visible[0].querySelector("a.result-title").href).hostname).toBe("www.reddit.com");
 });
 
-// v229 (DESIGN.md; Alex twice: "not finding them too helpful"): no Related searches row at all, whatever the worth
+// Task 139 (b, c): no Discussions box without the needs call's sign (a shop-name search's threads stay results where
+// they ranked); with it, a crosspost (one post in two subreddits) shows once
+test("page task 139: Discussions box only when asked; crossposts once", async () => {
+  const res = [
+    { title: "Brindle Supply Co - Official Store", url: "https://brindlesupply.example/", snippet: "Shop Brindle Supply Co tools and gear." },
+    { title: "Is Brindle Supply legit? : r/tools", url: "https://www.reddit.com/r/tools/comments/aaa111/is_brindle_supply_legit/", snippet: "Ordered from Brindle Supply last week, anyone else used them before?" },
+    { title: "Is Brindle Supply legit? : r/BuyItForLife", url: "https://www.reddit.com/r/BuyItForLife/comments/bbb222/is_brindle_supply_legit/", snippet: "Ordered from Brindle Supply last week, anyone else used them before?" },
+    { title: "Brindle Supply review thread", url: "https://forum.example/threads/brindle-supply-review.9/", snippet: "My experience with Brindle Supply orders and shipping times." },
+    { title: "Brindle Supply Co on Instagram", url: "https://instagram.example/brindlesupply", snippet: "Brindle Supply Co photos." },
+    { title: "Brindle Supply coupons", url: "https://coupons.example/brindle", snippet: "Brindle Supply discount codes." },
+  ];
+  const a = await run("brindle supply", { res });
+  expect(a.errors).toEqual([]);
+  expect(a.document.querySelector(".ct-forum")).toBeNull();
+  const no = { needs: { data: { n: { f: { video: 0, image: 0, text: 1 }, n: { people: 0.2, knowing: 0.6 }, b: { forums: 0.2, web: 0.8 } } }, delay: 1 } };
+  const b = await run("brindle supply", { res, bridge: no });
+  expect(b.document.querySelector(".ct-forum")).toBeNull();
+  const yes = { needs: { data: { n: { f: { video: 0, image: 0, text: 1 }, n: { people: 0.9, knowing: 0.4 }, b: { forums: 0.4, web: 0.6 } } }, delay: 1 } };
+  const c = await run("brindle supply reviews", { res, bridge: yes });
+  const f = c.document.querySelector(".ct-forum");
+  expect(f).not.toBeNull();
+  const links = [...f.querySelectorAll("a")].map((x) => x.href).filter((h) => /reddit/.test(h));
+  expect(new Set(links.map((h) => h.split("/comments/")[1].split("/")[0])).size).toBe(1); // the crosspost once
+  const shown = c.visible.map((el) => el.querySelector("a.result-title").href).filter((h) => /reddit/.test(h));
+  expect(shown.length).toBe(0); // its twin left the list too
+});
+
+// v229 (SPEC.md; Alex twice: "not finding them too helpful"): no Related searches row at all, whatever the worth
 test("page v229: no Related searches row, even when the server sends related searches", async () => {
   const ps = [0.99, 0.97, 0.95, 0.93, 0.9, 0.88, 0.86, 0.84];
   const res = ps.map((p, i) => ({ title: `Zorbel quandry guide part ${i + 1}`, url: `https://alpha${i}.com/zorbel-${i}`, snippet: "Zorbel quandry explained in plain words." }));
@@ -1536,25 +985,24 @@ test("page v216: dictionary result on a non-definition search is dropped, not fo
   expect(a.errors.concat(b.errors)).toEqual([]);
 });
 
-// v296 (task 72, SNIPPETS Round 4 "spare lines answer, not ask"): whole lines the card leaves empty show the next
+// v296 (task 72, SPEC.md The card, spare lines): whole lines the card leaves empty show the next
 // facts WITH their answers (server KP_SPARE, same item data), only values a shown result says, never a question; the
 // field the search or People also ask asks goes first; a tapped fact lights up its result. Fails on v295 (questions).
 test("task 72: spare card lines = facts with answers a result says, no question lines", async () => {
   const res = Array.from({ length: 6 }, (_, i) => ({ title: `Golden Gate Bridge visitor guide ${i + 1}`, url: `https://g${i}.example.com/ggb-${i}`, snippet: i === 1 ? "The main span is 1,280 m long and opened in 1937. Engineer Joseph Strauss led the build." : `Visiting the Golden Gate Bridge, a suspension bridge: tip ${i + 1}: ${["parking", "walking", "views", "", "fog", "tolls"][i]} near the bridge, run by the Golden Gate Bridge District.` }));
   res.unshift({ title: "Golden Gate Bridge - Wikipedia", url: "https://en.wikipedia.org/wiki/Golden_Gate_Bridge", snippet: "The Golden Gate Bridge is a suspension bridge spanning the Golden Gate." });
-  const kp = { qid: "Q44440", title: "Golden Gate Bridge", name: "Golden Gate Bridge", type: "structure", desc: "suspension bridge", extract: "", facts: [{ k: "Height", v: "1,280 m" }],
+  const kp = { qid: "Q44440", title: "Golden Gate Bridge", name: "Golden Gate Bridge", type: "structure", desc: "suspension bridge", extract: "", facts: [{ k: "Location", v: "San Francisco" }, { k: "Height", v: "1,280 m" }, { k: "Opened", v: "1937" }],
     // Built by: a result says it; Owned by: no result says it (dropped, never asked); Height: already a card row
-    more: [{ k: "Owned by", v: "Acme Holdings" }, { k: "Built by", v: "Joseph Strauss" }, { k: "Height", v: "227 m" }] };
+    more: [{ k: "Built by", v: "Joseph Strauss" }, { k: "Height", v: "227 m" }] };
   const qs = { q: ["who built the golden gate bridge", "when was the golden gate bridge built"], s: [0.9, 0.8] };
   const r = await run("golden gate bridge", { res, engines: 40, bridge: { kp: { data: { kp }, delay: 5 }, qs: { data: qs, delay: 250 } } });
   await new Promise((x) => setTimeout(x, 25));
-  const card = r.document.querySelector("#at-a-glance > .ct-ans"), tx = card.querySelector(".ct-snip");
-  Object.defineProperty(tx, "clientHeight", { value: 144, configurable: true }); // happy-dom lays nothing out: 6 lines of room
-  await new Promise((x) => setTimeout(x, 300)); // People also ask arriving re-lays the card's lines
+  const card = r.document.querySelector("#at-a-glance > .ct-ans");
+  await new Promise((x) => setTimeout(x, 300)); // People also ask arriving changes nothing
   expect(card.querySelectorAll(".ct-tb-q, .ct-tb-qs").length).toBe(0);
-  const sp = [...card.querySelectorAll(".ct-tb-spare")];
-  expect(sp.map((x) => x.title)).toEqual(["Built by: Joseph Strauss"]);
-  expect([...card.querySelectorAll(".ct-tb-f:not(.ct-tb-spare)")].map((x) => x.title)).toEqual(["Height: 1,280 m"]); // the card's own rows unchanged
+  // task 221: the kind's rows, then its spare facts until 4, in the kind's order whatever People also ask asks
+  expect([...card.querySelectorAll(".ct-fc-f")].map((x) => x.title)).toEqual(["Location: San Francisco", "Height: 1,280 m", "Opened: 1937", "Built by: Joseph Strauss"]); // task 240: 3+ facts
+  const sp = [...card.querySelectorAll(".ct-fc-f")].slice(3);
   sp[0].click();
   const lit = [...r.document.querySelectorAll("#results-list .result-item.ct-lit")];
   expect(lit.length).toBe(1);
@@ -1569,10 +1017,10 @@ test("task 41: a tapped product fact lights the result pages it came from", asyn
     { url: "https://shop.example.com/acme-zx40", title: "Acme ZX40 Powered Speaker", snippet: "Free delivery on the Acme ZX40." },
     { url: "https://store2.example.net/zx40", title: "ZX40 by Acme", snippet: "In stock now." },
   ];
-  const v = { name: "ZX40 Powered Speaker", brand: "Acme", img: "", url: "https://shop.example.com/acme-zx40", price: { lo: 329, hi: 349, cur: "USD" }, rating: null, specs: [["Power", "700 W"]], rel: "", from: ["shop.example.com", "store2.example.net"],
+  const v = { name: "ZX40 Powered Speaker", brand: "Acme", img: "", url: "https://shop.example.com/acme-zx40", price: { lo: 329, hi: 349, cur: "USD" }, rating: null, specs: [["Power", "700 W"], ["Woofer", "10 in"]], rel: "", from: ["shop.example.com", "store2.example.net"],
     u: { Price: ["https://shop.example.com/acme-zx40", "https://store2.example.net/zx40/"], Power: ["https://store2.example.net/zx40"] } };
   const { document, errors } = await run("acme zx40", { res, prw: [["acme zx40", { n: "acme zx40", v, src: null }]] });
-  const f = [...document.querySelectorAll("#at-a-glance .ct-tb-f")];
+  const f = [...document.querySelectorAll("#at-a-glance .ct-tb-f, #at-a-glance .ct-fc-f")];
   const price = f.find((x) => x.textContent.startsWith("Price"));
   expect(price.dataset.u).toBe("https://shop.example.com/acme-zx40 https://store2.example.net/zx40/");
   price.click();
@@ -1584,8 +1032,8 @@ test("task 41: a tapped product fact lights the result pages it came from", asyn
 test("v221: a pass with nothing new leaves the folded row alone (no redraw loop)", async () => {
   const res = offTopicRes("qzxqz").filter((r, i) => [0, 4, 5, 6, 14, 15].includes(i));
   const aiw = res.map((r) => [r.url.replace(/^https:\/\//, ""), { p: 0.99, best: null }]);
-  const { document, fire } = await run("qzxqz", { res, aiw });
-  await new Promise((r) => setTimeout(r, 700));
+  const { document, fire } = await run("qzxqz", { globals: { CT_UF_MS: 60 }, res, aiw });
+  await until(() => document.querySelector(".ct-fold-end .ct-fold-b"));
   const b = document.querySelector(".ct-fold-end .ct-fold-b"), words = b.firstChild;
   const x = document.createElement("div"); document.getElementById("results-list").parentElement.append(x);
   fire([x]); fire([x]);
@@ -1629,7 +1077,7 @@ test("header never moves between tabs; Images start at the shared left edge; 2 c
   expect(css).toMatch(/#results-page #results-layout#results-layout\.media-mode \{ padding-inline: var\(--ct-gut\) 1rem !important; \}/);
   const inl = fs.readFileSync(new URL("../files/inline.js", import.meta.url), "utf8");
   expect(inl).toContain("{upTo:520,columns:2},{upTo:800,columns:3}");
-  expect(fs.readFileSync(new URL("../files/page/07-layout.js", import.meta.url), "utf8")).toContain("innerWidth <= 520 ? 2");
+  expect(fs.readFileSync(new URL("../files/page/07-layout.js", import.meta.url), "utf8")).toContain("dw <= 520 ? 2");
 });
 
 // Task 39 (v267; Alex: "the behavior is consistent that way it doesnt even need to cache"): the top box never depends on
@@ -1678,13 +1126,46 @@ test("weather: a forecast slower than the results fills its reserved slot; none 
   const { document } = await run("pittsburgh weather", { res, engines: 5, bridge: { wx: { data: { w: wxW() }, delay: 120 } } });
   await new Promise((r) => setTimeout(r, 20));
   expect(document.querySelector("#at-a-glance > .ct-ans[data-kind=wx].ct-wx-wait .ct-wx-ph")).toBeTruthy();
-  await new Promise((r) => setTimeout(r, 200));
+  await until(() => !document.querySelector("#at-a-glance > .ct-ans[data-kind=wx].ct-wx-wait"));
   const c = document.querySelector("#at-a-glance > .ct-ans[data-kind=wx]");
   expect(c.classList.contains("ct-wx-wait")).toBe(false);
   expect(c.querySelectorAll(".ct-wx-day").length).toBe(7);
   const r2 = await run("weather atlantis", { res, engines: 5, bridge: { wx: { data: { w: null }, delay: 120 } } });
   await new Promise((r) => setTimeout(r, 250));
   expect(r2.document.querySelector("#at-a-glance > .ct-ans[data-kind=wx]")).toBe(null);
+});
+
+// Task 148: coin / dice / random number card: top spot, no AI, one result per search, "again" redraws only the text
+test("chance card: dice and coin on top, same size after again, no AI, result kept for the search", async () => {
+  const res = Array.from({ length: 8 }, (_, i) => ({ title: `Dice rules ${i}`, url: `https://dice${i}.com/p`, snippet: "x", engines: ["a"] }));
+  const { document } = await run("roll 2d6", { res, engines: 5 });
+  await new Promise((r) => setTimeout(r, 40));
+  const c = document.querySelector("#at-a-glance > .ct-ans[data-kind=chance]");
+  expect(c).toBeTruthy();
+  expect(document.querySelector("#at-a-glance .ct-ai")).toBe(null);
+  expect(c.querySelector(".ct-ans-l").textContent).toBe("Dice");
+  expect(c.querySelector(".ct-wx-src").textContent).toBe("2d6");
+  const tot = () => +c.querySelector(".ct-ch-v").textContent, faces = () => c.querySelector(".ct-ch-d").textContent.split(" + ").map(Number);
+  expect(faces().length).toBe(2);
+  expect(faces().every((x) => x >= 1 && x <= 6)).toBe(true);
+  expect(tot()).toBe(faces()[0] + faces()[1]);
+  const kids = c.children.length, seen = new Set();
+  for (let i = 0; i < 60; i++) { c.querySelector(".ct-ch-again").click(); expect(tot()).toBe(faces()[0] + faces()[1]); seen.add(tot()); }
+  expect(c.children.length).toBe(kids);
+  expect(c.querySelector(".ct-ch-again").textContent).toBe("Roll again");
+  expect(seen.size).toBeGreaterThan(4);
+  const k = await run("flip a coin", { res, engines: 5 });
+  await new Promise((r) => setTimeout(r, 40));
+  const f = k.document.querySelector("#at-a-glance > .ct-ans[data-kind=chance]");
+  const side = new Set();
+  for (let i = 0; i < 40; i++) { f.querySelector(".ct-ch-again").click(); side.add(f.querySelector(".ct-ch-v").textContent); }
+  expect([...side].sort()).toEqual(["Heads", "Tails"]);
+  expect(f.querySelector(".ct-ch-again").textContent).toBe("Flip again");
+  const n = await run("random number between 1 and 50", { res, engines: 5 });
+  await new Promise((r) => setTimeout(r, 40));
+  const g = n.document.querySelector("#at-a-glance > .ct-ans[data-kind=chance]");
+  for (let i = 0; i < 80; i++) { g.querySelector(".ct-ch-again").click(); const x = +g.querySelector(".ct-ch-v").textContent; expect(x >= 1 && x <= 50).toBe(true); }
+  expect(g.querySelector(".ct-wx-src").textContent).toBe("1 to 50");
 });
 
 // Round 5 stock card (task 85): our own card from /stk in the results' pass (only the words are sent); a slower quote
@@ -1731,7 +1212,7 @@ test("stocks: a quote slower than the results fills its reserved slot; none for 
   const { document } = await run("$AAPL", { res, engines: 5, bridge: { stk: { data: { s: stkS() }, delay: 120 } } });
   await new Promise((r) => setTimeout(r, 20));
   expect(document.querySelector("#at-a-glance > .ct-ans[data-kind=stk].ct-stk-wait .ct-stk-ph")).toBeTruthy();
-  await new Promise((r) => setTimeout(r, 200));
+  await until(() => !document.querySelector("#at-a-glance > .ct-ans[data-kind=stk].ct-stk-wait"));
   const c = document.querySelector("#at-a-glance > .ct-ans[data-kind=stk]");
   expect(c.classList.contains("ct-stk-wait")).toBe(false);
   expect(c.querySelector(".ct-stk-v").textContent).toBe("232.15");
@@ -1757,6 +1238,29 @@ test("page task 86b: a site search's own site shows its other pages as sitelinks
   const head = document.querySelector(".ct-sl").closest(".result-item");
   expect(head.querySelector("a.result-title").href).toBe("https://www.desmos.com/");
   expect([...document.querySelectorAll(".ct-fold, .ct-more")].map((x) => x.textContent).join(" ")).not.toMatch(/desmos\.com/);
+  expect(errors).toEqual([]);
+});
+
+// ⚑ 1797707770454 (a site search: 6 sitelinks + "2 more pages" under one result): at most 3 sitelinks, then a
+// "Search <site>" box (the typed words, or the search, + site:<host>); the site's leftovers don't fold under it.
+test("page flag 1797707770454: a site search keeps 3 sitelinks + a Search <site> box, no own-site leftovers fold", async () => {
+  const mkr = (u, t, s) => ({ title: t, url: u, snippet: s, sources: ["bing", "startpage"] });
+  const pages = ["calculator", "scientific", "geometry", "matrix", "fourfunction", "testing", "practice", "art"];
+  const res = [mkr("https://www.desmos.com/", "Desmos | Let's learn together.", "Free graphing calculator and math tools."),
+    mkr("https://www.reddit.com/r/math/comments/abc/desmos_is_great/", "Desmos is great : r/math", "Thread about desmos."),
+    ...pages.map((p) => mkr(`https://www.desmos.com/${p}`, `Desmos | ${p[0].toUpperCase()}${p.slice(1)} page`, `The ${p} tool from desmos.`))];
+  const aiw = res.map((r) => [aiKeyT(r.url), { p: 0.97, best: null }]);
+  const { document, win, errors } = await run("desmos", { res, aiw });
+  expect([...document.querySelectorAll(".ct-sl .ct-sl-i")].map((a) => new URL(a.href).pathname)).toEqual(["/calculator", "/scientific", "/geometry"]);
+  const f = document.querySelector(".ct-sl .ct-slq");
+  expect(f).toBeTruthy();
+  expect(f.querySelector("input").placeholder).toBe("Search desmos.com");
+  expect([...document.querySelectorAll(".ct-fold")].map((x) => x.textContent).join(" ")).not.toMatch(/more page/);
+  let went = "";
+  Object.defineProperty(win, "location", { configurable: true, value: new Proxy({ href: "http://x/search?q=desmos" }, { set: (o, k, v) => { if (k === "href") went = v; o[k] = v; return true; } }) });
+  f.querySelector("input").value = "graph";
+  f.dispatchEvent(new win.Event("submit", { cancelable: true, bubbles: true }));
+  expect(new URL(went, "http://x").searchParams.get("q")).toBe("graph site:desmos.com");
   expect(errors).toEqual([]);
 });
 
@@ -1878,4 +1382,408 @@ test("inline: picture page addresses are kept for streamed and POSTed searches t
   const s = fs.readFileSync(new URL("../files/inline.js", import.meta.url), "utf8");
   expect(s.indexOf("I.set(x.thumbnail,x.url)")).toBeGreaterThan(0);
   expect(s.indexOf("I.set(x.thumbnail,x.url)")).toBeLessThan(s.indexOf("if(m){if(j&&"));
+});
+
+// Task 132: the AI spot is our own streamed answer box, never ai-summary's panel. A search no card covers (here a
+// type word, so no "At a glance" card) gets .ct-ai holding .ct-aiw, which asks /aiw with the page's results and
+// draws the text; an ai-summary panel arriving later is hidden, no 12 s "unavailable", no [N] marks. Fails on v370
+// (the spot was 4 placeholder lines waiting for ai-summary's .glance-ai panel; no /aiw call).
+test("page: the AI spot streams our own answer (/aiw) and never shows ai-summary's panel", async () => {
+  const res = [1, 2, 3, 4].map((i) => ({ url: `https://s${i}.example.org/q`, title: `Quillmoss guide ${i}`, snippet: "Quillmoss is a garden plant." }));
+  const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true, model: true } }) };
+  const calls = [];
+  const r = await run("quillmoss reddit", { res, store, calls, bridge: { aiw: { data: { t: "Quillmoss is a garden plant.", d: 1 }, delay: 5 } } });
+  await new Promise((x) => setTimeout(x, 200));
+  const g = r.document.getElementById("at-a-glance");
+  const spot = [...g.children].find((c) => c.classList.contains("ct-ai"));
+  expect(spot?.dataset.mode).toBe("aiw");
+  expect(spot.querySelector(".ct-aiw .ct-aiw-text")?.textContent).toContain("Quillmoss is a garden plant.");
+  expect(spot.querySelector(".ct-aiw-in")).not.toBeNull(); // follow-up field
+  const ask = calls.find((c) => c.route === "aiw");
+  expect(ask).toBeTruthy();
+  expect(JSON.parse(ask.params.get("__body")).r.length).toBeGreaterThan(0);
+  // ai-summary's panel (if it is still switched on) arrives: hidden, our box stays
+  const w = r.document.createElement("div"); w.className = "results-slot-panel"; w.innerHTML = '<div class="glance-ai"><div class="glance-ai-stream" data-state="error">x [1]</div></div>';
+  g.append(w); r.fire([w]);
+  expect(w.style.display).toBe("none");
+  expect(g.querySelectorAll(".ct-ai .ct-aiw").length).toBe(1);
+  expect(g.querySelector(".ct-ai-err, .ct-ai-panel")).toBeNull();
+  expect(r.errors).toEqual([]);
+  r.win.close();
+});
+
+// Task 164 (⚑ 1797825282236 1797749022893 1797732867138): every shape of list the model writes reads as that list; a
+// tap on the follow-up field's rim focuses it; the box doesn't close its rest (moving the field) while the field has focus
+test("task 164: the AI box draws each list shape as a list (lone markers, cut, run-on, numbering kept)", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Router reset guide ${i + 1}`, url: `https://rr${i}.example.com/reset-${i}`, snippet: "Unplug the router, wait, plug it back in." }));
+  const needs = { n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums: 0, news: 0, papers: 0, info: 0, answer: 0.1, web: 0.5 }, ms: 5, cut: 9 } };
+  const shapes = [
+    ["Steps:\n1.\nUnplug it.\n2.\nWait a bit.\n-\nServe warm.", (b) => { expect(b.querySelectorAll(".ct-aiw-ol > li").length).toBe(2); expect(b.querySelector(".ct-aiw-ul > li").textContent).toBe("Serve warm."); expect(b.textContent).not.toMatch(/\d\.\s*$/m); }],
+    ["Steps:\n1. Unplug it.\n2. Wait a bit.\n3.", (b) => { expect(b.querySelectorAll(".ct-aiw-ol > li").length).toBe(2); expect([...b.querySelectorAll(".ct-aiw-p")].map((p) => p.textContent)).toEqual(["Steps:"]); }],
+    ["Do this: 1. Unplug the router. 2. Wait thirty seconds. 3. Plug it back in.", (b) => { expect([...b.querySelectorAll(".ct-aiw-ol > li")].map((l) => l.textContent)).toEqual(["Unplug the router.", "Wait thirty seconds.", "Plug it back in."]); }],
+    ["You will need: - flour - sugar - eggs", (b) => { expect([...b.querySelectorAll(".ct-aiw-ul > li")].map((l) => l.textContent)).toEqual(["flour", "sugar", "eggs"]); }],
+    ["- Eiffel Tower - 330 m tall\n- Louvre - art museum", (b) => { expect(b.querySelectorAll(".ct-aiw-ul > li").length).toBe(2); }],
+    ["It depends.\n1. Open Settings.\n2. Tap About.\nIf that fails, call support.\n3. Restart.", (b) => { const ol = b.querySelectorAll(".ct-aiw-ol"); expect(ol.length).toBe(2); expect(ol[1].querySelector("li").value).toBe(3); }],
+    ["Steps:\n1. Hold the button\nfor ten seconds.\n2. Let go.", (b) => { expect([...b.querySelectorAll(".ct-aiw-ol > li")].map((l) => l.textContent)).toEqual(["Hold the button for ten seconds.", "Let go."]); }],
+    ["Step 1. Unplug it. Step 2. Wait.", (b) => { expect(b.querySelector(".ct-aiw-ol")).toBe(null); }],
+  ];
+  for (const [t, check] of shapes) {
+    const a = await run("how to reset a router", { res, engines: 40, bridge: { needs: { data: needs, delay: 5 }, aiw: { data: { t, d: 1, x: 0, s: "steps" }, delay: 5 } } });
+    await new Promise((x) => setTimeout(x, 30));
+    expect(a.errors).toEqual([]);
+    const b = a.document.querySelector("#at-a-glance .ct-aiw-text");
+    check(b);
+  }
+});
+
+test("task 164: a tap on the follow-up field's rim focuses it; the box keeps its size while the field has focus", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Router reset guide ${i + 1}`, url: `https://rr${i}.example.com/reset-${i}`, snippet: "Unplug the router, wait, plug it back in." }));
+  const needs = { n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums: 0, news: 0, papers: 0, info: 0, answer: 0.1, web: 0.5 }, ms: 5, cut: 9 } };
+  const a = await run("how to reset a router", { res, engines: 40, bridge: { needs: { data: needs, delay: 5 }, aiw: { data: { t: "Unplug it and wait.", d: 1, x: 0, s: "steps" }, delay: 60 } } });
+  const w = a.document.querySelector("#at-a-glance .ct-aiw"), inp = w.querySelector(".ct-aiw-in");
+  w.querySelector(".ct-aiw-ask").dispatchEvent(new a.win.MouseEvent("click", { bubbles: true }));
+  expect(a.document.activeElement).toBe(inp);
+  await new Promise((x) => setTimeout(x, 120));
+  expect(w.querySelector(".ct-aiw-text").textContent).toContain("Unplug it");
+  expect(w.classList.contains("ct-aiw-fit")).toBe(false); // the field stays where it was while you're in it
+  inp.blur();
+  await new Promise((x) => setTimeout(x, 10));
+  expect(w.classList.contains("ct-aiw-fit")).toBe(true);
+});
+
+// Task 161: when no result holds the search's word the results decide (off their shared topic AND scored low folds);
+// a page on one word of a 3+ word search folds when it also scores low; never on score alone
+{
+  const store = (weak = 0.08) => ({ "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true }, fold: 0.0011, weak }) });
+  const go = async (q, rows, st = store()) => {
+    const res = rows.map(([title, snippet], i) => ({ title, snippet, url: `https://s${i}.example/p${i}`, sources: ["bing"] }));
+    const aiw = rows.map((r, i) => [`s${i}.example/p${i}`, { p: r[2], best: null }]).filter((x) => x[1].p != null);
+    const { items, errors } = await run(q, { res, store: st, aiw });
+    expect(errors).toEqual([]);
+    return items.map((el, i) => (el.dataset.ctUnrel ? i : -1)).filter((i) => i >= 0);
+  };
+  const bench = (i, p) => [`Garden bench model ${i}`, `Wooden garden bench number ${i}, seats two.`, p], odd = (i, p) => [`Casino bonus ${i}`, `Spin the casino slots, offer ${i}.`, p];
+  const joined = [bench(1, 0.83), odd(1, 0.003), bench(2, 0.4), odd(2, 0.004), bench(3, 0.045), odd(3, 0.005), bench(4, 0.2), odd(4, 0.003), bench(5, 0.6), bench(6, 0.3)];
+  test("page task 161: a joined word no result holds: off the shared topic and low folds, the rest stays", async () => {
+    expect(await go("gardnbench", joined)).toEqual([1, 3, 5, 7]);
+    expect(await go("gardnbench", joined.map((r) => [r[0], r[1], r[0].startsWith("Casino") ? 0.5 : 0.01]))).toEqual([]); // off topic but not low, low but on topic: stay
+    expect(await go("gardnbench", joined.map((r) => [r[0], r[1], null]))).toEqual([]); // no scores: stay
+    expect(await go("gardnbench", joined, store(null))).toEqual([]); // no line known: stay
+  });
+  test("page task 161: no shared topic keeps all", async () => {
+    const mixed = ["Harbor lights", "Violin lessons", "Tomato seeds", "Winter tires", "Chess openings", "Marble floors"].map((t) => [t, "", 0.002]);
+    expect(await go("qzorvexil", mixed)).toEqual([]);
+  });
+  test("page task 161: a page on one word of a 3-word search folds when low; a right page scored as low stays", async () => {
+    const shop = (i, p) => [`Walnut desk organizer ${i}`, `Handmade walnut desk organizer, tray ${i}.`, p];
+    const wiki = (p) => ["Walnut - Encyclopedia", "The walnut is the seed of a tree; handmade tray wood.", p];
+    expect(await go("walnut desk organizer", [shop(1, 0.9), wiki(0.002), shop(2, 0.002), shop(3, 0.7), shop(4, 0.8), shop(5, 0.6)])).toEqual([1]);
+    expect(await go("walnut desk organizer", [shop(1, 0.9), wiki(0.4), shop(2, 0.002), shop(3, 0.7), shop(4, 0.8), shop(5, 0.6)])).toEqual([]);
+  });
+}
+
+// task 175 (SPEC.md The picture card): a kind whose pictures passed the PC's probe (card data pk) gets the
+// picture card in the top box: picture frame left (PC thumbnail route only), name, quiet lines, scores, Watch (filled)
+// + Trailer from the results, 4 cast photos; a tap slides the other facts up. Not passed = today's card; no picture =
+// the same card without the left part. FAILS before task 175 (no picture card).
+test("page: task 175 picture card for a film whose kind passed the picture probe", async () => {
+  const res = [
+    { url: "https://en.wikipedia.org/wiki/Zorbel_(film)", title: "Zorbel (film) - Wikipedia", snippet: "Zorbel is a 2031 film about a small round counter." },
+    { url: "https://www.netflix.com/title/81234567", title: "Watch Zorbel | Netflix Official Site", snippet: "Zorbel, the 2031 film, on Netflix." },
+    { url: "https://www.youtube.com/watch?v=abc123", title: "Zorbel - Official Trailer", snippet: "The trailer for the film Zorbel." },
+    { url: "https://films.example.com/zorbel", title: "Zorbel review", snippet: "Zorbel the film is a quiet wonder." },
+  ];
+  const pic = "/api/proxy/image?url=https%3A%2F%2Fimg.example.com%2Fp.jpg&sig=x";
+  const cast = ["Ann Lee", "Bo Park", "Cy Moss", "Di Fox"].map((n, i) => ({ n, r: `Role ${i}`, p: i === 3 ? "" : `${pic}${i}` }));
+  const kp = { qid: "Q999003", title: "Zorbel (film)", name: "Zorbel", type: "film", desc: "2031 film", extract: "Zorbel is a 2031 film.", photo: pic, p18: true, cast,
+    facts: [{ k: "Ratings", v: "8.1 IMDb · 93% RT" }, { k: "Released", v: "Mar 1, 2031" }, { k: "Director", v: "Example Isles" }, { k: "Length", v: "2 hr 46 min" }], more: [{ k: "Starring", v: "Ann Lee" }] };
+  const a = await run("zorbel", { res, engines: 40, bridge: { kp: { data: { kp: { ...kp, pk: ["film", "show"] } }, delay: 5 } } });
+  expect(a.errors).toEqual([]);
+  const c = a.document.querySelector("#at-a-glance > .ct-ans.ct-pc");
+  expect(c).not.toBeNull();
+  expect(c.dataset.kind).toBe("info");
+  expect(c.classList.contains("ct-pc-tall")).toBe(true); // poster 2:3
+  expect(c.querySelector(".ct-pc-pic img").getAttribute("src")).toBe(pic);
+  expect(c.querySelector(".ct-pc-name").textContent).toBe("Zorbel");
+  expect([...c.querySelectorAll(".ct-pc-line")].map((x) => x.textContent)).toEqual(["Film · 2031 · 2 hr 46 min", "Example Isles"]);
+  expect([...c.querySelectorAll(".ct-pc-sc")].map((x) => x.textContent)).toEqual(["8.1IMDb", "93%RT"]);
+  const bs = [...c.querySelectorAll(".ct-pc-btn")];
+  expect(bs.map((x) => [x.textContent, x.getAttribute("href"), x.classList.contains("ct-pc-fill")])).toEqual([["Watch", "https://www.netflix.com/title/81234567", true], ["Trailer", "https://www.youtube.com/watch?v=abc123", false]]);
+  expect([...c.querySelectorAll(".ct-pc-cn")].map((x) => x.textContent)).toEqual(["Ann Lee", "Bo Park", "Cy Moss", "Di Fox"]);
+  expect(c.querySelectorAll(".ct-pc-face img").length).toBe(3); // no photo = the round frame alone
+  // task 220: the field under the facts; a tap on it, its text or its button never opens the sheet
+  const fa = c.querySelector(".ct-fa");
+  expect(fa && fa.querySelector(".ct-aiw-in").placeholder).toBe("Ask a follow-up");
+  for (const el of [fa.querySelector(".ct-aiw-in"), fa.querySelector(".ct-aiw-go"), fa.querySelector(".ct-aiw-ask"), fa]) el.dispatchEvent(new a.win.MouseEvent("click", { bubbles: true }));
+  expect(a.document.querySelector(".ct-pc-sheet")).toBeNull();
+  c.querySelector(".ct-pc-line").dispatchEvent(new a.win.MouseEvent("click", { bubbles: true }));
+  const sh = a.document.querySelector(".ct-pc-sheet");
+  expect(sh && sh.textContent).toContain("Starring");
+  expect(sh.textContent).not.toContain("Director"); // already on the card
+  // the kind has not passed the probe: today's card
+  const b = await run("zorbel", { res, engines: 40, bridge: { kp: { data: { kp }, delay: 5 } } });
+  expect(b.document.querySelector("#at-a-glance .ct-pc")).toBeNull();
+  expect(b.document.querySelector("#at-a-glance > .ct-ans .ct-info-n")?.textContent).toBe("Zorbel");
+  // no picture: the same card without the left part
+  const n = await run("zorbel", { res, engines: 40, bridge: { kp: { data: { kp: { ...kp, photo: "", pk: ["film"] } }, delay: 5 } } });
+  const nc = n.document.querySelector("#at-a-glance > .ct-pc");
+  expect(nc && nc.querySelector(".ct-pc-name").textContent).toBe("Zorbel");
+  expect(nc.querySelector(".ct-pc-pic")).toBeNull();
+});
+
+// Task 220 (Alex 2026-12-23, "yes i love d"; SPEC.md The card, The AI answer): every facts box ends in "Ask a follow-up";
+// nothing is asked until you ask, the question and its answer land under the facts (which stay), and a search with no
+// card gets the AI box with its "✦ AI answer" heading already there while it loads. FAILS before task 220 (✦ AI switch).
+test("page: task 220 facts box asks under the facts; the AI box says it is AI while it loads", async () => {
+  const res = [
+    { url: "https://en.wikipedia.org/wiki/Zorbel", title: "Zorbel - Wikipedia", snippet: "A zorbel is a small round counter used in old board games." },
+    { url: "https://games.example.com/zorbel", title: "Zorbel rules", snippet: "The zorbel is a small round counter used in old board games. Players move it clockwise." },
+    { url: "https://shop.example.com/zorbel", title: "Buy zorbel sets", snippet: "Zorbel sets in stock." },
+  ];
+  const kp = { qid: "Q999001", title: "Zorbel", name: "Zorbel", type: "game", desc: "small round counter used in board games", extract: "A zorbel is a small round counter. It was used in old board games.", facts: [{ k: "Made by", v: "Example Isles" }, { k: "Released", v: "1890" }, { k: "Platforms", v: "Tabletop" }] };
+  for (const pk of [undefined, ["game"]]) { // the text card, then the picture card
+    const calls = [];
+    const a = await run("zorbel", { res, calls, engines: 40, bridge: { kp: { data: { kp: { ...kp, ...(pk ? { pk, p18: true, photo: "/api/proxy/image?url=x&sig=y" } : {}) } }, delay: 5 }, aiw: { data: { t: "It moves clockwise, one space a turn.", d: 1, x: 0 }, delay: 5 } } });
+    expect(a.errors).toEqual([]);
+    const box = a.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
+    expect(box).not.toBeNull();
+    expect(!!box.querySelector(".ct-pc-pic")).toBe(!!pk); // task 221: one look, the picture is the only difference
+    expect(box.querySelector(".ct-snip-ai, .ct-gl-ask")).toBeNull(); // no switch of any kind
+    const fa = box.querySelector(".ct-fa");
+    expect(fa && fa.querySelector(".ct-aiw-in").placeholder).toBe("Ask a follow-up");
+    expect(fa.previousElementSibling).not.toBeNull(); // under the facts
+    const facts = [...box.children].filter((x) => x !== fa);
+    const before = facts.map((x) => x.outerHTML).join("");
+    await new Promise((r) => setTimeout(r, 30));
+    const fuAsk = () => calls.find((c) => c.route === "askai" || (c.route === "aiw" && JSON.parse(c.params.get("__body")).f));
+    expect(fuAsk()).toBeUndefined(); // no AI text until something is asked
+    expect(box.classList.contains("ct-aiw-on")).toBe(false);
+    expect(a.document.querySelector("#at-a-glance .ct-aiw")).toBeNull();
+    fa.querySelector(".ct-aiw-in").value = "how does it move";
+    fa.querySelector(".ct-aiw-ask").dispatchEvent(new a.win.Event("submit", { bubbles: true, cancelable: true }));
+    const turn = fa.querySelector(".ct-fa-log > .ct-fa-turn");
+    expect(turn && turn.querySelector(".ct-aiw-q").textContent).toBe("how does it move");
+    expect(turn.querySelector(".ct-ai-line")).not.toBeNull(); // waiting
+    for (let i = 0; i < 20 && turn.querySelector(".ct-ai-line"); i++) await new Promise((r) => setTimeout(r, 10));
+    expect(turn.querySelector(".ct-fa-a").textContent).toBe("It moves clockwise, one space a turn.");
+    expect(fa.lastElementChild.classList.contains("ct-aiw-ask")).toBe(true); // the field under the answer
+    expect(facts.every((x) => x.isConnected && x.parentNode === box)).toBe(true); // the facts stay where they are
+    expect(facts.map((x) => x.outerHTML).join("")).toBe(before);
+    // task 242: asked through the checked /aiw route (never /askai's unchecked text), the card's facts as its base
+    expect(calls.some((c) => c.route === "askai")).toBe(false);
+    const asked = fuAsk();
+    const body = JSON.parse(asked.params.get("__body"));
+    expect(body.f).toBe("how does it move");
+    expect(body.c.name).toBe("Zorbel");
+    expect(body.c.facts.some((x) => x.v === "1890")).toBe(true);
+    expect(body.r.length).toBeGreaterThan(0); // the card's facts plus the top results
+    expect(a.document.querySelector(".ct-pc-sheet")).toBeNull();
+  }
+  // no card: the AI box, its heading there while the answer still loads (nothing moves when the text comes)
+  const ai = await run("how do board game counters work", { res, engines: 40, bridge: { aiw: { data: { t: "Counters mark a player's place.", d: 1, x: 0, s: "medium" }, delay: 200 } } });
+  const w = ai.document.querySelector("#at-a-glance .ct-aiw");
+  expect(w).not.toBeNull();
+  expect(w.querySelector(".ct-aiw-text .ct-ai-line")).not.toBeNull(); // still loading
+  expect(w.firstElementChild.classList.contains("ct-aiw-h")).toBe(true);
+  expect(w.querySelector(".ct-aiw-h").textContent).toBe("✦AI answer");
+});
+
+// Task 221 (Alex 2026-12-24 "go", SPEC.md The card): every wiki kind but film/show/album is one look, its facts always
+// showing: name + what it is, the kind's buttons, then up to 4 facts in an aligned list (label column = widest label +
+// 12 px); nothing opens on a tap of the box; with or without a picture the markup is the same apart from the picture.
+// FAILS before task 221 (a place with pictures hid its facts in a sheet; a bridge was the plain text card).
+test("page: task 221 one facts look, facts always showing, no sheet, same markup with and without a picture", async () => {
+  const pic = "/api/proxy/image?url=https%3A%2F%2Fimg.example.com%2Fq.jpg&sig=z";
+  const res = [
+    { url: "https://en.wikipedia.org/wiki/Vorrik", title: "Vorrik - Wikipedia", snippet: "Vorrik is a town in Example Land with 4,200 people." },
+    { url: "https://travel.example.com/vorrik", title: "Visit Vorrik", snippet: "Things to do in Vorrik, a town in Example Land." },
+    { url: "https://en.wikipedia.org/wiki/Qellan_Bridge", title: "Qellan Bridge - Wikipedia", snippet: "The Qellan Bridge is a suspension bridge in Vorrik, opened in 1931." },
+  ];
+  const place = { qid: "Q999221", title: "Vorrik", name: "Vorrik", type: "place", desc: "town in Example Land", extract: "Vorrik is a town.",
+    facts: [{ k: "Country", v: "Example Land" }, { k: "Population", v: "4,200" }, { k: "Area", v: "12 km²" }], more: [{ k: "Mayor", v: "Ann Lee" }] };
+  const draw = async (kp, q, rs = res) => {
+    const a = await run(q, { res: rs, engines: 40, bridge: { kp: { data: { kp }, delay: 5 } } });
+    expect(a.errors).toEqual([]);
+    return { a, c: a.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]') };
+  };
+  const on = await draw({ ...place, photo: pic, p18: true, pk: ["place"] }, "vorrik");
+  const off = await draw(place, "vorrik");
+  for (const { a, c } of [on, off]) {
+    expect(c && c.classList.contains("ct-fc")).toBe(true);
+    expect(c.querySelector(".ct-pc-name").textContent).toBe("Vorrik");
+    expect([...c.querySelectorAll(".ct-pc-line")].map((x) => x.textContent)).toEqual(["Town in Example Land"]); // one quiet line
+    expect([...c.querySelectorAll(".ct-pc-btn")].map((x) => x.textContent)).toEqual(["Directions"]);
+    // the facts are on the card itself: Country is said by the line under the name, Mayor is a spare fact
+    const rows = [...c.querySelectorAll(".ct-fc-facts > .ct-fc-f")].map((r) => [r.querySelector("dt").textContent, r.querySelector("dd").textContent]);
+    expect(rows).toEqual([["Population", "4,200"], ["Area", "12 km²"], ["Mayor", "Ann Lee"]]);
+    expect(c.querySelector(".ct-fc-facts").closest("[hidden]")).toBeNull();
+    expect(c.querySelector(".ct-fc-facts").nextElementSibling.classList.contains("ct-fa")).toBe(true);
+    c.dispatchEvent(new a.win.MouseEvent("click", { bubbles: true }));
+    c.querySelector(".ct-pc-line").dispatchEvent(new a.win.MouseEvent("click", { bubbles: true }));
+    c.querySelector(".ct-fc-facts dt").dispatchEvent(new a.win.MouseEvent("click", { bubbles: true }));
+    expect(a.document.querySelector(".ct-pc-sheet, .ct-pc-dim")).toBeNull(); // nothing opens on a tap of the box
+    expect(c.getAttribute("role")).toBeNull();
+  }
+  expect(on.c.querySelector(".ct-pc-pic img").getAttribute("src")).toBe(pic);
+  expect(off.c.querySelector(".ct-pc-pic")).toBeNull();
+  const bare = (c) => { const x = c.cloneNode(true); x.querySelectorAll(".ct-pc-pic").forEach((p) => p.remove()); x.removeAttribute("data-seen"); return x.outerHTML; }; // data-seen = when it was on screen
+  expect(bare(on.c)).toBe(bare(off.c)); // the same markup apart from the picture
+  // a bridge (no picture kind) has the same look: the name in the same 21 px element, 4 facts at most, kind's order
+  const br = await draw({ qid: "Q999222", title: "Qellan Bridge", name: "Qellan Bridge", type: "structure", desc: "suspension bridge in Vorrik",
+    facts: [{ k: "Location", v: "Vorrik" }, { k: "Height", v: "227 m" }, { k: "Opened", v: "1931" }, { k: "Architect", v: "Bo Park" }], more: [{ k: "Length", v: "2,737 m" }, { k: "Owned by", v: "Example Land" }] }, "qellan bridge", [res[2],
+    { url: "https://bridges.example.com/qellan", title: "Qellan Bridge facts", snippet: "The Qellan Bridge in Vorrik is 227 m tall and opened in 1931." }, res[0]]);
+  expect(br.c.classList.contains("ct-fc")).toBe(true);
+  expect(br.c.querySelector(".ct-pc-name").textContent).toBe("Qellan Bridge");
+  expect([...br.c.querySelectorAll(".ct-fc-f > dt")].map((x) => x.textContent)).toEqual(["Height", "Opened", "Architect", "Length"]); // Location is in the line
+  expect(br.c.querySelector(".ct-tb-asked, .ct-info-n")).toBeNull(); // identical whatever the wording
+  // the label column is as wide as its widest label plus a 12 px gap ("Population" never touches its value)
+  const css = fs.readFileSync(new URL("../files/custom.css", import.meta.url), "utf8");
+  expect(css).toMatch(/\.ct-fc-facts \{[^}]*grid-template-columns: max-content minmax\(0, 1fr\);[^}]*column-gap: 12px;/);
+  expect(css).toMatch(/\.ct-fc-f \{ display: contents; \}/);
+  expect(css).toMatch(/\.ct-fc-f > dt \{[^}]*white-space: nowrap;/);
+});
+
+// Task 228: data that lands after the results are drawn gets the same facts card as data that is there at paint, and a
+// field question ("qellan bridge height") keeps the card its data holds. FAILS before task 228 (late = the old text card).
+test("page: task 228 facts card is the same for early and late data; a field question keeps its card", async () => {
+  const res = [
+    { url: "https://en.wikipedia.org/wiki/Qellan_Bridge", title: "Qellan Bridge - Wikipedia", snippet: "The Qellan Bridge is a suspension bridge in Vorrik, opened in 1931." },
+    { url: "https://bridges.example.com/qellan", title: "Qellan Bridge facts", snippet: "The Qellan Bridge in Vorrik is 227 m tall and opened in 1931." },
+    { url: "https://travel.example.com/vorrik", title: "Visit Vorrik", snippet: "The Qellan Bridge is the best known sight in Vorrik." },
+  ];
+  const kp = { qid: "Q999222", title: "Qellan Bridge", name: "Qellan Bridge", type: "structure", desc: "suspension bridge in Vorrik",
+    facts: [{ k: "Location", v: "Vorrik" }, { k: "Height", v: "227 m" }, { k: "Opened", v: "1931" }, { k: "Architect", v: "Bo Park" }] };
+  const get = async (q, delay) => {
+    const calls = [], a = await run(q, { res, engines: 40, calls, bridge: { kp: { data: { kp }, delay } } });
+    await new Promise((x) => setTimeout(x, delay + 80));
+    expect(a.errors).toEqual([]);
+    return a.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
+  };
+  const early = await get("qellan bridge", 5), late = await get("qellan bridge", 400);
+  expect(early && early.classList.contains("ct-fc")).toBe(true);
+  expect(late && late.classList.contains("ct-fc")).toBe(true);
+  const bare = (c) => { const x = c.cloneNode(true); x.removeAttribute("data-seen"); x.removeAttribute("data-lines"); x.removeAttribute("style"); return x.outerHTML; };
+  expect(bare(late)).toBe(bare(early));
+  const field = await get("qellan bridge height", 5);
+  expect(field && field.classList.contains("ct-fc")).toBe(true);
+});
+
+// Task 229: a late facts card taller than the box it replaced keeps that box's height (nothing moves) but is never cut
+// off: every fact and the follow-up field stay reachable inside it. FAILS before task 229 (overflow hidden).
+test("page: task 229 a late facts card taller than its box scrolls inside it, nothing cut off", async () => {
+  const res = [
+    { url: "https://en.wikipedia.org/wiki/Qellan_Bridge", title: "Qellan Bridge - Wikipedia", snippet: "The Qellan Bridge is a suspension bridge in Vorrik, opened in 1931." },
+    { url: "https://bridges.example.com/qellan", title: "Qellan Bridge facts", snippet: "The Qellan Bridge in Vorrik is 227 m tall and opened in 1931." },
+    { url: "https://travel.example.com/vorrik", title: "Visit Vorrik", snippet: "The Qellan Bridge is the best known sight in Vorrik." },
+  ];
+  const kp = { qid: "Q999222", title: "Qellan Bridge", name: "Qellan Bridge", type: "structure", desc: "suspension bridge in Vorrik",
+    facts: [{ k: "Location", v: "Vorrik" }, { k: "Height", v: "227 m" }, { k: "Opened", v: "1931" }, { k: "Architect", v: "Bo Park" }, { k: "Length", v: "900 m" }, { k: "Spans", v: "3" }] };
+  const pre = (win, d) => {
+    d.getElementById("at-a-glance").innerHTML = '<div class="ct-ans" data-kind="nosnip" data-seen="1"></div>';
+    win.HTMLElement.prototype.getBoundingClientRect = function () { const h = this.classList.contains("ct-fc") ? 400 : this.id === "at-a-glance" || this.classList.contains("ct-ans") ? 60 : 0; return { top: 0, bottom: h, left: 0, right: 0, width: 300, height: h }; };
+  };
+  const a = await run("qellan bridge", { res, engines: 40, pre, bridge: { kp: { data: { kp }, delay: 400 } } });
+  await new Promise((x) => setTimeout(x, 480));
+  expect(a.errors).toEqual([]);
+  const c = a.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
+  expect(c && c.classList.contains("ct-fc")).toBe(true);
+  expect(c.style.height).toBe("60px"); // nothing moves
+  expect(c.style.overflow).not.toBe("hidden");
+  expect(c.style.overflowY).toBe("auto"); // the rest is reachable by scrolling inside
+  expect(c.querySelectorAll(".ct-fc-f").length).toBeGreaterThanOrEqual(3);
+  expect(c.querySelector("input, textarea, [contenteditable]")).not.toBe(null);
+});
+
+// Task 227: "iceland" = the country and its main island (marked `of` the country by server/03 islandOf), 0.4 and 0.35 of
+// the results: one meaning in the card vote, so the country card shows (v474: a coin flip, no card). The shop chain at
+// the same split still gives none. FAILS on v474.
+test("page: task 227 iceland's country card shows when the country and its island split the results", async () => {
+  const res = [
+    { url: "https://en.wikipedia.org/wiki/Iceland", title: "Iceland - Wikipedia", snippet: "Iceland is a Nordic island country in the North Atlantic Ocean." },
+    { url: "https://visiticeland.com/", title: "Visit Iceland", snippet: "The official travel guide to Iceland." },
+    { url: "https://www.lonelyplanet.com/iceland", title: "Iceland travel", snippet: "Lonely Planet guide to Iceland." },
+    { url: "https://x.example.com/a", title: "Iceland trip planner", snippet: "Plan your trip to Iceland." },
+    { url: "https://y.example.com/b", title: "Best hotels in Iceland", snippet: "Where to stay in Iceland." },
+  ];
+  const alts = [
+    { id: "Q189", label: "Iceland", desc: "Nordic island country in the North Atlantic Ocean", wiki: "Iceland" },
+    { id: "Q3740828", label: "Iceland", desc: "main island of the Republic of Iceland", wiki: "Iceland (island)", of: "Q189" },
+    { id: "Q721810", label: "Iceland", desc: "British supermarket chain", wiki: "Iceland (supermarket)" },
+  ];
+  const kp = { qid: "Q189", title: "Iceland", name: "Iceland", type: "place", desc: "Nordic island country in the North Atlantic Ocean",
+    facts: [{ k: "Country", v: "Iceland" }, { k: "Population", v: "387,758" }, { k: "Area", v: "102,775 km²" }], alts, ms: { Q189: 0.4, Q3740828: 0.35, Q721810: 0.25 } };
+  const card = async (k) => {
+    const a = await run("iceland", { res, engines: 40, bridge: { kp: { data: { kp: k }, delay: 5 } } });
+    await new Promise((x) => setTimeout(x, 100));
+    expect(a.errors).toEqual([]);
+    return a.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
+  };
+  expect(await card(kp)).toBeTruthy();
+  // two really different meanings at the same split (the island not part of the country): still no card
+  expect(await card({ ...kp, alts: alts.map(({ of, ...a }) => a), ms: { Q189: 0.4, Q721810: 0.35, Q3740828: 0.25 } })).toBe(null);
+});
+
+// Task 189: "headphones without bluetooth": the pages the server's reranker found to have Bluetooth (score -1, server/11
+// notFold) fold into the bottom row even with no fold line yet and sharing every topic word; nothing is removed
+test("page: words that leave something out fold the pages that have it (score -1), never remove them", async () => {
+  const mk = (h, t, s) => ({ title: t, url: `https://${h}/x`, snippet: s, sources: ["bing", "startpage"] });
+  const res = [mk("a.example", "Best Bluetooth headphones 2026", "Our wireless headphones picks."), mk("b.example", "Wired headphones guide", "Headphones with a cable, no pairing."),
+    mk("c.example", "Headphones without Bluetooth", "Bluetooth-free headphones for flights."), mk("d.example", "Bluetooth headphones deals", "Cheap wireless headphones."),
+    mk("e.example", "Studio headphones", "Closed-back headphones for mixing."), mk("f.example", "Headphones for kids", "Volume-limited headphones.")];
+  const p = (u) => (/a\.example|d\.example/.test(u) ? -1 : 0.6);
+  const { items, errors } = await run("headphones without bluetooth", { res, aiw: res.map((r) => [aiKeyT(r.url), { p: p(r.url), best: null }]) });
+  expect(errors).toEqual([]);
+  expect(items.length).toBe(6);
+  expect(items.filter((el) => el.dataset.ctUnrel).map((el) => el.querySelector("a.result-title").textContent)).toEqual(["Best Bluetooth headphones 2026", "Bluetooth headphones deals"]);
+});
+
+test("⚑ 1798087867029: a tap within 16 px of the follow-up field, on the box around it, focuses the field", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Router reset guide ${i + 1}`, url: `https://rr${i}.example.com/reset-${i}`, snippet: "Unplug the router, wait, plug it back in." }));
+  const needs = { n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums: 0, news: 0, papers: 0, info: 0, answer: 0.1, web: 0.5 }, ms: 5, cut: 9 } };
+  const a = await run("how to reset a router", { res, engines: 40, bridge: { needs: { data: needs, delay: 5 }, aiw: { data: { t: "Unplug it and wait.", d: 1, x: 0, s: "steps" }, delay: 5 } } });
+  const inp = a.document.querySelector("#at-a-glance .ct-aiw-in"), box = a.document.querySelector("#at-a-glance > .ct-ans, #at-a-glance > .ct-ai") || a.document.querySelector("#at-a-glance");
+  inp.getBoundingClientRect = () => ({ left: 100, right: 400, top: 200, bottom: 244, width: 300, height: 44 });
+  const tap = (x, y) => box.dispatchEvent(new a.win.MouseEvent("click", { bubbles: true, clientX: x, clientY: y }));
+  tap(414, 250); // 14 px right of the field, 6 px below: the box's padding
+  expect(a.document.activeElement).toBe(inp);
+  inp.blur();
+  tap(500, 300); // far away: nothing
+  expect(a.document.activeElement).not.toBe(inp);
+  tap(410, 230); // 10 px right of it
+  expect(a.document.activeElement).toBe(inp);
+});
+
+// Task 231 (icons went missing): a video card whose own row has no icon (degoog swapped a failed one for a letter, or it
+// had none) shows the site's icon another result of the same site has, not a grey tile
+test("page task 231: a card without its own icon takes the site's icon from another result", async () => {
+  const res = [
+    { title: "Acme Band - Zorbel Song (Official Video)", url: "https://www.youtube.com/watch?v=AAAAAAAAAAA", snippet: "Acme Band Zorbel Song official video." },
+    { title: "Acme Band - Zorbel Song (Lyrics)", url: "https://www.youtube.com/watch?v=BBBBBBBBBBB", snippet: "Acme Band Zorbel Song with lyrics.", favicon: "https://degoog.local/proxy/fav-yt.png" },
+    { title: "Zorbel Song guitar lesson for beginners", url: "https://www.youtube.com/watch?v=CCCCCCCCCCC", snippet: "Learn Zorbel Song by Acme Band on guitar." },
+    { title: "Acme Band - Zorbel Song Lyrics", url: "https://lyricsite.example/acme-band/zorbel-song", snippet: "Zorbel Song lyrics by Acme Band: the full words of the song, verse by verse." },
+  ];
+  const asked = { needs: { data: { n: { f: { video: 0.3, image: 0, text: 0.7 }, n: {}, b: { forums: 0.6, web: 0.5 } } }, delay: 1 } };
+  const { document, errors } = await run("zorbel song lyrics", { res, bridge: asked });
+  expect(errors).toEqual([]);
+  const cards = [...document.querySelectorAll(".ct-video .ct-vc")];
+  expect(cards.length).toBeGreaterThan(1);
+  for (const c of cards) expect(c.querySelector("img.ct-fav")?.getAttribute("src")).toBe("https://degoog.local/proxy/fav-yt.png");
+});
+
+// task 250 (feed: Forums PC load p90 66.5 s while its first/net p90 were 2.2 s): a page that sat hidden (opened in a
+// background tab, restored) counted that idle time as the load; only a page that stayed in view reports it
+test("speed: load is reported only for a page that stayed in view", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Zorbel quandry thread ${i}`, url: `https://forum${i}.example/t/${i}`, snippet: "zorbel quandry talk", sources: ["bing"] }));
+  const spdOf = async (pre) => {
+    const calls = [];
+    await run("zorbel quandry", { res, type: "forums", engines: 20, calls, pre });
+    await until(() => calls.some((c) => c.route === "spd"));
+    const c = calls.find((x) => x.route === "spd");
+    return c ? JSON.parse(c.params.get("__body") || "{}") : null;
+  };
+  const shown = await spdOf();
+  expect(typeof shown.load).toBe("number");
+  const hidden = await spdOf((win, doc) => Object.defineProperty(doc, "visibilityState", { configurable: true, get: () => "hidden" }));
+  expect(hidden.ty).toBe("forums");
+  expect(hidden.load).toBe(null);
 });

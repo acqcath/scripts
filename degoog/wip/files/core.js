@@ -170,8 +170,7 @@ const altLabels = (r) => {
   return labs;
 };
 
-// ===== Site cap: 2 per site, the rest folded =====
-// Returns {shown, folds: Map(site -> [items])}. Lifts for a site the search names ("site:x", "reddit", "apple support")
+// ===== Site cap (planPage): 2 per site, the rest folded; lifted for a site the search names ("site:x", "reddit", "apple support") =====
 export const namedSites = (q, psl) => {
   const s = new Set();
   const m = /(?:^|\s)site:(\S+)/i.exec(q);
@@ -182,17 +181,6 @@ export const namedSites = (q, psl) => {
 // "mdn array map", "npm lodash", "pip requests")
 const SITE_WORD = { mdn: "mozilla.org", npm: "npmjs.com", pip: "pypi.org", pypi: "pypi.org" };
 const siteNamed = (site, named) => named.set.has(site) || named.words.has(site.split(".")[0]) || [...named.words].some((w) => SITE_WORD[w] === site);
-export const capSites = (items, q, psl, cap = 2) => {
-  const named = namedSites(q, psl), n = new Map(), shown = [], folds = new Map();
-  for (const it of items) {
-    const k = it.site;
-    const c = n.get(k) || 0;
-    n.set(k, c + 1);
-    if (c < cap || siteNamed(k, named)) shown.push(it);
-    else { if (!folds.has(k)) folds.set(k, []); folds.get(k).push(it); }
-  }
-  return { shown, folds };
-};
 
 // ===== One page of results, planned before paint =====
 // The page script applies the plan; it keeps no logic of its own. ctx lives for one search (endless scroll pages
@@ -333,16 +321,12 @@ const plainWords = (t) => String(t || "").replace(/(?:\.\.\.|…)\s*$/, "").toLo
 export const copyKey = (r) => { const t = titleKey(r && r.title), n = plainWords(r && r.snippet); return t.length >= 12 && n.length >= 12 ? { t, n } : null; };
 const within = (a, b) => (a.length <= b.length ? b.includes(a) : a.includes(b));
 export const sameCopy = (a, b) => !!a && !!b && within(a.t, b.t) && within(a.n, b.n);
-// Variety tie-break (M3, off until ⚑ "wrong order" reports measure the margin): among results whose AI scores are
-// within margin of the best one left, the one least like those already placed (word overlap of title + snippet)
-// goes next. margin null = off: the order is returned as is. No quotas, no novelty bonus.
-const bag = (r) => new Set(plainWords(`${(r && r.title) || ""} ${(r && r.snippet) || ""}`).split(" ").filter(Boolean));
-export const jaccard = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; const u = a.size + b.size - n; return u ? n / u : 0; };
 // Similar videos (v163, the user: "stack similar videos too not just copies"): two video titles are about the same
 // thing when, after packaging words (official, lyrics, HD, remastered…) and small words are dropped, they share 2+ words
 // and at least half of all their words (jaccard >= 0.5): "Band - Song (Lyrics)" ~ "Band - Song Live at Hall",
 // "reset AirPods Pro" ~ "reset AirPods Max"; "Song guitar tutorial" !~ "Song reaction first time".
 const VID_NOISE = new Set("a an the of to in on at for by and or with from is it this that how what why my your i me we you our official video music audio lyrics lyric hd hq 4k 1080p 720p remastered remaster full version ft feat featuring new clip".split(" "));
+const jaccard = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; const u = a.size + b.size - n; return u ? n / u : 0; };
 export const vidWords = (t) => new Set(plainWords(t).split(" ").filter((w) => w && !VID_NOISE.has(w)));
 // A search that names a kind of content a forum thread doesn't hold (v173): lyrics, chords, a recipe, specs, a
 // manual, a price, a download, hours, a menu, a definition... A thread Google ranks first for such a search is talk
@@ -350,24 +334,8 @@ export const vidWords = (t) => new Set(plainWords(t).split(" ").filter((w) => w 
 const CONTENT_ASK = /\b(?:lyrics|lyric|chords|tabs|sheet music|recipes?|ingredients|specs|spec sheet|specifications|datasheet|data sheet|manual|user guide|price|prices|msrp|cost|download|pdf|apk|hours|opening times|menu|address|phone number|definition|define|meaning of|synonyms?|translation|translate|transcript|cast|release date|showtimes|tickets|weather|map|directions|wiki|wikipedia|calories|nutrition|dimensions|size chart|schedule|timetable|population)\b/i;
 export const contentAsk = (q) => !/\b(?:reddit|forum|forums|discussion|thread|opinions?|experiences?|vs|versus|worth it|anyone|recommend\w*|advice|help|why)\b/i.test(String(q || "")) && CONTENT_ASK.test(String(q || ""));
 export const vidSimilar = (a, b) => { const x = a instanceof Set ? a : vidWords(a), y = b instanceof Set ? b : vidWords(b); let n = 0; for (const w of x) if (y.has(w)) n++; return n >= 2 && jaccard(x, y) >= 0.5; };
-export const varietyOrder = (items, margin = null) => {
-  if (margin == null || !(margin > 0) || items.some((r) => typeof r.ai !== "number")) return items.slice();
-  const left = items.map((r) => ({ r, b: bag(r) })), out = [];
-  while (left.length) {
-    const best = Math.max(...left.map((x) => x.r.ai));
-    const near = left.filter((x) => best - x.r.ai <= margin);
-    const like = (x) => (out.length ? Math.max(...out.map((o) => jaccard(x.b, o.b))) : 0);
-    const pick = near.reduce((a, x) => (like(x) < like(a) ? x : a));
-    out.push(pick); left.splice(left.indexOf(pick), 1);
-  }
-  return out.map((x) => x.r);
-};
-export const VARIETY_MARGIN = null;
 
-// ===== Sites: Prefer / Normal / Lower / Hide, stored in degoog's own lists =====
-// Hide = a line in domainBlockList; Prefer / Lower = "domain|N" in domainScoreList (N added to each result's score
-// on the server, where a top result scores about 60). So degoog applies them itself on every tab, before render.
-export const SITE_SCORE = { prefer: 40, lower: -40, normal: 0 };
+// ===== Sites: Show / Hide, stored in degoog's own block list (task 88: no Prefer / Lower; old score lines stay) =====
 // Block list without this site's own line (other lines, comments and patterns untouched)
 export const unblockText = (block, domain) => {
   const d = String(domain).toLowerCase();
@@ -443,19 +411,33 @@ export const paywalled = (host, psl) => PAYWALL_SITES.has(regDomain(String(host 
 
 // ===== Snippet cleanup =====
 const MON = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?";
-const DATE_RE = new RegExp(`^\\s*(${MON} \\d{1,2},? \\d{4}|\\d{1,2} ${MON},? \\d{4}|\\d{4}-\\d{2}-\\d{2}|\\d{1,2}/\\d{1,2}/\\d{2,4}|\\d+ (?:sec|second|min|minute|hour|hr|day|week|month|year)s? ago|yesterday|today)\\s*(?:\\.\\.\\.|…|—|–|-|·|:)\\s*`, "i");
-// Returns {date, text}: leading date moved out, junk ellipses removed, whitespace tidied
+const DATE_ALT = String.raw`${MON} \d{1,2},? \d{4}|\d{1,2} ${MON},? \d{4}|\d{4}-\d{2}-\d{2}|\d{1,2}/\d{1,2}/\d{2,4}|\d+ (?:sec|second|min|minute|hour|hr|day|week|month|year)s? ago|yesterday|today`;
+const DATE_RE = new RegExp(String.raw`^\s*(${DATE_ALT})\s*(?:\.\.\.|…|—|–|-|·|:)\s*`, "i");
+// A page's own stamp in the middle of a description: a date set off by "·" "|" or an ellipsis on both sides, or by
+// any separator at the very end ("text · Dec 22, 2026"). A date inside a sentence ("on May 3, 1999 he") has no such
+// separators and stays. Returns {date, text} (text with the stamp cut out); last = this piece ends the description
+const MID_RE = new RegExp(String.raw`(?:^|\s)(?:[·|]|\.\.\.|…)\s*(${DATE_ALT})\s*(?:[·|]|\.\.\.|…)(?=\s|$)`, "i");
+const END_RE = new RegExp(String.raw`(?:^|\s)(?:[·|—–-]|\.\.\.|…)\s*(${DATE_ALT})\s*\.?\s*$`, "i");
+export const cutStamp = (s, last = true) => {
+  const t = String(s || "");
+  const m = MID_RE.exec(t) || (last ? END_RE.exec(t) : null);
+  if (!m || m.index + m[0].length === 0) return { date: "", text: t };
+  const a = t.slice(0, m.index).replace(/\s+$/, ""), b = t.slice(m.index + m[0].length).replace(/^\s+/, "");
+  if (a.length + b.length < 8) return { date: "", text: t };
+  return { date: m[1], text: a && b ? `${a} … ${b}` : a || b };
+};
+// Returns {date, text}: leading date moved out, junk ellipses removed, whitespace tidied. A lone word and a ";" at the
+// very start ("Comments; text") is a label of the page, not text; a date elsewhere in the description moves out too
 export const cleanSnippet = (s) => {
   let t = String(s || "").replace(/\s+/g, " ").trim();
   let date = "";
+  t = t.replace(/^\p{L}{3,14};\s+(?=\S)/u, "");
   const m = DATE_RE.exec(t);
   if (m && t.length > m[0].length + 8) { date = m[1]; t = t.slice(m[0].length); }
+  else { const c = cutStamp(t); if (c.date) { date = c.date; t = c.text; } }
   t = t.replace(/^(?:\.\.\.|…)\s*/, "").replace(/\s*(?:\.\.\.|…)\s*(?:\.\.\.|…)+/g, " … ").replace(/\s+(?:\.\.\.|…)$/, "…").replace(/\.\.\./g, "…").trim();
   return { date, text: t };
 };
-// doi.org links say nothing about where a paper is: the DOI's registrant prefix names the publisher
-const DOI_PUB = { "10.1016": "Elsevier", "10.1007": "Springer", "10.1038": "Nature", "10.1126": "Science", "10.1002": "Wiley", "10.1111": "Wiley", "10.1080": "Taylor & Francis", "10.1177": "SAGE", "10.1093": "Oxford Academic", "10.1017": "Cambridge", "10.1371": "PLOS", "10.3390": "MDPI", "10.3389": "Frontiers", "10.1186": "BMC", "10.1136": "BMJ", "10.1056": "NEJM", "10.1001": "JAMA", "10.1073": "PNAS", "10.1021": "ACS", "10.1039": "RSC", "10.1103": "APS", "10.1088": "IOP", "10.1109": "IEEE", "10.1145": "ACM", "10.1101": "bioRxiv / medRxiv", "10.48550": "arXiv", "10.2139": "SSRN", "10.7554": "eLife", "10.1146": "Annual Reviews", "10.1037": "APA", "10.1097": "Wolters Kluwer", "10.1515": "De Gruyter", "10.1163": "Brill", "10.4324": "Routledge", "10.1057": "Palgrave", "10.1108": "Emerald", "10.2307": "JSTOR", "10.1353": "Project MUSE", "10.1155": "Hindawi", "10.1159": "Karger", "10.1055": "Thieme", "10.1128": "ASM", "10.1182": "ASH", "10.1161": "AHA", "10.1172": "JCI", "10.1083": "Rockefeller UP", "10.1242": "Company of Biologists", "10.1098": "Royal Society", "10.1063": "AIP", "10.1209": "EPL", "10.5281": "Zenodo", "10.6084": "figshare", "10.31234": "PsyArXiv", "10.31219": "OSF Preprints" };
-export const doiPublisher = (url) => { try { const u = new URL(url); if (!/^(?:dx\.)?doi\.org$/.test(u.hostname.replace(/^www\./, ""))) return ""; const m = /^\/(10\.\d{4,9})\//.exec(decodeURIComponent(u.pathname)); return (m && DOI_PUB[m[1]]) || ""; } catch { return ""; } };
 // Stray spaces the engines leave where they bolded the search words: "slang ?" "( crazy )" " shit " "Schrödinger 's".
 // Spaces go before , . ; : ! ? ) ] % and 's / n't, after ( [, and inside a quote pair ("…" “…” ‘…’). Straight
 // double quotes are fixed only when they pair up (even count), so a stray inch mark is never touched.
@@ -504,14 +486,9 @@ export const tidyText = (s0, ctx) => {
   });
   return t;
 };
-// Label for a date found in a snippet or given by the engine: relative ones stay as written, absolute ones go
-// through relDate
-export const dateLabel = (raw, now = Date.now()) => {
-  const s = String(raw || "").trim();
-  if (!s) return "";
-  if (/ago$|^(?:today|yesterday)$/i.test(s)) return s.toLowerCase();
-  return relDate(/^\d{4}-\d{2}-\d{2}$/.test(s) ? `${s}T12:00:00` : s, now) || s;
-};
+// Label for a published date found in a snippet or given by the engine ("3 hours ago", "Nov 20, 2026", "2026-11-20"),
+// in the one row wording (ageShort); text that is no date stays as written
+export const dateLabel = (raw, now = Date.now()) => ageShort(pubStamp(raw, now), now) || String(raw || "").trim();
 // ===== Round 3 source lines (task 44) =====
 // Counts: under 1,000 as is; to 9,999 one decimal without ".0"; from 10,000 whole thousands; then millions
 export const shortCount = (n) => {
@@ -520,18 +497,6 @@ export const shortCount = (n) => {
   if (n < 10000) return `${Math.round(n / 100) / 10}k`;
   if (Math.round(n / 1000) < 1000) return `${Math.round(n / 1000)}k`;
   return `${Math.round(n / 100000) / 10}M`;
-};
-// A video's upload age, short ("2 yr ago")
-export const ageShort = (t, now = Date.now()) => {
-  const s = (now - t) / 1000;
-  if (!t || !(s > -86400)) return "";
-  const d = s / 86400;
-  if (s < 3600) return `${Math.max(1, Math.floor(s / 60))} min ago`;
-  if (d < 1) return `${Math.floor(s / 3600)} hr ago`;
-  if (d < 7) return Math.floor(d) === 1 ? "1 day ago" : `${Math.floor(d)} days ago`;
-  if (d < 30) return `${Math.floor(d / 7)} wk ago`;
-  if (d < 365) return `${Math.min(11, Math.floor(d / 30.44))} mo ago`;
-  return `${Math.max(1, Math.floor(d / 365.25))} yr ago`;
 };
 // The counters a Reddit / Hacker News description starts with ("r/x · 12 votes · 84 comments · text",
 // "5 points • 3 comments • by a"): the comment count and how many characters to cut. forum = the result shows its
@@ -542,36 +507,79 @@ export const commentCut = (text, forum = true) => {
   const x = m[2].replace(/,/g, ""), n = Math.round(parseFloat(x) * (/k$/i.test(x) ? 1e3 : /m$/i.test(x) ? 1e6 : 1));
   return { n, len: m[0].length };
 };
-export const commentLabel = (n) => `${shortCount(n)} comment${+n === 1 ? "" : "s"}`;
+// task 167: a count set off by separators anywhere else in a forum result's text ("Text ... · 84 comments",
+// "84 comments · 3 yr ago" at the end): the count, where it starts and how many characters to cut (one separator
+// with it). Running text ("We found 5 comments") is not a count. -> null
+export const commentAny = (text) => {
+  const s = String(text || "");
+  const m = /(^|\s*[·•|]\s*)(\d[\d,]*(?:\.\d+)?[kKmM]?)\+?\s+(?:comments?|replies|reply|answers?)(?=\s*(?:[·•|]|$))/i.exec(s);
+  if (!m) return null;
+  const x = m[2].replace(/,/g, ""), n = Math.round(parseFloat(x) * (/k$/i.test(x) ? 1e3 : /m$/i.test(x) ? 1e6 : 1));
+  return Number.isFinite(n) ? { n, at: m.index, len: m[0].length } : null;
+};
+// task 167 (Alex 2026-12-22): the source line ends "· 84 replies", one word for every forum
+export const commentLabel = (n) => `${shortCount(n)} repl${+n === 1 ? "y" : "ies"}`;
 // A paper's year and citations ("2019 · 1.2k cit."), either left off when unknown
 export const sciBits = (s) => (s ? [s.y ? String(s.y) : "", s.c != null ? `${shortCount(s.c)} cit.` : ""].filter(Boolean).join(" · ") : "");
-// "yesterday", "3 days ago" within about a week; otherwise the exact date. now injectable for tests
-export const relDate = (d, now = Date.now()) => {
-  const t = d instanceof Date ? d.getTime() : Date.parse(d);
-  if (!Number.isFinite(t)) return "";
+// ===== Dates in words: one section for every card and row (audit U6) =====
+// Calendar days from t to now on this device's clock (1 = yesterday, -1 = tomorrow)
+export const dayDiff = (t, now = Date.now()) => {
   const day = (x) => { const y = new Date(x); return Date.UTC(y.getFullYear(), y.getMonth(), y.getDate()); };
-  const days = Math.round((day(now) - day(t)) / 864e5);
+  return Math.round((day(now) - day(t)) / 864e5);
+};
+// For dates that are the answer (releases, end of support) or still ahead: "yesterday", "3 days ago" within about a
+// week, otherwise the exact date. Published dates on rows and cards use ageShort. now injectable for tests
+export const relDate = (d, now = Date.now()) => {
+  const t = d instanceof Date ? d.getTime() : typeof d === "number" ? d : Date.parse(d);
+  if (!Number.isFinite(t)) return "";
+  const days = dayDiff(t, now);
   if (days === 0) return "today";
   if (days === 1) return "yesterday";
   if (days > 1 && days <= 6) return `${days} days ago`;
   return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 };
+// When something was published, as ms (0 = not a date). A source that gives only the day gets noon UTC of that day:
+// agePart reads a stamp at exactly noon or midnight UTC as "day only", so no hour is ever invented
+const AGO_MS = { s: 1e3, mi: 6e4, h: 36e5, d: 864e5, w: 6048e5, mo: 2629800e3, y: 31557600e3 };
+const dayOnly = (t) => t % 432e5 === 0;
+const localDay = (t) => { const d = new Date(t); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12).getTime(); };
+const dayStamp = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 12);
+export const pubStamp = (raw, now = Date.now()) => {
+  const s = String(raw || "").replace(/·/g, " ").trim();
+  const m = /(\d+)\s*(s|mi|h|d|w|mo|y)(?:ec(?:ond)?|n(?:ute)?|(?:ou)?r|ay|(?:ee)?k|nth|(?:ea)?r)?s?\.?\s+ago\b/i.exec(s);
+  if (m) return now - Number(m[1]) * AGO_MS[m[2].toLowerCase()];
+  if (/^today$/i.test(s)) return dayStamp(new Date(now));
+  if (/^yesterday$/i.test(s)) { const y = new Date(now); y.setDate(y.getDate() - 1); return dayStamp(y); }
+  const iso = /^(\d{4}-\d{2}-\d{2})(?:[T ]00:00(?::00(?:\.0+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/i.exec(s);
+  const t = Date.parse(iso ? `${iso[1]}T12:00:00Z` : s);
+  return !Number.isFinite(t) ? 0 : iso || /\d:\d/.test(s) ? t : dayStamp(new Date(t));
+};
+// Time since t as [count, unit]: min, hr, day, wk, mo, yr ([0, "day"] = today, day-only stamps); null when unknown or
+// ahead of now (up to an hour ahead is a clock that is off: 1 min)
+const agePart = (t, now) => {
+  if (!t) return null;
+  let ms = now - t;
+  if (dayOnly(t)) {
+    const n = dayDiff(localDay(t), now);
+    if (n < 1) return n ? null : [0, "day"];
+    ms = n * 864e5;
+  }
+  if (!(ms > -36e5)) return null;
+  const n = (unit) => Math.max(1, Math.floor(ms / unit));
+  if (ms < 36e5) return [n(6e4), "min"];
+  if (ms < 864e5) return [n(36e5), "hr"];
+  if (ms < 7 * 864e5) return [n(864e5), "day"];
+  if (ms < 30 * 864e5) return [n(6048e5), "wk"];
+  if (ms < 365 * 864e5) return [Math.min(11, n(AGO_MS.mo)), "mo"];
+  return [n(AGO_MS.y), "yr"];
+};
+const AGE_WORD = { min: "minute", hr: "hour", day: "day", wk: "week", mo: "month", yr: "year" };
+// The one wording of a published date on every row and card, any tab: "5 hr", "3 days", "3 wk", "8 mo", "2 yr"; "today"
+// when only the day is known; a date still ahead stays the exact date. Long ("2 years ago") is for sentences
+export const ageShort = (t, now = Date.now()) => { const p = agePart(t, now); return !p ? (t ? relDate(dayOnly(t) ? localDay(t) : t, now) : "") : p[0] ? `${p[0]} ${p[1]}${p[1] === "day" && p[0] !== 1 ? "s" : ""}` : "today"; };
+export const ageLong = (t, now = Date.now()) => { const p = agePart(t, now); return !p ? "" : p[0] ? `${p[0]} ${AGE_WORD[p[1]]}${p[0] === 1 ? "" : "s"} ago` : "today"; };
 
 // ===== Patterns ("paste anything") =====
-// UPS 1Z: 1Z + 15 characters + check digit. Letters count as (code - 63) % 10 (A=2 ... I=0, J=1 ...)
-export const upsValid = (s) => {
-  const m = /^1Z([0-9A-Z]{15})(\d)$/.exec(String(s).toUpperCase().replace(/\s/g, ""));
-  if (!m) return false;
-  let sum = 0;
-  [...m[1]].forEach((c, i) => { const v = /\d/.test(c) ? +c : (c.charCodeAt(0) - 63) % 10; sum += i % 2 ? v * 2 : v; });
-  return (10 - (sum % 10)) % 10 === +m[2];
-};
-export const isbnValid = (s) => {
-  const x = String(s).toUpperCase().replace(/[\s-]/g, "");
-  if (/^\d{9}[\dX]$/.test(x)) { let t = 0; for (let i = 0; i < 10; i++) t += (x[i] === "X" ? 10 : +x[i]) * (10 - i); return t % 11 === 0; }
-  if (/^97[89]\d{10}$/.test(x)) { let t = 0; for (let i = 0; i < 13; i++) t += +x[i] * (i % 2 ? 3 : 1); return t % 10 === 0; }
-  return false;
-};
 // CMU course numbers: "15-213" always looks like a course; bare "15213" only when that course exists
 export const cmuCourse = (q, courses) => {
   const s = String(q).trim();
@@ -589,7 +597,7 @@ export const cmuCourse = (q, courses) => {
 // Nothing is hidden for being off-kind: it moves to the end of the batch it came in (before paint). Recorded cases:
 // Science "best mechanical keyboard" -> 10 shopping posts (computerstationnation.com) ahead of the papers; News
 // "something" -> crossword-clue answer pages and X posts; News "best mechanical keyboard" -> 6 rtings.com pages.
-const SCHOLAR = /(?:^|\.)(?:doi\.org|ncbi\.nlm\.nih\.gov|nih\.gov|europepmc\.org|jstor\.org|springer\.com|springeropen\.com|tandfonline\.com|taylorfrancis\.com|oup\.com|cambridge\.org|semanticscholar\.org|ieee\.org|acm\.org|arxiv\.org|sciencedirect\.com|elsevier\.com|wiley\.com|nature\.com|science\.org|plos\.org|frontiersin\.org|mdpi\.com|biorxiv\.org|medrxiv\.org|ssrn\.com|researchgate\.net|degruyter\.com|degruyterbrill\.com|brill\.com|sagepub\.com|bmj\.com|thelancet\.com|nejm\.org|jamanetwork\.com|oed\.com|oxford[a-z]*\.com|britannica\.com|bsigroup\.com|openalex\.org|researchhub\.com|hal\.science|osf\.io|zenodo\.org|theconversation\.com|palgraveconnect\.com|jhu\.edu|annualreviews\.org|apa\.org|pnas\.org|cell\.com|acs\.org|rsc\.org|aps\.org|iop\.org|aip\.org|royalsocietypublishing\.org|biomedcentral\.com|hindawi\.com|karger\.com|thieme-connect\.com|mit\.edu|nii\.ac\.jp|cnrs\.fr|scielo\.[a-z.]+|core\.ac\.uk|dramaonlinelibrary\.com|[a-z0-9-]+\.edu|[a-z0-9-]+\.ac\.[a-z]{2})$/i;
+export const SCHOLAR = /(?:^|\.)(?:doi\.org|ncbi\.nlm\.nih\.gov|nih\.gov|europepmc\.org|jstor\.org|springer\.com|springeropen\.com|tandfonline\.com|taylorfrancis\.com|oup\.com|cambridge\.org|semanticscholar\.org|ieee\.org|acm\.org|arxiv\.org|sciencedirect\.com|elsevier\.com|wiley\.com|nature\.com|science\.org|plos\.org|frontiersin\.org|mdpi\.com|biorxiv\.org|medrxiv\.org|ssrn\.com|researchgate\.net|degruyter\.com|degruyterbrill\.com|brill\.com|sagepub\.com|bmj\.com|thelancet\.com|nejm\.org|jamanetwork\.com|oed\.com|oxford[a-z]*\.com|britannica\.com|bsigroup\.com|openalex\.org|researchhub\.com|hal\.science|osf\.io|zenodo\.org|theconversation\.com|palgraveconnect\.com|jhu\.edu|annualreviews\.org|apa\.org|pnas\.org|cell\.com|acs\.org|rsc\.org|aps\.org|iop\.org|aip\.org|royalsocietypublishing\.org|biomedcentral\.com|hindawi\.com|karger\.com|thieme-connect\.com|mit\.edu|nii\.ac\.jp|cnrs\.fr|scielo\.[a-z.]+|core\.ac\.uk|dramaonlinelibrary\.com|[a-z0-9-]+\.edu|[a-z0-9-]+\.ac\.[a-z]{2})$/i;
 const SHOP = /(?:^|\.)(?:amazon\.[a-z.]+|ebay\.[a-z.]+|walmart\.com|bestbuy\.com|aliexpress\.com|etsy\.com|newegg\.com|target\.com|temu\.com)$/i;
 const COMMERCE = /^(?:the )?(?:\d+ )?(?:best|top \d+|cheapest)\b|\b(?:buying guide|deals?|coupons?|price comparison|reviews? \d{4}|for sale|shop now|buy now)\b/i;
 const PUZZLE = /\b(?:crossword clue|clue answers?|wordle|quordle|connections (?:hints?|answers?)|strands (?:hints?|answers?)|krillion answers)\b/i;
@@ -606,14 +614,8 @@ export const tabLow = (tab, host, title, seen) => {
   return false;
 };
 
-// M6: what each hand list says a result is, for the side-by-side with the model's own reading (server/06 kindQueue).
-// Host lists match the site and its subdomains; COMMERCE/PUZZLE read the title.
-const kindHost = (re, h) => re.test(h);
-const kindSet = (S, h) => { const p = h.split("."); for (let i = 0; i < p.length - 1; i++) if (S.has(p.slice(i).join("."))) return true; return false; };
-export const listKinds = (host, title) => {
-  const h = String(host || "").toLowerCase().replace(/^www\./, ""), t = String(title || "");
-  return { paper: kindHost(SCHOLAR, h), shop: kindHost(SHOP, h) || COMMERCE.test(t), puzzle: PUZZLE.test(t), social: kindHost(SOCIAL, h), forum: kindSet(FORUM_SITE, h), paywall: kindSet(PAYWALL_SITES, h) };
-};
+// Host lists match the site and its subdomains (server/18: SCHOLAR for the science line)
+export const kindHost = (re, h) => re.test(h);
 
 // ===== Relevance (one rule for every topic; no lists, nothing to train or maintain) =====
 // A result has to show it's about the search: it contains one of the search's words (title, address or
@@ -621,7 +623,7 @@ export const listKinds = (host, title) => {
 // number: every word has a digit) and the result is in the engines' top 3 (they look identifiers up directly).
 const REL_STOP = new Set("the and for with from what whats how who whos why when where which this that these those are was were you your can does did will about into than then there many much".split(" "));
 // ===== Dictionary pages: dropped unless the search asks about the word =====
-// v216 (NEXT task 17; SNIPPETS.md 2026-12-07, Alex: "i thought dictionary shouldnt show up ever unless i do [a
+// v216 (NEXT task 17; SPEC.md Dictionary-like things, Alex: "i thought dictionary shouldnt show up ever unless i do [a
 // definition] search"): dictionary, thesaurus, spelling, pronunciation and acronym pages are DROPPED (not folded:
 // this beats "fold, never hide") from every tab, box, card, the top box's inputs and the folded row, unless the search
 // asks about a word. One rule for the server (copied into index.js by build.py: server/11 drops them right after the
@@ -643,8 +645,36 @@ export const dictOff = (q, url, title) => {
   try { h = new URL(url).hostname.replace(/^www\./, ""); } catch {}
   return DICT_SITE.test(h) || /^(?:www\.)?britannica\.com\/dictionary\//i.test(String(url || "").replace(/^https?:\/\//, "")) || DICT_TITLE.test(String(title || ""));
 };
-// "15-213", "10.1038" are one token (digit groups joined); words match by shared start (love / loves / lover)
-const relToks = (t) => String(t || "").toLowerCase().replace(/(\d)[-.\/](?=\d)/g, "$1").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+// "15-213", "10.1038" are one token (digit groups joined; a dotted number stays dotted); words match by shared start (love / loves / lover)
+// Task 171 (RESEARCH.md exam rows 'code symbols', 'exact words'): code-like words stay whole: F#, C#, C++, .NET, and a
+// part number or model joined by a hyphen (AR05CA-LF, WH-1000XM5: kept whole AND as its parts, so a page naming only
+// "AR05CA" or "1000XM5" still shares it), and a version or section number (15.5, 3.11: one token, as before, now
+// counted). A hyphenated phrase with no digit ("-webkit-overflow-scrolling") is its words.
+const REL_TOK = /(?<![\p{L}\p{N}.])\.net(?![\p{L}\p{N}])|[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)+|(?<![\p{L}\p{N}])[a-z](?:#|\+\+)(?![\p{L}\p{N}#+])|\d+(?:\.\d+)+(?![\p{L}\p{N}])|[\p{L}\p{N}]+/gu;
+const relToks = (t) => {
+  const out = [];
+  for (const [w] of String(t || "").toLowerCase().replace(/(\d)[-\/](?=\d)/g, "$1").matchAll(REL_TOK)) {
+    if (!w.includes("-")) { out.push(w); continue; }
+    if (/\d/.test(w) && /\p{L}/u.test(w)) out.push(w);
+    out.push(...w.split("-"));
+  }
+  return out;
+};
+// Task 171 (exam rows 'left out words'): "-word" and -"a phrase" (the start or a space before the hyphen, a letter
+// after it, a plain word: "-webkit-overflow-scrolling" and "--onto" are code, not a minus) leave the search's words
+// and every result naming one leaves (server/11 minusDrop). A search that is nothing but minus words has none.
+const MINUS_RE = /(^|\s)-(?:"([^"]+)"|(\p{L}[\p{L}\p{N}]*))(?=\s|$)/gu;
+export const minusOf = (q) => {
+  const s = String(q || ""), terms = [...s.matchAll(MINUS_RE)].map((m) => relToks(m[2] || m[3])).filter((t) => t.length);
+  return terms.length && relToks(s.replace(MINUS_RE, " ")).length ? terms : [];
+};
+export const qPlus = (q) => (minusOf(q).length ? String(q).replace(MINUS_RE, "$1") : String(q || ""));
+// a text naming an excluded word (or its plural: -car drops "cars") or the excluded phrase, word for word
+export const minusHit = (terms, text) => {
+  if (!terms || !terms.length) return false;
+  const toks = relToks(text), at = (i, w) => toks[i] === w || toks[i] === `${w}s` || toks[i] === `${w}es`;
+  return terms.some((t) => toks.some((_, i) => t.every((w, j) => at(i + j, w))));
+};
 // v256 (task 58 ⚑ "why is it called <product>": two music videos named "Why" and a PAA about another word ranked among
 // the answers): a question's frame ("why is it called", "how does", "what is") says what is asked, not what about.
 // For a search that starts with a question word those words (and "called", "named", "known") are not search words:
@@ -652,14 +682,14 @@ const relToks = (t) => String(t || "").toLowerCase().replace(/(\d)[-.\/](?=\d)/g
 const Q_HEAD = /^(?:why|how|what|whats|who|whos|where|when|which)$/;
 const Q_FRAME = new Set("why how what whats who whos where when which is are was were do does did it its they them this that the a an s called named known".split(" "));
 // (a search that is all frame, "why is it called", keeps its words: there is nothing else to judge by)
-const qToks = (q) => { const t = relToks(q); if (t.length < 2 || !Q_HEAD.test(t[0])) return t; const c = t.filter((w) => !Q_FRAME.has(w)); return c.length ? c : t; };
+const qToks = (q) => { const t = relToks(qPlus(q)); if (t.length < 2 || !Q_HEAD.test(t[0])) return t; const c = t.filter((w) => !Q_FRAME.has(w)); return c.length ? c : t; };
 // A model name split by a space ("dbr 12", "rtx 4090", "galaxy s 24") also counts written together ("dbr12")
 export const relWords = (q) => {
   const t = qToks(q), joined = [];
   for (let i = 0; i + 1 < t.length; i++) if (/^\p{L}+$/u.test(t[i]) && /^\d+$/.test(t[i + 1]) && t[i].length <= 6) joined.push(t[i] + t[i + 1]);
-  return [...new Set([...t.filter((w) => (/\p{L}/u.test(w) ? w.length >= 3 && !REL_STOP.has(w) : w.length >= 4)), ...joined])];
+  return [...new Set([...t.filter((w) => (/[#+.]/.test(w) || (/\p{L}/u.test(w) ? w.length >= 3 && !REL_STOP.has(w) : w.length >= 4))), ...joined])];
 };
-export const relIdent = (q) => { const t = relToks(q); return t.length > 0 && t.every((w) => /\d/.test(w)); };
+export const relIdent = (q) => { const t = relToks(qPlus(q)); return t.length > 0 && t.every((w) => /\d/.test(w)); };
 const relHit = (w, t) => t === w || (w.length >= 4 && t.length >= 4 && (t.startsWith(w) || w.startsWith(t)));
 export const matchShare = (words, text) => {
   if (!words.length) return 1;
@@ -669,23 +699,14 @@ export const matchShare = (words, text) => {
 // task 58: a result that shares only the question's frame with a question search ("<artist> - Why (Official Music
 // Video)" on "why is it called <product>"): none of the search's content words, but a frame word. Leaves every tab.
 export const qOnly = (q, text) => {
-  const t = relToks(q);
+  const t = relToks(qPlus(q));
   if (t.length < 2 || !Q_HEAD.test(t[0]) || t.every((w) => Q_FRAME.has(w))) return false;
   const words = relWords(q);
   if (!words.length || matchShare(words, text) > 0) return false;
   const frame = new Set(t.filter((w) => Q_FRAME.has(w) && w.length >= 3));
   return relToks(text).some((w) => frame.has(w));
 };
-// task 58 (b): a "why ..." / "what is <thing> named after" question's answer pages: the snippet states the answer ("named after",
-// "because", "the name came from") and names the thing. Server/11 answerFirst moves them above the generic pages.
-const ANS_WHY = /\b(?:because|named (?:after|for|by)|was named|is named|name (?:came|comes|was|is) from|the name (?:came|comes|derives|was|refers)|derives? (?:from|its)|derived from|comes from|came from|stands for|short for|so called|so-called|called (?:it|that) because|due to|the reason|origin of)\b/i;
-export const answerAsk = (q) => { const t = relToks(q); return t.length >= 3 && (t[0] === "why" || (/^(?:what|whats|how)$/.test(t[0]) && t.some((w) => /^(?:called|named|name|stand|stands|origin)$/.test(w)))); };
-export const answers = (q, title, snippet) => {
-  if (!answerAsk(q)) return false;
-  const words = relWords(q);
-  return words.length > 0 && matchShare(words, `${title || ""} ${snippet || ""}`) > 0 && ANS_WHY.test(String(snippet || ""));
-};
-// v229 (DESIGN.md): does the search name a card's subject? Most of the search's words are in the card ("yamaha dbr10
+// v229 (SPEC.md): does the search name a card's subject? Most of the search's words are in the card ("yamaha dbr10
 // specs"), or all of the name's words are in the search ("how did <name> die"), or each holds at least half of the
 // other ("dbr10 review" / "Yamaha DBR10"). A word or two in common is not naming it ("wearing sports goggles uncomfy"
 // vs a paper on eye pressure under swimming goggles).
@@ -737,12 +758,59 @@ export const topicOf = (rel, words) => {
   const titled = new Set([...dt].filter(([t, n]) => n >= 2 && topic.has(t)).map(([t]) => t));
   return (r) => { const hits = [...new Set(topicToks(`${r.title} ${r.snippet || ""}`))].filter((t) => topic.has(t)); return hits.length >= 2 && hits.some((t) => titled.has(t)); };
 };
+// Task 161: no result holds the search's word (joined or misspelled, understood by the engine alone), so the results
+// say what the search is about: a word over half of them share (seat / seats = one word; at least 3 results) is the
+// topic, and a result with any such word is on it. null = no shared topic: nothing can be judged, all stay.
+// Over half, not topicOf's 15%: a few unrelated pages of one kind among the results would make their own topic.
+export const mainTopic = (rs) => {
+  const sets = rs.map((r) => [...new Set(topicToks(`${r.title} ${r.snippet || ""}`))]);
+  const need = Math.max(3, Math.floor(rs.length / 2) + 1);
+  const topic = [...new Set(sets.flat())].filter((t) => { let n = 0; for (const s of sets) if (s.some((x) => relHit(t, x))) n++; return n >= need; });
+  return topic.length ? (r) => topicToks(`${r.title} ${r.snippet || ""}`).some((x) => topic.some((t) => relHit(t, x))) : null;
+};
+// Task 161: a page on one word of a longer search (an encyclopedia page on the material in a shopping search): it names
+// under half of the search's 3+ words. A model name counts once ("dbr 12" = "dbr12"), and so do two words the page
+// writes together ("air fryer" = "airfryer"). Never a verdict alone: page/02 folds it only when the answer AI scores it low.
+export const relThin = (q, text) => {
+  const all = relToks(qPlus(q)), words = relWords(q).filter((w) => all.includes(w));
+  if (words.length < 3) return false;
+  const toks = [...new Set(relToks(text))];
+  const pair = (w) => all.some((x, i) => (x === w && ((i + 1 < all.length && toks.includes(x + all[i + 1])) || (i > 0 && toks.includes(all[i - 1] + x)))));
+  return words.filter((w) => toks.some((t) => relHit(w, t)) || pair(w)).length * 2 < words.length;
+};
+// Task 140 (b) ⚑ "make the image titles look better, especially the reddit r/ ones": a Reddit title's wrappers, read
+// once for every tab -> {title, sub}. "r/x on Reddit: T", "From the x community on Reddit: T", "T : r/x - Reddit",
+// "r/x - T", "T | Reddit", "T (r/x)". Reddit's own page names ("Reddit - Dive into anything") give title "" (the
+// caller falls back to the page address's words). sub is "" when the title names none.
+const RD_JUNK = /^(?:reddit\s*[-–—:|]\s*(?:dive into anything|the heart of the internet|the front page of the internet)|reddit|r\/[\w-]+)$/i;
+export const redditTitle = (raw) => {
+  let t = String(raw || "").replace(/\s+/g, " ").trim(), sub = "", m;
+  if ((m = /^(?:r\/([\w-]+) on Reddit|From the ([\w-]+) community on Reddit)\s*[:\-–—]\s*(.+)$/i.exec(t))) { sub = m[1] || m[2]; t = m[3]; }
+  else if ((m = /^r\/([\w-]+)\s*[-–—:|]\s*(.+)$/i.exec(t)) && !/^reddit$/i.test(m[2].trim())) { sub = m[1]; t = m[2]; }
+  t = t.replace(/\s*[-|–—:]\s*Reddit$/i, "").trim();
+  if (!sub && (m = /^(.+?)\s*(?:[:|\-–—]\s*|\(\s*)r\/\s*([\w-]+)\s*\)?$/i.exec(t))) { t = m[1]; sub = m[2]; }
+  t = t.replace(/\s*[-|–—:]\s*Reddit$/i, "").trim();
+  return { title: RD_JUNK.test(t) ? "" : t, sub };
+};
+// Cut-off quotes (task 140 (b)): an opening quote with no closing one at the very start ("\"How I fixed my bike"), or a
+// lone opening quote left dangling at the end ("Best lines from “"); inch marks (27" monitor) stay
+export const fixQuotes = (raw) => {
+  let t = String(raw || "");
+  const n = (t.match(/["“”]/g) || []).length;
+  if (n === 1 && /^\s*["“]/.test(t)) t = t.replace(/^\s*["“]\s*/, "");
+  t = t.replace(/\s+["“]\s*$/, "");
+  return t.trim() || String(raw || "");
+};
 export const tidyTitle = (t, ctx) => tidyText(t, ctx).replace(/^[\s|·•:,;–—-]+|[\s|·•:,;–—-]+$/g, "");
 
 
 // ===== ⚑ Report: what can be wrong (multi-select chips in the ⚑ box; the note stays optional). The page draws the
 // chips from this list; the server keeps only these ids (index.js FLAG_CATS, same list: test/flag.test.js) =====
-export const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]]; // task 100: two toggles, either or both (none = fix now)
+// task 153: not drawn any more (the box has a plain "Fix now" checkbox: checked = "fix", unchecked = "brainstorm")
+export const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]];
+// task 153: the box's one optional pill row, what kind of problem it is; it decides what the report carries (server
+// flagKindTrim). None picked = everything, as before.
+export const FLAG_KINDS = [["looks", "Looks"], ["results", "Results"], ["loading", "Loading or broken"]];
 
 // ===== One scale for blocks and results (user, 2026-11-26). The needs call (server /needs) gives format shares f
 // (video / image / text, sum 1). An item's worth = its format's share x its fit (AI score 0..1). A box is worth its
@@ -753,7 +821,7 @@ export const boxWorth = (fmt, rels, kind) => { const r = (rels || []).filter((x)
 // What a box holds (user, 2026-11-28: no more than is worth it): every item costs the reader the result it pushes
 // down, so an item stays only while it's worth (share x fit) at least that result's worth (nw); best fit first.
 // Fewer than min (2 for a new box: one item is just a result) = none. No fit scores (no AI) = degoog's order up to cap.
-// v229 (DESIGN.md, Alex: "why are discussions and forums 4. is that justifiable"): with nws (the worths of the results
+// v229 (SPEC.md, Alex: "why are discussions and forums 4. is that justifiable"): with nws (the worths of the results
 // the box would push down, in order from its spot) item k must beat the k-th of them, so each extra item has to be
 // worth the next result it costs; the count falls out of the scores and no hand-picked cap applies. The cap only
 // limits the no-AI fallback.
@@ -781,19 +849,29 @@ export const boxAt = (fmt, resultRels, worth, from = 1) => { for (let i = from; 
 export const blockGo = (share, cut) => typeof share === "number" && (cut == null || share > cut);
 // A block's share on the results' scale: the text share x how much better the block fits this search than a plain
 // list of web pages (both rated in the same needs pass: needs b.web). null without the AI.
-export const blockShare = (fmt, b, kind) => (fmt && b && typeof b[kind] === "number" && b.web > 0 ? fmt.text * b[kind] / b.web : null);
-// ===== M4: answer shape and contested check, from the needs call =====
-// The shape the AI rated best, when it beats an even split of the shapes and isn't a plain paragraph ("" = plain)
-export const shapePick = (n) => {
-  const s = n && n.s;
-  if (!s || typeof s !== "object") return "";
-  const e = Object.entries(s).filter(([, v]) => typeof v === "number").sort((a, b) => b[1] - a[1]);
-  return e.length && e[0][0] !== "plain" && e[0][1] > 1 / e.length ? e[0][0] : "";
+// Task 139 (c) ⚑ crossposts: one Reddit post shared to several subreddits has one title (and body) under different
+// subreddit addresses; the Discussions box shows it once. Key = the title without its community wrapper ("r/x on
+// Reddit:", ": r/x", "| Reddit", "- r/x"), lowercase words; or, for a short title, the snippet's first words.
+export const threadKey = (title, snippet) => {
+  const t = titleKey(String(title || "").replace(/^\s*r\/[\w-]+\s+on\s+reddit\s*:\s*/i, "").replace(/\s*[:|\-–—·]\s*(?:r\/[\w-]+|reddit)(?:\s*[:|\-–—·]\s*reddit)?\s*$/i, "").replace(/\s*\(?\br\/[\w-]+\)?\s*$/i, ""));
+  if (t.length >= 12) return `t:${t}`;
+  const b = titleKey(snippet).split(" ").slice(0, 12).join(" ");
+  return b.length >= 24 ? `b:${b}` : "";
 };
-// A question-style search: a direct answer rated at least as needed as doing or knowing in general
-export const questionStyle = (n) => { const x = n && n.n; return !!x && typeof x.question === "number" && x.question >= Math.max(+x.doing || 0, +x.knowing || 0); };
-
-
+// Task 139 (b) ⚑ "still too many forums and discussions in the web tab, standardize" / "not sure why these discussion
+// results are popping up" (a shop-name search): the web tab's Discussions box needs a real sign that the search asks
+// for people's experience, the same for every search, not just thread hits among the results. The needs call's block
+// judge must rate forum threads at least as helpful as a plain list of web pages, or the "first-hand experiences and
+// opinions" need must lead every other need. No needs call (AI off, failed, not back) = no sign = no box: threads stay
+// ordinary results where they ranked.
+export const forumsAsked = (n) => {
+  const b = n && n.b, nd = n && n.n;
+  if (!b || typeof b.forums !== "number") return false;
+  if (typeof b.web === "number" && b.forums >= b.web) return true;
+  if (nd && typeof nd.people === "number") { const o = Object.entries(nd).filter(([k, v]) => k !== "people" && typeof v === "number"); return o.length > 0 && o.every(([, v]) => nd.people > v); }
+  return false;
+};
+export const blockShare = (fmt, b, kind) => (fmt && b && typeof b[kind] === "number" && b.web > 0 ? fmt.text * b[kind] / b.web : null);
 // Product panel (M6): worth drawing only with something a plain result doesn't show (price, rating, release, specs)
 export const prodShow = (p) => !!(p && p.name && (p.price || p.rating || p.rel || (p.specs && p.specs.length >= 2)));
 // What the results are about (v145 ⚑ "weather pgh" showed Pantnagar, India: "pgh" is also Pantnagar's airport code).
@@ -821,7 +899,7 @@ export const cardOff = (heading, arg, subject) => {
   if (h.includes(subject.toLowerCase())) return false;
   return !words.some((w) => w.length >= 3 && h.split(/[^\p{L}\p{N}]+/u).some((t) => t && (t === w || (w.length >= 4 && t.startsWith(w)))));
 };
-// ===== The AI answer's size (v282, NEXT task 42; SNIPPETS.md 4.6: "really be logical here") =====
+// ===== The AI answer's size (v282, NEXT task 42; SPEC.md AI answer: "really be logical here") =====
 // Three sizes named by what the question needs, decided from the search words alone, so the page reserves the box at
 // its final height in the first paint and the server tells the model the same budget (one rule: build.py copies this
 // into the server). Steps (how to, lists) = 8 numbered lines; Short (facts: how tall, when, who, yes/no, define) = 2

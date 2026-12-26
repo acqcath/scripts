@@ -1,6 +1,4 @@
 import { test, expect } from "bun:test";
-import { existsSync as __ex } from "node:fs";
-const HAS_RECS = __ex(new URL("../rec/ct-recordings.json.gz", import.meta.url)); // recordings are private: kept with the user, not in the repo
 import fs from "node:fs";
 import * as C from "../files/core.js";
 const psl = C.pslParse(fs.readFileSync(new URL("../psl.enc", import.meta.url), "utf8"));
@@ -44,22 +42,10 @@ test("pagination tail is not a real page", () => {
 });
 test("site cap folds 3rd+, lifts when named", () => {
   const items = C.dedupe([R("https://www.reddit.com/r/a/comments/1/one", "one thread title"), R("https://www.reddit.com/r/b/comments/2/two", "two thread title"), R("https://old.reddit.com/r/c/comments/3/three", "three thread title"), R("https://x.com/1", "x post here")], psl);
-  const c = C.capSites(items, "keyboards", psl);
-  expect(c.shown.length).toBe(3); expect(c.folds.get("reddit.com").length).toBe(1);
-  expect(C.capSites(items, "keyboards reddit", psl).shown.length).toBe(4);
-  expect(C.capSites(items, "keyboards site:reddit.com", psl).folds.size).toBe(0);
-});
-test("checksums", () => {
-  expect(C.upsValid("1Z999AA10123456784")).toBe(true);
-  expect(C.upsValid("1Z999AA10123456785")).toBe(false);
-  let ups = 0; for (let i = 0; i < 1000; i++) if (C.upsValid("1Z" + Math.random().toString(36).slice(2, 10).toUpperCase().padEnd(8, "0") + String(Math.floor(Math.random() * 1e8)).padStart(8, "0"))) ups++;
-  expect(ups).toBeGreaterThan(50); expect(ups).toBeLessThan(160);
-  expect(C.isbnValid("978-0-14-032872-1")).toBe(true);
-  expect(C.isbnValid("9780140328722")).toBe(false);
-  expect(C.isbnValid("0-306-40615-2")).toBe(true);
-  expect(C.isbnValid("0306406153")).toBe(false);
-  let hits = 0; for (let i = 0; i < 2000; i++) { const s = "978" + String(Math.floor(Math.random() * 1e10)).padStart(10, "0"); if (C.isbnValid(s)) hits++; }
-  expect(hits).toBeGreaterThan(120); expect(hits).toBeLessThan(290); // ~1 in 10 random strings pass, as the math says
+  const c = C.planPage(items, C.listCtx("keyboards", psl));
+  expect(c.shown.length).toBe(3); expect(c.folds.get("reddit.com").items.length).toBe(1);
+  expect(C.planPage(items, C.listCtx("keyboards reddit", psl)).shown.length).toBe(4);
+  expect(C.planPage(items, C.listCtx("keyboards site:reddit.com", psl)).folds.size).toBe(0);
 });
 test("CMU patterns incl. 15213 zip collision", () => {
   const courses = new Set(["15-213", "15-122"]);
@@ -71,7 +57,7 @@ test("CMU patterns incl. 15213 zip collision", () => {
   expect(C.cmuCourse("15-213 malloc lab", courses).level).toBe(false);
   expect(C.cmuCourse("152134", courses)).toBe(null);
 });
-(HAS_RECS ? test : test.skip)("snippet date cleanup", () => {
+test("snippet date cleanup", () => {
   expect(C.cleanSnippet("Mar 5, 2024 — The keyboard is great for typing.")).toEqual({ date: "Mar 5, 2024", text: "The keyboard is great for typing." });
   expect(C.cleanSnippet("3 days ago · New firmware fixes the bug for everyone.")).toEqual({ date: "3 days ago", text: "New firmware fixes the bug for everyone." });
   expect(C.cleanSnippet("... and then the result ... ...").text).toBe("and then the result …");
@@ -82,46 +68,6 @@ test("CMU patterns incl. 15213 zip collision", () => {
   expect(C.relDate("2026-11-01T08:00:00", now)).toBe("Nov 1, 2026");
 });
 
-// ===== Page plan, on real recorded searches from the user's server =====
-import zlib from "node:zlib";
-const REC_FILE = new URL("../rec/ct-recordings.json.gz", import.meta.url);
-const HAS_REC = fs.existsSync(REC_FILE); // recordings are private: kept with the user, not in the repo
-const REC = HAS_REC ? JSON.parse(zlib.gunzipSync(fs.readFileSync(REC_FILE))) : { searches: [], page: "", css: {} };
-const rec = (q) => REC.searches.find((x) => x.q === q && (!x.type || x.type === "web")).results;
-(HAS_RECS ? test : test.skip)("page plan: real 'how to reset airpods' merges copies and folds the 3rd+ per site", () => {
-  const items = rec("how to reset airpods"), ctx = C.listCtx("how to reset airpods", psl);
-  const p = C.planPage(items, ctx);
-  // Locale copy, m. copy, and a same-title re-upload of the same video on one site
-  expect(p.dups.map((x) => x.url).sort()).toEqual(["https://m.youtube.com/watch?v=D0LZz3Zxk00", "https://support.apple.com/en-gb/118531", "https://www.youtube.com/watch?v=8lnlUrHBqOE"]);
-  expect(p.shown.length + p.dups.length + p.hidden.length + p.capped.length + [...p.folds.values()].reduce((n, f) => n + f.items.length, 0)).toBe(items.length);
-  for (const [site, f] of p.folds) if (!site.startsWith("~")) { expect(p.shown.filter((r) => r.site === site).length).toBe(2); expect(f.after.site).toBe(site); }
-  expect(p.folds.get("youtube.com").items.length).toBe(3);
-});
-(HAS_RECS ? test : test.skip)("page plan: the search naming a site lifts its cap (mdn, npm, pip, site:)", () => {
-  for (const q of ["mdn array map", "npm lodash"]) {
-    const p = C.planPage(rec(q), C.listCtx(q, psl));
-    const site = q.startsWith("mdn") ? "mozilla.org" : "npmjs.com";
-    expect([q, p.folds.has(site)]).toEqual([q, false]);
-    expect(p.shown.filter((r) => r.site === site).length).toBeGreaterThan(2);
-  }
-  const p = C.planPage(rec("mdn array map"), C.listCtx("array map site:developer.mozilla.org", psl));
-  expect(p.folds.has("mozilla.org")).toBe(false);
-});
-(HAS_RECS ? test : test.skip)("page plan: site prefs hide, prefer (no cap, moved up), lower (moved down)", () => {
-  const q = "how to reset airpods";
-  const p = C.planPage(rec(q), C.listCtx(q, psl, { "youtube.com": "hide", "wikihow.com": "prefer", "apple.com": "lower" }));
-  expect(p.shown.some((r) => r.site === "youtube.com")).toBe(false);
-  expect(p.shown[0].site).toBe("wikihow.com");
-  const sites = p.shown.map((r) => r.site);
-  expect(sites.slice(-2)).toEqual(["apple.com", "apple.com"]);
-});
-(HAS_RECS ? test : test.skip)("page plan: endless-scroll pages share one search (copies on page 2 drop, no folds above)", () => {
-  const items = rec("how to reset airpods"), ctx = C.listCtx("how to reset airpods", psl);
-  C.planPage(items.slice(0, 10), ctx);
-  const p2 = C.planPage(items.slice(10), ctx);
-  expect(p2.dups.map((x) => x.url)).toContain("https://m.youtube.com/watch?v=D0LZz3Zxk00");
-  for (const f of p2.folds.values()) expect(p2.shown).toContain(f.after);
-});
 test("page plan: task 88: the server's order is kept whatever Prefer/Lower is stored (⚑ desmos 2026-12-10)", () => {
   const items = [R("https://acmegraph.com/", "Acmegraph home"), R("https://www.example-forum.com/t/1", "thread one"), R("https://www.example-forum.com/t/2", "thread two"),
     R("https://acmegraph.com/calc", "Acmegraph calc"), R("https://other.org/x", "other")];
@@ -135,15 +81,15 @@ test("no public suffix list: host minus www, never a bare suffix", () => {
 });
 test("date labels: relative kept, absolute within a week relative, else exact", () => {
   const now = Date.parse("2026-11-23T12:00:00");
-  expect(C.dateLabel("3 days ago", now)).toBe("3 days ago");
-  expect(C.dateLabel("Nov 22, 2026", now)).toBe("yesterday");
-  expect(C.dateLabel("2026-11-20", now)).toBe("3 days ago");
-  expect(C.dateLabel("Feb 1, 2022", now)).toBe("Feb 1, 2022");
+  expect(C.dateLabel("3 days ago", now)).toBe("3 days");
+  expect(C.dateLabel("Nov 22, 2026", now)).toBe("1 day");
+  expect(C.dateLabel("2026-11-20", now)).toBe("3 days");
+  expect(C.dateLabel("Feb 1, 2022", now)).toBe("4 yr");
   expect(C.dateLabel("", now)).toBe("");
 });
 
 test("sites: degoog's block/score lists -> one choice per site; Hide wins; patterns left to degoog", async () => {
-  const { unblockText, SITE_SCORE } = await import("../files/core.js");
+  const { unblockText } = await import("../files/core.js");
   process.env.CT_NO_TIMERS = "1";
   const { sitesFromLists } = await import("../files/index.js"); // the server reads the lists; the page only edits them
   const block = "pinterest.com\n/.*\\.spam\\..*/\n||quora.com^\n\nWWW.Example.org";
@@ -152,7 +98,6 @@ test("sites: degoog's block/score lists -> one choice per site; Hide wins; patte
   expect(sitesFromLists("", "")).toEqual({});
   expect(unblockText(block, "example.org")).toBe("pinterest.com\n/.*\\.spam\\..*/\n||quora.com^\n");
   expect(unblockText(block, "pinterest.com").split("\n")[0]).toBe("/.*\\.spam\\..*/");
-  expect(SITE_SCORE.prefer > 0 && SITE_SCORE.lower < 0 && SITE_SCORE.normal === 0).toBe(true);
 });
 
 test("anti-SEO signs: copies, stale lists, the model's mass-produced judgment; phrases and site names alone are no sign (v166)", () => {
@@ -213,7 +158,7 @@ test("dedupe: NeurIPS proceedings copies (old nips.cc host, page and its PDF) ar
 });
 
 test("tidyText: the engines' stray spaces around bolded words go; inch marks, times and real quotes stay", async () => {
-  const { tidyText, doiPublisher } = await import("../files/core.js");
+  const { tidyText } = await import("../files/core.js");
   expect(tidyText('Is "No Shit " our slang?')).toBe('Is "No Shit" our slang?');
   expect(tidyText('Why is it called: " taking" a shit ?')).toBe('Why is it called: "taking" a shit?');
   expect(tidyText("Shit , and its plural Shits, can be a physical Shit , or")).toBe("Shit, and its plural Shits, can be a physical Shit, or");
@@ -221,22 +166,6 @@ test("tidyText: the engines' stray spaces around bolded words go; inch marks, ti
   expect(tidyText('a 2" pipe')).toBe('a 2" pipe');
   expect(tidyText("time 3 : 00 pm")).toBe("time 3 : 00 pm");
   expect(tidyText('she said,"yes" and left')).toBe('she said,"yes" and left');
-  expect(doiPublisher("https://doi.org/10.1016/j.annals.2024.103800")).toBe("Elsevier");
-  expect(doiPublisher("https://example.com/10.1016/x")).toBe("");
-});
-
-(HAS_RECS ? test : test.skip)("tab skew on the user's recorded News / Science / Forums searches", async () => {
-  const { tabLow } = await import("../files/core.js");
-  const fs = await import("fs");
-  const d = JSON.parse(fs.readFileSync(new URL("../rec/tab-searches.json", import.meta.url), "utf8"));
-  const lowOf = (type, q) => { const s = d.searches.find((x) => x.type === type && x.q === q); const seen = new Map(); return s.results.filter((r) => tabLow(type, new URL(r.url).hostname, r.title, seen)).map((r) => new URL(r.url).hostname.replace(/^www\./, "")); };
-  const sci = lowOf("science", "best mechanical keyboard");
-  expect(sci.filter((h) => h === "computerstationnation.com").length).toBe(10);
-  expect(lowOf("science", "sleep deprivation").length).toBeLessThan(5);
-  const news = lowOf("news", "something");
-  expect(news).toEqual(expect.arrayContaining(["word.tips", "tryhardguides.com", "minutecryptic.today", "x.com"]));
-  expect(lowOf("news", "best mechanical keyboard").filter((h) => h === "rtings.com").length).toBe(4);
-  for (const q of ["shit", "python", "steelers"]) expect(lowOf("forums", q)).toEqual([]);
 });
 
 test("relevance: matchShare on the search's words; identifier searches use their digits", async () => {
@@ -351,20 +280,10 @@ test("M3/v164: copies on other sites are hidden (the first stays); variety tie-b
   expect(p.dups.map((r) => r.url)).toEqual(["https://b.example.net/airpods", "https://c.example.org/x"]);
   expect(p.folds.size).toBe(0);
   expect(C.sameCopy(C.copyKey({ title: "Home", snippet: S }), C.copyKey({ title: "Home", snippet: S }))).toBe(false); // too short to tell apart
-  const r = [{ title: "a b c", snippet: "x y z w", ai: 0.9 }, { title: "a b c", snippet: "x y z v", ai: 0.88 }, { title: "q r s", snippet: "t u v w", ai: 0.87 }];
-  expect(C.varietyOrder(r)).toEqual(r); // off
-  expect(C.varietyOrder(r, 0.05).map((x) => x.title)).toEqual(["a b c", "q r s", "a b c"]);
-  expect(C.varietyOrder(r, 0.001)).toEqual(r);
-  expect(C.VARIETY_MARGIN).toBe(null);
 });
 
-test("M4: shape pick and question-style from the needs call", () => {
-  expect(C.shapePick({ s: { steps: 0.4, compare: 0.15, timeline: 0.15, chart: 0.1, plain: 0.2 } })).toBe("steps");
-  expect(C.shapePick({ s: { steps: 0.19, compare: 0.2, timeline: 0.2, chart: 0.2, plain: 0.21 } })).toBe("");
-  expect(C.shapePick({ s: { steps: 0.1, compare: 0.1, timeline: 0.1, chart: 0.1, plain: 0.6 } })).toBe("");
-  expect(C.shapePick(null)).toBe("");
-  expect(C.questionStyle({ n: { question: 0.7, doing: 0.2, knowing: 0.6 } })).toBe(true);
-  expect(C.questionStyle({ n: { question: 0.3, doing: 0.8, knowing: 0.6 } })).toBe(false);
+test("task 244: no shaped-answer pick in core (an X-vs-Y or how-to search gets the plain checked answer)", () => {
+  expect(C.shapePick).toBeUndefined();
 });
 
 test("boxes hold only what's worth the results they push down; never stacked", async () => {
@@ -467,7 +386,7 @@ test("core v216: dictAsk / dictOff", () => {
   expect(C.dictOff("britannica beatles", "https://www.britannica.com/topic/the-Beatles", "The Beatles | History")).toBe(false);
 });
 
-// v229 (DESIGN.md): a card shows only when the search names its subject; one shared word is not naming it
+// v229 (SPEC.md): a card shows only when the search names its subject; one shared word is not naming it
 test("v229 namesIt: the search must name the card's thing", () => {
   expect(C.namesIt("wearing sports goggles uncomfy", "Intraocular pressure while wearing swimming goggles", "doi.org a study")).toBe(false);
   expect(C.namesIt("yamaha dbr10 specs", "Yamaha DBR10", "powered speaker")).toBe(true);
@@ -504,7 +423,7 @@ test("v237 images: cards whose words say little go to the image AI; folded only 
 
 // v256 (task 58 ⚑): "why is it called <product>": results and questions that share only the question's frame leave
 test("question frame: a result or PAA question sharing only why/is/it/called with the search leaves", async () => {
-  const { relWords, relJudgeable, matchShare, qOnly, answers, answerAsk } = await import("../files/core.js");
+  const { relWords, relJudgeable, matchShare, qOnly } = await import("../files/core.js");
   const q = "why is it called zorblex";
   expect(relWords(q)).toEqual(["zorblex"]);
   expect(relJudgeable(q)).toBe(true);
@@ -518,16 +437,9 @@ test("question frame: a result or PAA question sharing only why/is/it/called wit
   expect(qOnly("why is it called", "Why - YouTube")).toBe(false); // all frame: nothing else to judge by
   expect(relWords("why is it called")).toEqual(["called"]);
   expect(relJudgeable("who are you who do you work for")).toBe(false);
-  expect(answerAsk(q)).toBe(true);
-  expect(answerAsk("what is zorblex named after")).toBe(true);
-  expect(answerAsk("what is zorblex")).toBe(false);
-  expect(answers(q, "Zorblex - Wikipedia", "Zorblex was named after the founder's dog, because ...")).toBe(true);
-  expect(answers(q, "Where the Zorblex name came from", "The name came from a typo in 2009.")).toBe(true);
-  expect(answers(q, "What is Zorblex? A complete guide", "Zorblex is a tool for building widgets fast.")).toBe(false);
-  expect(answers(q, "Tailgating", "It is named after the tailgate of a truck.")).toBe(false); // not about the thing
 });
 
-// v282 (task 42, SNIPPETS 4.6): three answer sizes from the search words. Fails on v281 (no aiSize).
+// v282 (task 42, SPEC.md AI answer): three answer sizes from the search words. Fails on v281 (no aiSize).
 test("aiSize: Steps for how-tos, Short for facts, Medium for explanations, overviews and bare names", async () => {
   const C = await import("../files/core.js");
   const k = (q) => C.aiSize(q).k;
@@ -540,4 +452,90 @@ test("aiSize: Steps for how-tos, Short for facts, Medium for explanations, overv
   expect(k("best mechanical keyboard")).toBe("medium");
   expect(k("cardamom")).toBe("medium");
   expect(k("ecoflow river3")).toBe("medium");
+});
+
+test("audit U6: one date wording (dayDiff, relDate, ageShort, ageLong)", () => {
+  const now = new Date(2026, 10, 22, 9, 0).getTime();
+  expect([new Date(2026, 10, 22, 0, 5), new Date(2026, 10, 21, 23, 59), new Date(2026, 10, 23, 8, 0)].map((d) => C.dayDiff(d, now))).toEqual([0, 1, -1]);
+  expect(C.relDate(now - 3 * 864e5, now)).toBe("3 days ago"); // a number works like a date
+  expect([36e5 * 5, 864e5, 864e5 * 3, 864e5 * 10, 864e5 * 100, 864e5 * 800].map((d) => C.ageLong(now - d, now))).toEqual(["5 hours ago", "1 day ago", "3 days ago", "1 week ago", "3 months ago", "2 years ago"]);
+  expect([36e5 * 5, 864e5, 864e5 * 3].map((d) => C.ageShort(now - d, now))).toEqual(["5 hr", "1 day", "3 days"]);
+  expect(C.ageLong(0, now)).toBe("");
+});
+
+// Task 166 (⚑ 1797908505667): published dates on rows and cards are short and relative, one rule
+test("task 166: published dates, every edge", () => {
+  const now = new Date(2026, 10, 22, 9, 7, 3).getTime(), M = 6e4, H = 36e5, D = 864e5, MO = 2629800e3, Y = 31557600e3;
+  const at = (ms) => C.ageShort(now - ms, now);
+  expect([0, M, 59 * M, H - 1, H, D - 1, D, 2 * D, 7 * D - 1, 7 * D, 30 * D - 1, 30 * D, 2 * MO, 365 * D - 1, 365 * D, 2 * Y - 1, 2 * Y].map(at))
+    .toEqual(["1 min", "1 min", "59 min", "59 min", "1 hr", "23 hr", "1 day", "2 days", "6 days", "1 wk", "4 wk", "1 mo", "2 mo", "11 mo", "1 yr", "1 yr", "2 yr"]);
+  // what an engine wrote keeps its count
+  expect(["30 seconds ago", "5 minutes ago", "45 mins ago", "3 hours ago", "2 hr. ago", "1 day ago", "3 weeks ago", "1 month ago", "2 months ago", "11 months ago", "1 year ago", "Streamed 2 years ago"].map((s) => C.dateLabel(s, now)))
+    .toEqual(["1 min", "5 min", "45 min", "3 hr", "2 hr", "1 day", "3 wk", "1 mo", "2 mo", "11 mo", "1 yr", "2 yr"]);
+  // only the day is known: today or whole days, never an hour, at any time of the day
+  for (const h of [0, 9, 23]) {
+    const n = new Date(2026, 10, 22, h, 30).getTime();
+    expect(["Nov 22, 2026", "2026-11-22", "2026-11-22T00:00:00Z", "2026-11-22T00:00:00", "today", "22 Nov 2026", "11/22/2026"].map((s) => C.dateLabel(s, n))).toEqual(Array(7).fill("today"));
+    expect(["Nov 21, 2026", "2026-11-21", "yesterday"].map((s) => C.dateLabel(s, n))).toEqual(["1 day", "1 day", "1 day"]);
+    expect(C.ageShort(Date.UTC(2026, 10, 19), n)).toBe("3 days"); // a midnight stamp is a day too
+  }
+  expect(C.dateLabel(new Date(now - 5 * H).toISOString(), now)).toBe("5 hr"); // a real time gives hours
+  // still ahead: the exact date; a clock a few minutes off: just published; no date: as written, or nothing
+  expect(["Nov 23, 2026", "Dec 30, 2026"].map((s) => C.dateLabel(s, now))).toEqual(["Nov 23, 2026", "Dec 30, 2026"]);
+  expect(at(-5 * M)).toBe("1 min");
+  expect(at(-3 * D)).toBe("Nov 25, 2026");
+  expect([C.dateLabel("Spring sale", now), C.ageShort(0, now), C.pubStamp("", now)]).toEqual(["Spring sale", "", 0]);
+});
+
+// Task 139 (b): the Discussions box's one rule; (c): crossposts share one key
+test("core task 139: forumsAsked and threadKey", () => {
+  expect(C.forumsAsked(null)).toBe(false);
+  expect(C.forumsAsked({ b: { forums: 0.2, web: 0.8 }, n: { people: 0.1, knowing: 0.7 } })).toBe(false);
+  expect(C.forumsAsked({ b: { forums: 0.6, web: 0.5 } })).toBe(true);
+  expect(C.forumsAsked({ b: { forums: 0.3, web: 0.6 }, n: { people: 0.8, knowing: 0.5, question: 0.2 } })).toBe(true);
+  expect(C.forumsAsked({ b: { web: 0.6 }, n: { people: 0.9 } })).toBe(false);
+  const k = C.threadKey("Is Brindle Supply legit? : r/tools", "");
+  expect(k).toBe(C.threadKey("Is Brindle Supply legit? : r/BuyItForLife", ""));
+  expect(k).toBe(C.threadKey("r/tools on Reddit: Is Brindle Supply legit?", ""));
+  expect(k).not.toBe(C.threadKey("Is Brindle Supply worth it? : r/tools", ""));
+  expect(C.threadKey("Help", "short")).toBe("");
+});
+
+test("task 140 (b): one Reddit title rule for every tab; cut-off quotes go, inch marks stay", () => {
+  expect(C.redditTitle("r/pics on Reddit: My cat on a sunny day")).toEqual({ title: "My cat on a sunny day", sub: "pics" });
+  expect(C.redditTitle("From the aww community on Reddit: Look at him")).toEqual({ title: "Look at him", sub: "aww" });
+  expect(C.redditTitle("Best desk setup : r/battlestations - Reddit")).toEqual({ title: "Best desk setup", sub: "battlestations" });
+  expect(C.redditTitle("r/EarthPorn - Sunset over Yosemite")).toEqual({ title: "Sunset over Yosemite", sub: "EarthPorn" });
+  expect(C.redditTitle("My new keyboard (r/MechanicalKeyboards)")).toEqual({ title: "My new keyboard", sub: "MechanicalKeyboards" });
+  expect(C.redditTitle("Just a post | Reddit")).toEqual({ title: "Just a post", sub: "" });
+  expect(C.redditTitle("Reddit - Dive into anything").title).toBe("");
+  expect(C.fixQuotes('"How I fixed my bike')).toBe("How I fixed my bike");
+  expect(C.fixQuotes('Best lines from “')).toBe("Best lines from");
+  expect(C.fixQuotes('Dell 27" monitor review')).toBe('Dell 27" monitor review');
+  expect(C.fixQuotes('"Quoted" title')).toBe('"Quoted" title');
+});
+
+test("task 161: mainTopic = what over half of the results share; relThin = under half of a 3+ word search", async () => {
+  const { mainTopic, relThin } = await import("../files/core.js");
+  const good = (i) => ({ title: `Garden bench ${i}`, snippet: "Wooden benches for the garden." }), odd = (i) => ({ title: `Casino bonus ${i}`, snippet: "Spin casino slots." });
+  const on = mainTopic([good(1), odd(1), good(2), odd(2), good(3), odd(3), good(4), odd(4), good(5), good(6)]);
+  expect(on(good(9))).toBe(true);
+  expect(on({ title: "Benches on sale", snippet: "" })).toBe(true);
+  expect(on(odd(9))).toBe(false); // 4 of 10 share "casino": not the topic
+  expect(mainTopic(["Alpha one", "Bravo two", "Delta four", "Gamma five"].map((title) => ({ title })))).toBeNull();
+  expect(mainTopic([])).toBeNull();
+  expect(relThin("walnut desk organizer", "Walnut - Wikipedia. A walnut is the seed of a tree")).toBe(true);
+  expect(relThin("walnut desk organizer", "Desk organizer in oak")).toBe(false);
+  expect(relThin("walnut desk", "Walnut")).toBe(false); // two words: one of them is half
+  expect(relThin("mount dbr 12 pole", "DBR12 speaker pole")).toBe(false);
+  expect(relThin("best air fryer basket", "Airfryer liners")).toBe(false);
+});
+test("task 190: page stamps leave the description wherever they stand, sentences keep theirs", () => {
+  expect(C.cleanSnippet("Great overview of mixers and filters · Dec 22, 2026 · Includes a full demo of the board.")).toEqual({ date: "Dec 22, 2026", text: "Great overview of mixers and filters … Includes a full demo of the board." });
+  expect(C.cleanSnippet("A long talk about amplifiers and tubes | 3 days ago")).toEqual({ date: "3 days ago", text: "A long talk about amplifiers and tubes" });
+  expect(C.cleanSnippet("Comments; Six reasons to get a better microphone today").text).toBe("Six reasons to get a better microphone today");
+  const s = "In 1999 the lab moved. On May 3, 1999 he left the company and started again.";
+  expect(C.cleanSnippet(s)).toEqual({ date: "", text: s });
+  const t = "The firm was founded — May 3, 1999 — by two friends from school.";
+  expect(C.cleanSnippet(t).date).toBe("");
 });

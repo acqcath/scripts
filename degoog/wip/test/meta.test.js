@@ -31,8 +31,8 @@ test("video engines: channel and age by address", async () => {
   await run("YouTube", "https://www.youtube.com/results?search_query=x", yt, []);
   const r = applied(["https://youtu.be/AAAAAAAAAAA", "https://vimeo.com/12345", "https://www.youtube.com/watch?v=BBBBBBBBBBB", "https://www.youtube.com/watch?v=CCCCCCCCCCC", "https://www.youtube.com/watch?v=DDDDDDDDDDD", "https://vimeo.com/999"].map((url) => ({ url })), "videos");
   expect(r.map((x) => x.ctCh || "")).toEqual(["Chan Cooks", "Edge Lab", "DDG Chan", "SP Chan", "YT & Co", ""]);
-  expect(r.map((x) => C.ageShort(x.ctUp || 0)).slice(0, 5).every((a) => /ago$/.test(a))).toBe(true);
-  expect(C.ageShort(r[0].ctUp)).toBe("2 yr ago");
+  expect(r.map((x) => C.ageShort(x.ctUp || 0)).slice(0, 5).every((a) => /^\d+ (?:mo|yr)$/.test(a))).toBe(true);
+  expect(C.ageShort(r[0].ctUp)).toBe("2 yr");
   expect(r[5].ctUp).toBeUndefined();
 });
 
@@ -116,8 +116,8 @@ test("the results hook reads degoog's searchType: Videos drops pages, an empty F
 
 test("counts, ages, comment counters", () => {
   expect([850, 1000, 1234, 2000, 9999, 10400, 999600, 1400000].map(C.shortCount)).toEqual(["850", "1k", "1.2k", "2k", "10k", "10k", "1M", "1.4M"]);
-  const now = Date.UTC(2026, 11, 10);
-  expect([3600e3 * 5, 864e5 * 3, 864e5 * 100, 864e5 * 800].map((d) => C.ageShort(now - d, now))).toEqual(["5 hr ago", "3 days ago", "3 mo ago", "2 yr ago"]);
+  const now = Date.UTC(2026, 11, 10, 15, 20);
+  expect([3600e3 * 5, 864e5 * 3, 864e5 * 100, 864e5 * 800].map((d) => C.ageShort(now - d, now))).toEqual(["5 hr", "3 days", "3 mo", "2 yr"]);
   const a = "r/ProtonMail · 12 votes · 84 comments · I moved my mail";
   expect(C.commentCut(a).n).toBe(84);
   expect(a.slice(C.commentCut(a).len)).toBe("I moved my mail");
@@ -126,7 +126,8 @@ test("counts, ages, comment counters", () => {
   expect(C.commentCut("84 comments. Great thread").n).toBe(84);
   expect(C.commentCut("3 comments on the new rule", false)).toBe(null);
   expect(C.commentCut("We found 5 comments")).toBe(null);
-  expect(C.commentLabel(1)).toBe("1 comment");
+  expect(C.commentLabel(1)).toBe("1 reply");
+  expect(C.commentLabel(1200)).toBe("1.2k replies");
   expect(C.sciBits({ y: 2019, c: 1200 })).toBe("2019 · 1.2k cit.");
   expect(C.sciBits({ y: 0, c: null })).toBe("");
 });
@@ -137,4 +138,23 @@ test("a tapped meaning pill leaves the typed words in the box (⚑ 1796760979162
   expect(A.meaningTyped(chips, "mercury", "mercury planet")).toBe("mercury");
   expect(A.meaningTyped(chips, "mercury", "mercury")).toBe("");
   expect(A.meaningTyped(chips, "mercury", "venus")).toBe("");
+});
+
+test("reply counts (task 167): engine text anywhere on a forum row, thread keys for the site APIs", async () => {
+  const t = "How I set it up for my family. · 84 comments";
+  const a = C.commentAny(t);
+  expect(a.n).toBe(84);
+  expect(t.slice(0, a.at) + t.slice(a.at + a.len)).toBe("How I set it up for my family.");
+  expect(C.commentAny("12 replies · 3 yr ago").n).toBe(12);
+  expect(C.commentAny("We found 5 comments in the log")).toBe(null);
+  expect(C.commentAny("no count here")).toBe(null);
+  expect(S.ccKey("https://stackoverflow.com/questions/123/how-to")).toEqual({ kind: "stackoverflow", site: "stackoverflow", id: "123" });
+  expect(S.ccKey("https://unix.stackexchange.com/questions/9/x")).toEqual({ kind: "stackexchange", site: "unix", id: "9" });
+  expect(S.ccKey("https://news.ycombinator.com/item?id=42")).toEqual({ kind: "hn", id: "42" });
+  expect(S.ccKey("https://community.home-assistant.io/t/some-topic/5501")).toEqual({ kind: "discourse", site: "community.home-assistant.io", id: "5501" });
+  expect(S.ccKey("https://lemmy.world/post/77")).toEqual({ kind: "lemmy", site: "lemmy.world", id: "77" });
+  // Reddit: counted, never asked (its .json is blocked)
+  expect(S.ccKey("https://www.reddit.com/r/x/comments/abc/y/")).toEqual({ kind: "reddit" });
+  expect(await S.ccFor([], ["https://www.reddit.com/r/x/comments/abc/y/"])).toEqual({});
+  expect(S.ccStatus().rows.reddit[1]).toBeGreaterThanOrEqual(1);
 });

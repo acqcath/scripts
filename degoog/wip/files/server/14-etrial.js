@@ -1,6 +1,6 @@
 // ----- server/14-etrial.js: degoog's own engine modules (etrDegoog), for server/18-meta -----
 // v349 (task 113): the engine trial runner (every engine worth trying, measured on the eval's public searches; ran once at
-// v189, GATE.md v189) is gone with its candidates list, keep rule and metrics; only the handle on degoog's engine
+// v189) is gone with its candidates list, keep rule and metrics; only the handle on degoog's engine
 // modules stays: the engine list for 18-meta.
 let _etrDg = null;
 export const _setEtrDegoog = (x) => { _etrDg = Promise.resolve(x); }; // tests
@@ -22,6 +22,7 @@ const etrDegoog = () => (_etrDg ||= (async () => {
         installItem: (u, p) => store[1].installItem(u, p, "engine"),
         uninstallItem: (u, p) => store[1].uninstallItem(u, p, "engine"),
         removeRepo: (u) => store[0].removeRepo(u),
+        compat: (l) => reg.compatLayer(l) || null, // task 178: a SearX engine's uninstall (server/14b), on or off
         installed: () => store[1].getInstalledItems(),
         setSettings: ps.setSettings,
         reload: () => rs.reloadSync("engine", "bust").catch(() => {}),

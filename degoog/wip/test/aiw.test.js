@@ -1,6 +1,7 @@
 // v282 (NEXT task 42): the top box's AI answer, streamed from ct-vision, checked sentence by sentence, long-polled by
 // the page. Every check here fails on v281 (no /aiw, no streamed chat, no sentence check).
 import { test, expect } from "bun:test";
+import { python } from "./winenv.js";
 const S = await import("../files/index.js");
 
 const rs = [
@@ -26,7 +27,7 @@ const fakeVis = (plan) => {
       c.close();
     } }), { headers: { "Content-Type": "application/x-ndjson" } });
   } });
-  S._setVis(`http://localhost:${srv.port}`);
+  S._setVis(`http://127.0.0.1:${srv.port}`);
   return { asks, srv };
 };
 
@@ -94,6 +95,15 @@ test("aiw: a stream cut mid-answer is asked again and continues after the words 
   srv.stop(true);
 });
 
+test("aiw: a retry that words the unshown part differently is used, not dropped (audit SB26)", async () => {
+  const { srv } = fakeVis((n) => (n === 1 ? ["The main span is 1,280 m long. ", "The tow", { err: "RuntimeError" }] : ["The main span is 1,280 m long. ", "Its towers are 227 m tall."]));
+  const b = { q: "golden gate bridge main span", r: rs };
+  let p = await S.aiwPoll({ ...b, n: 0 });
+  while (!p.d) p = await S.aiwPoll({ ...b, n: p.t.length });
+  expect(p.t).toBe("The main span is 1,280 m long. Its towers are 227 m tall."); // v369: the half answer (plus "The tow") was final
+  srv.stop(true);
+});
+
 test("aiw: no model at all = x (the page's Load again), and the job is forgotten so Load again asks afresh", async () => {
   S._setVis("http://localhost:9"); // nothing listens
   const b = { q: "zorbel quillmoss facts", r: rs };
@@ -136,4 +146,70 @@ test("aiwWhy: a number is not grounded by a longer number containing it (U2)", (
   const hay = { text: "built in 2030", raw: "built in 2030", nums: new Set(["2030"]) };
   expect(S.aiwWhy("It has 30 rooms.", hay)).toBe("n:30");
   expect(S.aiwWhy("It was built in 2030.", hay)).toBe("");
+});
+
+test("aiw v404: /chat 503 (model loading or parked) = wait for the model, unpark it, then answer (never Couldn't write)", async () => {
+  let health = 0, unpark = 0, chats = 0;
+  const srv = Bun.serve({ port: 0, async fetch(req) {
+    const u = new URL(req.url);
+    if (u.pathname === "/health") { health++; return Response.json({ chat_state: health < 3 ? "parked" : "ok" }); }
+    if (u.pathname === "/chat/park") { unpark++; return Response.json({ chat_state: "loading" }); }
+    chats++;
+    if (chats <= 2) return Response.json({ error: "chat parked" }, { status: 503 });
+    const enc = new TextEncoder();
+    return new Response(new ReadableStream({ start(c) { c.enqueue(enc.encode(JSON.stringify({ d: "The Golden Gate Bridge opened in 1937." }) + "\n")); c.enqueue(enc.encode(JSON.stringify({ end: 1, model: "fake" }) + "\n")); c.close(); } }));
+  } });
+  S._setVis(`http://127.0.0.1:${srv.port}`);
+  const b = { q: "golden gate bridge opening year parked", r: rs };
+  let p = await S.aiwPoll({ ...b, n: 0 });
+  while (!p.d) p = await S.aiwPoll({ ...b, n: p.t.length });
+  expect(p.x).toBeFalsy();
+  expect(p.t).toContain("1937");
+  expect(unpark).toBe(1);
+  srv.stop(true);
+  S._setVis("http://ct-vision:8077");
+}, 15000);
+
+// Task 242 (Alex: "the model should really never fail man"; answers come from the results, never made up)
+test("aiw task 242: the facts box's follow-up is checked: a card fact passes, a made-up one is dropped, earlier answers are no base", async () => {
+  const { asks, srv } = fakeVis(() => ["The zorbel set was released in 1890. ", "It was designed by Kerrigan Walsh in 1745. ", "Its main span is 1,280 m."]);
+  const c = { name: "Zorbel", what: "small round counter used in board games", facts: [{ k: "Released", v: "1890" }, { k: "Made by", v: "Example Isles" }], x: "A zorbel is a small round counter." };
+  const b = { q: "golden gate bridge zorbel", r: rs, f: "when was it made", h: [["who made it", "Kerrigan Walsh made it in 1745."]], c };
+  let p = await S.aiwPoll({ ...b, n: 0 });
+  while (!p.d) p = await S.aiwPoll({ ...b, n: p.t.length });
+  expect(p.t).toContain("released in 1890"); // from the card's facts
+  expect(p.t).toContain("1,280 m"); // from the results
+  expect(p.t).not.toContain("Kerrigan"); // made up (an earlier answer said it: still no base)
+  expect(p.t).not.toContain("1745");
+  const m = asks[0].messages;
+  expect(m[1].content).toContain("Released: 1890"); // the card's facts and the top results are the base
+  expect(m[1].content).toContain("Results:");
+  expect(m.some((x) => x.role === "assistant" && x.content.includes("1745"))).toBe(false); // earlier questions only
+  expect(m[m.length - 1].content).toContain("who made it");
+  expect(m[0].content).toContain("Use only the card and the results"); // askFor said "answer from what you know"
+  srv.stop(true);
+  S._setVis("http://ct-vision:8077");
+});
+
+test("aiw task 242: a box question overtakes background asks on the GPU and waits for a loading model (vision/app.py)", () => {
+  const r = Bun.spawnSync([python(), "test/chat_queue_check.py", "files/vision/app.py"], { cwd: `${import.meta.dir}/..` });
+  expect(r.stderr.toString()).toBe("");
+  expect(r.stdout.toString()).toContain("box ask overtakes background: ['box', 'bg']");
+  expect(r.exitCode).toBe(0);
+});
+
+test("aiw task 242: the feed counts box answers apart from background ones (task 234: 220 of 1028 empty, mixed)", async () => {
+  const { srv } = fakeVis((n, b) => (/never shown/.test(JSON.stringify(b.messages)) ? [{ err: "Boom" }] : ["The Golden Gate Bridge opened in 1937."]));
+  const s0 = S.aiwStatus();
+  const bg = S.aiwJob({ q: "golden gate bridge never shown", r: rs }); // started by the hook, no page asks
+  for (let i = 0; i < 100 && !bg.done; i++) await new Promise((r) => setTimeout(r, 20));
+  let p = await S.aiwPoll({ q: "golden gate bridge seen", r: rs, n: 0 });
+  while (!p.d) p = await S.aiwPoll({ q: "golden gate bridge seen", r: rs, n: p.t.length });
+  const s1 = S.aiwStatus();
+  expect(s1.bg.n - s0.bg.n).toBe(1);
+  expect(s1.bg.fail - s0.bg.fail).toBe(1); // the empty one nobody looked at
+  expect(s1.box.n - s0.box.n).toBe(1);
+  expect(s1.box.fail - s0.box.fail).toBe(0); // the one a page read
+  srv.stop(true);
+  S._setVis("http://ct-vision:8077");
 });

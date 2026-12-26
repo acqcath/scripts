@@ -1,19 +1,24 @@
-# The update job, run by the watcher ($watcher below; one hidden process started at logon) whenever something happens:
+﻿# The update job, run by the watcher ($watcher below; one hidden process started at logon) whenever something happens:
 # a new release, a ⚑ report, or a retry this job asked for (next-run.txt). Fetched at main's exact commit each time, so
 # fixes to it apply by themselves. Installs only when degoog/install.ps1 on main changed. Silent when everything
-# passes; never a notification (v202): what needs Alex becomes a note on degoog's page. Log: %LOCALAPPDATA%\clean-titles\last-run.txt
+# passes; never a notification (v202): what needs Alex becomes a PC note (control chat). Log: %LOCALAPPDATA%\clean-titles\last-run.txt
 $dir = Join-Path $env:LOCALAPPDATA 'clean-titles'
-# NEXT task 45: git and the Claude CLI for EVERY part of the job (before, only SendReportsCore added these, and only
-# when reports waited, so Start-Lanes ran with the watcher's logon PATH and returned silently when it lacked them)
+# git and the Claude CLI for EVERY part of the job: the watcher's logon PATH lacks them (NEXT task 45)
 $env:Path = "$env:Path;$env:USERPROFILE\.local\bin;$env:ProgramFiles\Git\cmd;$(Join-Path $dir 'mingit')\cmd;$env:APPDATA\npm"
 $mark =Join-Path $dir 'installed.txt'
 $log = Join-Path $dir 'last-run.txt'
-# Container engine: Podman once degoog/to-podman.ps1 moved this PC (its marker file), else Docker; every docker call below goes through this
-$ctPodman = (Test-Path (Join-Path $env:LOCALAPPDATA 'clean-titles\engine-podman.txt')) -and [bool](Get-Command podman.exe -ErrorAction SilentlyContinue)
-if ($ctPodman) { function docker { & podman.exe @args } }
+# Container engine: Podman; every docker call below goes to podman.exe
+function docker { & podman.exe @args }
+# audit M18 (task 119): the degoog container in ONE engine call (the volume filter install.ps1 uses: name or mount point),
+# the old per-container inspect scan (N+1 calls) only when the filter finds nothing. Not cached: an install recreates it.
+function Get-Degoog {
+  $c = docker ps -q --filter volume=/app/data 2>$null | Select-Object -First 1
+  if (-not $c) { $c = docker ps -q 2>$null | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>$null) -match '/app/data' } | Select-Object -First 1 }
+  $c
+}
 # No toasts, no notifications (Alex 2026-12-07, NEXT task 8, v202). Something only Alex can do becomes a PC note
-# (needs-pc.txt: key<TAB>UTC<TAB>text, one per key); Push-Needs hands it to degoog with NEXT.md's "## Needs Alex"
-# lines, shown as a note at the top of Web until Clear-Note drops it (its cause is gone).
+# (needs-pc.txt: key<TAB>UTC<TAB>text, one per key); Push-Needs hands it to degoog (the server counts it on the status
+# feed as `needsPc`) until Clear-Note drops it (its cause is gone).
 $pcNeedsF = Join-Path $dir 'needs-pc.txt'
 function Notify($text, $key = 'misc') {
   try {
@@ -36,7 +41,7 @@ function Clear-Note($pat) {
 # "Fix in Claude" with it filled in; an all-PASS update clears it
 function Issue($text) {
   try {
-    $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1
+    $c = Get-Degoog
     if (-not $c) { return }
     # the same problem again (an hourly retry) keeps the old file, so it isn't sent again
     if ($text) { $old = (docker exec $c cat /app/data/plugins/clean-titles/update-issue.txt 2>$null | Select-Object -Skip 1 -First 1); if ($old -and ([string]$old).Trim() -eq ($text -split "`n")[0].Trim()) { return } }
@@ -54,278 +59,39 @@ function Tail($t) {
   $rows = @($rows | Where-Object { -not $tail.Contains($_) })
   if ($rows.Count) { "$($rows -join "`n")`n...`n$tail" } else { $t.Substring($t.Length - 2800) }
 }
-# Reports from the flag in degoog go to Claude by themselves, all into ONE standing Claude Code cloud session on
-# acqcath/scripts (its id in reports-session.txt), as soon as a ⚑ is saved or the updater hit a problem. Sending is non-interactive
-# (`claude -p --cloud <id>`, prompt on stdin, JSON result); only CREATING a cloud session needs a terminal, so that
-# happens inside a headless console (no window), and the id is read off that console. The PC is a headless server
-# Alex never touches (2026-12-07, NEXT task 9, v204): if that fails (sign-in or a question on screen) nothing opens on
-# the PC; the screen's text goes to job.txt and a Needs Alex note on degoog's page says what's needed (Start-Why).
-# Git and the Claude CLI are installed by the job itself.
-$sessF = Join-Path $dir 'reports-session.txt'
-$sessRe = '(session_[A-Za-z0-9]{16,}|cse_[A-Za-z0-9]{16,})'
-# Run inside a console: starts `claude --cloud "<prompt>"`, reads the console text every 2 s until a session id shows,
-# saves it, then closes claude (the session keeps running in the cloud)
-$newSessPs = @'
-param($promptFile, $outFile, $repo, $waitSec, $model, $perm, $hold)
-Set-Location -LiteralPath $repo
-$q = [IO.File]::ReadAllText($promptFile)
-$a = @('--cloud', ('"' + $q + '"')); if ($model) { $a = @('--model', $model) + $a }   # lanes only (NEXT task 22)
-if ($perm) { $a = @('--permission-mode', $perm) + $a }   # lanes only (task 45): nobody is there to approve a command
-$p = Start-Process claude -ArgumentList $a -NoNewWindow -PassThru
-$re = '(session_[A-Za-z0-9]{16,}|cse_[A-Za-z0-9]{16,})'
-$end = (Get-Date).AddSeconds([int]$waitSec); $id = $null
-while (-not $id -and (Get-Date) -lt $end) {
-  Start-Sleep -Seconds 2
-  try {
-    $r = $Host.UI.RawUI; $w = $r.BufferSize.Width; $h = [Math]::Min($r.BufferSize.Height, $r.CursorPosition.Y + 60)
-    $cells = $r.GetBufferContents((New-Object Management.Automation.Host.Rectangle 0, 0, ($w - 1), ($h - 1)))
-    # rows back into lines: a full-width row was wrapped, so it joins the next one without a break
-    $sb = New-Object Text.StringBuilder
-    for ($y = 0; $y -lt $h; $y++) { $row = -join (0..($w - 1) | ForEach-Object { $cells[$y, $_].Character }); [void]$sb.Append($row.TrimEnd()); if ($row[$w - 1] -eq ' ') { [void]$sb.Append("`n") } }
-    $t = $sb.ToString()
-    if ($t -match $re) { $id = $Matches[1] }
-  } catch {}
-  if ($p.HasExited -and -not $id) { Start-Sleep -Seconds 1; if ($p.HasExited) { $end = (Get-Date).AddSeconds(3) } }
-}
-# lanes (task 45, 2026-12-08: PC-started chats never ran their first command): the CLI stays attached $hold s more
-# after the id shows (or until it ends by itself), so whatever it still has to hand the new session is delivered before
-# it is closed; before, it was killed within 2 s of the id. The screen is kept for job.txt either way.
-if ($id -and [int]$hold -gt 0) {
-  $end = (Get-Date).AddSeconds([int]$hold)
-  while (-not $p.HasExited -and (Get-Date) -lt $end) { Start-Sleep -Seconds 3 }
-  try { $r = $Host.UI.RawUI; $w = $r.BufferSize.Width; $h = [Math]::Min($r.BufferSize.Height, $r.CursorPosition.Y + 60); $cells = $r.GetBufferContents((New-Object Management.Automation.Host.Rectangle 0, 0, ($w - 1), ($h - 1))); $sb = New-Object Text.StringBuilder; for ($y = 0; $y -lt $h; $y++) { [void]$sb.Append((-join (0..($w - 1) | ForEach-Object { $cells[$y, $_].Character })).TrimEnd() + ' ') }; $t = $sb.ToString() } catch {}
-  $t = ($t -replace '\s+', ' ').Trim(); if ($t.Length -gt 1500) { $t = $t.Substring($t.Length - 1500) }; Set-Content -LiteralPath "$outFile.screen" -Value $t
-}
-if ($id) { Set-Content -LiteralPath $outFile -Value $id }
-elseif ($t) { $t = ($t -replace '\s+', ' ').Trim(); if ($t.Length -gt 1500) { $t = $t.Substring($t.Length - 1500) }; Set-Content -LiteralPath "$outFile.screen" -Value $t }
-try { if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force } } catch {}
-'@
-# Why a headless start found no id, from the console text it left ("<id file>.screen"): logged, and what only Alex can
-# fix becomes a Needs Alex note (key 'signin', cleared by the next good start or send). Returns 'signin', 'question' or ''.
 # NEXT task 10 (v250): signed out = Alex signs it back in from his phone, never at the PC. The sign-in helper
 # ($signinHelper below, hidden, no browser) waits in `claude auth login` with its URL in signin-url.txt; the note carries
 # that URL; the code Alex pastes into the control chat comes back as an ntfy 'signin <code>' (watcher -> signin-code.txt).
 $signinUrlF = Join-Path $dir 'signin-url.txt'
 function Signin-Note {
   $u = Start-Signin
-  if ($u) { "the PC's Claude CLI is signed out, so ⚑ reports and new task chats can't reach Claude. Open $u , sign in, then paste the code it shows into the degoog control chat." }
-  else { "the PC's Claude CLI is signed out, so ⚑ reports and new task chats can't reach Claude. Say 'sign the PC back in' in the degoog control chat." }
-}
-# v208 (NEXT task 15): a usage or rate limit is never Alex's business (Alex 2026-12-07: "make sure that i never have to
-# pay attention to usage"): 'usage' is checked first, logged only, never a note; $script:limitText keeps the screen for
-# Limit-Until. $note = $false: the caller decides when a failure is worth a note (lane starts: only after 6 h).
-$usageRe = 'usage limit|hit your limit|limit reached|limit will reset|resets? (?:at )?\d|rate.?limit|too many requests|\b429\b|overloaded|quota'
-function Start-Why($of, $what, $note = $true) {
-  $sf = "$of.screen"; $t = if (Test-Path $sf) { (Get-Content $sf -Raw).Trim() } else { '' }; Remove-Item $sf -ErrorAction SilentlyContinue
-  $script:limitText = $t
-  $why = if ($t -match $usageRe) { 'usage' } elseif ($t -match 'auth login|/login|log ?in|sign ?in|Not logged in|API key|subscription') { 'signin' } elseif ($t -match '\?|trust|proceed|Enter to|\(y/n\)|press') { 'question' } else { '' }
-  Log "$(Get-Date -Format s) ${what}: hidden start found no session id ($(if ($why) { $why } else { 'reason unknown' })); screen: $(if ($t) { $t.Substring([Math]::Max(0, $t.Length - 400)) } else { '(empty)' })"
-  if ($note -and $why -eq 'signin') { Notify (Signin-Note) 'signin' }
-  $why
-}
-# When a usage/rate limit the CLI reported lifts ("...|<unix seconds>" or "resets 5pm"); none given = in an hour (v184's rule)
-function Limit-Until($t) {
-  $when = $null
-  if ($t -match '\|(\d{10})\b') { $when = [DateTimeOffset]::FromUnixTimeSeconds([long]$Matches[1]).LocalDateTime }
-  elseif ($t -match 'resets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap]m)') { $h = [int]$Matches[1] % 12; if ($Matches[3] -eq 'pm') { $h += 12 }; $when = (Get-Date).Date.AddHours($h).AddMinutes([int]('0' + $Matches[2])); if ($when -le (Get-Date)) { $when = $when.AddDays(1) } }
-  if (-not $when -or $when -le (Get-Date) -or $when -gt (Get-Date).AddDays(8)) { $when = (Get-Date).AddHours(1) }
-  $when.AddMinutes(1)
-}
-$newSessPrompt = 'Standing session for degoog clean-titles flag reports. Reports from the user''s update job arrive here as later messages; handle each one as degoog/wip/QUICKSTART.md says under Flags. Nothing to do yet: reply only with the word ready.'
-function New-ReportsSession($repo) {
-  $ps1 = Join-Path $dir 'new-session.ps1'; $pf = Join-Path $dir 'new-session-prompt.txt'; $of = Join-Path $dir 'new-session-id.txt'
-  $take = { if (Test-Path $of) { $i = (Get-Content $of -Raw).Trim(); Remove-Item $of; if ($i -match "^$sessRe$") { Set-Content -Path $sessF -Value $i; Log "$(Get-Date -Format s) reports session created: $i"; Clear-Note 'session'; Clear-Note 'signin'; return $i } } }
-  $got = & $take; if ($got) { return $got }   # e.g. from a start window of an old version (v202 and before)
-  # v130: no time guard (it held a long reports chat for up to 20 h); v204: no visible window either, so nothing to
-  # wait for: each wake that needs a session tries once, hidden. A hidden start that lost its id may leave one idle
-  # extra cloud session: harmless, never a reason to wait.
-  $att = Join-Path $dir 'new-session-attempt.txt'
-  Set-Content -Path $att -Value (Get-Date -Format s); Remove-Item "$of.screen" -ErrorAction SilentlyContinue
-  [IO.File]::WriteAllText($ps1, $newSessPs, (New-Object Text.UTF8Encoding $true)); [IO.File]::WriteAllText($pf, $newSessPrompt)
-  $args0 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$ps1`"", "`"$pf`"", "`"$of`"", "`"$repo`"")
-  # headless console: claude sees a real terminal, nothing shows on screen
-  try { $p = Start-Process conhost.exe -ArgumentList (@('--headless', 'powershell.exe') + $args0 + '200') -PassThru -WindowStyle Hidden; if (-not $p.WaitForExit(240000)) { try { $p.Kill() } catch {} } } catch {}
-  $got = & $take; if ($got) { Set-Content -Path $att -Value "ok $(Get-Date -Format s)"; return $got }
-  # didn't work hidden (sign-in or a question on screen): stays headless (v204, NEXT task 9); a sign-in is a note of
-  # its own (Start-Why), anything else is this one; the next wake that needs a session tries again
-  if ((Start-Why $of 'reports session') -notin 'signin', 'usage') { Notify "the chat for ⚑ reports couldn't start by itself on the PC (job.txt says why). Say 'reports chat won't start' in the degoog control chat." 'session' }
-  return $null
-}
-function Send-ToSession($id, $text, $waitMs = 1200000) {
-  $pf = Join-Path $env:TEMP 'ct-report.txt'; $out = Join-Path $env:TEMP 'ct-claude.txt'
-  [IO.File]::WriteAllText($pf, $text, (New-Object Text.UTF8Encoding $false))
-  $p = Start-Process claude -ArgumentList '-p', '--cloud', $id, '--output-format', 'json' -WorkingDirectory $dir -NoNewWindow -PassThru -RedirectStandardInput $pf -RedirectStandardOutput $out -RedirectStandardError "$out.err"
-  if (-not $p.WaitForExit($waitMs)) { try { $p.Kill() } catch {}; $killed = $true }
-  $res = ((Get-Content $out -Raw -ErrorAction SilentlyContinue) + '' + (Get-Content "$out.err" -Raw -ErrorAction SilentlyContinue))
-  Remove-Item -Force $pf, $out, "$out.err" -ErrorAction SilentlyContinue
-  if ($killed) { $res = "claude -p gave no answer in $([int]($waitMs / 60000)) min (stopped). $res" }
-  $j = $null; foreach ($l in ($res -split "`n")) { if ($l.Trim().StartsWith('{')) { try { $j = $l | ConvertFrom-Json } catch {} } }
-  # claude -p --output-format json ends with {type: result, is_error: false, ...}; ok kept for other outputs
-  $cost = $null; if ($j -and $null -ne $j.total_cost_usd) { try { $cost = [double]$j.total_cost_usd } catch {} }
-  return @{ ok = [bool]($j -and ($j.ok -or ($j.type -eq 'result' -and $j.is_error -eq $false))); text = $res.Trim(); cost = $cost }
+  if ($u) { "the PC's Claude CLI is signed out, so tasks and ⚑ reports wait. Open $u , sign in, then paste the code it shows into the degoog control chat." }
+  else { "the PC's Claude CLI is signed out, so tasks and ⚑ reports wait. Say 'sign the PC back in' in the degoog control chat." }
 }
 function Short($t) { $t = ([string]$t).Trim() -replace '\s+', ' '; if ($t.Length -gt 240) { $t.Substring(0, 240) + '...' } elseif ($t) { $t } else { '(empty)' } }
-# Fresh chat or carry on (see SendReportsCore): $null = keep the session, else why it goes. $n = sends so far to $id.
-$lastCostF = Join-Path $dir 'reports-session-lastcost.txt'; $freshF = Join-Path $dir 'reports-fresh-costs.txt'
-function CostRetire($id, $n) {
-  $inv = [Globalization.CultureInfo]::InvariantCulture; $fl = [Globalization.NumberStyles]::Float
-  $fr = @(if (Test-Path $freshF) { Get-Content $freshF | ForEach-Object { $v = 0.0; if ([double]::TryParse($_.Trim(), $fl, $inv, [ref]$v)) { $v } } })
-  $lc = @(if (Test-Path $lastCostF) { (Get-Content $lastCostF -Raw).Trim() -split ' ' })
-  $last = 0.0; $have = $lc.Count -eq 2 -and $lc[0] -eq $id -and [double]::TryParse($lc[1], $fl, $inv, [ref]$last)
-  if (-not $fr.Count -or -not $have) { if ($n -ge 3) { return "$n sends, no costs to compare yet" } else { return $null } }
-  if ($n -lt 2) { return $null }   # its first report IS a from-scratch cost: compare from the second on
-  $s = @($fr | Sort-Object); $h = [int][math]::Floor($s.Count / 2)
-  $bar = if ($s.Count % 2) { $s[$h] } else { ($s[$h - 1] + $s[$h]) / 2 }
-  if ($last -gt $bar) { return "last report cost $([math]::Round($last, 2)) USD, a fresh chat's first report $([math]::Round($bar, 2)) USD" }
-  return $null
-}
-function SendReportsCore {
-  $js = Join-Path $env:TEMP 'ct-flags.js'
-  # every failure is logged AND shown on degoog's /status (job.failed), so a check from the phone or Mac sees it (v106);
-  # no " or \ in it: Windows PowerShell mangles those in arguments to programs
-  $why = { param($t) Log $t; if ($c) { docker exec $c bun /tmp/ct-flags.js why (($t -replace '["\\]', "'") -replace '\s+', ' ') 2>&1 | Out-Null } }
-  try {
-    $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1
-    if (-not $c) { Log "$(Get-Date -Format s) reports check: no degoog container found (engine $(if ($ctPodman) { 'podman' } else { 'docker' }))"; return }
-    [IO.File]::WriteAllText($js, @'
-const port = process.env.DEGOOG_PORT || 4444;
-const q = process.argv[2] === "why" ? `!cleantitles bridge flags why=${encodeURIComponent(process.argv.slice(3).join(" "))}` : process.argv[2] === "sent" ? `!cleantitles bridge flags sent=1&ids=${process.argv[3] || ""}&issue=${process.argv[4] || "0"}&cost=${process.argv[5] || ""}` : "!cleantitles bridge flags prompt=1";
-const r = await fetch(`http://127.0.0.1:${port}/api/command`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: q }) });
-const j = await r.json();
-// degoog may escape quotes too: decode every entity it can produce (live-test.ps1 does the same); no html = say why
-if (typeof j.html !== "string") { process.stdout.write(JSON.stringify({ err: `http ${r.status}: ${JSON.stringify(j).slice(0, 200)}` })); process.exit(0); }
-process.stdout.write(j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"));
-'@)
-    docker cp $js "${c}:/tmp/ct-flags.js" | Out-Null
-    try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch {} # no console in a hidden job: fine
-    # stdout is the reply; stderr (engine warnings, bun errors) kept apart so it can't spoil the JSON, logged on failure
-    $all = @(docker exec $c bun /tmp/ct-flags.js 2>&1)
-    $raw = ($all | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] } | Out-String)
-    $w = $null; try { $w = $raw | ConvertFrom-Json -ErrorAction Stop } catch {}
-    # every way out says why in job.txt (a silent return left 6 reports waiting with nothing logged, v104)
-    if (-not $w) { & $why "$(Get-Date -Format s) reports check: unreadable reply from the server: $(Short $raw) | $(Short ($all | Where-Object { $_ -is [Management.Automation.ErrorRecord] } | Out-String))"; return }
-    if ($w.err) { & $why "$(Get-Date -Format s) reports check: server said $($w.err)"; return }
-    if (-not $w.n -or -not $w.send) { return } # nothing waiting: the normal case, no line
-    Log "$(Get-Date -Format s) $($w.n) report(s) waiting: sending"
-    $stamp = Join-Path $dir 'reports-sent.txt'
-    $mg = Join-Path $dir 'mingit'
-    $env:Path = "$env:Path;$env:USERPROFILE\.local\bin;$env:ProgramFiles\Git\cmd;$mg\cmd"
-    $nag = Join-Path $dir 'signin-nag.txt'
-    if (-not ((Get-Command git -ErrorAction SilentlyContinue) -and (Get-Command claude -ErrorAction SilentlyContinue))) {
-      # Installs what's missing by itself (the user asked for no manual installs), at most once a day
-      if (-not (Test-Path $nag) -or (Get-Item $nag).LastWriteTime -lt (Get-Date).AddHours(-20)) {
-        Set-Content -Path $nag -Value (Get-Date -Format s)
-        if (-not (Get-Command git -ErrorAction SilentlyContinue)) { winget install -e --id Git.Git --silent --accept-package-agreements --accept-source-agreements 2>&1 | Out-Null }
-        # No winget (debloated Windows) or it failed: portable MinGit from Git for Windows' own releases, no installer
-        if (-not (Get-Command git -ErrorAction SilentlyContinue) -and -not (Test-Path "$mg\cmd\git.exe")) {
-          try {
-            $rel = Invoke-RestMethod https://api.github.com/repos/git-for-windows/git/releases/latest
-            $a = $rel.assets | Where-Object { $_.name -match '^MinGit-[\d.]+-64-bit\.zip$' } | Select-Object -First 1
-            $zip = Join-Path $env:TEMP 'mingit.zip'
-            Invoke-WebRequest $a.browser_download_url -OutFile $zip -UseBasicParsing
-            Expand-Archive $zip -DestinationPath $mg -Force
-            Remove-Item -Force $zip -ErrorAction SilentlyContinue
-          } catch { Log "mingit install failed $(Get-Date -Format s): $($_.Exception.Message)" }
-        }
-        if (-not (Get-Command claude -ErrorAction SilentlyContinue)) { try { Invoke-RestMethod https://claude.ai/install.ps1 | Invoke-Expression 2>&1 | Out-Null } catch {} }
-      }
-      if (-not ((Get-Command git -ErrorAction SilentlyContinue) -and (Get-Command claude -ErrorAction SilentlyContinue))) { & $why "$(Get-Date -Format s) reports waiting: git or claude not installed yet"; return }
+# task 141 (audit M22): every bridge call goes through bridge.js in the plugin folder (the installer puts it there), run
+# in place: one docker exec per call (was write a script, docker cp, exec, rm: ct-flags.js / ct-status.js, each with its
+# own entity decode). $qs is URL-encoded by the caller (no " or \: Windows PowerShell mangles those in arguments).
+# Missing (the install that puts it there hasn't run yet): copied once from main through Read-Main, then asked again.
+# Returns stdout (the answer's JSON) as text; .err holds stderr lines for the log.
+function Bridge($c, $route, $qs = '') {
+  $bj = '/app/data/plugins/clean-titles/bridge.js'
+  try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch {} # no console in a hidden job: fine
+  for ($try = 0; $try -lt 2; $try++) {
+    $all = @(if ($qs) { docker exec $c bun $bj $route $qs 2>&1 } else { docker exec $c bun $bj $route 2>&1 })
+    $out = ($all | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] } | Out-String)
+    $err = ($all | Where-Object { $_ -is [Management.Automation.ErrorRecord] } | Out-String)
+    if ($try -eq 0 -and ($err + $out) -match 'Module not found|Cannot find module|ENOENT') {
+      $b = Read-Main 'degoog/wip/files/bridge.js'
+      if (-not $b) { break }
+      $tf = Join-Path $env:TEMP 'ct-bridge.js'; [IO.File]::WriteAllText($tf, $b, (New-Object Text.UTF8Encoding $false))
+      docker cp $tf "${c}:$bj" 2>&1 | Out-Null; Remove-Item -Force $tf -ErrorAction SilentlyContinue
+      Log "$(Get-Date -Format s) bridge.js was not in the plugin folder yet: copied from main"
+      continue
     }
-    $repo = Join-Path $dir 'repo'
-    if (-not (Test-Path (Join-Path $repo '.git'))) { git clone -q --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts $repo 2>&1 | Out-Null; git -C $repo sparse-checkout set degoog 2>&1 | Out-Null }
-    git -C $repo pull -q --ff-only 2>&1 | Out-Null
-    $id = if (Test-Path $sessF) { (Get-Content $sessF -Raw).Trim() } else { '' }
-    # the session Claude names in the repo (degoog/reports-session.txt, a session id already public in commit lines; only
-    # the signed-in account can send to it) always wins over the PC's own copy, so Claude can move reports to a new chat (v108)
-    $deadF = Join-Path $dir 'reports-session-dead.txt'; $dead = if (Test-Path $deadF) { (Get-Content $deadF -Raw).Trim() } else { '' }
-    # New chat when carrying on costs more than starting fresh (2026-12-04, the user: "is 3 the best idea? can we do
-    # something less arbitrary"; was 30 sends, v124, then 3). Every report's cost comes back with the send
-    # (total_cost_usd). A fresh chat's first report = what a report costs from scratch (loading QUICKSTART, reading the
-    # code); the median of the last 10 of those is the bar (CostRetire). A long chat re-reads its whole history each
-    # report (reports come hours apart, past the prompt cache's hour, so at full price): once its last report cost more
-    # than the bar, the next one is cheaper in a fresh chat, so the session is retired. No costs known yet (or claude
-    # gives none): 3 sends. 30 sends is a cap either way. Retired (never taken again, not even from the repo) and the next
-    # reports start a fresh one, so one chat never grows until each report costs a lot of tokens
-    $rf = Join-Path $repo 'degoog\reports-session.txt'
-    $oldId = ''; $cntF = Join-Path $dir 'reports-session-sends.txt'; $retF = Join-Path $dir 'reports-session-retired.txt'
-    $retired = if (Test-Path $retF) { @(Get-Content $retF | ForEach-Object { $_.Trim() } | Where-Object { $_ }) } else { @() }
-    $cnt = if (Test-Path $cntF) { (Get-Content $cntF -Raw).Trim() -split ' ' } else { @('', '0') }
-    # Claude can also ask for a fresh chat from the repo: degoog/reports-session.txt saying "rotate <tag>" retires the
-    # current one once per tag
-    $rot = if (Test-Path $rf) { (Get-Content $rf -Raw).Trim() } else { '' }; $rotF = Join-Path $dir 'reports-session-rotated.txt'
-    # task 121: a chat that shipped its one release (release.sh stamps degoog/shipped/<id>) is retired before a send, never sent to
-    $shipped = $id -match "^$sessRe$" -and (Test-Path (Join-Path $repo ('degoog\shipped\' + ($id -replace '^(session_|cse_)', ''))))
-    $rotNew = $rot -match '^rotate \S+$' -and -not ((Test-Path $rotF) -and ((Get-Content $rotF -Raw).Trim() -eq $rot))
-    if ($id -match "^$sessRe$" -and ($shipped -or $rotNew -or ($cnt[0] -eq $id -and ([int]$cnt[1] -ge 30 -or ($costWhy = CostRetire $id ([int]$cnt[1])))))) {
-      if ($retired -notcontains $id) { Set-Content -Path $retF -Value (@($retired) + $id | Select-Object -Last 50) }; $retired += $id  # capped at 50 ids (task 46)
-      Lane-Log "reports session $id retired ($(if ($rotNew) { 'asked from the repo' } elseif ($shipped) { 'it shipped its release' } elseif ($costWhy) { $costWhy } else { "$($cnt[1]) sends" })): starting a new one"
-      Remove-Item $sessF -ErrorAction SilentlyContinue; $oldId = $id; $id = ''
-    }
-    if (Test-Path $rf) { $rid = (Get-Content $rf -Raw).Trim(); if ($rid -match "^$sessRe$" -and $rid -ne $id -and $rid -ne $dead -and $retired -notcontains $rid -and -not (Test-Path (Join-Path $repo ('degoog\shipped\' + ($rid -replace '^(session_|cse_)', ''))))) { $id = $rid; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) reports session from the repo: $id" } }
-    # a new chat that can't be started yet (a sign-in window still open) never holds reports back: they go to the
-    # long one meanwhile
-    if ($id -notmatch "^$sessRe$") { $id = New-ReportsSession $repo; if ($id -and $rotNew) { Set-Content -Path $rotF -Value $rot }; if (-not $id -and $oldId) { $id = $oldId; Set-Content -Path $sessF -Value $id; Log "$(Get-Date -Format s) new reports session not started yet: still sending to $id"; Clear-Note 'session' }; if (-not $id) { & $why "$(Get-Date -Format s) $($w.n) report(s) waiting: no reports session yet (claude $((Get-Command claude -ErrorAction SilentlyContinue).Source))"; return } }
-    $r = Send-ToSession $id $w.prompt
-    # archived or deleted session: start a new standing one and send there
-    if (-not $r.ok -and $r.text -match 'not found|archived') { Set-Content -Path $deadF -Value $id; Remove-Item $sessF -ErrorAction SilentlyContinue; $id = New-ReportsSession $repo; if ($id) { $r = Send-ToSession $id $w.prompt } }
-    if ($r.ok) {
-      # only what this prompt carried is marked sent (a ⚑ saved meanwhile, or one left out to fit, goes next)
-      $ids = if ($w.ids) { [string]$w.ids } else { '0' }; $iss = if ($w.issue) { '1' } else { '0' }
-      # the send's cost goes to /status (job.cost; job.chars = its prompt size, known to the server)
-      $cArg = if ($null -ne $r.cost) { $r.cost.ToString([Globalization.CultureInfo]::InvariantCulture) } else { '' }
-      $mk = (docker exec $c bun /tmp/ct-flags.js sent $ids $iss $cArg 2>&1 | Out-String)
-      "$(Get-Date -Format s) sent $($w.n) report(s) to $id" | Set-Content -Path $stamp
-      $n0 = if ($cnt[0] -eq $id) { [int]$cnt[1] } else { 0 }; Set-Content -Path $cntF -Value "$id $($n0 + 1)"
-      if ($null -ne $r.cost) {
-        $cs = $r.cost.ToString([Globalization.CultureInfo]::InvariantCulture)
-        Set-Content -Path $lastCostF -Value "$id $cs"
-        # a chat's first report = the cost of a report from scratch (the bar; last 10 kept)
-        if ($n0 -eq 0) { $fc = @(if (Test-Path $freshF) { Get-Content $freshF | Where-Object { $_.Trim() } }) + $cs; Set-Content -Path $freshF -Value ($fc | Select-Object -Last 10) }
-      }
-      # read back: what was sent must no longer be waiting on the server
-      $left = $null; try { $left = (docker exec $c bun /tmp/ct-flags.js 2>$null | Out-String) | ConvertFrom-Json -ErrorAction Stop } catch {}
-      $still = if ($left -and $left.ids) { @(([string]$left.ids -split ',') | Where-Object { $_ -and (",$ids," -like "*,$_,*") }) } else { @() }
-      if ($still.Count -or -not $left) { Log "$(Get-Date -Format s) sent $($w.n) report(s) to $id but the server still lists $($still.Count) as waiting; mark reply: $(Short $mk)" }
-      else { Log "$(Get-Date -Format s) sent $($w.n) report(s) to $id"; Clear-Note 'send'; Clear-Note 'session'; Clear-Note 'signin' }
-      Remove-Item (Join-Path $dir 'send-fail.txt') -ErrorAction SilentlyContinue
-    } else {
-      & $why "$(Get-Date -Format s) reports not sent to $(if ($id) { $id } else { 'no session (the old one is gone, a new one did not start)' }): $(Tail $r.text)"
-      # v184 (the user: guard rails that take the usage limit into account): Claude's usage limit is not a failure to
-      # report or retry blindly. The reports wait and go by themselves when the limit resets (the time the CLI gives:
-      # "...|<unix seconds>" or "resets 5pm"; none given = try again in an hour); the session is kept (not retired)
-      # and the user hears it once per reset time, with when.
-      if ($r.text -match 'usage limit|hit your limit|limit reached|limit will reset|resets? (?:at )?\d') {
-        $when = $null
-        if ($r.text -match '\|(\d{10})\b') { $when = [DateTimeOffset]::FromUnixTimeSeconds([long]$Matches[1]).LocalDateTime }
-        elseif ($r.text -match 'resets?\s+(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*([ap]m)') { $h = [int]$Matches[1] % 12; if ($Matches[3] -eq 'pm') { $h += 12 }; $when = (Get-Date).Date.AddHours($h).AddMinutes([int]('0' + $Matches[2])); if ($when -le (Get-Date)) { $when = $when.AddDays(1) } }
-        if (-not $when -or $when -le (Get-Date) -or $when -gt (Get-Date).AddDays(8)) { $when = (Get-Date).AddHours(1) }
-        $when = $when.AddMinutes(1)
-        # the earliest wake wins (an install retry due sooner keeps its time; the send happens on that run anyway)
-        Wake-At $when
-        Log "$(Get-Date -Format s) usage limit: $($w.n) report(s) wait until $($when.ToString('s'))"
-        $lf = Join-Path $dir 'limit-notified.txt'; $key = $when.ToString('yyyy-MM-dd HH')
-        if (-not ((Test-Path $lf) -and ((Get-Content $lf -Raw).Trim() -eq $key))) { Set-Content -Path $lf -Value $key }  # not pertinent (they send by themselves): log only, no note (v202)
-        return
-      }
-      # v208 (NEXT task 15): a send can fail for a moment (a refused tool, a dropped connection): the reports wait and
-      # go on a later wake; only a failure still there 6 h after the first one becomes a note (send-fail.txt = when the
-      # failing started, removed by the next good send)
-      $sf = Join-Path $dir 'send-fail.txt'
-      if (-not (Test-Path $sf)) { Set-Content -Path $sf -Value (Get-Date -Format s) }
-      $f0 = $null; try { $f0 = [datetime](Get-Content $sf -Raw).Trim() } catch {}
-      if (-not $f0) { Set-Content -Path $sf -Value (Get-Date -Format s); $f0 = Get-Date }
-      if (((Get-Date) - $f0).TotalHours -ge 6) {
-        # signed out: no `claude auth login` window on the PC (v204, NEXT task 9: it opened one); a note says what's needed
-        if ($r.text -match 'auth login|sign-in|/login|Not logged in') { Notify (Signin-Note) 'signin' }
-        else { Notify "reports couldn't be sent to Claude (details in the PC's job.txt). Say 'reports aren't sending' in the degoog control chat." 'send' }
-      }
-    }
-  } catch {
-    & $why "reports check failed $(Get-Date -Format s): $($_.Exception.Message)"
-  } finally {
-    Remove-Item -Force $js -ErrorAction SilentlyContinue
-    if ($c) { docker exec $c rm -f /tmp/ct-flags.js 2>&1 | Out-Null }
+    break
   }
+  [pscustomobject]@{ out = $out; err = $err }
 }
 # Log that never grows without end
 # The job's own lines (reports sent or not, sign-in, failures) go to job.txt: last-run.txt is rewritten by each install
@@ -470,15 +236,15 @@ function Get-Cond($url, $cache, $accept) {
 # its new copy, which it then restarts into. Started hidden at logon from the Startup folder (Setup-Watcher).
 $watcher = @'
 # degoog clean-titles watcher: written by autoupdate-job.ps1 (this is its $watcher), started hidden at logon from the
-# Startup folder. Checks nothing on a timer: it sleeps inside one docker exec (ct-wait.js in the degoog container),
-# which returns only when something happens: a release was pushed (ntfy ping from the repo's GitHub Action, then
-# confirmed with git), a ⚑ was saved, or the job asked to run again at a set time. Installs wait until degoog has had
-# 15 s without a search and no game or other full-screen app is running. Log: watcher.txt next to this file.
-$d = Join-Path $env:LOCALAPPDATA 'clean-titles'; $j = Join-Path $d 'job.ps1'; $wjs = Join-Path $d 'ct-wait.js'
-# Podman once degoog/to-podman.ps1 moved this PC (its marker file): every docker call below goes to podman.exe
-# ($ENG too: First-Line starts the program itself, which a PowerShell function can't redirect)
-$ENG = 'docker'
-if ((Test-Path (Join-Path $d 'engine-podman.txt')) -and (Get-Command podman.exe -ErrorAction SilentlyContinue)) { $ENG = 'podman.exe'; function docker { & podman.exe @args } }
+# Startup folder. It sleeps inside one docker exec (ct-wait.js in the degoog container), which returns only when something
+# happens: a release or new tasks on GitHub, a ⚑ was saved, or the job asked to run again at a set time. The task runner starts at
+# once; an install waits until degoog has been unused for 10 min and no game or other full-screen app is running, while the
+# watcher keeps listening. Log: watcher.txt next to this file.
+$d = Join-Path $env:LOCALAPPDATA 'clean-titles'; $j = Join-Path $d 'job.ps1'; $wjs = Join-Path $d 'ct-wait.js'; $lib = Join-Path $d 'pc-lib.ps1'
+# Podman: every docker call below goes to podman.exe ($ENG too: First-Line starts the program itself, which a
+# PowerShell function can't redirect)
+$ENG = 'podman.exe'
+function docker { & podman.exe @args }
 try { (Get-Process -Id $PID).PriorityClass = 'BelowNormal' } catch {}
 $mx = New-Object Threading.Mutex($false, 'Local\degoog-clean-titles-watcher')
 try { if (-not $mx.WaitOne(20000)) { exit } } catch [Threading.AbandonedMutexException] {}
@@ -498,7 +264,7 @@ function Git-Exe {
   $g
 }
 # main's commit, straight from GitHub (git ls-remote: not cached), else GitHub's API (NEXT task 45: a failing ls-remote
-# used to keep the OLD commit forever, so the job never saw a new main: v229 never installed, lanes ran on old NEXT.md).
+# used to keep the OLD commit forever, so the job never saw a new main: v229 never installed).
 # '' when both fail: the job then reads main by name, and $script:mainWhy (CT_MAINERR) puts the reason on the feed.
 $script:mainWhy = ''
 function Main-Sha {
@@ -558,9 +324,11 @@ function Get-Files($sha) {
   # no git yet (the job installs it): main itself
   $ref = if ($sha) { $sha } else { 'main' }
   $have = if (Test-Path "$j.sha") { (Get-Content "$j.sha" -Raw).Trim() } else { '' }
-  if (-not $sha -or $have -ne $sha -or -not (Test-Path $j) -or -not (Test-Path $wjs)) {
+  if (-not $sha -or $have -ne $sha -or -not (Test-Path $j) -or -not (Test-Path $wjs) -or -not (Test-Path $lib)) {
     $a = Fetch 'degoog/autoupdate-job.ps1' $ref $j
     $b = Fetch 'degoog/wip/files/ct-wait.js' $ref $wjs
+    # task 141: the job's repo reader (it dot-sources pc-lib.ps1), same commit; its .sha tells the job it is current
+    if (Fetch 'degoog/pc-lib.ps1' $ref $lib) { Set-Content -Path "$lib.sha" -Value $ref }
     if ($a -and $b) { Set-Content -Path "$j.sha" -Value $ref }
   }
 }
@@ -575,9 +343,11 @@ function Run-Job($sha) {
 # A game or other full-screen app (Windows' own signal, the one that holds back notifications): heavy work waits
 try { Add-Type -Namespace Ct -Name Quns -MemberDefinition '[DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int s);' -ErrorAction Stop } catch {}
 function Busy { try { $qs = 0; return ([Ct.Quns]::SHQueryUserNotificationState([ref]$qs) -eq 0 -and $qs -in 2, 3, 4) } catch { return $false } }
-function Wait-NotBusy { $n = 0; while (Busy) { if ($n++ -eq 0) { WLog 'a full-screen app is running: the install waits for it to close' }; Start-Sleep -Seconds 60 }; return ($n -gt 0) }
 function Container {
-  try { docker ps -q 2>$null | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>$null) -match '/app/data' } | Select-Object -First 1 } catch { $null }
+  # audit M18: one call (volume filter), the inspect scan only as fallback (same as the job's Get-Degoog; this is a string, so its own copy)
+  try { $c = docker ps -q --filter volume=/app/data 2>$null | Select-Object -First 1
+    if (-not $c) { $c = docker ps -q 2>$null | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>$null) -match '/app/data' } | Select-Object -First 1 }
+    $c } catch { $null }
 }
 # Runs a program and returns its first line of output (blocks until it prints one or ends)
 function First-Line($exe, $argline) {
@@ -602,7 +372,7 @@ $sinceF = Join-Path $d 'ntfy-since.txt'
 $since = if (Test-Path $sinceF) { (Get-Content $sinceF -Raw).Trim() } else { '' }
 $handled = $null
 $sha = Main-Sha
-$mode = 'idle'   # first: catch up on anything released while the PC was off, once degoog is idle
+$mode = 'start'   # first: catch up on anything that came while the PC was off
 WLog "watcher started (main $sha)"
 while ($true) {
   try {
@@ -638,11 +408,15 @@ while ($true) {
       if ($codeOk) { Set-Content -Path (Join-Path $d 'signin-code.txt') -Value ([string]$ev.code) }
       if ($codeOk -or $bareOk) { Set-Content -Path $swF -Value (Get-Date -Format o) } else { WLog 'signin message ignored (no waiting sign-in URL, a malformed code or too soon)' }
     }
+    # an install may restart degoog now, or this run leaves it out and the next quiet 10 min bring it (mode due)
+    $game = Busy; $quiet = $ev.idle -and -not $game
+    if ($ev.kind -eq 'idle' -and $game) { Start-Sleep -Seconds 60; continue }
     # NEXT task 45: an unreadable main commit is '' (main by name), never the last one seen (that froze installs)
-    if ($ev.kind -notin 'reports', 'signin') { $sha = Main-Sha; if (Wait-NotBusy) { $c3 = Container; if ($c3) { $null = First-Line $ENG "exec $c3 bun /tmp/ct-wait.js $DIRC - - - 0 idle" } } }
-    $mode = 'wait'
+    $sha = Main-Sha
     $pre = Rev $c
+    if ($quiet) { $mode = 'wait' } else { $mode = 'due'; $env:CT_BUSY = '1' }
     Run-Job $sha
+    $env:CT_BUSY = $null
     # handled = what was waiting after this run (a send that failed doesn't wake it again until a new ⚑); a timer
     # the job didn't move forward is dropped, so neither can repeat in a loop
     # (taken from BEFORE the run: a ⚑ saved during the run, or one left out to fit, has a new rev and wakes it at once)
@@ -675,7 +449,7 @@ function Setup-Watcher {
     $wf = Join-Path $dir 'watcher.ps1'
     $changed = -not (Test-Path $wf) -or ([IO.File]::ReadAllText($wf)) -ne $watcher
     if ($changed) { [IO.File]::WriteAllText($wf, $watcher, (New-Object Text.UTF8Encoding $true)) }
-    # run from setup or to-podman (not by the watcher): an older running copy is ended, so the new one starts below
+    # run from setup (not by the watcher): an older running copy is ended, so the new one starts below
     if ($changed -and -not $env:CT_WATCHER) { Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'clean-titles\\watcher\.ps1' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Seconds 1 }
     $old = Get-ScheduledTask -TaskName 'degoog clean-titles update' -ErrorAction SilentlyContinue
     $hk = Join-Path $dir 'headless-ok.txt'
@@ -706,94 +480,35 @@ function Setup-Watcher {
     Clear-Note 'watcher'
   } catch { Log "watcher setup failed $(Get-Date -Format s): $($_.Exception.Message)"; Notify "the PC's update watcher couldn't be set up, so releases won't install. Say 'fix the watcher' in the degoog control chat." 'watcher' }
 }
-# NEXT task 45: one file of main (at CT_MAIN's commit, else main by name) by three routes, so one failing route can't
-# stop installs or lanes again (2026-12-08: v229 never installed and lanes went silent for hours while the job ran):
-# raw.githubusercontent (rate-limited per internet address, and the campus address is shared), then git (the sparse
-# clone in repo\, which Start-Lanes also uses), then GitHub's API. $null when all three fail; $script:readWhy says why.
-function Http-Text($url, $accept, $timeout) {
-  $req = [Net.HttpWebRequest]::Create($url); $req.UserAgent = 'degoog-clean-titles-updater'; $req.Timeout = $timeout * 1000; $req.ReadWriteTimeout = $timeout * 1000
-  if ($accept) { $req.Accept = $accept }
-  $res = $req.GetResponse(); try { $sr = New-Object IO.StreamReader($res.GetResponseStream(), [Text.Encoding]::UTF8); $b = $sr.ReadToEnd(); $sr.Close() } finally { $res.Close() }
-  if (-not $b) { throw 'empty answer' }
-  $b
+# task 141 (audit M19): the repo reader (Read-Main, Git-Out, Repo-Dir, Git-Exe, Http-Text) lives in pc-lib.ps1, which the
+# watcher fetches with this job at the same commit. Started by hand or by an older watcher: fetched here (raw, else API).
+$libF = Join-Path $dir 'pc-lib.ps1'; $libRef = if ($env:CT_MAIN) { $env:CT_MAIN } else { 'main' }
+$libHave = if (Test-Path "$libF.sha") { (Get-Content "$libF.sha" -Raw).Trim() } else { '' }
+if (-not (Test-Path $libF) -or -not $env:CT_MAIN -or $libHave -ne $libRef) {
+  foreach ($u in "https://raw.githubusercontent.com/acqcath/scripts/$libRef/degoog/pc-lib.ps1", "https://api.github.com/repos/acqcath/scripts/contents/degoog/pc-lib.ps1?ref=$libRef") {
+    try {
+      $lb = [string](Invoke-RestMethod $u -Headers @{ Accept = 'application/vnd.github.raw'; 'User-Agent' = 'degoog-clean-titles-updater' } -UseBasicParsing -TimeoutSec 30)
+      if ($lb -match 'function Read-Main') { [IO.File]::WriteAllText($libF, $lb, (New-Object Text.UTF8Encoding $true)); Set-Content -Path "$libF.sha" -Value $libRef; break }
+    } catch { Log "$(Get-Date -Format s) pc-lib.ps1 from $(([uri]$u).Host) failed: $($_.Exception.Message)" }
+  }
 }
-function Job-Git {
-  $g = (Get-Command git -ErrorAction SilentlyContinue).Source
-  foreach ($p in @("$env:ProgramFiles\Git\cmd\git.exe", (Join-Path $dir 'mingit\cmd\git.exe'))) { if (-not $g -and (Test-Path $p)) { $g = $p } }
-  $g
-}
-# git with its output read as UTF-8 bytes (PowerShell's own pipe decodes with the console's code page and would mangle
-# ⚑ and the like in install.ps1); throws with git's own error text
-function Git-Out($argline, $sec = 120) {
-  $g = Job-Git; if (-not $g) { throw 'git not found' }
-  $psi = New-Object Diagnostics.ProcessStartInfo $g, $argline
-  $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.CreateNoWindow = $true
-  $psi.StandardOutputEncoding = [Text.Encoding]::UTF8; $psi.EnvironmentVariables['GIT_TERMINAL_PROMPT'] = '0'
-  $p = [Diagnostics.Process]::Start($psi); $eT = $p.StandardError.ReadToEndAsync(); $o = $p.StandardOutput.ReadToEnd()
-  if (-not $p.WaitForExit($sec * 1000)) { try { $p.Kill() } catch {}; throw 'git timed out' }
-  if ($p.ExitCode -ne 0) { throw "git exit $($p.ExitCode): $(Short $eT.Result)" }
-  $o
-}
-function Repo-Dir {
-  $repo = Join-Path $dir 'repo'
-  if (-not (Test-Path (Join-Path $repo '.git'))) { $null = Git-Out "clone -q --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts `"$repo`"" 300; $null = Git-Out "-C `"$repo`" sparse-checkout set degoog" }
-  $repo
-}
-$script:readWhy = ''
-function Read-Main($path, $timeout = 30) {
-  $ref = if ($env:CT_MAIN) { $env:CT_MAIN } else { 'main' }
-  $errs = @()
-  try { return (Http-Text "https://raw.githubusercontent.com/acqcath/scripts/$ref/$path" '*/*' $timeout) } catch { $errs += "raw: $(Short $_.Exception.Message)" }
-  try {
-    $repo = Repo-Dir
-    $null = Git-Out "-C `"$repo`" -c credential.helper= fetch -q --depth 1 origin $ref"
-    $b = Git-Out "-C `"$repo`" show FETCH_HEAD:$path"
-    if ($b) { Log "$(Get-Date -Format s) read $path through git ($($errs -join '; '))"; return $b.TrimStart([char]0xFEFF) }
-    $errs += 'git: empty'
-  } catch { $errs += "git: $(Short $_.Exception.Message)" }
-  try { $b = Http-Text "https://api.github.com/repos/acqcath/scripts/contents/$($path)?ref=$ref" 'application/vnd.github.raw' $timeout; Log "$(Get-Date -Format s) read $path through GitHub's API ($($errs -join '; '))"; return $b } catch { $errs += "api: $(Short $_.Exception.Message)" }
-  $script:readWhy = $errs -join '; '
-  Log "$(Get-Date -Format s) $path unreadable by every route: $($script:readWhy)"
-  $null
-}
-# NEXT.md at main's commit, read once per job run (Push-Needs and Start-Lanes share it); '' when it can't be read
-$script:nextMd = $null
-function Get-NextMd {
-  if ($null -ne $script:nextMd) { return $script:nextMd }
-  $b = Read-Main 'degoog/wip/NEXT.md'
-  $script:nextMd = if ($null -eq $b) { '' } else { [string]$b }
-  $script:nextMd
-}
-# Needs Alex on degoog's page (v202, NEXT task 8; Alex 2026-12-07: no notifications, but it must reach him unasked and
-# never get lost): on every wake (no new timer) the "## Needs Alex" lines of NEXT.md (last good read kept in
-# needs-next.txt) plus the PC notes (Notify) go to degoog as needs.json in the plugin folder; degoog's page shows them
-# as one note at the top of Web on every device until the line leaves NEXT.md / the PC note is cleared. The server
-# counts them on the status feed (`needs`, PC ones in full as `needsPc`). Nothing is toasted.
-$needsNextF = Join-Path $dir 'needs-next.txt'
+try { . $libF } catch { Log "$(Get-Date -Format s) pc-lib.ps1 could not be loaded: $($_.Exception.Message)" }
+# To degoog on every wake (no timer), as needs.json in the plugin folder: the PC's notes (Notify), this job's last lines, and what
+# waiting tasks wait for (the runner's waits.json), which degoog's server checks against its status and wakes the PC when met.
 function Push-Needs {
   try {
-    $md = Get-NextMd
-    if ($md) {
-      $sec = @($md -split '(?m)^## ' | Where-Object { $_ -like 'Needs Alex*' }) | Select-Object -First 1
-      $script:spend = @([regex]::Matches($md, '(?m)^- .*? done (v\d+)\b.*\(cost (~?\$[\d.]+ [\w.-]+)') | Select-Object -Last 5 | ForEach-Object { "$($_.Groups[1].Value) $($_.Groups[2].Value)" })
-      $nl = @(); if ($null -ne $sec) { $nl = @(($sec -split "`r?`n") | Select-Object -Skip 1 | Where-Object { $_ -match '^\s*-\s+\S' } | ForEach-Object { ($_ -replace '^\s*-\s+', '').Trim() }) }
-      Set-Content -Path $needsNextF -Value $nl -Encoding UTF8
-    }
-    $nl = @(); if (Test-Path $needsNextF) { $nl = @(Get-Content $needsNextF -Encoding UTF8 | Where-Object { $_ } | ForEach-Object { "$_" }) }   # plain strings: Get-Content ones serialize as objects
     # podman-start.ps1 (sign-in start) leaves "...; failed: <what>" when containers didn't come up: a note until it's fine
     $pl = Join-Path $dir 'podman-start.txt'
     if ((Test-Path $pl) -and ((Get-Content $pl -Raw) -match 'failed: (\S.*)')) { Notify "after the PC started, $($Matches[1].Trim()) didn't come up. Say 'podman start failed' in the degoog control chat." 'podman' } else { Clear-Note 'podman' }
     $pc = @(); if (Test-Path $pcNeedsF) { $pc = @(Get-Content $pcNeedsF -Encoding UTF8 | Where-Object { $_ } | ForEach-Object { $p = $_ -split "`t", 3; if ($p.Count -eq 3) { "$($p[1]) $($p[2])" } }) }
-    $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1
+    $c = Get-Degoog
     if (-not $c) { return }
     $f = Join-Path $env:TEMP 'ct-needs.json'
-    $ll = @(); if (Test-Path $laneLogF) { $ll = @(Get-Content $laneLogF -Encoding UTF8 | Where-Object { $_ } | Select-Object -Last 8 | ForEach-Object { "$_" }) }   # v219: job.lanes on the feed
-    if ($script:spend) { $ll = @($ll | Select-Object -Last 7) + "lane cost: $($script:spend -join '; ')" }   # NEXT task 22
-    # task 28: the "when:" of each waiting task, checked by the server against its status (met ones wake this job)
-    $waits = @(); if ($md) { $o = @($md -split '(?m)^## ' | Where-Object { $_ -like 'Open*' }) | Select-Object -First 1; $waits = @([regex]::Matches([string]$o, '(?m)^(\d+)\.\s.*\[wait:[^\]]*?\bwhen:\s*([^\]]+?)\s*\]') | ForEach-Object { @{ n = "$($_.Groups[1].Value)"; when = "$($_.Groups[2].Value)" } }) }
-    [IO.File]::WriteAllText($f, (@{ waits = @($waits); next = @($nl); pc = @($pc); lanes = @($ll); at = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Compress -Depth 3), (New-Object Text.UTF8Encoding $false))
+    $ll = @(); if (Test-Path $jobLineF) { $ll = @(Get-Content $jobLineF -Encoding UTF8 | Where-Object { $_ } | Select-Object -Last 8 | ForEach-Object { "$_" }) }   # v219: job.lanes on the feed
+    $waits = @(); $wf = Join-Path $dir 'runner\waits.json'; if (Test-Path $wf) { try { $waits = @(Get-Content $wf -Raw -Encoding UTF8 | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.n } | ForEach-Object { @{ n = "$($_.n)"; when = "$($_.when)" } }) } catch {} }
+    [IO.File]::WriteAllText($f, (@{ waits = @($waits); pc = @($pc); lanes = @($ll); at = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Compress -Depth 3), (New-Object Text.UTF8Encoding $false))
     docker cp $f "${c}:/app/data/plugins/clean-titles/needs.json" | Out-Null; Remove-Item -Force $f -ErrorAction SilentlyContinue
-    Log "$(Get-Date -Format s) needs on degoog: $($nl.Count) from NEXT.md, $($pc.Count) from the PC"
+    Log "$(Get-Date -Format s) needs on degoog: $($pc.Count) from the PC"
   } catch { Log "$(Get-Date -Format s) needs push: $($_.Exception.Message)" }
 }
 # After every job run (each install, each report saved or sent): the server posts its status to the ntfy feed Claude
@@ -801,17 +516,9 @@ function Push-Needs {
 # reasons (v111: v108-v110 installed and the feed stayed silent, with nothing logged anywhere)
 function PostStatus {
   try {
-    $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1
+    $c = Get-Degoog
     if (-not $c) { return }
-    $js = Join-Path $env:TEMP 'ct-status.js'
-    [IO.File]::WriteAllText($js, @'
-const r = await fetch(`http://127.0.0.1:${process.env.DEGOOG_PORT || 4444}/api/command`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: "!cleantitles bridge status push=1" }) });
-const j = await r.json().catch(() => ({}));
-process.stdout.write(typeof j.html === "string" ? j.html.replace(/&quot;|&#34;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&") : JSON.stringify({ ok: false, why: `http ${r.status}` }));
-'@)
-    docker cp $js "${c}:/tmp/ct-status.js" | Out-Null; Remove-Item -Force $js -ErrorAction SilentlyContinue
-    $raw = (@(docker exec $c bun /tmp/ct-status.js 2>&1) | Where-Object { $_ -isnot [Management.Automation.ErrorRecord] } | Out-String)
-    docker exec $c rm -f /tmp/ct-status.js 2>&1 | Out-Null
+    $raw = (Bridge $c status 'push=1').out
     $s = $null; try { $s = $raw | ConvertFrom-Json -ErrorAction Stop } catch {}
     if (-not $s) { Log "$(Get-Date -Format s) status post: unreadable reply: $(Short $raw)"; return }
     if ($s.ok -or -not $s.txt) { return }
@@ -823,179 +530,133 @@ process.stdout.write(typeof j.html === "string" ? j.html.replace(/&quot;|&#34;/g
     catch { Log "$(Get-Date -Format s) status post from Windows failed too: $($_.Exception.Message)" }
   } catch { Log "$(Get-Date -Format s) status post: $($_.Exception.Message)" }
 }
-# Lanes start themselves and survive anything (v200 zero-touch hand-off, NEXT task 6; v208 usage-proof, NEXT task 15;
-# Alex 2026-12-07: "make sure that i never have to pay attention to usage and theres nothing that can go wrong if all
-# my scheduled shit gets blocked at any step of the way"). On every wake the job already has (a release, a ⚑, a retry
-# time; never a timer or a poll) read NEXT.md at main's commit and start one new cloud chat per startable task (claude
-# --cloud in a headless console, like New-ReportsSession), top of "## Open" first (the list's order is the priority).
-#  - Running = a claim stamp < 30 min old, a push to branch lane-tN < 30 min old (lane.sh beat; GitHub's API, no
-#    sign-in), or a start from here < 6 min old that has not claimed yet ($claimWait; then it is a failed start, task 45). A lane that died anywhere (usage
-#    limit, refused tool, crash, a start that never ran) stops being running and its task is started again; the new
-#    chat's `lane.sh claim` takes the dead claim over and refuses a live one, so one task never has two chats.
-#  - Startable = under "## Open", no [wait: ...], not running, and not claimed 4 times (or started 8 times) in 24 h
-#    (then it waits for the next day: one task that keeps dying can't eat the usage window; job.lanes `paused`).
-#  - No lane count cap and no hours rule (Alex, 2026-12-07, task 25: "i will always have room to use claude myself"):
-#    every startable task starts, top first, except one whose first-line [area: x] matches a running lane's (or one
-#    started this wake): never two lanes in one area; [area: all] runs alone; no tag = no clash. None start until a
-#    usage limit the CLI reported lifts.
-#  - A start refused for usage/rate limits is silent: job.txt only, no note anywhere; the wake when it lifts is the
-#    job's own retry time (NextRun, as reports do since v184). Any other failed start is retried on later wakes (30 min
-#    apart); only one still failing 6 h after it first failed becomes a note, worded so Alex fixes it from the phone.
-$laneF = Join-Path $dir 'lanes-started.txt'; $laneHoldF = Join-Path $dir 'lanes-hold.txt'
-$claimWait = 6   # minutes a started chat has to claim its task (lane.sh claim takes ~1 min) before the start counts as failed
-# the whole first message of a PC-started chat: self-contained (a scheduled cloud run gets nothing else from the PC)
-function Lane-Prompt($n) { "degoog task ${n} (started by the PC job; nobody reads this chat). First command, from the repo root: git fetch -q --depth=30 origin main && git checkout -q -B work origin/main && cd degoog/wip && sh lane.sh claim ${n} ; then do exactly what it prints (it prints the task and the lane brief). Exit 9 = another chat has it: stop. Do not read NEXT.md, QUICKSTART.md or any spec file whole. Final reply: one word (done, waiting or blocked)." }
-# v219 (NEXT task 26: nothing started 19:45-21:08 UTC and job.txt was out of reach): every lane decision of a wake
-# (started, failed, held, skipped and why) is logged AND kept in lanes-log.txt (last 8); Push-Needs ships them in
-# needs.json and the server puts them on the status feed as job.lanes, so a silent gap is readable from any chat.
-$laneLogF = Join-Path $dir 'lanes-log.txt'
-function Lane-Log($line) {
+# What a wake did or why not: in job.txt and, the last 8, on the status feed as job.lanes (Push-Needs), so a gap is readable from the dg chat
+$jobLineF = Join-Path $dir 'lanes-log.txt'
+function Job-Line($line) {
   $l = "$(Get-Date -Format s) $line"; Log $l
-  try { $k = @(); if (Test-Path $laneLogF) { $k = @(Get-Content $laneLogF -Encoding UTF8 | Where-Object { $_ }) }; $k = @($k) + $l; Set-Content -Path $laneLogF -Value @($k | Select-Object -Last 8) -Encoding UTF8 } catch {}
+  try { $k = @(); if (Test-Path $jobLineF) { $k = @(Get-Content $jobLineF -Encoding UTF8 | Where-Object { $_ }) }; $k = @($k) + $l; Set-Content -Path $jobLineF -Value @($k | Select-Object -Last 8) -Encoding UTF8 } catch {}
 }
 # NEXT task 45: a stop that used to be silent (an early return, an error) writes a job.lanes line, once per reason per
-# channel ('lanes', 'install', 'main'), so job.lanes can't go quiet while the job keeps running; the same reason again
+# channel ('runner', 'install', 'main'), so job.lanes can't go quiet while the job keeps running; the same reason again
 # goes to job.txt only (the feed keeps 8 lines). Clear-Stop once that channel worked, so a recurrence shows again.
 function Stop-Log($key, $why) {
   $f = Join-Path $dir "stop-$key.txt"; $last = ''; try { if (Test-Path $f) { $last = (Get-Content $f -Raw).Trim() } } catch {}
-  if ($last -ne $why) { Lane-Log "${key}: $why"; try { Set-Content -Path $f -Value $why } catch {} } else { Log "$(Get-Date -Format s) ${key}: $why (again)" }
+  if ($last -ne $why) { Job-Line "${key}: $why"; try { Set-Content -Path $f -Value $why } catch {} } else { Log "$(Get-Date -Format s) ${key}: $why (again)" }
 }
 function Clear-Stop($key) { Remove-Item (Join-Path $dir "stop-$key.txt") -ErrorAction SilentlyContinue }
-function Lane-BeatMin($n, $nowU) {
-  try { $b = Invoke-RestMethod "https://api.github.com/repos/acqcath/scripts/branches/lane-t$n" -UserAgent 'degoog-clean-titles-updater' -TimeoutSec 20 -ErrorAction Stop; return ($nowU - ([datetime]$b.commit.commit.committer.date).ToUniversalTime()).TotalMinutes } catch { return $null }
-}
 # task 28: a one-time wake (next-run.txt, the same one a failed install uses), never moved later; no periodic timer
 function Wake-At($when) { $cur = $null; if (Test-Path $nextF) { try { $cur = [datetime](Get-Content $nextF -Raw).Trim() } catch {} }; if (-not $cur -or $cur -le (Get-Date) -or $when -lt $cur) { NextRun $when } }
-# the waiting tasks the server says are met (pc.json `met`)
-function Met-Waits {
-  try { $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1; if ($c) { $j = (docker exec $c cat /app/data/plugins/clean-titles/pc.json 2>$null | Out-String) | ConvertFrom-Json; return @($j.met | ForEach-Object { "$_" }) } } catch {}
-  @()
-}
-function Start-Lanes {
+# The task chats' tools are portable copies in tools\ (no installer, no UAC, nothing on screen): Git's bash, gh, python3, bun. GitHub
+# write access for the runner: GH_TOKEN, gh-token.txt, gh's own sign-in, or the git credential store (never prompted).
+$toolsD = Join-Path $dir 'tools'
+# a program's output, no window, at most $sec s ($null when it failed or timed out)
+function Run-Quiet($exe, $argline, $stdin = $null, $sec = 30) {
   try {
-    if (-not ((Job-Git) -and (Get-Command claude -ErrorAction SilentlyContinue))) { Stop-Log 'lanes' "none started: $(if (-not (Job-Git)) { 'git' } else { 'the Claude CLI' }) not found on the PC (PATH $(Short $env:Path))"; return }
-    $nowU = (Get-Date).ToUniversalTime()
-    if (Test-Path $laneHoldF) { $hu = $null; try { $hu = [datetime](Get-Content $laneHoldF -Raw).Trim() } catch {}; if ($hu -and $hu -gt (Get-Date)) { Wake-At $hu; Lane-Log "lanes held: a usage limit, until $($hu.ToString('s')) (the job wakes itself then)"; return }; Remove-Item $laneHoldF -ErrorAction SilentlyContinue }
-    $md = Get-NextMd; if (-not $md) { Wake-At (Get-Date).AddMinutes(10); Stop-Log 'lanes' "none started: NEXT.md unreadable at $(if ($env:CT_MAIN) { $env:CT_MAIN.Substring(0, [Math]::Min(7, $env:CT_MAIN.Length)) } else { 'main' }) ($($script:readWhy)); next try in 10 min"; return }
-    $open = @($md -split '(?m)^## ' | Where-Object { $_ -like 'Open*' }) | Select-Object -First 1
-    if (-not $open) { Stop-Log 'lanes' "none started: NEXT.md has no '## Open' section ($($md.Length) chars read)"; return }
-    $inv = [Globalization.CultureInfo]::InvariantCulture
-    $done = @(); if (Test-Path $laneF) { $done = @(Get-Content $laneF | ForEach-Object { $p = $_ -split "`t"; if ($p.Count -ge 3) { try { [pscustomobject]@{ at = [datetime]::Parse($p[0], $inv, [Globalization.DateTimeStyles]::RoundtripKind).ToUniversalTime(); key = $p[1]; how = $p[2]; id = $(if ($p.Count -ge 4) { $p[3] } else { '' }) } } catch {} } }) }
-    # task 45: lanes-started.txt had no limit; only its last day is read (the 6 h note's first failure at most a few
-    # days back), so lines older than 7 days go
-    if ($done.Count -and @($done | Where-Object { ($nowU - $_.at).TotalDays -ge 7 }).Count) { try { Set-Content -Path $laneF -Value @(Get-Content $laneF | Where-Object { $q = ($_ -split "`t")[0]; try { ($nowU - [datetime]::Parse($q, $inv, [Globalization.DateTimeStyles]::RoundtripKind).ToUniversalTime()).TotalDays -lt 7 } catch { $false } }) } catch {} }
-    $met = @(Met-Waits)
-    $nc = New-Object System.Collections.Generic.List[datetime]   # task 71: this wake's noclaims
-    $tasks = @([regex]::Matches($open, '(?m)^(\d+)\.\s+(.*)$') | ForEach-Object {
-      $t = $_.Groups[2].Value; $claimM = $null
-      # an unreadable claim time counts as old: a dead lane's odd stamp must never block the task (lane.sh claim re-checks)
-      if ($t -match '\[claimed') { $claimM = 1e9; if ($t -match '\[claimed (\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)') { try { $claimM = ($nowU - [datetime]::ParseExact("$($Matches[1]) $($Matches[2])", 'yyyy-MM-dd HH:mm', $inv, [Globalization.DateTimeStyles]'AssumeUniversal,AdjustToUniversal')).TotalMinutes } catch {} } }
-      $key = (($t -replace '\[(claimed|wait|small)[^\]]*\]', '') -replace '\s+', ' ').Trim(); if ($key.Length -gt 60) { $key = $key.Substring(0, 60) }
-      $mine = @($done | Where-Object { $_.key -eq $key })
-      $lastOk = @($mine | Where-Object { $_.how -eq 'ok' } | Sort-Object at | Select-Object -Last 1)
-      # left = minutes until this task stops counting as running (task 28: the job wakes then, so a dead lane restarts)
-      $left = 0; if ($null -ne $claimM -and $claimM -lt 30) { $left = 30 - $claimM }
-      # task 45 (2026-12-08: "lane started" at 12:58 and 13:19 ET, no claim ever landed, then "4 starts in 24 h"): a start
-      # counts only once its chat claims. Each start is checked: claimed on main after the start = a 'claimed' line;
-      # none within $claimWait min = a 'noclaim' line, logged as a failed start (job.lanes), and the same chat gets
-      # the prompt once more through `claude -p --cloud <id>` (queued; the path ⚑ reports use) before the next retry.
-      $nm = $_.Groups[1].Value
-      # (only starts of the last 3 h: an older unchecked one, from before v232, is left alone)
-      if ($lastOk.Count -and ($nowU - $lastOk[0].at).TotalHours -lt 3 -and -not @($mine | Where-Object { $_.how -in 'claimed', 'noclaim' -and $_.at -ge $lastOk[0].at }).Count) {
-        $since = ($nowU - $lastOk[0].at).TotalMinutes
-        if ($null -ne $claimM -and $claimM -le $since + 1) {
-          Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$key`tclaimed`t$($lastOk[0].id)"
-          Lane-Log "lane claimed: task $nm, $([math]::Max(0, [int]($since - $claimM))) min after its start"; Clear-Note ([WildcardPattern]::Escape("lane:$key"))
-        } elseif ($since -ge $claimWait) {
-          Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$key`tnoclaim`t$($lastOk[0].id)"
-          $r = $null; try { $r = Send-ToSession $lastOk[0].id (Lane-Prompt $nm) 120000 } catch { $r = @{ ok = $false; text = $_.Exception.Message } }
-          Lane-Log "lane start failed: task $nm, chat $($lastOk[0].id) never claimed in $([int]$since) min; prompt sent to it again (CLI: $(if ($r.ok) { 'ok' } else { Short $r.text })); a new chat in 31 min if it still hasn't"
-          $mine = @($mine) + [pscustomobject]@{ at = $nowU; key = $key; how = 'noclaim'; id = $lastOk[0].id }; $nc.Add($nowU)
-        } else { $left = [math]::Max($left, $claimWait - $since) }
-      }
-      $live = $left -gt 0
-      # only a claim gone quiet asks GitHub for the lane's last beat (one unauthenticated call per such task)
-      if (-not $live -and $null -ne $claimM) { $bm = Lane-BeatMin $_.Groups[1].Value $nowU; if ($null -ne $bm -and $bm -lt 30) { $live = $true; $left = 30 - $bm } }
-      $area = if ($t -match '\[area:\s*([^\]]+?)\s*\]') { $Matches[1].ToLower() } else { '' }
-      [pscustomobject]@{ n = $_.Groups[1].Value; key = $key; wait = ((($t -match '\[wait:') -and ($met -notcontains $_.Groups[1].Value)) -or ($t -match '\[needs:\s*pc')); left = $left; claimed = $null -ne $claimM; cm = $claimM; live = $live; mine = $mine; area = $area; small = $t -match '\[small\]' }
-    })
-    # a failed start's note goes once its task is running, waits or left the list
-    if (Test-Path $pcNeedsF) { foreach ($nk in @(Get-Content $pcNeedsF -Encoding UTF8 | ForEach-Object { ($_ -split "`t")[0] } | Where-Object { $_ -like 'lane:*' })) { if (-not @($tasks | Where-Object { "lane:$($_.key)" -eq $nk -and -not $_.wait -and -not $_.live }).Count) { Clear-Note ([WildcardPattern]::Escape($nk)) } } }
-    # task 25: areas of running lanes ('all' = nothing else runs beside it; '' = untagged, clashes with nothing but 'all')
-    $busy = New-Object System.Collections.Generic.List[string]; foreach ($lv in @($tasks | Where-Object { $_.live })) { $busy.Add($lv.area) }
-    # v219: why each task did not start this wake, one line (job.lanes on the feed)
-    $skip = New-Object System.Collections.Generic.List[string]; $started = New-Object System.Collections.Generic.List[string]
-    # task 71 (2026-12-10 job.lanes): a chat that never claims is not broken, it is queued behind the account's usage
-    # limit: every one claimed at the next 5-h reset (claims in bursts at 08:1x, 13:1x, 18:1x UTC, 30 min to 5 h after
-    # the start), the re-sent prompt with them. A new chat every 31 min only queued duplicates and used up the 8-a-day
-    # start cap. So after a noclaim no new chat starts (any task) until some chat claims after it (the limit lifted) or
-    # 5 h pass; the queued chats run by themselves at the reset.
-    $lastClaim = @(@($done | Where-Object { $_.how -eq 'claimed' } | ForEach-Object { $_.at }) + @($tasks | Where-Object { $null -ne $_.cm -and $_.cm -lt 1e8 } | ForEach-Object { $nowU.AddMinutes(-$_.cm - 1) }) | Sort-Object | Select-Object -Last 1)
-    $stallAt = @(@($done | Where-Object { $_.how -eq 'noclaim' } | ForEach-Object { $_.at }) + @($nc) | Where-Object { ($nowU - $_).TotalHours -lt 5 -and (-not $lastClaim.Count -or $_ -gt $lastClaim[0]) } | Sort-Object | Select-Object -First 1)
-    foreach ($k in $tasks) {
-      if ($k.live) { Wake-At (Get-Date).AddMinutes($k.left + 1); if (-not $k.wait) { $skip.Add("$($k.n) running") }; continue }
-      if ($k.wait) { continue }
-      if ($busy -contains 'all' -or ($k.area -eq 'all' -and $busy.Count) -or ($k.area -and $busy -contains $k.area)) { $skip.Add("$($k.n) area $(if ($k.area) { $k.area } else { '-' }) busy"); continue }
-      # the cap counts chats that claimed and then died (a start that never claimed is a failed start: 31 min retry)
-      $day = @($k.mine | Where-Object { $_.how -eq 'claimed' -and ($nowU - $_.at).TotalHours -lt 24 })
-      if ($day.Count -ge 4) { if (-not @($k.mine | Where-Object { $_.how -eq 'paused' -and ($nowU - $_.at).TotalHours -lt 24 }).Count) { Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tpaused`t"; Lane-Log "lane paused: task $($k.n) claimed 4 times in 24 h without finishing" }; Wake-At (Get-Date).AddHours(24 - ($nowU - (@($day | Sort-Object at)[$day.Count - 4]).at).TotalHours).AddMinutes(1); $skip.Add("$($k.n) paused (4 claims in 24 h)"); continue }
-      # and every start, claimed or not, at most 8 a day (usage)
-      $allDay = @($k.mine | Where-Object { $_.how -eq 'ok' -and ($nowU - $_.at).TotalHours -lt 24 })
-      if ($allDay.Count -ge 8) { Wake-At (Get-Date).AddHours(24 - ($nowU - (@($allDay | Sort-Object at)[$allDay.Count - 8]).at).TotalHours).AddMinutes(1); $skip.Add("$($k.n) paused (8 starts in 24 h)"); continue }
-      $lastFail = @($k.mine | Where-Object { $_.how -in 'fail', 'noclaim' } | Sort-Object at | Select-Object -Last 1)
-      if ($lastFail.Count -and ($nowU - $lastFail[0].at).TotalMinutes -lt 30) { Wake-At (Get-Date).AddMinutes(31 - ($nowU - $lastFail[0].at).TotalMinutes); $skip.Add("$($k.n) failed $([int]($nowU - $lastFail[0].at).TotalMinutes) min ago"); continue }
-      if ($stallAt.Count) { Wake-At $stallAt[0].AddHours(5).ToLocalTime().AddMinutes(1); $skip.Add("$($k.n) held (chats queued since $($stallAt[0].ToString('HH:mm')) UTC: usage limit)"); continue }
-      $repo = Join-Path $dir 'repo'
-      if (-not (Test-Path (Join-Path $repo '.git'))) { $repo = Repo-Dir }
-      $ps1 = Join-Path $dir 'new-session.ps1'; $pf = Join-Path $dir 'lane-prompt.txt'; $of = Join-Path $dir 'lane-id.txt'
-      Remove-Item $of, "$of.screen" -ErrorAction SilentlyContinue
-      [IO.File]::WriteAllText($ps1, $newSessPs, (New-Object Text.UTF8Encoding $true)); [IO.File]::WriteAllText($pf, (Lane-Prompt $k.n))
-      # NEXT task 22 (tokens): a task marked [small] gets Sonnet (half Opus's price) the first time; one that did not
-      # finish (its tests failed, it died) and every other task gets Opus
-      $model = if ($k.small -and -not @($k.mine | Where-Object { $_.how -eq 'claimed' }).Count) { 'sonnet' } else { 'opus' }
-      # task 45: --permission-mode auto (a scheduled chat has nobody to approve its first command); a CLI that refuses
-      # the flag gets one plain start right after (its screen names the option), logged
-      $perm = 'auto'
-      foreach ($try in 1, 2) {
-        Remove-Item $of, "$of.screen" -ErrorAction SilentlyContinue
-        $args0 = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$ps1`"", "`"$pf`"", "`"$of`"", "`"$repo`"", '200', $model, $(if ($perm) { $perm } else { '""' }), '60')
-        try { $p = Start-Process conhost.exe -ArgumentList (@('--headless', 'powershell.exe') + $args0) -PassThru -WindowStyle Hidden; if (-not $p.WaitForExit(330000)) { try { $p.Kill() } catch {} } } catch {}
-        if ($perm -and -not (Test-Path $of) -and (Test-Path "$of.screen") -and ((Get-Content "$of.screen" -Raw) -match 'permission.?mode|unknown option|invalid')) { Log "$(Get-Date -Format s) lane start: the CLI refused --permission-mode auto: $(Short (Get-Content "$of.screen" -Raw))"; $perm = ''; continue }
-        break
-      }
-      $id = if (Test-Path $of) { (Get-Content $of -Raw).Trim() } else { '' }; Remove-Item $of -ErrorAction SilentlyContinue
-      if ($id -match "^$sessRe$") {
-        if (Test-Path "$of.screen") { Log "$(Get-Date -Format s) lane start (task $($k.n)) screen after $id`: $((Get-Content "$of.screen" -Raw).Trim())"; Remove-Item "$of.screen" -ErrorAction SilentlyContinue }
-        Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tok`t$id"
-        Lane-Log "lane started: task $($k.n) ($model$(if (-not $perm) { ', no auto mode' })) in $id$(if ($k.claimed) { ' (its last chat went quiet 30+ min)' }); claim check in $claimWait min"; $started.Add($k.n); Clear-Note 'signin'; $busy.Add($k.area); Wake-At (Get-Date).AddMinutes($claimWait + 1); continue
-      }
-      $why = Start-Why $of "lane start (task $($k.n))" $false
-      if ($why -eq 'usage') {
-        # silent (Alex never hears about usage): no starts until the limit lifts, and the job wakes itself then
-        $when = Limit-Until $script:limitText; Set-Content -Path $laneHoldF -Value $when.ToString('s')
-        $cur = $null; if (Test-Path $nextF) { try { $cur = [datetime](Get-Content $nextF -Raw).Trim() } catch {} }
-        if (-not $cur -or $cur -le (Get-Date) -or $when -lt $cur) { NextRun $when }
-        Lane-Log "lane start for task $($k.n) hit a usage limit: lanes wait until $($when.ToString('s'))"; $skip.Add("$($k.n)+ held (usage)"); break
-      }
-      Add-Content -Path $laneF -Value "$($nowU.ToString('o'))`t$($k.key)`tfail`t"
-      Lane-Log "lane start failed: task $($k.n) ($(if ($why) { $why } else { 'reason unknown' })); retried in 31 min"
-      # v219: the retry gets its own wake (before, a failed start waited for the next release or ⚑, which can be hours)
-      Wake-At (Get-Date).AddMinutes(31)
-      # a note only once starts have kept failing for 6 h (the first failure since the last good start)
-      $okAt = @($k.mine | Where-Object { $_.how -eq 'claimed' } | ForEach-Object { $_.at } | Sort-Object | Select-Object -Last 1)
-      $f0 = @($k.mine | Where-Object { $_.how -in 'fail', 'noclaim' -and (-not $okAt.Count -or $_.at -gt $okAt[0]) } | ForEach-Object { $_.at } | Sort-Object | Select-Object -First 1)
-      if ($f0.Count -and ($nowU - $f0[0]).TotalHours -ge 6) {
-        if ($why -eq 'signin') { Notify (Signin-Note) 'signin' }
-        else { Notify "the PC hasn't been able to start the chat for degoog task $($k.n) for 6 hours (job.txt says why). Reply 'go' in the degoog control chat." "lane`:$($k.key)" }
-      }
-      # v219: one task failing no longer stops the others (only a signed-out CLI fails them all)
-      if ($why -eq 'signin') { $skip.Add("rest: CLI signed out"); break }
-    }
-    if ($skip.Count -or $started.Count) { Lane-Log "lanes this wake: started $(if ($started.Count) { $started -join ',' } else { 'none' }); not started: $(if ($skip.Count) { $skip -join '; ' } else { '-' })"; Clear-Stop 'lanes' }
-    else { Stop-Log 'lanes' "none started: nothing startable ($($tasks.Count) open tasks, all waiting)" }
-  } catch { Stop-Log 'lanes' "stopped by an error: $(Short $_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber)); retried in 31 min"; Wake-At (Get-Date).AddMinutes(31) }
+    $psi = New-Object Diagnostics.ProcessStartInfo $exe, $argline
+    $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true; $psi.CreateNoWindow = $true
+    foreach ($kv in @{ GIT_TERMINAL_PROMPT = '0'; GCM_INTERACTIVE = 'never'; GH_PROMPT_DISABLED = '1' }.GetEnumerator()) { $psi.EnvironmentVariables[$kv.Key] = $kv.Value }
+    $p = [Diagnostics.Process]::Start($psi); if ($stdin) { $p.StandardInput.Write($stdin) }; $p.StandardInput.Close()
+    $eT = $p.StandardError.ReadToEndAsync(); $oT = $p.StandardOutput.ReadToEndAsync()
+    if (-not $p.WaitForExit($sec * 1000)) { try { $p.Kill() } catch {}; return $null }
+    if ($p.ExitCode -ne 0) { return $null }; return $oT.Result
+  } catch { return $null }
 }
-function SendReports { Check-Signin; SendReportsCore; Start-Lanes; Setup-Watcher; Push-Needs; PostStatus }
+# a portable tool from its GitHub release into tools\<name> (tried at most every 6 h); the exe's path or $null
+function Get-Tool($name, $exeRel, $repo, $assetRe) {
+  $d = Join-Path $toolsD $name; $exe = Join-Path $d $exeRel
+  if (Test-Path $exe) { return $exe }
+  $mk = Join-Path $toolsD "$name.try"
+  if ((Test-Path $mk) -and ((Get-Date) - (Get-Item $mk).LastWriteTime).TotalHours -lt 6) { return $null }
+  try {
+    New-Item -ItemType Directory -Force -Path $toolsD | Out-Null; Set-Content -Path $mk -Value (Get-Date -Format s)
+    $rel = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest" -UserAgent 'degoog-clean-titles-updater' -TimeoutSec 30
+    $a = @($rel.assets | Where-Object { $_.name -match $assetRe }) | Select-Object -First 1
+    if (-not $a) { throw "no asset like $assetRe in $repo's latest release" }
+    $f = Join-Path $toolsD $a.name; Invoke-WebRequest $a.browser_download_url -OutFile $f -UseBasicParsing -TimeoutSec 600
+    Remove-Item $d -Recurse -Force -ErrorAction SilentlyContinue
+    if ($a.name -like '*.7z.exe') { $x = Start-Process $f -ArgumentList '-y', "-o`"$d`"" -WindowStyle Hidden -PassThru; if (-not $x.WaitForExit(600000)) { try { $x.Kill() } catch {} } }
+    elseif ($a.name -like '*.tar.gz') { New-Item -ItemType Directory -Force -Path $d | Out-Null; & tar.exe -xzf $f -C $d 2>&1 | Out-Null }
+    else { Expand-Archive -LiteralPath $f -DestinationPath $d -Force }
+    Remove-Item $f -ErrorAction SilentlyContinue
+    if (-not (Test-Path $exe)) { $hit = Get-ChildItem $d -Recurse -Filter (Split-Path $exeRel -Leaf) -ErrorAction SilentlyContinue | Select-Object -First 1; if ($hit) { return $hit.FullName } }
+    if (Test-Path $exe) { Remove-Item $mk -ErrorAction SilentlyContinue; return $exe }
+  } catch { Log "$(Get-Date -Format s) tools: $name download failed: $(Short $_.Exception.Message)" }
+  $null
+}
+# what the task runner needs, or why it can't run: @{ why; env (name -> value); claude }
+function Task-Env {
+  $e = @{}
+  $g = Git-Exe; $bash = $null
+  if ($g) { $gr = Split-Path (Split-Path $g); foreach ($c in 'bin\bash.exe', 'usr\bin\bash.exe') { if (-not $bash -and (Test-Path (Join-Path $gr $c))) { $bash = Join-Path $gr $c } } }
+  if (-not $bash) { $bash = Get-Tool 'git' 'bin\bash.exe' 'git-for-windows/git' '^PortableGit-.*-64-bit\.7z\.exe$' }
+  if (-not $bash) { return @{ why = "no bash (Git for Windows): downloading it" } }
+  $gh = (Get-Command gh -ErrorAction SilentlyContinue).Source; if (-not $gh -and (Test-Path "$env:ProgramFiles\GitHub CLI\gh.exe")) { $gh = "$env:ProgramFiles\GitHub CLI\gh.exe" }
+  if (-not $gh) { $gh = Get-Tool 'gh' 'bin\gh.exe' 'cli/cli' '_windows_amd64\.zip$' }
+  $bun = (Get-Command bun -ErrorAction SilentlyContinue).Source; if (-not $bun -and (Test-Path "$env:USERPROFILE\.bun\bin\bun.exe")) { $bun = "$env:USERPROFILE\.bun\bin\bun.exe" }
+  if (-not $bun) { $bun = Get-Tool 'bun' 'bun-windows-x64\bun.exe' 'oven-sh/bun' '^bun-windows-x64\.zip$' }
+  # python3: one that really runs (Windows' Store alias only prints a hint), else python/py through a python3 shim
+  $py = $null; foreach ($c in 'python3', 'python', 'py') { $s = (Get-Command $c -ErrorAction SilentlyContinue).Source; if (-not $py -and $s -and $null -ne (Run-Quiet $s '-c "import sys; print(sys.version_info[0])"' $null 20)) { $py = $s } }
+  if (-not $py) { $py = Get-Tool 'python' 'python\python.exe' 'astral-sh/python-build-standalone' '^cpython-3\.12\.\d+\+\d+-x86_64-pc-windows-msvc-install_only\.tar\.gz$' }
+  $miss = @(@{ gh = $gh; bun = $bun; python3 = $py }.GetEnumerator() | Where-Object { -not $_.Value } | ForEach-Object { $_.Key })
+  if ($miss.Count) { return @{ why = "no $($miss -join ', ') yet: downloading (retried every 6 h)" } }
+  $bin = Join-Path $toolsD 'bin'; New-Item -ItemType Directory -Force -Path $bin | Out-Null
+  [IO.File]::WriteAllText((Join-Path $bin 'python3'), "#!/bin/sh`nexec `"$($py -replace '\\', '/')`" `"`$@`"`n")
+  # GitHub write access, never a prompt
+  $tok = $env:GH_TOKEN; $tf = Join-Path $dir 'gh-token.txt'
+  if (-not $tok -and (Test-Path $tf)) { $tok = (Get-Content $tf -Raw).Trim() }
+  if (-not $tok) { $o = Run-Quiet $gh 'auth token' $null 20; if ($o) { $tok = $o.Trim() } }
+  if (-not $tok -and $g) { $o = Run-Quiet $g 'credential fill' "protocol=https`nhost=github.com`n`n" 20; if ($o -match '(?m)^password=(.+)$') { $tok = $Matches[1].Trim() } }
+  if (-not $tok) { return @{ why = 'no GitHub token'; token = $true } }
+  $e.GH_TOKEN = $tok; $e.GIT_TERMINAL_PROMPT = '0'; $e.GCM_INTERACTIVE = 'never'; $e.GH_PROMPT_DISABLED = '1'
+  $e.CLAUDE_CODE_GIT_BASH_PATH = $bash
+  # git asks gh (which reads GH_TOKEN) for github.com, never the credential manager's window
+  $e.GIT_CONFIG_COUNT = '2'; $e.GIT_CONFIG_KEY_0 = 'credential.https://github.com.helper'; $e.GIT_CONFIG_VALUE_0 = ''
+  $e.GIT_CONFIG_KEY_1 = 'credential.https://github.com.helper'; $e.GIT_CONFIG_VALUE_1 = "!'$($gh -replace '\\', '/')' auth git-credential"
+  $e.Path = (@($bin, (Split-Path $gh), (Split-Path $bun), (Split-Path $py), (Split-Path $bash)) -join ';') + ";$env:Path"
+  $cl = (Get-Command claude -ErrorAction SilentlyContinue).Source
+  @{ why = ''; env = $e; claude = $cl }
+}
+# Plan step 2 (Alex 2026-12-22): degoog/runner.js runs the task chats from branch `queue` and records every
+# outcome; this only keeps it current and starts it. A new version must pass its own self-test on this PC first, else the
+# one that works stays and a PC note says so. It holds a local port while it runs, so a second start ends at once; it asks for
+# the next look itself (next-run.txt), also in case it dies.
+function Start-Runner {
+  try {
+    $home2 = Join-Path $dir 'runner'; New-Item -ItemType Directory -Force -Path $home2 | Out-Null
+    $v = Task-Env
+    if ($v.why) { Stop-Log 'runner' "not started: $($v.why)"; if ($v.token) { Notify "the PC can't run degoog tasks: GitHub isn't signed in there. Put a GitHub token with write access to acqcath/scripts in %LOCALAPPDATA%\clean-titles\gh-token.txt on the PC (Remote Desktop, or a dg chat attached to the PC)." 'runner' } else { Wake-At (Get-Date).AddMinutes(31) }; return }
+    if (-not $v.claude) { try { Invoke-RestMethod https://claude.ai/install.ps1 | Invoke-Expression 2>&1 | Out-Null } catch {}; $v = Task-Env }
+    if (-not $v.claude) { Stop-Log 'runner' 'not started: no Claude CLI on the PC'; return }
+    # bun from the portable tools, the CLI's real program (a .cmd can't take the result form's quotes)
+    $old = @{}; foreach ($k in $v.env.Keys) { $old[$k] = [Environment]::GetEnvironmentVariable($k, 'Process'); [Environment]::SetEnvironmentVariable($k, $v.env[$k], 'Process') }
+    try {
+      $bun = (Get-Command bun.exe -ErrorAction SilentlyContinue).Source
+      $cl = (Get-Command claude.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source; if (-not $cl) { $cl = $v.claude }
+      $liveF = Join-Path $home2 'runner.js'; $newF = Join-Path $home2 'new.js'; $why = ''
+      $code = Read-Main 'degoog/runner.js'
+      if ($code -and (-not (Test-Path $liveF) -or [IO.File]::ReadAllText($liveF) -ne $code)) {
+        [IO.File]::WriteAllText($newF, $code)
+        $o = Run-Quiet $bun "`"$newF`" selftest" $null 60
+        if ($o -match 'selftest ok') { Move-Item $newF $liveF -Force; Clear-Note 'runner'; Job-Line 'runner: new version in place (its self-test passed)' }
+        else { $why = 'the new version failed its self-test'; Job-Line "runner: $why; the one before stays"; Notify "degoog's new task runner failed its self-test on the PC, so the version before it keeps running." 'runner' }
+      }
+      if (-not (Test-Path $liveF)) { Stop-Log 'runner' "not started: $(if ($why) { $why } else { "runner.js unreadable ($($script:readWhy))" })"; Wake-At (Get-Date).AddMinutes(31); return }
+      $env:CTR_HOME = $home2; $env:CTR_CLAUDE = $cl; $env:CTR_NEXT = $nextF; $env:CTR_ENGINE = 'podman.exe'
+      # what stopped it last time, then everything a task needs tried for real: a reason is on the feed at once, never a silent end
+      $ef = Join-Path $home2 'error.txt'; if (Test-Path $ef) { Job-Line "runner: it stopped last time: $(Short (Get-Content $ef -Raw -Encoding UTF8))"; Remove-Item $ef -ErrorAction SilentlyContinue }
+      $o = Run-Quiet $bun "`"$liveF`" check" $null 180
+      if ($o -notmatch '^ready') { Stop-Log 'runner' "not started: $(if ($o) { Short $o } else { 'its check gave no answer in 3 min' })"; Notify "degoog's task runner can't start on the PC: $(if ($o) { Short ($o -replace '^not ready: ') } else { 'its check gave no answer' }) (the dg chat fixes this; the PC tries again every 10 min)" 'runner-start'; Wake-At (Get-Date).AddMinutes(10); return }
+      Clear-Note 'runner-start'   # a note reaches the feed at once; the job's lines only with its hourly post
+      $p = Start-Process $bun -ArgumentList "`"$liveF`"", 'run' -WorkingDirectory $home2 -WindowStyle Hidden -PassThru
+      Stop-Log 'runner' 'started'
+    } finally { foreach ($k in $old.Keys) { [Environment]::SetEnvironmentVariable($k, $old[$k], 'Process') } }
+  } catch { Stop-Log 'runner' "not started: $(Short $_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"; Wake-At (Get-Date).AddMinutes(31) }
+}
+function Finish-Wake {
+  Check-Signin
+  Start-Runner
+  Setup-Watcher; Push-Needs; PostStatus
+}
 # Reads the installer's self-check output and records the outcome. The AI builds in the background on a first
 # install: while the check says it isn't up yet, the version is "pending" and only the self-check is re-run (every
 # 10 min, no reinstall, so degoog isn't restarted again). A failed install is retried after an hour (next-run.txt).
@@ -1017,6 +678,8 @@ function Judge($sha, $out) {
   }
   else { Set-Content -Path $mark -Value $sha; if (-not $aiPending) { Clear-Note 'ai' }; Remove-Item $tried, (Join-Path $dir 'watch-until.txt'), $nextF -ErrorAction SilentlyContinue; Stop-Log 'install' "installer $sha installed ($(if ($out -match '(\d+) FAIL \(clean-titles self-check\)') { "$($Matches[1]) self-check FAIL" } else { 'self-check passed' }))" }
 }
+# degoog is in use or a full-screen app is open: everything but the install, which the watcher brings later
+if ($env:CT_BUSY) { Finish-Wake; return }
 try {
   # Version = a hash of the installer itself (raw files carry no commit id); unchanged file = 304, nothing to do
   $inst = Join-Path $dir 'installer.ps1'
@@ -1025,25 +688,25 @@ try {
   $tPend = (Test-Path $tried) -and ((Get-Content $tried -Raw) -notmatch ' ok ')
   # NEXT task 45: the watcher couldn't read main's commit (git ls-remote and GitHub's API both failed): main is read by name
   if ($env:CT_MAINERR) { Stop-Log 'main' "the watcher couldn't read main's commit ($env:CT_MAINERR): reading main by name" } else { Clear-Stop 'main' }
-  if ($env:CT_MAIN -and -not $tPend -and (Test-Path $seen) -and (Get-Content $seen -Raw).Trim() -eq $env:CT_MAIN -and (Test-Path $inst)) { Stop-Log 'install' "nothing new: main $($env:CT_MAIN.Substring(0, [Math]::Min(7, $env:CT_MAIN.Length))) already looked at"; SendReports; return }
+  if ($env:CT_MAIN -and -not $tPend -and (Test-Path $seen) -and (Get-Content $seen -Raw).Trim() -eq $env:CT_MAIN -and (Test-Path $inst)) { Stop-Log 'install' "nothing new: main $($env:CT_MAIN.Substring(0, [Math]::Min(7, $env:CT_MAIN.Length))) already looked at"; Finish-Wake; return }
   # NEXT task 45: install.ps1 by any route (raw, git, API); main by name keeps the cheap ETag check first
   $code = $null
   if (-not $env:CT_MAIN) { try { $code = (Get-Cond 'https://raw.githubusercontent.com/acqcath/scripts/main/degoog/install.ps1' $inst '*/*').body } catch { Log "$(Get-Date -Format s) install.ps1 raw read failed: $($_.Exception.Message)" } }
   if (-not $code) { $code = Read-Main 'degoog/install.ps1' 60 }
   if (-not $code) { throw "install.ps1 unreadable by every route ($($script:readWhy))" }
   if ($env:CT_MAIN) { [IO.File]::WriteAllText($inst, $code, (New-Object Text.UTF8Encoding $true)); Set-Content -Path $seen -Value $env:CT_MAIN }
-  if ($code -notmatch 'clean-titles') { Stop-Log 'install' "main's install.ps1 doesn't look like degoog's ($($code.Length) chars): not installed"; SendReports; return }
+  if ($code -notmatch 'clean-titles') { Stop-Log 'install' "main's install.ps1 doesn't look like degoog's ($($code.Length) chars): not installed"; Finish-Wake; return }
   $sha = -join ([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($code)) | Select-Object -First 8 | ForEach-Object { $_.ToString('x2') })
-  if ((Test-Path $mark) -and ((Get-Content $mark -Raw).Trim() -eq $sha)) { Stop-Log 'install' "up to date: main's install.ps1 is $(if ($code -match '(?m)^// clean-titles (v\d+)') { $Matches[1] } else { 'unversioned' }), installed (installer $sha)"; SendReports; return }
+  if ((Test-Path $mark) -and ((Get-Content $mark -Raw).Trim() -eq $sha)) { Stop-Log 'install' "up to date: main's install.ps1 is $(if ($code -match '(?m)^// clean-titles (v\d+)') { $Matches[1] } else { 'unversioned' }), installed (installer $sha)"; Finish-Wake; return }
   $t = if (Test-Path $tried) { (Get-Content $tried -Raw).Trim() -split ' ' } else { @() }
   $age = if ($t.Count -ge 3) { ((Get-Date) - [datetime]$t[2]).TotalMinutes } else { 1e9 }
-  if ($t.Count -ge 3 -and $t[0] -eq $sha -and $t[1] -eq 'fail' -and $age -lt 60) { NextRun ([datetime]$t[2]).AddMinutes(60); Stop-Log 'install' "installer $sha failed $([int]$age) min ago: retried after an hour"; SendReports; return }
+  if ($t.Count -ge 3 -and $t[0] -eq $sha -and $t[1] -eq 'fail' -and $age -lt 60) { NextRun ([datetime]$t[2]).AddMinutes(60); Stop-Log 'install' "installer $sha failed $([int]$age) min ago: retried after an hour"; Finish-Wake; return }
   if ($t.Count -ge 3 -and $t[0] -eq $sha -and $t[1] -eq 'pending') {
     $wait = [math]::Min(10 * [math]::Pow(2, [math]::Max(0, [int]$(if ($t.Count -ge 4) { $t[3] } else { 1 }) - 1)), 360)
-    if ($age -lt $wait) { NextRun ([datetime]$t[2]).AddMinutes($wait); Stop-Log 'install' "installer $sha installed; the AI part isn't up yet: self-check again in $([int]($wait - $age)) min"; SendReports; return }
+    if ($age -lt $wait) { NextRun ([datetime]$t[2]).AddMinutes($wait); Stop-Log 'install' "installer $sha installed; the AI part isn't up yet: self-check again in $([int]($wait - $age)) min"; Finish-Wake; return }
     # self-check only, from the installer already downloaded (no reinstall, no degoog restart)
     $m = [regex]::Match($code, "WriteAllText\(`"\`$env:TEMP\\ct-check\.js`", @'\r?\n([\s\S]*?)\r?\n'@\)")
-    $c = docker ps -q | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}') -match '/app/data' } | Select-Object -First 1
+    $c = Get-Degoog
     if ($m.Success -and $c) {
       $f = Join-Path $env:TEMP 'ct-check.js'; [IO.File]::WriteAllText($f, $m.Groups[1].Value)
       docker cp $f "${c}:/tmp/ct-check.js" | Out-Null
@@ -1051,7 +714,7 @@ try {
       docker exec $c rm -f /tmp/ct-check.js | Out-Null; Remove-Item -Force $f
       "$(Get-Date -Format s) self-check again for $sha`n$out" | Set-Content -Path $log -Encoding UTF8
       Judge $sha $out
-      SendReports; return
+      Finish-Wake; return
     }
   }
   $clip = $null; try { $clip = Get-Clipboard -Raw -ErrorAction Stop } catch {}
@@ -1065,4 +728,4 @@ try {
   Stop-Log 'install' "update check failed: $(Short $_.Exception.Message); retried in 10 min"
   NextRun (Get-Date).AddMinutes(10) # GitHub down or a download timed out: the watcher tries again then
 }
-SendReports
+Finish-Wake

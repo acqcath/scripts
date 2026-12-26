@@ -5,7 +5,7 @@
 let PSL0;
 const PSL = () => (PSL0 !== undefined ? PSL0 : (PSL0 = typeof window.CT_PSL === "string" && window.CT_PSL ? CT.pslParse(window.CT_PSL) : null));
 // Parsed while the page waits for degoog's first results (idle time), not in the first results pass (~5-13 ms there)
-(window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 50))(() => { try { PSL(); } catch {} });
+idle(() => { try { PSL(); } catch {} });
 // Hide per site: this browser's copy of your choices in degoog's lists ({domain: choice}), refreshed from the server on
 // each page load. degoog already applied them on the server; the page hides those sites on later endless-scroll pages
 // too. Task 88: stored Prefer/Lower entries are ignored (order is the server's alone).
@@ -16,15 +16,16 @@ const saveSites = () => { try { localStorage.setItem(SITES_KEY, JSON.stringify(S
 // Sites lowered by the anti-SEO checks ("auto" in the menu), and whether those checks are on (Settings)
 // Also: will ai-summary answer (a model set, not off, "only for questions"?), so its spot is kept only when it will come
 // and the ECB currency rates for the answer card (fx)
-let SITES_AUTO = [], SEO_ON = false, AI_ON = { on: false }, FX = null, FOLD = null;
-try { const c = JSON.parse(localStorage.getItem("ct-sites-auto") || "null"); if (c && Array.isArray(c.auto)) { SITES_AUTO = c.auto; SEO_ON = !!c.seo; if (c.ai) AI_ON = c.ai; if (c.fx && c.fx.rates) FX = c.fx; if (typeof c.fold === "number") FOLD = c.fold; } } catch {}
+let SITES_AUTO = [], SEO_ON = false, AI_ON = { on: false }, FX = null, FOLD = null, WEAK = null;
+try { const c = JSON.parse(localStorage.getItem("ct-sites-auto") || "null"); if (c && Array.isArray(c.auto)) { SITES_AUTO = c.auto; SEO_ON = !!c.seo; if (c.ai) AI_ON = c.ai; if (c.fx && c.fx.rates) FX = c.fx; if (typeof c.fold === "number") FOLD = c.fold; if (typeof c.weak === "number") WEAK = c.weak; } } catch {}
 const takeSites = (j) => {
   if (!j || !j.sites || typeof j.sites !== "object") return;
   SITES = j.sites; saveSites();
   SITES_AUTO = Array.isArray(j.auto) ? j.auto : []; SEO_ON = !!j.seo; AI_ON = j.ai && typeof j.ai === "object" ? j.ai : { on: false };
   if (j.fx && j.fx.rates) FX = j.fx;
   FOLD = typeof j.fold === "number" ? j.fold : null; // v185: the fold line from the eval
-  try { localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: SITES_AUTO, seo: SEO_ON, ai: AI_ON, fx: FX, fold: FOLD })); } catch {}
+  WEAK = typeof j.weak === "number" ? j.weak : null; // task 161: under it = a weak score, a sign only
+  try { localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: SITES_AUTO, seo: SEO_ON, ai: AI_ON, fx: FX, fold: FOLD, weak: WEAK })); } catch {}
 };
 bridge("sites", {}).then(takeSites).catch(() => {});
 // Only whole-site entries count here (a line for one subdomain is left to degoog's own filter)
@@ -56,7 +57,7 @@ const tabPass = () => {
     const a = el.querySelector("a.result-title");
     if (!a) continue;
     let h = "";
-    try { h = new URL(resultUrl(el)).hostname.replace(/^www\./, ""); } catch {}
+    h = hostOf(resultUrl(el));
     const t = (a.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
     const was = TP.titles.get(`${h}|${t}`);
     if (was && was !== el && was.isConnected) { el.style.display = "none"; el.dataset.ctDup = "1"; continue; }
@@ -67,7 +68,7 @@ const tabPass = () => {
   const last = fresh[fresh.length - 1];
   if (low.length && low.length < fresh.length) { let at = last; for (const el of low) { if (el !== at) at.after(el); at = el; } }
 };
-// One folded row, at the very bottom (v199; SNIPPETS.md 2026-12-05, the user: "it would be at the bottom of the page
+// One folded row, at the very bottom (v199; SPEC.md Results and folding, the user: "it would be at the bottom of the page
 // and would only show if there were too few results"). Folded results (off-topic: ctUnrel; duplicates: ctDup) stay
 // hidden where they ranked; no row mid-list or per batch. The row "N folded · off-topic, duplicates" goes at the very
 // end once endless scroll truly ran out: on list tabs degoog removes its "more" line (.degoog-infinite,
@@ -75,7 +76,8 @@ const tabPass = () => {
 // Images/Videos (mediaEnd) its sentinel sits in reach with no load running and no card has come for 1.5 s. One tap
 // restores them in place; the row stays where it was on screen (the page is scrolled by what opened above it).
 // st: { key, out: [elements], why: Map(el -> "u" | "d"), row, open, since }
-const ufNew = (key) => ({ key, out: [], why: new Map(), row: null, open: false, since: 0, lab: null });
+// task 226: why "x" = it lacks what the search insists on; st.miss = what (the row says it: 'without "i luv argu"')
+const ufNew = (key) => ({ key, out: [], why: new Map(), row: null, open: false, since: 0, lab: null, miss: new Set() });
 const UF = ufNew("");
 const ufFlag = (w) => (w === "d" ? "ctDup" : "ctUnrel");
 const ufAdd = (st, els, why) => { const k = searchId(); if (st.key !== k) { st.row?.remove(); Object.assign(st, ufNew(k)); } for (const el of els) if (!st.why.has(el) && !el.dataset.ctHide) { st.why.set(el, why); st.out.push(el); } };
@@ -85,7 +87,7 @@ const ufRow = (st, cls) => {
   b.type = "button"; b.setAttribute("aria-expanded", "false");
   row.append(b);
   st.lab = () => {
-    const n = st.out.length, ks = ["u", "d"].filter((w) => st.out.some((el) => st.why.get(el) === w)).map((w) => (w === "d" ? (n > 1 ? "duplicates" : "duplicate") : "off-topic"));
+    const n = st.out.length, ks = ["x", "u", "d"].filter((w) => st.out.some((el) => st.why.get(el) === w)).map((w) => (w === "d" ? (n > 1 ? "duplicates" : "duplicate") : w === "x" ? [...st.miss].join(", ") : "off-topic"));
     const text = st.open ? `Hide ${n} folded` : `${n} folded · ${ks.join(", ")}`;
     // v221 (⚠ the page froze): lab runs in every DOM-change pass, so it writes ONLY when what it says changed. Writing
     // the same words again is itself a DOM change, which ran the pass again, forever (the browser's "page is slowing
@@ -106,6 +108,8 @@ const ufRow = (st, cls) => {
   return row;
 };
 // List tabs (Web, Forums, News, Science): run in every pass and once more after the 600 ms wait
+// how long the results must stay still before the folded row shows (a test sets CT_UF_MS, like CT_SLOT_MS)
+const UF_MS = globalThis.CT_UF_MS || 600;
 const ufCheck = () => {
   const key = searchId();
   if (UF.key !== key) { UF.row?.remove(); Object.assign(UF, ufNew(key)); }
@@ -115,8 +119,8 @@ const ufCheck = () => {
   if (!UF.out.length) { UF.row?.remove(); UF.row = null; return; }
   if (document.querySelector(".degoog-infinite")) { UF.since = 0; if (UF.row && !UF.open) { UF.row.remove(); UF.row = null; } return; }
   const now = performance.now();
-  if (!UF.since) { UF.since = now; setTimeout(() => { try { ufCheck(); } catch {} }, 650); return; }
-  if (now - UF.since < 600) return;
+  if (!UF.since) { UF.since = now; setTimeout(() => { try { ufCheck(); } catch {} }, UF_MS + 50); return; }
+  if (now - UF.since < UF_MS) return;
   if (!UF.row) UF.row = ufRow(UF); else UF.lab();
   if (list.lastElementChild !== UF.row) list.append(UF.row);
 };
@@ -128,13 +132,19 @@ const relPlanned = new WeakSet();
 // v185: the fold line comes from the eval (server/13 foldLine via /sites: the highest answer-AI score whose calibrated
 // P(on topic) on TREC DL 2019 is <= 0.05, else the lowest calibrated block's top; status eval.rel.fold/lowOff). At or
 // below it a result isn't about the search (the first result too, since v146); no line yet = the AI folds nothing.
-const aiAbout = (p) => FOLD == null || p > FOLD;
+// Task 189: -1 = the server found the page has what the search leaves out in words ("headphones without bluetooth":
+// a Bluetooth pair; server/11 notFold): never about the search, whatever the line
+const aiAbout = (p) => !(p < 0) && (FOLD == null || p > FOLD);
 // v199 (relevance on every tab and box: off-topic pictures showed on searches they had nothing to do with, their
 // titles sharing a word with the search): the same line for every box's items and every Images/Videos card. A set
 // where it would drop more than half of the scored items isn't judged by it (the line was drawn on web pages; a
 // picture's short title may score lower overall): those keep the word rule only.
 const aiKeep = (xs, get) => { const sc = xs.filter((x) => typeof get(x) === "number"), low = sc.filter((x) => !aiAbout(get(x))); return low.length && low.length * 2 <= sc.length ? xs.filter((x) => !low.includes(x)) : xs; };
-let RP = { key: "", n: 0, rel: [], core: null, txt: [] };
+// Task 161: a weak score (under server/13 weakLine) folds nothing by itself: a right shop page can score that low
+const aiWeak = (ai) => WEAK != null && !!ai && typeof ai.p === "number" && ai.p < WEAK;
+// ok = results that passed so far; all = every result judged so far (mainTopic reads them)
+const rpNew = (key) => ({ key, n: 0, ok: 0, rel: [], all: [], core: null, txt: [] });
+let RP = rpNew("");
 // Task 69 slice 10 (i; Alex 2026-12-10: same input -> same page): a first load whose reranker missed rankWait has no
 // verdicts on the results (a reload reads them from the server's cache and folds). The page asks /rel once per search
 // (the same run's scores, waited for fully); when they arrive the results are judged again with them, so the first
@@ -145,11 +155,11 @@ const relLate = (fresh) => {
   if (RL.key === key || curType() !== "web" || fresh.some((el) => AIW.has(aiKey(resultUrl(el))))) return;
   RL.key = key;
   let q = ""; q = qRaw();
-  if (!q || new URL(location.href).searchParams.get("page") > 1) return;
+  if (!q || pageOf() > 1) return;
   bridge("rel", { q }).then((j) => {
     if (searchId() !== key || !j || !Array.isArray(j.r)) return;
     for (const [u, p] of j.r) if (typeof p === "number") AIW.set(aiKey(u), { p, best: null });
-    RP = { key: "", n: 0, rel: [], core: null, txt: [] };
+    RP = rpNew("");
     for (const el of document.querySelectorAll("#results-list > .result-item")) relPlanned.delete(el);
     safe("rel", relPass);
   }, () => {});
@@ -161,13 +171,29 @@ const relPass = () => {
   if (!fresh.length) return;
   const key = searchId();
   if (RP.key !== key) relLate(fresh);
-  if (RP.key !== key) RP = { key, n: 0, rel: [], core: null, txt: [] };
+  if (RP.key !== key) RP = rpNew(key);
   // Forums: every thread stays (the user, v142); its own fold is per community (forumPass)
   if (curType() === "forums") { fresh.forEach((el) => relPlanned.add(el)); return; }
+  // Task 226 (task 159's exam): a result lacking what the search insists on (a quoted phrase, site:, a part code 3+
+  // of the first 10 hold; server/11 exactFold, read by code, inline.js __ctMISSW) folds, and the row says what it
+  // lacks. Only what THIS search insists on (the mark names a phrase, code or site: typed in it), and a batch never
+  // folds all of its results.
+  const MW = globalThis.__ctMISSW, tq = qRaw().toLowerCase();
+  const mine = (m) => { const x = /^without (.+)$/.exec(m || ""), d = /^not on (.+)$/.exec(m || ""); return x ? tq.includes(x[1].toLowerCase()) : !!d && tq.includes(`site:${d[1]}`); };
+  if (MW && MW.size) {
+    const vis = fresh.filter((el) => el.style.display !== "none" && !el.classList.contains("ct-grouped"));
+    const xs = vis.filter((el) => mine(MW.get(aiKey(resultUrl(el)))));
+    if (xs.length && xs.length < vis.length) {
+      for (const el of xs) { relPlanned.add(el); el.style.display = "none"; el.dataset.ctUnrel = "1"; }
+      ufAdd(UF, xs, "x");
+      for (const el of xs) UF.miss.add(MW.get(aiKey(resultUrl(el))));
+    }
+  }
   // Words of the corrected search too, when degoog searched a typo fix ("Showing results for …")
-  const words = [...new Set([...qWords, ...CT.relWords(document.querySelector("#ct-fix a")?.textContent || "")])];
+  const fixQ = document.querySelector("#ct-fix a")?.textContent || "";
+  const words = [...new Set([...qWords, ...CT.relWords(fixQ)])];
   let q0 = "";
-  q0 = qRaw();
+  q0 = meantQ(qRaw());
   if (!CT.relJudgeable(q0)) { fresh.forEach((el) => relPlanned.add(el)); return; }
   // The search's core words: those most of the results share ("dbr12" for "using dbr 12 on a pole"). A result needs
   // one of them, even when it shares a common word ("using") or the answer AI gave it a weak yes
@@ -202,14 +228,31 @@ const relPass = () => {
     const named = CT.matchShare(words, txt) > 0 || (qIdent && pos < 3);
     // The first result is judged like every other (v146 ⚑: a "DID" medical page and a store's home page sat at the top
     // of a politics question and a made-up word, both scored ~0 by the answer AI); a batch never folds all its results
-    const ok = coreOk && named && (!ai || aiAbout(ai.p));
+    // Task 161: a page on one word of a 3+ word search that the AI also scores low goes too, and shared topic words
+    // don't bring it back (r.thin)
+    r.weak = aiWeak(ai);
+    r.not = !!ai && ai.p < 0; // task 189: shared topic words never bring it back
+    r.thin = r.weak && !qIdent && CT.relThin(q0, txt) && (!fixQ || CT.relThin(fixQ, txt));
+    RP.all.push(r);
+    const ok = coreOk && named && (!ai || aiAbout(ai.p)) && !r.thin;
+    if (ok) RP.ok++;
     if (anchor || ok) RP.rel.push(r);
     else out.push([el, r]);
   }
   // Second look: results that use other words for the same topic as the related ones stay (core topicOf)
-  if (out.length) { const same = CT.topicOf(RP.rel, words); out = out.filter(([, r]) => !same(r)); }
+  const failed = out;
+  if (out.length) { const same = CT.topicOf(RP.rel, words); out = out.filter(([, r]) => r.thin || r.not || !same(r)); }
+  const left = () => { const o = new Set(out.map(([el]) => el)); return fresh.filter((el) => !o.has(el) && el.style.display !== "none" && !el.classList.contains("ct-grouped")); };
+  let shown = left();
+  // Task 161: nothing passed (no result holds a joined or misspelled word the engine understood by itself), or this whole
+  // batch failed: the words can't judge, so the results do. Off the topic most of them share AND scored low = folded;
+  // no shared topic or no score = all stay
+  if (out.length && (!RP.ok || !shown.length)) {
+    const on = CT.mainTopic(RP.all);
+    out = failed.filter(([, r]) => r.not || (on && r.weak && !on(r)));
+    shown = left();
+  }
   out = out.map(([el]) => el);
-  const shown = fresh.filter((el) => !out.includes(el) && el.style.display !== "none" && !el.classList.contains("ct-grouped"));
   if (!out.length || !shown.length) return;
   for (const el of out) { el.style.display = "none"; el.dataset.ctUnrel = "1"; }
   ufAdd(UF, out, "u");
@@ -229,7 +272,7 @@ const forumPass = () => {
     if (FP.seen.has(el)) continue;
     FP.seen.add(el);
     let u = null; try { u = new URL(resultUrl(el)); } catch { continue; }
-    const h = u.hostname.replace(/^www\./, ""), c = forumName(u, h) || h;
+    const h = hostOf(u), c = forumName(u, h) || h;
     const g = FP.groups.get(c);
     if (!g || !g.first.isConnected) { FP.groups.set(c, { first: el, last: el, els: [], shown: 0, row: null, b: null }); continue; }
     el.style.display = "none"; el.dataset.ctCap = "1";
@@ -337,17 +380,24 @@ const foldPass = () => {
     if (!els.length || !f.after.isConnected || f.after.classList.contains("ct-grouped") || f.after.dataset.ctUnrel) continue;
     // v199: a fold line or the site's own box ("More from <site>", Discussions-style), decided from the results'
     // signals, not a fixed rule (siteBox)
-    const boxed = f.sim ? null : siteBox(f, els);
+    // Task 139 (a) ⚑ "why are there 2 appearances" (a shop-name search): a result that already shows its site's other
+    // pages as sitelinks is that site's entry; a "More from <shop>" box or a "N more from <shop>" pill with the shop's
+    // icon under it read as the shop a second time. Its leftovers become a plain "N more pages" line inside that entry.
+    const own = !f.sim && !!f.after.querySelector(".ct-sl");
+    // ⚑ 1797707770454: an entry with a "Search <site>" box reaches the rest of its own site from there, so that site's
+    // leftovers stay out (no "N more pages" under it); other sites folded under it (look-alikes) still fold
+    if (own && f.site !== "~alike" && f.after.querySelector(".ct-slq")) continue;
+    const boxed = f.sim || own ? null : siteBox(f, els);
     if (boxed) { els = els.filter((el) => !boxed.includes(el)); if (!els.length) continue; f.after = boxed.box; }
     const row = mk("div", "ct-fold");
-    const label = f.sim ? `+${els.length} similar page${els.length > 1 ? "s" : ""}` : `${els.length} more from ${f.label || f.site}`;
+    const label = f.sim ? `+${els.length} similar page${els.length > 1 ? "s" : ""}` : own ? (f.site === "~alike" ? `${els.length} similar site${els.length > 1 ? "s" : ""}` : `${els.length} more page${els.length > 1 ? "s" : ""}`) : `${els.length} more from ${f.label || f.site}`;
     const b = mk("button", "ct-fold-b", label);
     b.type = "button";
     b.setAttribute("aria-expanded", "false");
     b.append(mk("span", "ct-chev", "⌄"));
     // the site's own icon leads the pill (the one its first result already loaded; put first by CSS order, so the
     // label stays the button's first child, which the toggles rewrite)
-    const fav = !f.sim && f.after.querySelector("img.result-favicon")?.getAttribute("src");
+    const fav = !f.sim && !own && f.after.querySelector("img.result-favicon")?.getAttribute("src");
     if (fav) { const ic = mk("img", "ct-fold-ic"); ic.alt = ""; ic.src = fav; ic.onerror = () => ic.remove(); b.append(ic); }
     row.append(b);
     f.after.after(row);
@@ -367,7 +417,7 @@ const foldPass = () => {
       if (open) {
         els.forEach((el) => { el.style.display = ""; delete el.dataset.ctCap; delete el.dataset.ctSim; el.classList.add("ct-sub"); fadeIn(el); });
         els[els.length - 1].after(less);
-        b.firstChild.textContent = `Hide ${els.length} from ${f.label || f.site}`;
+        b.firstChild.textContent = own ? `Hide ${els.length} page${els.length > 1 ? "s" : ""}` : `Hide ${els.length} from ${f.label || f.site}`;
         b.querySelector(".ct-chev").classList.add("ct-chev-up");
         // one button is enough while the top one can stay on screen: "Show less" only for a list taller than the screen
         if (less.getBoundingClientRect().bottom - row.getBoundingClientRect().top <= innerHeight) less.remove();
@@ -512,7 +562,7 @@ const row = (el) => {
   // Link line: just the site name, like Google on phones (the full address shows on hover)
   const cite = el.querySelector(".result-cite");
   let site = "";
-  try { site = new URL(resultUrl(el)).hostname.replace(/^www\./, ""); } catch {}
+  site = hostOf(resultUrl(el));
   // Forum threads (any tab): the community is the source ("r/Jersey", "Stack Overflow"), not repeated in the title,
   // and Reddit's "Archived post. New comments cannot be posted..." filler is dropped from the description
   // doi.org links: the site the DOI leads to and that site's icon (server, v121), like any other result; the address
@@ -540,7 +590,7 @@ const row = (el) => {
   // Videos tab (task 44): the channel in place of the site (unknown: the site), then the upload age (unknown: left off)
   const onVideos = curType() === "videos";
   const ch = onVideos ? globalThis.__ctCHW?.get(aiKey(resultUrl(el))) : "";
-  const up = onVideos ? globalThis.__ctMETAW?.get(aiKey(resultUrl(el)))?.u : 0;
+  const up = globalThis.__ctMETAW?.get(aiKey(resultUrl(el)))?.u || 0; // a video row on Web shows its age too
   if (ch) site = ch;
   if (cite && up) { const d = mk("span", "ct-date", CT.ageShort(up)); d.dataset.raw = new Date(up).toISOString().slice(0, 10); cite.after(d); }
   if (cite && site && cite.textContent.trim() !== site) { cite.title = cite.textContent.trim(); cite.textContent = site; }
@@ -551,35 +601,43 @@ const row = (el) => {
   // the date (degoog's own first, else the one from the text) moves to the source line, after the site name
   const p0 = el.querySelector(".result-snippet");
   if (p0) {
-    let dRaw = "";
+    let dRaw = "", hrs = "";
     const rd = p0.querySelector(".result-date");
     if (rd) { dRaw = (rd.textContent || "").trim(); rd.remove(); }
-    // Forums (task 44): the comment count moves from the description to the source line ("r/x · 84 comments")
-    const cc = CT.commentCut(p0.textContent, !!fn);
+    // Forums (task 44): the comment count moves from the description to the end of the source line ("r/x · 3 yr ·
+    // 84 replies"); task 167: on a forum row also a count set off by separators later in the text
+    const cc = CT.commentCut(p0.textContent, !!fn) || (fn ? CT.commentAny(p0.textContent) : null);
     if (cc && cite) {
-      let left = cc.len;
+      let skip = cc.at || 0, left = cc.len;
       const tw = document.createTreeWalker(p0, NodeFilter.SHOW_TEXT);
-      for (let n; left > 0 && (n = tw.nextNode());) { const k = Math.min(left, n.data.length); n.data = n.data.slice(k); left -= k; }
+      for (let n; left > 0 && (n = tw.nextNode());) {
+        if (skip >= n.data.length) { skip -= n.data.length; continue; }
+        const k = Math.min(left, n.data.length - skip); n.data = n.data.slice(0, skip) + n.data.slice(skip + k); left -= k; skip = 0;
+      }
       p0.querySelectorAll("b, strong, em").forEach((x) => { if (!x.textContent) x.remove(); });
       el.dataset.ctCom = String(cc.n);
-      cite.after(mk("span", "ct-sci ct-com", CT.commentLabel(cc.n)));
     }
     let n0 = p0.firstChild;
     while (n0 && n0.nodeType === 3 && !n0.data.trim()) n0 = n0.nextSibling;
-    if (n0 && n0.nodeType === 3) { const c = CT.cleanSnippet(n0.data); if (!dRaw) dRaw = c.date; n0.data = c.text; }
+    if (n0 && n0.nodeType === 3) { const c = CT.cleanSnippet(n0.data); if (!dRaw) dRaw = c.date; else if (/^\d+ (?:s|mi|h)\w* ago$/i.test(c.date)) hrs = c.date; n0.data = c.text; }
+    // the page's own date further down the description (after bold words too) moves out the same way
+    if (!dRaw) { const tn = []; for (const n of p0.childNodes) if (n.nodeType === 3) tn.push(n); tn.forEach((n, i) => { const c = CT.cutStamp(n.data, i === tn.length - 1 && n === p0.lastChild); if (c.date && !dRaw) { dRaw = c.date; n.data = c.text; } }); }
     // Same stray-space fix in every text piece of the description (bold words stay bold)
     const ctxU = resultUrl(el);
     for (const n of p0.childNodes) if (n.nodeType === 3) n.data = CT.tidyText(n.data, ctxU);
     p0.querySelectorAll("b, strong, em").forEach((b) => { const x = b.firstChild; if (x && x.nodeType === 3) x.data = CT.tidyText(x.data); });
-    const label = dRaw ? CT.dateLabel(dRaw) : "";
+    const label = dRaw ? CT.dateLabel(hrs || dRaw) : ""; // degoog gives only the day: the text's own "3 hours ago" says more
     // never two dates: a paper's year is already there
-    if (label && cite && !(sci && sci.y) && !up) { const d = mk("span", "ct-date", label); d.dataset.raw = dRaw; (el.querySelector(".result-url-row .ct-com") || cite).after(d); }
+    if (label && cite && !(sci && sci.y) && !up) { const d = mk("span", "ct-date", label); d.dataset.raw = dRaw; cite.after(d); }
     hang(p0);
   }
   // "Paywall": a word on the source line, drawn with the result (core PAYWALL_SITES)
   if (cite && u && SHOW.pw !== false && CT.paywalled(u.hostname, PSL())) { const t = mk("span", "ct-paywall", "Paywall"); (el.querySelector(".result-url-row .ct-date") || el.querySelector(".result-url-row .ct-sci") || cite).after(t); }
   // "PDF" on the source line for PDF files (any search), like the Paywall word
   if (cite && u && (/\.pdf$/i.test(u.pathname) || /(^|\.)arxiv\.org$/.test(u.hostname) && /^\/pdf\//.test(u.pathname))) { const t = mk("span", "ct-paywall ct-pdf", "PDF"); (el.querySelector(".result-url-row .ct-paywall, .result-url-row .ct-date") || el.querySelector(".result-url-row .ct-sci") || cite).after(t); }
+  // task 167: the reply count last on the source line, in the date's grey; a forum row without one asks the server
+  if (cite && el.dataset.ctCom) comPut(el, +el.dataset.ctCom);
+  if (cite && fn) ccWant(el);
   // News: every story is the same card. One with no picture, or whose picture fails, gets its source's icon in the
   // picture's place (v119: those became a different, plain-list format among the cards)
   if (/[?&]type=news\b/.test(location.search)) newsPic(el);
@@ -591,6 +649,42 @@ const row = (el) => {
     if (k) { const seen = newsPics.get(k); if (seen && seen !== el && seen.isConnected) { el.style.display = "none"; el.dataset.ctDup = "1"; return; } newsPics.set(k, el); }
   }
   if (img) { if (/[?&]type=news\b/.test(location.search)) lowres(el, img); work.set(el, () => hdImg(img)); near.observe(el); }
+};
+
+// ===== Reply counts on forum rows (task 167, server/23-cc) =====
+// Rows are drawn first; the forum rows of the page are then asked about in one /cc call (Stack Exchange, Hacker News,
+// Discourse, Lemmy; Reddit only from the engine's own text). The count goes last on the source line, whose height is
+// fixed (custom.css .result-url-row), so nothing moves. No count = nothing shown.
+const comPut = (el, n) => {
+  const row = el.querySelector(".result-url-row");
+  if (!row || !Number.isFinite(n) || n < 0 || row.querySelector(":scope > .ct-com")) return;
+  const all = row.querySelectorAll(":scope > .result-cite, :scope > .ct-date, :scope > .ct-sci, :scope > .ct-paywall");
+  const last = all[all.length - 1];
+  if (last) last.after(mk("span", "ct-com", CT.commentLabel(n)));
+  // the Discussions box's copy of this row (page/08 forumRow), if it was built before the count came
+  const href = resultUrl(el);
+  for (const a of document.querySelectorAll("a.ct-fi")) {
+    if (a.href !== href || a.querySelector(".ct-com")) continue;
+    const meta = a.querySelector(".ct-meta");
+    if (meta) meta.append(mk("span", "ct-when ct-com", CT.commentLabel(n)));
+  }
+};
+const CC = { want: [], t: 0, asked: new WeakSet() };
+const ccWant = (el) => {
+  if (CC.asked.has(el)) return;
+  CC.asked.add(el); CC.want.push(el);
+  if (!CC.t) CC.t = setTimeout(ccAsk, 300);
+};
+const ccAsk = () => {
+  CC.t = 0;
+  const els = CC.want.splice(0).filter((e) => e.isConnected);
+  if (!els.length) return;
+  const have = [], ask = [];
+  for (const e of els) (e.dataset.ctCom ? have : ask).push(resultUrl(e));
+  bridge("cc", { u: ask.join(" "), h: have.join(" ") }).then((j) => {
+    const c = (j && j.c) || {};
+    for (const e of els) { const n = c[resultUrl(e)]; if (!e.dataset.ctCom && typeof n === "number") { e.dataset.ctCom = String(n); comPut(e, n); } }
+  }).catch(() => {});
 };
 
 // AI-image sites (laylavish's list, from the server; Images tab only): this browser's copy, checked each page load

@@ -12,7 +12,7 @@ const HDR = fs.readFileSync(path.join(W, "test/fixtures/header.html"), "utf8");
 const CODE = fs.readFileSync(path.join(W, "files/ct-page.js"), "utf8");
 const CSS = fs.readFileSync(path.join(W, "files/custom.css"), "utf8");
 const PSL = fs.readFileSync(path.join(W, "psl.enc"), "utf8").trim();
-const PAGE = '<!doctype html><html><head><meta name="viewport" content="width=device-width"><style id="degoog-custom-css"></style></head><body class="has-results"><div id="results-page">' +
+const PAGE = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style id="degoog-custom-css"></style></head><body class="has-results"><div id="results-page">' +
   '<div id="results-header"></div><div id="results-tabs"></div><div id="results-layout"><div id="results-main"><div id="at-a-glance"></div>' +
   '<div id="results-list"></div></div><div id="sidebar-col"><div id="results-sidebar"></div></div></div></div></body></html>';
 const out = process.argv[2] || "/tmp/ct-shot";
@@ -53,6 +53,9 @@ const one = async (browser, vw, vh, phone) => {
   await p.waitForTimeout(400); // the closed picture is drawn now, with the box open
   const clsA = (await p.evaluate(() => window.__cls)) - cls0;
   const chips = await p.$$eval(".ct-flag-cat", (a) => a.map((x) => x.textContent));
+  // task 153: every kind pill shows its whole name on one row, and Fix now sits on Send's row
+  const fit = await p.evaluate(() => { const a = [...document.querySelectorAll(".ct-flag-cat")], s = document.querySelector(".ct-flag-acts button"), f = document.querySelector(".ct-flag-fix");
+    return a.every((x) => x.scrollWidth <= x.clientWidth && Math.abs(x.getBoundingClientRect().top - a[0].getBoundingClientRect().top) < 1) && !!f && f.offsetHeight <= 40 && Math.abs(f.getBoundingClientRect().top + f.offsetHeight / 2 - s.getBoundingClientRect().top - s.offsetHeight / 2) < 3; });
   const row = await p.$eval(".ct-flag-acts", (e) => e.textContent);
   await p.focus("#ct-flagbox textarea");
   await p.keyboard.type("picture test");
@@ -69,7 +72,7 @@ const one = async (browser, vw, vh, phone) => {
   // layout shift while the pictures are taken and drawn: ⚑ tap -> box open, and Send -> pictures sent (the typing
   // between is the phone sheet's own flow, measured by run.cjs/replay.cjs, not here)
   const cls = clsA + (await p.evaluate(() => window.__cls)) - cls1;
-  const res = { vw, vh, gone, flagAt: flags[0] ? flags[0].at - t0 : null, shotsWant: flags[0] && flags[0].b.shots, chips, row, cls: Math.round(cls * 1e4) / 1e4, errors, pics: [] };
+  const res = { vw, vh, gone, flagAt: flags[0] ? flags[0].at - t0 : null, shotsWant: flags[0] && flags[0].b.shots, chips, fit, row, cls: Math.round(cls * 1e4) / 1e4, errors, pics: [] };
   for (const s of ["closed", "open"]) {
     const ps = parts.filter((x) => x.b.state === s).sort((a, b) => a.b.i - b.b.i);
     if (!ps.length) { res.pics.push({ s, missing: true }); continue; }
@@ -86,7 +89,7 @@ const one = async (browser, vw, vh, phone) => {
   let bad = 0;
   for (const [vw, vh, phone] of [[390, 844, true], [1280, 800, false]]) {
     const r = await one(browser, vw, vh, phone);
-    const ok = r.gone < 1000 && r.shotsWant === 2 && r.cls < 0.001 && !r.errors.length && r.chips.join("|") === "Missing result|Wrong order|Outdated|Slow" && !/clean-titles/.test(r.row)
+    const ok = r.gone < 1000 && r.shotsWant === 2 && r.cls < 0.001 && !r.errors.length && r.chips.join("|") === "Looks|Results|Loading or broken" && r.fit && !/clean-titles/.test(r.row)
       && r.pics.length === 2 && r.pics.every((x) => x.w === vw && x.h === vh && x.cid);
     if (!ok) bad++;
     console.log(ok ? "ok  " : "FAIL", JSON.stringify(r));

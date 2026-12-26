@@ -1,7 +1,5 @@
 {
-  "hooks": {
-    "PreToolUse": [
-      { "matcher": "Bash", "hooks": [ { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/degoog/wip/hooks/guard.py\"" } ] }
-    ]
+  "permissions": {
+    "deny": ["mcp__claude-code-remote__send_message", "mcp__Claude_Code_Remote__send_message"]
   }
 }

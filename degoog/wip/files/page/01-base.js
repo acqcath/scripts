@@ -42,7 +42,7 @@ const BG = { headers: { "X-CT-BG": "1" } };
 // The answer AI's verdicts ride along in degoog's own search answers (ctRel per result, ctBest = its best sentence):
 // read here, before degoog draws the results, so relevance and the featured snippet use them in the same pass
 const AIW = globalThis.__ctAIW || (globalThis.__ctAIW = new Map());
-const PUBW = globalThis.__ctPUBW || (globalThis.__ctPUBW = new Map()); // doi.org result -> publisher name (server, Crossref)
+const PUBW = globalThis.__ctPUBW || (globalThis.__ctPUBW = new Map()); // doi.org result -> publisher site (server: doi.org's redirect)
 const aiKey = (u) => { try { const x = new URL(u, location.href); return (x.host.replace(/^www\./, "") + x.pathname.replace(/\/$/, "") + x.search).toLowerCase(); } catch { return String(u || ""); } };
 // v238 ⚑ (1796796725414 "pictures take long to load", the image half of task 40): the Images tab's answer is read as it
 // arrives, before degoog draws the grid. The first screen's thumbnails start downloading now at high priority (the
@@ -71,6 +71,7 @@ window.fetch = async (input, init) => {
         const j = await r.clone().json();
         if (j && (j.ctAi || j.ctPub) && Array.isArray(j.results)) for (const x of j.results) if (x && x.url) {
           if (typeof x.ctRel === "number") AIW.set(aiKey(x.url), { p: x.ctRel, best: x.ctBest || null });
+          if (x.ctMiss) (globalThis.__ctMISSW ||= new Map()).set(aiKey(x.url), String(x.ctMiss)); // task 226 (inline.js reads it first)
           if (x.ctPub) PUBW.set(aiKey(x.url), String(x.ctPub) + (x.ctFav ? `\n${x.ctFav}` : ""));
         }
         if (AIW.size > 3000) for (const k of [...AIW.keys()].slice(0, 1000)) AIW.delete(k);
@@ -111,19 +112,13 @@ try {
 // n: its place among what arrives together (custom.css ctEnter: 20 ms apart, the 9th and later together)
 const fadeIn = (e, n = 0) => { if (n) e.style.setProperty("--ct-d", `${Math.min(n, 8) * 20}ms`); e.classList.add("ct-in"); e.addEventListener("animationend", () => { e.classList.remove("ct-in"); e.style.removeProperty("--ct-d"); }, { once: true }); return e; };
 // A sideways row of chips (meanings, related searches; v210 NEXT task 13b: chips ran off the right edge cut mid-word with
-// no sign of more): the side that has more fades out (classes ct-edge-l / ct-edge-r, a CSS mask), and a mouse wheel
-// over a row that can still move that way scrolls it sideways; at its end the page scrolls as usual.
+// no sign of more): the side that has more fades out (classes ct-edge-l / ct-edge-r, a CSS mask). The mouse wheel is
+// 10-panels' sideRow handler (audit B10: a second wheel handler here moved the row twice as far, reproduced headless).
 const edgeRow = (row) => {
   if (!row || row._edge) return row;
   row._edge = true;
   const upd = () => { const max = row.scrollWidth - row.clientWidth; row.classList.toggle("ct-edge-l", row.scrollLeft > 2); row.classList.toggle("ct-edge-r", max > 2 && row.scrollLeft < max - 2); };
   row.addEventListener("scroll", upd, { passive: true });
-  row.addEventListener("wheel", (e) => {
-    if (e.ctrlKey || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return;
-    const max = row.scrollWidth - row.clientWidth;
-    if (max <= 2 || (e.deltaY > 0 && row.scrollLeft >= max - 1) || (e.deltaY < 0 && row.scrollLeft <= 0)) return;
-    e.preventDefault(); row.scrollLeft += e.deltaY;
-  }, { passive: false });
   try { new ResizeObserver(upd).observe(row); } catch {}
   requestAnimationFrame(upd);
   return row;
@@ -171,6 +166,24 @@ for (const m of ["pushState", "replaceState"]) {
   };
 }
 addEventListener("popstate", (e) => { SG++; SGk = sgKey(e.state) || ""; }, true);
+// Task 140 (c) ⚑ (settings, then back, landed on the home page): degoog's Settings back arrow returns to the search
+// stored under degoog-settings-return, which degoog writes only when its gear LINK is clicked; any other way into
+// Settings (a keyboard shortcut, a typed address, a menu) stored nothing, so back went home. The results page now
+// keeps that entry current itself (each address change); any other page but Settings drops it, so back from Settings
+// still goes home when you came from home.
+const SET_RET = "degoog-settings-return";
+const settingsRet = () => {
+  try {
+    const p = location.pathname;
+    if (/\/settings(?:\/|$)/.test(p)) return;
+    if (/\/search$/.test(p) && (new URLSearchParams(location.search).get("q") || (history.state && history.state.degoog))) {
+      const sp = new URLSearchParams(location.search); sp.delete("loaded");
+      sessionStorage.setItem(SET_RET, `${p}${sp.toString() ? `?${sp}` : ""}`);
+    } else sessionStorage.removeItem(SET_RET);
+  } catch {}
+};
+for (const m of ["pushState", "replaceState"]) { const o = history[m]; if (typeof o === "function") history[m] = function (...a) { const r = o.apply(this, a); settingsRet(); return r; }; }
+addEventListener("popstate", settingsRet); addEventListener("pageshow", settingsRet); settingsRet();
 const searchId = () => `${urlId(location.href)}|${SG}`;
 // A search id as an address (without its "|counter"): parsing the id itself read q as "python|0" (v105 fix)
 const keyURL = (k) => new URL(String(k).replace(/\|\d+$/, ""));
@@ -180,6 +193,29 @@ const sameSearch = (k) => searchId() === k;
 const qRaw = () => { try { return new URL(location.href).searchParams.get("q") || ""; } catch { return ""; } };
 const curQ = () => qRaw().trim();
 // ONE result-URL read (data attr set by the server, else the title link)
+// Page number of a results key or address (default: this page's); 1 when absent or unreadable (audit U8)
+// A result address's site, one strip rule everywhere: www., m. (mobile) and old. are the same site (audit U14/U8)
+const hostOf = (u) => { try { return (u instanceof URL ? u : new URL(u)).hostname.toLowerCase().replace(/^(?:www|m|old)\./, ""); } catch { return ""; } };
+// This search with other words (and extra address fields), from this page or a results key: the page number and
+// the spelling-fix markers go (audit U4/U8)
+const goTo = (text, extra, base = location.href) => {
+  const u = keyURL(base);
+  u.searchParams.set("q", text);
+  for (const k of ["page", "ct_from", "ct_keep", "ct_acc", "ct_rel"]) u.searchParams.delete(k);
+  for (const [k, v] of Object.entries(extra || {})) u.searchParams.set(k, v);
+  return u.toString();
+};
+// f in idle time, at the latest after ms; late = the wait where the browser has no idle callback (audit U8)
+const idle = (f, ms = 1500, late = 50) => (typeof requestIdleCallback === "function" ? requestIdleCallback(f, { timeout: ms }) : setTimeout(f, late));
+const pageOf = (k = location.href) => { try { return Number(keyURL(k).searchParams.get("page") || 1) || 1; } catch { return 1; } };
+// One click listener for the page's own buttons (audit U26): onClick(selector, fn) calls fn(e, el) with the
+// clicked element's closest match, in the order the handlers were added
+const CLICKS = [];
+const onClick = (sel, fn) => { CLICKS.push([sel, fn]); };
+document.addEventListener("click", (e) => {
+  const t = e.target && e.target.closest ? e.target : null;
+  if (t) for (const [sel, fn] of CLICKS) { const el = t.closest(sel); if (el) fn(e, el); }
+});
 const resultUrl = (el) => (el && (el.dataset.resultUrl || el.querySelector?.("a.result-title")?.href)) || "";
 const shaped = (q = curQ()) => SHOW.plain !== false && !!(CT.shapeOf(q) || CT.filterSite(q) || /(?:^|\s)site:\S/i.test(q));
 
@@ -207,15 +243,14 @@ const cleanTitle0 = (raw, href) => {
     const title = String(raw ?? "").replace(/\s+/g, " ").trim();
     if (!title) return raw;
     let host = "";
-    try { host = new URL(href).hostname.toLowerCase().replace(/^www\./, ""); } catch {}
+    host = hostOf(href);
     let t = title.replace(/\s*[|–—·-]\s*(\.\.\.|…)$/, "").trim() || title;
-    if (/(^|\.)reddit\.com$/.test(host)) {
-      let m = t.match(/^r\/([\w-]+) on Reddit\s*[:\-–—]\s*(.+)$/i);
-      if (m) return `${m[2].trim()} : r/${m[1]}`;
-      m = t.match(/^(.+?)\s*:\s*r\/\s*([\w-]+)(?:\s*[-|–—]\s*Reddit)?$/i);
-      if (m) return `${m[1].trim()} : r/${m[2]}`;
-      t = t.replace(/\s*[-|–—]\s*Reddit$/i, "");
-      return t.length >= 6 ? t : title;
+    if (/(^|\.)(reddit\.com|redd\.it)$/.test(host)) {
+      // one Reddit rule for every tab (CT.redditTitle, task 140 (b)): "T : r/x" on result rows
+      const r = CT.redditTitle(t);
+      if (!r.title) return title;
+      const out = r.sub ? `${r.title} : r/${r.sub}` : r.title;
+      return out.length >= 6 ? out : title;
     }
     const seps = /\s+[|–—·]\s+|\s+-\s+/;
     let parts = t.split(seps);
@@ -246,20 +281,22 @@ const cleanTitle0 = (raw, href) => {
 };
 // Every title anywhere (results, rows, boxes, cards) also gets spaces an engine broke into a token joined back, judged
 // against the page's own address (CT.joinBroken: "r/ ProtonMail" -> "r/ProtonMail"), v125
-const cleanTitle = (raw, href) => { const o = cleanTitle0(raw, href); return typeof o === "string" ? CT.joinBroken(o, href) : o; };
+const cleanTitle = (raw, href) => { const o = cleanTitle0(raw, href); return typeof o === "string" ? CT.fixQuotes(CT.joinBroken(o, href)) : o; };
 
-let href = "", webTab = true, wantsDict = true, qWords = [], qIdent = false;
+let href = "", qMeant = "", webTab = true, wantsDict = true, qWords = [], qIdent = false;
 const readQuery = () => {
-  if (location.href === href) return;
-  href = location.href;
+  // task 163: judged by the search as meant, once the results say what that is
+  const mq = meantQ(qRaw());
+  if (location.href === href && mq === qMeant) return;
+  href = location.href; qMeant = mq;
   try { qIdent = CT.relIdent(new URL(href).searchParams.get("q") || ""); } catch { qIdent = false; }
   try { webTab = !new URL(href).searchParams.get("type"); } catch { webTab = true; }
-  try { qWords = CT.relWords(new URL(href).searchParams.get("q") || ""); } catch { qWords = []; }
+  try { qWords = CT.relWords(mq); } catch { qWords = []; }
   // v216 (task 17): one rule with the server (core dictAsk); a one-word search doesn't count as asking (v210)
   try { wantsDict = CT.dictAsk(new URL(href).searchParams.get("q") || ""); } catch { wantsDict = true; }
 };
-// Dictionary pages on a search that doesn't ask about the word: DROPPED, never folded (v216, task 17; SNIPPETS.md
-// 2026-12-07). The server drops them already (server/11); this catches anything that reached the page another way
+// Dictionary pages on a search that doesn't ask about the word: DROPPED, never folded (v216, task 17; SPEC.md
+// Dictionary-like things). The server drops them already (server/11); this catches anything that reached the page another way
 const junk = (el) => {
   const a = el.querySelector("a.result-title");
   if (!a || wantsDict) return false;

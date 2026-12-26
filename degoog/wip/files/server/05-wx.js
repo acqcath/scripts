@@ -1,5 +1,5 @@
 // ----- server/05-wx.js: weather card data (Round 5, task 85): place -> position on this server, Open-Meteo forecast -----
-// SNIPPETS.md Round 5 5.1.2 + V5: the place word is resolved HERE from GeoNames' cities file (cities over 15,000 people,
+// SPEC.md Category cards 2 + V5: the place word is resolved HERE from GeoNames' cities file (cities over 15,000 people,
 // downloaded once, kept in the data dir, refreshed monthly); Open-Meteo's geocoder only for a place not in it (then
 // kept forever in wx-geo.json). Only a position rounded to 0.1° (~10 km) goes to Open-Meteo; replies are cached per
 // position 15 min, and the last one stays as the answer (its own "as of" time) when Open-Meteo doesn't answer.
@@ -119,7 +119,7 @@ export const wxShape = (j) => {
   const days = d.time.slice(0, 7).map((t, k) => ({ d: t, hi: d.temperature_2m_max[k], lo: d.temperature_2m_min[k], code: d.weather_code[k], p: (d.precipitation_probability_max || [])[k] ?? null }));
   return { now: { t: c.time, c: c.temperature_2m, feels: c.apparent_temperature, code: c.weather_code, day: c.is_day ?? 1 }, hours, days };
 };
-const _wx = new Map();
+const _wx = new Lru(200);
 export const wxFor = async (place, now = Date.now()) => {
   const p = String(place || "").trim().slice(0, 80);
   if (!p) return null;
@@ -134,6 +134,6 @@ export const wxFor = async (place, now = Date.now()) => {
   let w = null;
   try { w = r.status === 200 ? wxShape(JSON.parse(r.text)) : null; } catch {}
   why("wx", r.status !== 200 ? `Open-Meteo ${r.status ? `http ${r.status}` : "no answer"}` : w ? "ok" : "reply not understood");
-  if (w) { const v = { at: now, ...w }; _wx.set(key, v); if (_wx.size > 200) _wx.delete(_wx.keys().next().value); return { place: at.label, ...v }; }
+  if (w) { const v = { at: now, ...w }; _wx.set(key, v); return { place: at.label, ...v }; }
   return hit ? { place: at.label, ...hit } : null; // Open-Meteo down: the last answer, with its own time
 };

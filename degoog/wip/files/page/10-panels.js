@@ -34,9 +34,7 @@ const qvBox = (v) => {
   v.text.slice(0, 3).forEach((t) => box.append(mk("p", "ct-qv-p", t)));
   return box;
 };
-document.addEventListener("click", async (e) => {
-  const b = e.target.closest && e.target.closest(".ct-qv-b");
-  if (!b) return;
+onClick(".ct-qv-b", async (e, b) => {
   e.preventDefault();
   e.stopPropagation();
   const el = b.closest(".result-item");
@@ -76,8 +74,7 @@ const starsPass = () => {
   const rows = [...list.querySelectorAll(".result-item")].filter((x) => x.style.display !== "none" && !x.classList.contains("ct-grouped")).slice(0, 6);
   if (!rows.length) return;
   starsKey = key;
-  let page = 1;
-  try { page = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
+  const page = pageOf(key);
   if (page > 1 || !starsWanted(curQ())) return;
   const ask = [];
   for (const el of rows) {
@@ -99,13 +96,16 @@ const starsPass = () => {
   }).catch(() => {}), 0);
 };
 
-// Meanings row (spec 9, v105; v232 SNIPPETS Round 2 rule 1): when the search's words name several things, ONE row of
+// Meanings row (spec 9, v105; v232 SPEC.md Meanings): when the search's words name several things, ONE row of
 // pills right under the tabs, on every tab, phone and PC, never inside the box or anywhere else. No "All" pill: the
 // first meaning (most of the top results) is the plain search and is marked by default; every other pill switches the
 // WHOLE search to it ("mercury planet": engines, results, box, every tab). The row is kept for this browser tab
 // (sessionStorage ct-mean: {base, chips}), so a switched search and every tab show the same row with that pill
 // marked. Drawn in the pass that draws the results only (its data comes with them: server ctResults waits for it),
 // never later: it never moves what's on screen. One meaning: no row.
+// Task 163: this search as meant (server/07 meantSwap / readMeant): pills and cards are judged by it, not by a typed
+// word nobody writes. "Search instead" = as typed.
+const meantQ = (q = curQ()) => { try { const m = globalThis.__ctMEANT; return m && m.to && m.q === lower(q) && !new URL(location.href).searchParams.has("ct_keep") ? m.to : q; } catch { return q; } };
 let meanKey = "";
 const MEAN_KEY = "ct-mean";
 const meanRow = (chips) => {
@@ -123,7 +123,7 @@ const meanTop = (list, el) => { const m = list.firstElementChild; if (m && m.cla
 const meanKept = (q) => { try { const st = JSON.parse(sessionStorage.getItem(MEAN_KEY) || "null"); return (st && st.base && CT.meaningRow(st.chips, st.base, q)) || null; } catch { return null; } };
 // This search's own row from its meanings (kp.alts + the /embed shares kp.ms); kept for the pills' searches and tabs
 const meanOwn = (q, kp, rows) => {
-  const ch = kp && kp.alts ? CT.meaningSwitch(q, kp.alts, rows.map((x) => x.textContent || ""), kp.ms) : null;
+  const ch = kp && kp.alts ? CT.meanOther(CT.meaningSwitch(q, kp.alts, rows.map((x) => x.textContent || ""), kp.ms), kp.oth) : null; // task 158: + the Other pill
   const row = ch && CT.meaningRow(ch, q, q);
   if (row) try { sessionStorage.setItem(MEAN_KEY, JSON.stringify({ base: q.trim(), chips: ch })); } catch {}
   return row;
@@ -142,7 +142,7 @@ const meanPass = () => {
   if (!list || SHOW.mean === false || meanKey === key || drawnFor === key) return;
   const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((x) => x.style.display !== "none");
   if (!rows.length) return;
-  const q = curQ();
+  const q = meantQ();
   let row = meanKept(q);
   if (!row) {
     const d = ready("kp", key);
@@ -151,7 +151,11 @@ const meanPass = () => {
   }
   meanKey = key;
   document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
-  if (row) list.prepend(meanRow(row));
+  if (!row) return;
+  // ⚑ 1797708227452 ("the pill row should always be on top of everything"): the row goes above the answer box and
+  // the typo line too (#results-main's first box), not into the results list under them
+  const main = document.getElementById("results-main"), r = meanRow(row);
+  if (main && main.contains(list)) main.prepend(r); else list.prepend(r);
 };
 
 // ===== Glance card (v104; replaces the knowledge and product panels) =====
@@ -204,90 +208,19 @@ const glanceCard = (g, kind) => {
   }
   const foot = mk("div", "ct-gl-foot");
   if (g.act && /^https?:\/\//.test(g.act.u)) { const b = mk("a", "ct-gl-act"); b.append(glIcon(g.act.t), g.act.t); b.href = g.act.u; b.rel = "noopener"; foot.append(b); }
-  if (AI_ON.on) { const k = mk("button", "ct-gl-act ct-gl-ask", "✦ AI"); k.type = "button"; k.setAttribute("aria-label", `AI answer about ${g.name}`); k.setAttribute("aria-expanded", "false"); k.addEventListener("click", () => askOpen(box, g)); foot.append(k); }
   if (g.src && /^https?:\/\//.test(g.src.u)) { const s = mk("a", "ct-gl-src", `${g.src.t} ↗`); s.href = g.src.u; s.rel = "noopener"; foot.append(s); }
   if (foot.childElementCount) box.append(foot);
+  box.append(factsAsk(g)); // task 220: the same "Ask a follow-up" as every facts box (no ✦ swap any more)
   return box;
 };
-// ✦ on a card (Round 2 rule 13, task 41): "AI answer about it, in place": the card body (facts + actions) swaps to an
-// AI answer about the thing with a back arrow; the name line and the box's spot stay (min-height = the card's height,
-// so nothing below moves up). The answer is ai-summary's model (server askFor) from the card's facts and summary +
-// the top results: 3 lines, then Show more when longer (rule 8), and the "Ask a follow-up" field under it; follow-ups
-// stack above the field (your tap, so it may grow). No answer = retried once at once (rule 8), then a short line with
-// Load again in the same slot. ← restores the card as it was; ✦ again shows the same answer (no second request).
-const askOpen = (box, g) => {
-  let v = box.querySelector(".ct-gl-aiv");
-  if (!v) {
-    v = mk("div", "ct-gl-aiv");
-    const top = mk("div", "ct-gl-aitop");
-    const back = mk("button", "ct-gl-back"); back.type = "button"; back.setAttribute("aria-label", `Back to the ${g.name} card`);
-    back.append(glIcon("", "M15 5l-7 7 7 7"));
-    back.addEventListener("click", () => { box.classList.remove("ct-gl-ai"); box.style.minHeight = ""; const k = box.querySelector(".ct-gl-ask"); if (k) { k.setAttribute("aria-expanded", "false"); k.focus({ preventScroll: true }); } });
-    top.append(back, mk("span", "ct-gl-ailab", "✦ AI answer"));
-    const log = mk("div", "ct-gl-log"); log.setAttribute("aria-live", "polite");
-    const hist = [];
-    const c = { name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "" };
-    const ask = (a) => bridge("askai", {}, JSON.stringify({ q: curQ(), a, c, h: hist, r: topRes(6) })).then((j) => (j && typeof j.a === "string" && j.a.trim() ? j.a : null), () => null);
-    // one turn: the asked line (follow-ups only), 3 shimmer lines at the answer's final size, the answer; retry once
-    const turn = (a, shown) => {
-      const qa = mk("div", "ct-gl-qa"), ans = mk("div", "ct-gl-qt");
-      const wait = () => { qa.setAttribute("aria-busy", "true"); ans.replaceChildren(mk("span", "ct-ai-line"), mk("span", "ct-ai-line"), mk("span", "ct-ai-line")); };
-      wait();
-      if (shown) qa.append(mk("div", "ct-gl-qq", shown));
-      qa.append(ans);
-      log.append(qa);
-      const run = () => ask(a).then((t) => t || ask(a)).then((t) => {
-        qa.removeAttribute("aria-busy");
-        if (t) {
-          hist.push([a, t]);
-          ans.replaceChildren(t);
-          if (!shown && ans.scrollHeight > ans.clientHeight + 2) {
-            const more = mk("button", "ct-gl-more", "Show more"); more.type = "button";
-            more.addEventListener("click", () => { ans.classList.add("ct-gl-open"); more.remove(); });
-            qa.append(more);
-          }
-        } else {
-          const again = mk("button", "ct-gl-more", "Load again"); again.type = "button";
-          again.addEventListener("click", () => { wait(); run(); });
-          ans.replaceChildren("Couldn't write an answer yet. ", again);
-        }
-        return t;
-      });
-      return run();
-    };
-    const f = mk("form", "ct-gl-askf");
-    const inp = mk("input", "ct-gl-in");
-    Object.assign(inp, { type: "text", name: "a", autocomplete: "off", maxLength: 300, placeholder: "Ask a follow-up" });
-    inp.enterKeyHint = "send";
-    inp.setAttribute("aria-label", `Ask a follow-up about ${g.name}`);
-    const go = mk("button", "ct-gl-send", "↑"); go.type = "submit"; go.setAttribute("aria-label", "Ask");
-    f.append(inp, go);
-    f.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const a = inp.value.trim();
-      if (!a || f.dataset.busy) return;
-      inp.value = ""; f.dataset.busy = "1";
-      turn(a, a).then(() => { delete f.dataset.busy; });
-    });
-    v.append(top, log, f);
-    box.append(v);
-    box.style.minHeight = `${box.offsetHeight}px`;
-    box.classList.add("ct-gl-ai");
-    f.dataset.busy = "1";
-    turn(`What is ${g.name}${g.what ? ` (${g.what})` : ""}? The short answer, then what matters most about it.`, "").then(() => { delete f.dataset.busy; });
-  } else {
-    box.style.minHeight = `${box.offsetHeight}px`;
-    box.classList.add("ct-gl-ai");
-  }
-  const k = box.querySelector(".ct-gl-ask"); if (k) k.setAttribute("aria-expanded", "true");
-  const back = v.querySelector(".ct-gl-back"); if (back) back.focus({ preventScroll: true });
-};
 const glanceOn = (list) => [...list.children].find((x) => x.classList.contains("ct-glance")) || document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
-// The top spot of Web (v140): the card when there is one, else the AI answer (page/09: its spot is drawn from the
+// The top spot of Web (v140): the card when there is one, else the AI answer (page/09a: its spot is drawn from the
 // first paint at its final size). The card goes in only in the pass that draws the results, never after (zero
 // layout shift): its data comes with the results (server ctResults, inline.js early), so a reload or a tab switch
 // decides the same way.
 let kpLateKey = "";
+// task 165: the last card turned down for not being good, per search (headless checks, the report box): {key, from, name, why}
+const cardWhy = (key, from, g, why) => { globalThis.__ctCardWhy = { key, from, name: (g && g.name) || "", kind: (g && g.kind) || "", why }; };
 const kpPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
   if (kpKey !== key) { kpKey = key; document.querySelectorAll(".ct-glance").forEach((x) => x.remove()); }
@@ -297,13 +230,16 @@ const kpPass = () => {
   const late = drawnFor === key;
   if (!list || !webTab || SHOW.kp === false || glanceOn(list) || (late && kpLateKey === key)) return;
   const d = ready("kp", key), kp0 = d && d.kp;
-  if (!kp0 || (early.get("kp") || {}).meanOnly || CT.vsQuery(curQ())) return; // "X vs Y": the compare card's spot (vsPass)
+  // task 228: a field question ("qellan bridge height") is the fact answer's while it holds an answer (or is on its way);
+  // when it has none, the card of the thing keeps its good data (it used to be dropped)
+  const wdE = early.get("wd"), wdOwns = !!((early.get("kp") || {}).wdOwn && wdE && wdE.key === key && (wdE.data === undefined || (wdE.data && wdE.data.d)));
+  if (!kp0 || (early.get("kp") || {}).meanOnly || wdOwns || CT.vsQuery(curQ())) return; // "X vs Y": the compare card's spot (vsPass)
   kpLateKey = key; // data in hand: decided once (in the pass that draws, or the first after it)
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;
   // Which meaning (v232, rule 1): the meanings row's first pill (the one most of the results are about), the same one
   // the row marks; a switched search ("mercury planet") is its own search with its own card
-  const q = curQ();
+  const q = meantQ();
   const cards = { ...(kp0.cards || {}) };
   if (kp0.qid && kp0.title) cards[kp0.qid] = kp0;
   const chips = kp0.alts ? CT.meaningSwitch(q, kp0.alts, rows.map((r) => r.textContent || ""), kp0.ms) : null;
@@ -326,17 +262,23 @@ const kpPass = () => {
   // A name with 2+ meanings: every meaning's name is in every result, so only the meaning vectors can say which one
   // the results agree on (fresh-eyes review v234: "dune", "mercury")
   const shared = !!(chips && chips.some((c) => typeof c.sc === "number"));
-  const agree = song || (shared ? !!(best && kp === cards[best.id] && best.sc > 0.5) : CT.kpAgree(kp, top5, q));
+  const agree = song || (shared ? !!(best && kp === cards[best.id] && CT.meanLead(chips, best)) : CT.kpAgree(kp, top5, q));
   // names it: most of the search's words are the thing's name or description ("apple watch band" is not Apple Inc.)
   if (!CT.namesIt(q, `${kp.name} ${kp.desc || ""}`, "") || !agree) return;
   // v288 (task 24): a song card's Lyrics action targets a lyrics page among these results (CT.songAct)
   const res = rows.filter((r) => r.style.display !== "none").map((r) => { const t = r.querySelector("a.result-title"); return { url: (t && t.href) || "", title: (t && t.textContent) || "" }; });
-  if (late) { if (infoTop(CT.kpGlance(kp, q, res), "kp")) spdMark("kpLate"); return; }
+  // task 165: right AND good (CT.cardGood: holds the field the search asks for and its kind's must-haves), else the AI
+  // answer keeps the box (decided here, in the pass that draws: nothing swaps later)
+  // task 175: the kinds whose pictures passed (pk); a Wikidata card with no picture takes the top page's one of the same thing
+  const pj = globalThis.__ctPRW && globalThis.__ctPRW.get(curQ().trim().toLowerCase());
+  const gl = { ...CT.priceFill(CT.picFill(CT.kpGlance(kp, q, res), pj && pj.ld), pj && pj.v), ...(kp0.pk ? { pk: kp0.pk } : {}) }, bad = CT.cardUseful(gl, q, { off: kp0.off, res, at: kp0.at }); // task 240: the one gate (about it, 3+ useful facts, units, fresh, results agree)
+  if (bad) { cardWhy(key, "kp", gl, bad); return; }
+  if (late) { if (infoTop(gl, "kp")) spdMark("kpLate"); return; }
   for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
   // v172 ⚑ (one box on top, never a snippet and a card: "that snippet could be product info, song info, or ai
   // summary"): the card's data goes in the top box; the list card only when an answer holds the top
-  const put = infoTop(CT.kpGlance(kp, q, res), "kp");
-  if (!put) list.prepend(glanceCard(CT.kpGlance(kp, q, res), "kp"));
+  const put = infoTop(gl, "kp");
+  if (!put) list.prepend(glanceCard(gl, "kp"));
   // the meanings row goes above it in the same pass (meanPass runs after this one)
   // v160 ⚑: the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
   // reserved space for snippet")
@@ -368,6 +310,7 @@ const vsPass = () => {
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;
   vsKey = key;
+  if (d && Array.isArray(d.off) && d.off.includes("compare")) return; // task 240: off until its exam rows pass
   const c = d && d.a && d.b ? CT.kpCompare(d.a, d.b) : null;
   if (!c) { const vq = CT.vsQuery(curQ()); if (vq) vsProd(key, vq[0], vq[1]); return; }
   const top5 = rows.slice(0, 5).map((r) => ({ url: r.querySelector("a.result-title")?.href || "", text: r.textContent || "" }));
@@ -381,19 +324,25 @@ const vsPass = () => {
 // below the screen. One card per search: a knowledge card already shown wins.
 const PD = { key: "", asked: false, d: null, done: false };
 // v165 ⚑ (a made-up word got a GitHub repo card): a card shows only when the search names its subject (CT.namesIt)
-const prodAbout = (d, q) => {
+const prodAbout = (d, q0, off) => {
   if (!d) return null;
-  // v229 (DESIGN.md: a swimming-goggles paper topped "wearing sports goggles uncomfy" on the one word "goggles"; its
+  const q = meantQ(q0);
+  // v229 (SPEC.md: a swimming-goggles paper topped "wearing sports goggles uncomfy" on the one word "goggles"; its
   // page was about the search, so the old "page is about it" fallback let it in): the search must name the card's thing
-  return CT.namesIt(q, d.name, `${d.link || ""} ${d.what || ""}`) ? d : null;
+  if (!CT.namesIt(q, d.name, `${d.link || ""} ${d.what || ""}`)) return null;
+  // task 165: about it AND good (CT.cardGood), else no card: the AI answer keeps the box
+  const bad = CT.cardUseful(d, q, { off, at: d.at || Date.now() }); // task 240 (the pages' own data, read for this search)
+  if (bad) { cardWhy(searchId(), "prod", d, bad); return null; }
+  return d;
 };
 // v220 (task 21): no product/repo: a top page's JSON-LD kind card (recipe, film, book, app, shop: CT.ldGlance)
-const prodCard = (j, q) => prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : j && j.ld ? CT.ldGlance(j.ld, q) : null, q);
+const prodCard = (j, q) => picPk(prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : j && j.ld ? CT.ldGlance(j.ld, q) : null, q, j && j.off), j);
+const picPk = (d, j) => (d && j && j.pk ? { ...d, pk: j.pk } : d); // task 175
 // v149: the card's data when it came with the results (server prodWith -> inline.js __ctPRW), else undefined
 const prodEarly = (key) => {
   try {
     const u = keyURL(key), w = globalThis.__ctPRW;
-    if (!w || Number(u.searchParams.get("page") || 1) > 1) return undefined;
+    if (!w || pageOf(key) > 1) return undefined;
     const q = (u.searchParams.get("q") || "").trim(), j = w.get(q.toLowerCase());
     return j && !shaped(q) ? prodCard(j, q) || undefined : undefined;
   } catch { return undefined; }
@@ -410,7 +359,7 @@ const productPass = () => {
       const nd = ready("needs", key);
       if (nd === undefined || !list.querySelector(".result-item")) return;
       PD.asked = true;
-      let pg = 1; try { pg = Number(keyURL(key).searchParams.get("page") || 1); } catch {}
+      const pg = pageOf(key);
       if (pg > 1 || shaped()) { PD.done = true; return; }
       const rs = topRes(6), q = curQ();
       bridge("product", { q, u: rs.map((r) => r.u).join("|") }).then((j) => {

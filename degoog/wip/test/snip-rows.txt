@@ -1,0 +1,191 @@
+# task 240: rows of the types the search's words alone decide (answers/13-snip.js SNIP_TYPES how "words").
+# "search" = its card must show, "-search" = a look-alike where it must not. Written the way people type.
+# calculator
+12 x 350
+what is 7 * 6
+sqrt(144)
+15% of 80
+2^10
+(4+5)*3
+250/4
+what's 45 times 12
+-24/7
+-9/11
+-1/2 marathon
+-10 to 12 year olds
+-2024
+-7-eleven
+-3 x 5 index cards
+-50/50 raffle
+-4 x 4 trucks
+-2 x 4 lumber
+-101 dalmatians
+-route 66
+# units
+5 mi in km
+100 f to c
+how many ml in a cup
+6 feet in cm
+2 cups flour in grams
+70 kg to lbs
+1 gb in mb
+30 mph to kmh
+-5 km run training plan
+-100 meter dash record
+-a cup of tea
+-6 feet under
+-mile high club
+-inch worm
+-1 pound fish song
+-500 miles lyrics
+-1 ton truck
+-kg meaning
+-the 1975
+-10 cloverfield lane
+# currency
+100 usd to eur
+50 euros in pounds
+usd to gbp
+1000 yen to dollars
+20 gbp in usd
+convert 75 cad to usd
+500 inr to usd
+eur to usd
+-dollar tree
+-euro 2024
+-pound cake recipe
+-yen meaning
+-dollar general hours
+-rupee symbol
+-pound sign on keyboard
+-euro truck simulator
+-half dollar coin value
+-cad software
+-million dollar baby
+-pounds to kg
+# dates
+days until christmas
+how many days until july 4
+100 days from today
+what is the date today
+what day is it
+days since jan 1 2026
+30 days from now
+how many days until halloween
+-christmas movies
+-days of our lives
+-100 days of school
+-what day is thanksgiving 2027 parade
+-500 days of summer
+-the day after tomorrow
+-today show
+-28 days later
+-days inn
+-groundhog day
+-day of the dead
+-7 days to die
+# time
+time in tokyo
+what time is it in london
+3pm est to pst
+london time
+current time in sydney
+what time is it
+10am pst to ist
+time in new york
+-turkey time
+-time magazine
+-time zones map
+-time in a bottle lyrics
+-times square
+-time travel movies
+-out of time
+-half time show
+-tea time
+-screen time
+-game time
+-time card calculator
+# chance
+flip a coin
+roll a die
+roll 2d6
+random number between 1 and 50
+coin toss
+heads or tails
+d20
+roll the dice
+-roll of the dice movie
+-dice game rules
+-coin collection value
+-random acts of kindness
+-flip phone
+-dice company
+-random password generator
+-roll the dice lyrics
+-coin flip probability
+-d20 tattoo
+-heads or tails game show
+-toss a salad
+# tracking
+1Z999AA10123456784
+1z999aa10123456784
+TBA123456789012
+9400111899223197428490
+fedex 123456789012
+fedex tracking 123456789012345
+9205590164917312751089
+1Z 999 AA1 0123456784
+-ups store hours
+-fedex office near me
+-usps jobs
+-amazon tba meaning
+-track my package
+-tracking number format
+-123456789012
+-usps 94
+-fedex ground vs express
+-amazon logistics phone number
+-ups 1z meaning
+-tba meaning
+# patterns
+192.168.1.1
+#ff5733
+isbn 0306406152
+9780306406157
+10.1038/nature12373
+cve-2021-44228
+0x80070005
+torvalds/linux
+-192 area code
+-ff7 remake
+-isbn meaning
+-doi meaning
+-cve database
+-error 404
+-ip man movie
+-and/or
+-his/her
+-ac/dc
+-tcp/ip
+-hex key set
+# ai
+why is the sky blue
+how to tie a tie
+best budget laptop 2026
+what causes hiccups
+is coffee bad for you
+how do vaccines work
+tips for better sleep
+history of the roman empire
+-12 x 350
+-flip a coin
+-100 usd to eur
+-weather in paris
+-tesla stock
+-define serendipity
+-time in tokyo
+-npm install lodash
+-5 mi in km
+-days until christmas
+-#ff5733
+-iphone 16 vs iphone 17

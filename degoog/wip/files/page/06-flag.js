@@ -1,3 +1,4 @@
+const FLAG_NOTE_MAX = 20000; // only an accident guard: a long note never sends itself at the end
 // ----- page/06-flag.js: ⚑ Report box -----
 // ⚑ at the right end of the tab row (phone and PC): "What's wrong? (optional)" + Save keeps the search, your note and
 // its top 10 results on your server. Nothing else shows (no count, no send link): the PC's watcher sends it to the
@@ -100,7 +101,7 @@ const flagCtx = () => {
   try {
     const key = searchId(), fx = ready("fix", key);
     if (fx) { if (fx.fix) why.searched = fx.fix; if (fx.dym) why.dym = fx.dym; if (fx.via) why.fixVia = fx.via; } else why.fix = fx === null ? "none" : "not in hand";
-    why.ai = { on: !!AI_ON.on, qmark: !!AI_ON.qmark, wanted: !!aiVal, got: !!AIS.got, fail: !!AIS.fail, shape: AIS.shape || "" };
+    why.ai = { on: !!AI_ON.on, wanted: !!aiVal };
     const rows = [...document.querySelectorAll("#results-list > .result-item")];
     why.scored = `${rows.filter((r) => typeof info(r)?.ai === "number").length}/${rows.length}`;
     const kd = ready("kp", key); why.kp = kd === undefined ? "not in hand" : kd && kd.kp ? (kd.kp.title ? "card" : "meanings only") : "none";
@@ -235,6 +236,8 @@ const snapTake = (state) => {
     if (!seenRect(e, r)) continue; // task 60: scrolled out of a sideways row (tiles "at x -72") isn't on screen
     const cs = getComputedStyle(e);
     if (cs.visibility === "hidden" || +cs.opacity === 0) continue;
+    // task 139 (f): a screen-reader-only label (1x1 box, clipped on purpose: .ct-ai-label) is not drawn, so not "cut off"
+    if ((r.width <= 1 && r.height <= 1) || /inset\(50%\)/.test(cs.clipPath) || /rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)/.test(cs.clip)) continue;
     const txt = own(e), media = /^(IMG|VIDEO|CANVAS|INPUT|TEXTAREA|BUTTON|SELECT)$/.test(e.tagName);
     const boxy = cs.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(cs.borderTopWidth) > 0 || cs.position === "fixed" || cs.position === "sticky";
     if (!txt && !media && !boxy) continue;
@@ -462,8 +465,8 @@ const flagBox = (btn) => {
   // A tap outside while typing only puts the keyboard away (the box stays); otherwise it closes the box
   // A tap outside the box while typing is the keyboard's Done (v146 ⚑): handled where the finger goes down, so the
   // keyboard goes away at once and nothing under the finger (a link, a result) reacts; the box stays open
-  const outDown = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || b.contains(e.target) || !typing()) return; e.preventDefault(); t.blur(); flagEat = performance.now(); };
-  const outside = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || b.contains(e.target) || btn.contains(e.target)) return; e.preventDefault(); e.stopPropagation(); if (typing()) { t.blur(); return; } close(); };
+  const outDown = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || e.target.closest?.("#ct-flagbox") || !typing()) return; e.preventDefault(); t.blur(); flagEat = performance.now(); };
+  const outside = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || e.target.closest?.("#ct-flagbox") || btn.contains(e.target)) return; e.preventDefault(); e.stopPropagation(); if (typing()) { t.blur(); return; } close(); };
   const place = () => {
     const b = document.getElementById("ct-flagbox");
     if (!b) return;
@@ -500,38 +503,44 @@ const flagBox = (btn) => {
   box.id = "ct-flagbox"; box.ctClose = close;
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", "Report a problem");
+  // task 153: one optional choice, what kind of problem it is (tap the picked one again = none = everything goes)
   const chips = mk("div", "ct-flag-cats", "");
   chips.setAttribute("role", "group");
-  chips.setAttribute("aria-label", "What should happen with this report?");
-  for (const [id, name] of CT.FLAG_CATS) {
+  chips.setAttribute("aria-label", "What kind of problem? (optional)");
+  for (const [id, name] of CT.FLAG_KINDS) {
     const c = mk("button", "ct-flag-cat", name);
-    c.type = "button"; c.dataset.cat = id; c.setAttribute("aria-pressed", "false");
-    c.addEventListener("click", () => c.setAttribute("aria-pressed", c.getAttribute("aria-pressed") === "true" ? "false" : "true"));
+    c.type = "button"; c.dataset.kind = id; c.setAttribute("aria-pressed", "false");
+    c.addEventListener("click", () => flagPick(chips, c.getAttribute("aria-pressed") === "true" ? "" : id));
     chips.append(c);
   }
+  // task 153: Fix now = sent to Claude at once; off (the default) = it waits for the control chat, no Claude run
+  const fixL = mk("label", "ct-flag-fix", ""), fix = document.createElement("input");
+  fix.type = "checkbox"; fixL.append(fix, document.createTextNode("Fix now"));
   const l = mk("label", "", "");
   const t = document.createElement("textarea");
-  t.rows = 2; t.maxLength = 1000; t.setAttribute("autocapitalize", "sentences");
+  t.rows = 2; t.maxLength = FLAG_NOTE_MAX; t.setAttribute("autocapitalize", "sentences");
   t.placeholder = "Anything else? (optional)"; t.setAttribute("aria-label", "Anything else? (optional)");
   // Enter sends (a report note is one thought, no new lines); the phone keyboard's key says "send"
   t.setAttribute("enterkeyhint", "send");
-  t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!save.disabled) box.requestSubmit(); } });
+  t.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing) { e.preventDefault(); if (!save.disabled && t.value.length < FLAG_NOTE_MAX) box.requestSubmit(); } });
   l.append(t);
   const dk = String(curQ() || "").trim().toLowerCase();
   const drafts = () => { try { return JSON.parse(sessionStorage.getItem(FLAG_DRAFT) || "{}") || {}; } catch { return {}; } };
   const was = drafts()[dk];
-  if (was) { t.value = String(was.note || ""); for (const c of was.cats || []) chips.querySelector(`[data-cat="${c}"]`)?.setAttribute("aria-pressed", "true"); }
+  if (was) { t.value = String(was.note || ""); flagPick(chips, was.kind); fix.checked = flagCatOf(was.cats) === "fix"; }
   let sent = false;
   keep = () => {
-    const m = drafts(), cats = [...chips.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.cat), note = t.value;
-    if (sent || (!note.trim() && !cats.length)) delete m[dk]; else m[dk] = { note, cats };
+    const m = drafts(), cats = [fix.checked ? "fix" : "brainstorm"], kind = flagPicked(chips), note = t.value;
+    if (sent || (!note.trim() && !fix.checked && !kind)) delete m[dk]; else m[dk] = { note, cats, kind };
     const ks = Object.keys(m); for (const k of ks.slice(0, Math.max(0, ks.length - 20))) delete m[k];
     try { sessionStorage.setItem(FLAG_DRAFT, JSON.stringify(m)); } catch {}
   };
   const save = mk("button", "", "Send");
   save.type = "submit";
-  // Typing on the phone: Send works on the first tap (it used to only put the keyboard away, and the button moved);
-  // a tap anywhere else in the box only puts the keyboard away, nothing else happens
+  // Typing on the phone: every button in the box works on the first tap (⚑ 1797708068601: a category or × first only
+  // put the keyboard away, then needed a second tap). The tap keeps the note focused, so nothing moves under the
+  // finger: Send sends, a kind pill or Fix now is set with the keyboard still up, × closes. A tap on the box's empty space
+  // only puts the keyboard away.
   box.addEventListener("pointerdown", (e) => {
     // a tap just outside the note (its edge, the gap around it) goes to the note (v135: a tap 3 px under it was lost)
     if (!typing() && e.target !== t && !e.target.closest?.("button, a, input, textarea")) {
@@ -541,14 +550,16 @@ const flagBox = (btn) => {
     }
     if (!typing() || e.target === t) return;
     e.preventDefault();
-    if (save.contains(e.target)) { if (!save.disabled) box.requestSubmit(); }
+    const b = e.target.closest?.("button, .ct-flag-fix");
+    if (b === save) { if (!save.disabled) box.requestSubmit(); }
+    else if (b) { const x = b.classList.contains("ct-flag-x"); if (x) t.blur(); flagEat = -1e9; b.click(); if (!x && t.isConnected && document.activeElement !== t) t.focus(); }
     else t.blur();
     flagEat = performance.now();
   });
   const st = mk("span", "ct-flag-st", "");
   const acts = mk("div", "ct-flag-acts", "");
   // no version text in the row (task 36): the report carries it (ctx.ver)
-  acts.append(save, st);
+  acts.append(save, fixL, st);
   const head = mk("div", "ct-flag-top", "");
   const x = mk("button", "ct-flag-x", "×");
   x.type = "button"; x.setAttribute("aria-label", "Close"); x.addEventListener("click", close);
@@ -558,18 +569,18 @@ const flagBox = (btn) => {
     e.preventDefault(); e.stopPropagation();
     if (save.disabled) return;
     save.disabled = true;
-    const cats = [...chips.querySelectorAll('[aria-pressed="true"]')].map((c) => c.dataset.cat), note = t.value.trim();
+    const cats = [fix.checked ? "fix" : "brainstorm"], kind = flagPicked(chips), note = t.value.trim(), pics = !kind || kind === "looks";
     let snap1 = null; try { snap1 = snapTake("open"); } catch {}
     let log = null; try { log = recDump(); } catch {}
     // the picture with the box open, as the screen shows it at Send (the copy is taken now, before the box goes)
     const shot1 = shotStart("open");
     const cid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-    const body = JSON.stringify({ cid, at: Date.now(), q: curQ(), type: curType(), cats, note, ctx: flagCtx(), top: flagTop(), glance: flagGlance(), unshown: flagUnshown(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log, shots: 2 });
+    const body = JSON.stringify({ cid, at: Date.now(), q: curQ(), type: curType(), cats, ...(kind ? { kind } : {}), note, ctx: flagCtx(), top: flagTop(), glance: flagGlance(), unshown: flagUnshown(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log, shots: pics ? 2 : 0 });
     // Gone the moment Send is tapped (v110); sent in the background from the outbox below, which holds on to it
     // until degoog answers. The box only comes back if degoog refuses it. The pictures follow once drawn.
     sent = true; t.blur(); close();
     outAdd("flag", body); outFlush();
-    shotSend(cid, [shot0, shot1]);
+    if (pics) shotSend(cid, [shot0, shot1]);
   });
   // No overlay: the results stay scrollable behind the box (a report is about them). A tap outside only closes the
   // box; it doesn't also follow a link, so a half-typed note isn't lost by accident.
@@ -590,11 +601,16 @@ const flagBox = (btn) => {
   if (!TOUCH.matches) t.focus();
 };
 // A refused report is never lost: on its own search the box comes back with it, elsewhere it waits as that draft
+// ⚑ kind pills (task 153): at most one pressed; flagPick presses one ("" = none), flagPicked reads it ("" = none),
+// flagCatOf reads a draft's or refused report's cats (old two-value drafts: Fix now wins, as the server does)
+const flagPick = (chips, id) => { if (!chips) return; for (const c of chips.children) c.setAttribute("aria-pressed", id && c.dataset.kind === id ? "true" : "false"); };
+const flagPicked = (chips) => { const c = chips.querySelector('[aria-pressed="true"]'); return c ? c.dataset.kind : ""; };
+const flagCatOf = (cats) => { const a = Array.isArray(cats) ? cats.map(String) : []; return a.includes("fix") ? "fix" : "brainstorm"; };
 const flagRefused = (body) => {
   let d; try { d = JSON.parse(body); } catch { return; }
   const dk = String(d.q || "").trim().toLowerCase(), btn = document.getElementById("ct-flag");
   if (!btn || String(curQ() || "").trim().toLowerCase() !== dk) {
-    try { const m = JSON.parse(sessionStorage.getItem(FLAG_DRAFT) || "{}") || {}; m[dk] = { note: d.note, cats: d.cats }; sessionStorage.setItem(FLAG_DRAFT, JSON.stringify(m)); } catch {}
+    try { const m = JSON.parse(sessionStorage.getItem(FLAG_DRAFT) || "{}") || {}; m[dk] = { note: d.note, cats: d.cats, kind: d.kind }; sessionStorage.setItem(FLAG_DRAFT, JSON.stringify(m)); } catch {}
     return;
   }
   if (document.getElementById("ct-flagbox")) return;
@@ -602,7 +618,7 @@ const flagRefused = (body) => {
   const b = document.getElementById("ct-flagbox");
   if (!b) return;
   b.querySelector("textarea").value = d.note || "";
-  for (const c of d.cats || []) b.querySelector(`[data-cat="${c}"]`)?.setAttribute("aria-pressed", "true");
+  flagPick(b.querySelector(".ct-flag-cats"), d.kind); b.querySelector(".ct-flag-fix input").checked = flagCatOf(d.cats) === "fix";
   const s2 = b.querySelector(".ct-flag-st"); if (s2) s2.textContent = "Couldn't send. Try again.";
 };
 // ===== Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33) =====

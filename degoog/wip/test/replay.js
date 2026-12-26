@@ -2,7 +2,7 @@
 // Public, unlike searches shaped from each past ranking complaint (never Alex's recorded searches): each row is the
 // merge as degoog hands it to the server (array order = degoog's merge order, `score` after site rules, `ctBase`
 // before them, `ctPos` = each engine's own 0-based position) and the result that should lead. Baseline = Google's
-// (Startpage's) own order; a push in the server's order stays only if it makes more of these pass (see QUICKSTART
+// (Startpage's) own order; a push in the server's order stays only if it makes more of these pass (see CODE.md
 // "Ranking rework"). Add a row for every new ranking complaint; never remove one.
 const R = (url, pos = {}, extra = {}) => ({ url, title: extra.title || url.replace(/^https?:\/\//, ""), snippet: extra.snippet || "", score: 10, ctBase: 10, ctPos: pos, ...extra });
 const sp = (n) => ({ startpage: n });
@@ -41,6 +41,13 @@ export const REPLAY = [
     rs: [R("https://listicle.example/best-air-fryers", sp(0), { title: "The 10 Best Air Fryers of 2021 ranked" }), R("https://www.rtings.com/air-fryer/reviews/best", sp(1)), R("https://www.seriouseats.com/best-air-fryers", sp(2))] },
   { id: "anti-SEO fires: a copy of an earlier result from another site moves down", q: "sourdough hydration explained", want: "theperfectloaf.com", top: 2,
     rs: [R("https://www.theperfectloaf.com/hydration/", sp(1), { title: "Sourdough hydration explained for home bakers today", snippet: "Hydration is the ratio of water to flour in your dough and it changes how the crumb and crust turn out in the oven" }), R("https://copyfarm.example/hydration", sp(0), { title: "Sourdough hydration explained for home bakers today", snippet: "Hydration is the ratio of water to flour in your dough and it changes how the crumb and crust turn out in the oven" }), R("https://www.kingarthurbaking.com/hydration", sp(2))] },
+  { id: "task 58: a 'why is it called' search keeps Google's order (task 169: moving the page that states the reason up lost probe m89)", q: "why is it called a zorblex lamp", want: "shop.example", top: 1,
+    rs: [R("https://shop.example/zorblex", sp(0), { title: "Zorblex lamp - buy online", snippet: "The zorblex lamp in five colours, free delivery." }), R("https://reviews.example/zorblex", sp(1), { title: "Zorblex lamp review", snippet: "We tested the zorblex lamp for a month." }), R("https://lamphistory.example/zorblex", sp(2), { title: "The story of the zorblex lamp", snippet: "The zorblex lamp was named after the workshop's street in Lyon." })] },
+  { id: "task 232: a word naming a school's site scopes the search: that site's own page on the topic leads (site scope)", q: "how to use zotero uvm", want: "uvm.edu", top: 1,
+    rs: [R("https://www.reddit.com/r/uvm/comments/z1/zotero_help/", sp(0), { title: "Zotero help? : r/uvm" }), R("https://www.youtube.com/watch?v=zz1", sp(1), { title: "How to use Zotero in 10 minutes" }), R("https://www.zotero.org/support/quick_start_guide", sp(2), { title: "Quick start guide - Zotero" }),
+      R("https://guides.otheruni.example/zotero", sp(3), { title: "Zotero - Other University Library" }), R("https://medium.example/uvm-cs-notes", sp(4), { title: "UVM CS 2240 notes" }), R("https://libguides.uvm.edu/zotero", { bing: 6 }, { title: "Zotero - Research Guides at UVM Libraries" })] },
+  { id: "task 232: a word naming a site whose page lacks the topic moves nothing (site scope)", q: "standing desk ikea", want: "rtings.com", top: 1,
+    rs: [R("https://www.rtings.com/desk/reviews/best/standing", sp(0), { title: "The best standing desks" }), R("https://www.ikea.com/", { bing: 0 }, { title: "IKEA - affordable furniture" }), R("https://www.wirecutter.example/standing-desks", sp(1), { title: "Standing desks we like" })] },
 ];
 const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
 export const hits = (row, ordered) => ordered.slice(0, row.top).some((r) => { const h = hostOf(r.url); return h === row.want || h.endsWith(`.${row.want}`); });

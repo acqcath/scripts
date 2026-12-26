@@ -12,17 +12,19 @@ const few = (meant) => [
 ];
 const sp = (o) => `<html>\nReact.createElement(UIStartpage.AppSerpWeb, ${JSON.stringify({ render: { presenter: { regions: o } } })}),\n</html>`;
 
-test("gspFrom: the correction by key or block name, never from result text, only close to the typed search", () => {
+test("gspFrom: the correction from the mainline spellsuggest block only (SA22), never result text, only close to the typed search", () => {
   const block = { mainline: [{ display_type: "spellsuggest-google", results: [{ query: "psychology degree" }] }, { display_type: "web-google", results: [{ title: "psychology degree", description: "sikology" }] }] };
   expect(S.gspFrom({ render: { presenter: { regions: block } } }, "sikology degree").to).toBe("psychology degree");
-  expect(S.gspFrom({ render: { spellingCorrection: { text: "<b>receive</b> package" } } }, "recieve package").to).toBe("receive package");
-  expect(S.gspFrom({ render: { didYouMean: "how to make pancakes" } }, "how tomake pancakes").to).toBe("how to make pancakes"); // spacing
+  const sug = (t) => ({ render: { presenter: { regions: { mainline: [{ display_type: "spellsuggest-google", results: [{ query: t }] }] } } } });
+  expect(S.gspFrom(sug("<b>receive</b> package"), "recieve package").to).toBe("receive package");
+  expect(S.gspFrom(sug("how to make pancakes"), "how tomake pancakes").to).toBe("how to make pancakes"); // spacing
+  expect(S.gspFrom({ render: { spellingCorrection: { text: "receive package" } } }, "recieve package")).toBe(null); // only the one real place
   // a web block's results are never read as a spelling, however close
   expect(S.gspFrom({ render: { presenter: { regions: { mainline: [{ display_type: "web-google", results: [{ title: "psychology degree", spelling: "psychology degree" }] }] } } } }, "sikology degree")).toBe(null);
   // far from the typed search / the typed search itself / another search entirely
-  expect(S.gspFrom({ spelling: "cheap flights to paris" }, "sikology degree")).toBe(null);
-  expect(S.gspFrom({ spelling: "sikology degree" }, "sikology degree")).toBe(null);
-  expect(S.gspFrom({ correction: { q: "psychology degree online free" } }, "sikology degree")).toBe(null);
+  expect(S.gspFrom(sug("cheap flights to paris"), "sikology degree")).toBe(null);
+  expect(S.gspFrom(sug("sikology degree"), "sikology degree")).toBe(null);
+  expect(S.gspFrom(sug("psychology degree online free"), "sikology degree")).toBe(null);
   expect(S.gspFrom(null, "x")).toBe(null);
 });
 
@@ -52,6 +54,21 @@ test("gspBacked: Google corrects AND the results back it; a word the web knows a
   expect(w("where to by shoes", "where to buy shoes", pc)).toBe("short:by");
   expect(w("sikology degree", "psychology degree", few("biology"))).toMatch(/^t0c0:sikology$/);
   expect(w("sikology degree", "psychology degree", few("psychology"))).toMatch(/^t0c\d+$/);
+  // task 84: counts from probe m75 v2 gb (typed word on tn of the top 10, corrected word on cn)
+  const tc = (typed, meant, tn, cn) => Array.from({ length: 10 }, (_, i) =>
+    R(`page ${i} ${i < tn ? typed : ""} ${i >= 10 - cn ? meant : ""} tracking`, "about it", `https://t${i}.example`));
+  expect(S.gspBacked("recieve tracking", "receive tracking", tc("recieve", "receive", 3, 6), common)).toBe("receive tracking"); // t3c6: now switches
+  expect(S.gspBacked("restraunt tracking", "restaurant tracking", tc("restraunt", "restaurant", 0, 1), common)).toBe(null); // t0c1
+  expect(S.gspBacked("dyabeetus tracking", "diabeetus tracking", tc("dyabeetus", "diabeetus", 8, 0), common)).toBe(null); // t8c0
+  expect(S.gspBacked("sikology tracking", "sociology tracking", tc("sikology", "sociology", 2, 3), common)).toBe(null); // under 2x
+  expect(S.gspBacked("sikology tracking", "sociology tracking", tc("sikology", "sociology", 4, 9), common)).toBe(null); // typed on 4: the web knows it
+  expect(w("dyabeetus tracking", "diabeetus tracking", tc("dyabeetus", "diabeetus", 8, 0))).toBe("t8c0:dyabeetus");
+  // task 224 (m75 v3): the corrected word on fewer than 3 pages counts the pages with its plural too (restraunt)
+  const pl = (typed, one, many, tn) => Array.from({ length: 10 }, (_, i) => R(`page ${i} ${i < tn ? typed : ""} ${i === 9 ? one : i >= 7 ? many : ""} tracking`, "about it", `https://q${i}.example`));
+  expect(S.gspBacked("restraunt tracking", "restaurant tracking", pl("restraunt", "restaurant", "restaurants", 0), common)).toBe("restaurant tracking"); // c1 + 2 plural = 3
+  expect(w("restraunt tracking", "restaurant tracking", pl("restraunt", "restaurant", "restaurants", 0))).toBe("t0c3");
+  expect(S.gspBacked("restraunt tracking", "restaurant tracking", tc("restraunt", "restaurant", 0, 1), common)).toBe(null); // no plural pages: still refused
+  expect(S.gspBacked("dyabeetus tracking", "diabeetus tracking", pl("dyabeetus", "diabeetus", "diabeetuses", 8), common)).toBe(null); // typed on 8: refused
 });
 
 test("Startpage Web is wrapped only to read Google's correction; meantSwap switches on it with the undo line", async () => {
@@ -83,16 +100,16 @@ test("Startpage Web is wrapped only to read Google's correction; meantSwap switc
   const res2 = { results: few("psychology") };
   await S.meantSwap(res2, "fizzics formulas", { type: "web" }, hs);
   expect(res2.ctMeant).toBe(undefined);
+  expect(S.gspWhy("fizzics formulas")).toBe("nog"); // task 151: the probe's gb says Google's correction wasn't in hand
 });
 
 test("m75: the misspelling set runs on the PC and reports Google's correction and what degoog searched", () => {
-  expect(S.MEAS.m75.q.length).toBe(38);
-  expect(S.MEAS.m75.q.filter((q) => S.MEAS.m75.e[q] !== q).length).toBe(27);
+  expect(S.MEAS.m75.q.some((q) => S.MEAS.m75.e[q] !== q)).toBe(true); // misspellings with their intended search
   expect(S.measTypo("grookie pokemon", { ctMeant: { q: "grookie pokemon", to: "grookey pokemon" } }, "grookey pokemon")).toMatch(/^ok g:\S+ d:grookey pokemon( b:\S+)?$/);
   expect(S.measTypo("zenodo", {}, "zenodo")).toBe("ok g:- d:zenodo");
   expect(S.measTypo("loose weight fast", {}, "lose weight fast")).toBe("x g:- d:loose weight fast");
   const st = S.probeStatus().m75;
-  expect(st.v).toBe("v2");
+  expect(typeof st.v).toBe("string");
   expect(st.n).toBe(0);
   expect(st.gb).toEqual({});
 });

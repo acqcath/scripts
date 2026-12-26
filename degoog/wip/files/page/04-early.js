@@ -2,6 +2,8 @@
 // Weather words anywhere ("weather in nyc tomorrow"): the leftover words are the place; no place = no card
 const WX = /\b(weather|wether|forecast|temperature|temp)\b/i;
 const WX_DROP = /\b(weather|wether|forecast|temperature|temp|today|tonight|tomorrow|tommorow|tmrw|now|current|currently|this|next|week|weekend|hourly|daily|10|day|radar|what'?s|whats|what|is|the|teh|how'?s|in|for|at|of|like|will|it|be)\b/gi;
+// task 240: the types the PC's exam saw a wrong card of (server cxSend on every card route): none is drawn
+let liveOff = [];
 const bangFor = (q) => {
   const t = String(q || "").trim();
   if (!t || /(^|\s)!\S+/.test(t)) return null;
@@ -10,13 +12,13 @@ const bangFor = (q) => {
     if (!low.endsWith(" " + w)) continue;
     const rest = t.slice(0, t.length - w.length).trim();
     if (!rest || CODE_TAIL.test(rest)) return null;
+    if (trig === "weather" && !CT.wxQuery(t)) return null; // task 240
     if (/^((what'?s|whats|what|is|the|my|current|local|right|now)\s*)+$/i.test(rest)) return `!${trig}`;
     return `!${trig} ${rest}`;
   }
-  if (WX.test(t)) {
-    const place = t.replace(WX_DROP, " ").replace(/[?,.!]/g, " ").replace(/\s+/g, " ").trim();
-    if (place) return `!weather ${place}`;
-  }
+  // task 240: the weather words are CT.wxQuery's ("curie temperature", "temp agency" are not the weather)
+  const wq = CT.wxQuery(t);
+  if (wq) return `!weather ${wq.p}`;
   return null;
 };
 const cardCache = new Map();
@@ -24,11 +26,14 @@ const cardCache = new Map();
 // a card that comes after that is kept for next time but not shown on this page
 let drawnFor = "";
 const markDrawn = () => {
+  // task 157: the first-paint copy goes once anything but a placeholder is in the list (results, an error, "no results")
+  const L = document.getElementById("results-list");
+  if (L && L.firstElementChild && !L.querySelector(".skeleton-results:not(.skeleton-results--more), .skeleton-image-grid")) sk0Drop();
   if (!document.querySelector("#results-list .result-item, #results-list .image-card, #results-list .video-card")) return;
   const k = searchId();
   if (drawnFor !== k) { drawnFor = k; spdMark("first"); }
 };
-// ===== Speed, measured where Alex waits (v213, NEXT task 19; GATE.md v213) =====
+// ===== Speed, measured where Alex waits (v213, NEXT task 19) =====
 // Per search, on this device: `first` = ms from the search's request (inline.js early: __ctT) to its results drawn,
 // `box` = to the top box showing its content (no loading lines left; = first when nothing is loading), `net` = the
 // request's own time (server + network), `srv` = the server's part of it (engines `e` + results hook `h`, from the
@@ -36,13 +41,21 @@ const markDrawn = () => {
 // once per search (the box filled or 30 s) to /spd; the status feed's `spd` gives p50/p90 per tab and phone/PC.
 // Nothing here waits or changes what's shown.
 let SPDN = 0; // searches drawn in this page's life (the first includes loading the page)
+// Task 250 (feed: Forums PC load p90 66.5 s while its first/net p90 were 2.2 s): `load` is ms since the page opened, so a
+// tab opened or restored in the background, or a page whose first drawn search isn't the one it opened with (a later
+// tab switch or search), counted that idle time as waiting. `load` now only counts a page that stayed in view and drew
+// the search it was opened with; the rest still send first/net/e/h.
+const SPD_AT = (() => { try { return urlId(location.href); } catch { return ""; } })();
+let SPD_HID = (() => { try { return document.visibilityState === "hidden" || !!document.prerendering; } catch { return false; } })();
+try { addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") SPD_HID = true; }); } catch {}
+const spdNavOk = () => { try { return !SPD_HID && urlId(location.href) === SPD_AT; } catch { return false; } };
 const SPD = { key: "" };
 const spdSend = () => {
   if (SPD.sent || !SPD.first) return;
   SPD.sent = true; clearTimeout(SPD.to);
   const t = SPD.t, r = (x) => (typeof x === "number" && isFinite(x) ? Math.max(0, Math.round(x)) : null);
   const th = spdTh();
-  const b = { ...(th != null ? { th } : {}), ty: SPD.ty, dev: innerWidth < 700 ? "phone" : "pc", first: t ? r(SPD.first - t.t0) : null, box: t && SPD.box ? r(SPD.box - t.t0) : null, net: t && t.t1 ? r(t.t1 - t.t0) : null, e: t && t.srv ? r(t.srv.e) : null, h: t && t.srv ? r(t.srv.h) : null, kb: t && t.b ? Math.round(t.b / 1024) : null, hit: t && t.hit ? 1 : 0, load: SPD.nav ? r(SPD.first) : null, kpLate: SPD.kpLate ? 1 : 0, noBox: SPD.box ? 0 : 1 };
+  const b = { ...(th != null ? { th } : {}), ty: SPD.ty, dev: innerWidth < 700 ? "phone" : "pc", first: t ? r(SPD.first - t.t0) : null, box: t && SPD.box ? r(SPD.box - t.t0) : null, net: t && t.t1 ? r(t.t1 - t.t0) : null, e: t && t.srv ? r(t.srv.e) : null, h: t && t.srv ? r(t.srv.h) : null, kb: t && t.b ? Math.round(t.b / 1024) : null, hit: t && t.hit ? 1 : 0, hph: t && t.hit && skShown === SPD.key ? 1 : 0, ph: SPD.nav && globalThis.__ctSK0 ? r(globalThis.__ctSK0) : null, nph: SPD.nav && !globalThis.__ctSK0 ? 1 : 0, load: SPD.nav ? r(SPD.first) : null, kpLate: SPD.kpLate ? 1 : 0, noBox: SPD.box ? 0 : 1 };
   try { Object.assign(b, predFinal(SPD.q)); } catch {} // task 76: the skeleton's prediction vs the final page
   bridge("spd", {}, JSON.stringify(b)).catch(() => {});
 };
@@ -59,7 +72,7 @@ const spdTh = () => {
   } catch { return null; }
 };
 // v282: the AI answer box is busy until its first text (or its Load again) is on screen
-const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load, #at-a-glance > .ct-ans.ct-wx-wait, #at-a-glance > .ct-ans.ct-stk-wait, #at-a-glance > .ct-ans.ct-rcp-wait, #at-a-glance > .ct-ans > .ct-aiw > .ct-aiw-text.ct-aiw-wait");
+const spdBoxBusy = () => !!document.querySelector("#at-a-glance > .ct-ans.ct-snip-load, #at-a-glance > .ct-ans.ct-wx-wait, #at-a-glance > .ct-ans.ct-stk-wait, #at-a-glance > .ct-ans.ct-rcp-wait, #at-a-glance > .ct-ans > .ct-aiw > .ct-aiw-text.ct-aiw-wait, #at-a-glance > .ct-ai > .ct-aiw > .ct-aiw-text.ct-aiw-wait");
 const spdMark = (what) => {
   try {
     const key = searchId(), now = performance.now();
@@ -69,7 +82,7 @@ const spdMark = (what) => {
       let ty = "web"; try { ty = new URL(location.href).searchParams.get("type") || "web"; } catch {}
       const t = globalThis.__ctT, q = curQ().toLowerCase();
       clearTimeout(SPD.to);
-      Object.assign(SPD, { key, ty, q, t: t && t.q === q && now - t.t0 < 120000 ? t : null, first: 0, box: 0, sent: false, kpLate: 0, nav: SPDN++ === 0, to: 0 });
+      Object.assign(SPD, { key, ty, q, t: t && t.q === q && now - t.t0 < 120000 ? t : null, first: 0, box: 0, sent: false, kpLate: 0, nav: SPDN++ === 0 && spdNavOk(), to: 0 });
     }
     if (what === "first" && !SPD.first) {
       SPD.first = now;
@@ -91,7 +104,7 @@ const glance = () => {
   q = curQ();
   const bang = bangFor(q);
   if (!bang) return;
-  // Round 5 (task 85): weather is our own card (server /wx, page/09 wxVal); degoog's weather plugin only if ours has
+  // Round 5 (task 85): weather is our own card (server /wx, page/09g wxVal); degoog's weather plugin only if ours has
   // nothing for this place
   { const e = early.get("wx"); if (/^!weather /.test(bang) && e && e.key === searchId() && e.data !== null && !(e.data && !e.data.w)) return; }
   // ...and the dictionary (task 85): our card while it's coming or in hand; degoog's define card only if ours has none
@@ -183,7 +196,7 @@ const FIXMEM = new Map();
 const ask = (route, key, params) => {
   const e = { key, data: undefined, sig: JSON.stringify(params || {}) };
   early.set(route, e);
-  bridge(route, params).then((j) => { e.data = j || null; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "dict" && !(e.data && e.data.d)) safe("glance", glance); if (route === "stk") safe("stk", () => stkFill(e.key)); if (route === "sports") safe("sports", () => spLate(e.key)); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "flt") safe("flt", () => fltFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; if (route === "dict") safe("glance", glance); if (route === "sports") safe("sports", () => spLate(e.key)); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "flt") safe("flt", () => fltFill(e.key)); });
+  bridge(route, params).then((j) => { e.data = j || null; if (j && Array.isArray(j.off)) liveOff = j.off; if (route === "fix") { FIXMEM.set(e.sig, e.data); if (FIXMEM.size > 50) FIXMEM.delete(FIXMEM.keys().next().value); } if (route === "kp") { safe("kp", kpPass); safe("mean", meanPass); } if (route === "wd" && !(e.data && e.data.d)) safe("kp", kpPass); if (route === "kpvs") safe("vs", vsPass); if (route === "wx") safe("wx", () => wxFill(e.key)); if (route === "dict" && !(e.data && e.data.d)) safe("glance", glance); if (route === "stk") safe("stk", () => stkFill(e.key)); if (route === "sports") safe("sports", () => spLate(e.key)); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "flt") safe("flt", () => fltFill(e.key)); if (route === "qs" && e.key === searchId()) safe("cardqs", () => document.querySelectorAll("#at-a-glance > .ct-ans .ct-snip").forEach(snipFit)); }, () => { e.data = null; if (route === "dict") safe("glance", glance); if (route === "sports") safe("sports", () => spLate(e.key)); if (route === "pkg") safe("pkg", () => pkgFill(e.key)); if (route === "flt") safe("flt", () => fltFill(e.key)); });
 };
 // The glance card's data also comes with the results themselves (v140, inline.js early: __ctKPW by name), so it's in
 // hand in the pass that draws them even when this page's own ask is still out (a reload, a tab switch)
@@ -221,9 +234,9 @@ const earlyStart = () => {
   if (u.searchParams.get("type") === "images" && !q.startsWith("!")) visualSeen.add(qHash(q));
   tabAdd(q); // (v232: the meaning shown is the meanings row's, not guessed from this tab's earlier searches: M2b's ctx ask is gone)
   // v210: w = a page-1 Web search (its related searches count as shown), rel = this search came from a related-search tap
-  const fixW = webTab && Number(u.searchParams.get("page") || 1) <= 1 && !q.startsWith("!");
-  ask("fix", key, { q, ...(u.searchParams.has("ct_keep") ? { keep: 1 } : {}), ...(u.searchParams.has("ct_acc") && from ? { acc: from } : {}), ...(fixW ? { w: 1 } : {}), ...(fixW && u.searchParams.has("ct_rel") ? { rel: 1 } : {}) });
-  if (webTab && Number(u.searchParams.get("page") || 1) <= 1 && !q.startsWith("!")) {
+  const fixW = webTab && pageOf(key) <= 1 && !q.startsWith("!");
+  ask("fix", key, { q, ...(u.searchParams.has("ct_keep") ? { keep: 1 } : {}), ...(u.searchParams.has("ct_acc") && from ? { acc: from } : {}), ...(fixW ? { w: 1 } : {}) });
+  if (fixW) {
     ask("qs", key, { q });
     // Versions / support (endoflife.date): only the product name is sent; drawn with the results if in hand by then
     const eq = SHOW.ans !== false && CT.eolQuery(q);
@@ -257,7 +270,7 @@ const earlyStart = () => {
     // Round 2 rule 5 (task 41): "X vs Y": both things' cards (only the two names are sent), for the compare card
     const vq = SHOW.kp !== false && CT.vsQuery(q);
     if (vq) ask("kpvs", key, { a: vq[0], b: vq[1] });
-    if ((SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) { ask("kp", key, { q: CT.kpQuery(q) }); if (eq || wq || cq) early.get("kp").meanOnly = true; }
+    if ((SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) { ask("kp", key, { q: CT.kpQuery(q) }); if (eq || cq) early.get("kp").meanOnly = true; else if (wq) early.get("kp").wdOwn = true; }
     // v194: any other wording still gets the card of what its results are about (server ctResults kp.res, by the
     // whole search's words; nothing extra is asked from here). Not for searches another answer or a site owns.
     else if (SHOW.kp !== false && kpAny(q)) early.set("kp", { key, data: undefined, sig: JSON.stringify({ q: q.toLowerCase() }) });
@@ -299,7 +312,7 @@ const earlyStart = () => {
         // Forums, Top stories, papers (M2): fetched only when the block could beat the last result on the first
         // screen (share x a perfect fit > the server's measured cutoff, core blockGo)
         const go = (k) => CT.blockGo(CT.blockShare(f, e.data && e.data.b, k), e.data && e.data.cut);
-        if (SHOW.forum !== false && go("forums")) typeGo("forums", "forums");
+        if (SHOW.forum !== false && go("forums") && CT.forumsAsked(e.data)) typeGo("forums", "forums"); // task 139 (b): no box, no fetch
         if (SHOW.news !== false && go("news")) typeGo("news", "news");
         if (SHOW.papers !== false && go("papers")) typeGo("papers", "science");
       }, () => { e.data = null; });
@@ -309,7 +322,7 @@ const earlyStart = () => {
   }
   // Other tabs: the same Wikidata answer, for the meaning switcher only (cached on the server for 12 h, so a search
   // already made on Web costs nothing more)
-  else if (Number(u.searchParams.get("page") || 1) <= 1 && SHOW.mean !== false && kpWanted(q, true)) { ask("kp", key, { q: CT.kpQuery(q) }); early.get("kp").meanOnly = true; }
+  else if (pageOf(key) <= 1 && SHOW.mean !== false && kpWanted(q, true)) { ask("kp", key, { q: CT.kpQuery(q) }); early.get("kp").meanOnly = true; }
 };
 
 // Typo fix line above the results (Web tab), and learning from your results
@@ -340,13 +353,7 @@ const extras = () => {
     from = (u.searchParams.get("ct_from") || "").trim();
   } catch {}
   if (!q) return;
-  const go = (text, extra) => {
-    const u = keyURL(key);
-    u.searchParams.set("q", text);
-    for (const k of ["page", "ct_from", "ct_keep", "ct_acc", "ct_rel"]) u.searchParams.delete(k);
-    for (const [k, v] of Object.entries(extra || {})) u.searchParams.set(k, v);
-    return u.toString();
-  };
+  const go = (text, extra) => goTo(text, extra, key);
   // What this page's results say: titles, descriptions and site addresses of the first 10 shown
   // (every tab: result rows, image and video cards; v133)
   const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((r) => r.style.display !== "none").slice(0, 10);
@@ -438,8 +445,8 @@ const extras = () => {
         (document.getElementById("results-main") || list.parentElement).prepend(box);
         lineUp();
       }
-      // v229 (DESIGN.md; Alex twice: "not sure if i really need this", "im honestly not finding them too helpful"): no
-      // Related searches row. Cut, not a setting: it didn't earn its place (PRINCIPLES "Earns its place"), and the
+      // v229 (SPEC.md; Alex twice: "not sure if i really need this", "im honestly not finding them too helpful"): no
+      // Related searches row. Cut, not a setting: it didn't earn its place (SPEC.md "Earns its place"), and the
       // address bar's own suggestions already do this job where Alex starts searches
     })(ready("fix", key));
 };

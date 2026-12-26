@@ -58,3 +58,48 @@ test("meas: m75 runs once, saved per search; a down search stops it and says why
   expect(n).toBe(m);
   S._measReset();
 });
+// v392 (task 155): each unfinished measuring job posts done/total + what this server saw since when; a number that isn't
+// known is left out, never 0 or a default
+test("prog: done/total per unfinished job, a restarted job counts from its new start", () => {
+  S._measReset();
+  const p = S.progStatus(1000);
+  expect(p.m75).toEqual([0, S.MEAS.m75.q.length, 1000, 0]);
+  expect(p.m158).toBeDefined(); // task 158's measurement is on the feed's progress line
+  S.MEAS_R.m75.n = 3; expect(S.progStatus(5000).m75).toEqual([3, S.MEAS.m75.q.length, 1000, 0]);
+  S.MEAS_R.m75.n = 1; expect(S.progStatus(9000).m75).toEqual([1, S.MEAS.m75.q.length, 9000, 1]);
+  S.MEAS_R.m75.n = S.MEAS.m75.q.length; expect(S.progStatus(9500).m75).toBeUndefined();
+  S._measReset();
+});
+test("no made-up number: GitHub stars, citations, the anti-SEO rate, a price's time", async () => {
+  const keys = (c) => c.facts.map((f) => f.k);
+  expect(keys(S.srcCard("github", "", { full_name: "a/b" }))).not.toContain("Stars");
+  expect(S.srcCard("github", "", { full_name: "a/b", stargazers_count: 0 }).facts[0]).toEqual({ k: "Stars", v: "0" });
+  expect(keys(S.srcCard("paper", "10.1/x", { title: "T" }))).not.toContain("Cited by");
+  const src = fs.readFileSync(path.join(import.meta.dir, "../files/server/04-pages.js"), "utf8");
+  const { ld1, ldRating } = new Function(`const ld1 = (x) => (Array.isArray(x) ? x[0] : x); ${src.match(/const ldRating = .*/)[0]}; return { ld1, ldRating };`)();
+  expect(ldRating({ aggregateRating: { ratingValue: 4.5 } }).v).toBe(4.5);
+  expect(ldRating({ aggregateRating: { ratingValue: 8.7 } })).toBe(null);
+  expect(ldRating({ aggregateRating: { ratingValue: 8, bestRating: 10 } }).v).toBe(4);
+});
+// task 193: a saved m75 result made by other code runs again; one made by the same code does not; the status says which version and when
+test("meas: m75 runs again when its rule's code changed, not when it is the same; status has ver and at", async () => {
+  S._probeSet({ idle: 0, gap: 0 }); S._measReset();
+  const search = async () => ({ status: 200, j: { results: [] } });
+  await S.measRun(search);
+  const st = S.measStatus("m75");
+  expect(typeof st.ver).toBe("number");
+  expect(Number.isNaN(Date.parse(st.at))).toBe(false);
+  const saved = JSON.parse(JSON.stringify(S.ctrSnap().meas));
+  expect(saved.m75.h).toBe(S.measHash("m75"));
+  S._measReset();
+  S.ctrApply({ meas: saved }); // same code: kept, nothing runs
+  expect(S.measStatus("m75").n).toBe(S.MEAS.m75.q.length);
+  let n = 0; await S.measRun(async () => { n++; return { status: 200, j: { results: [] } }; });
+  expect(n).toBe(0);
+  S._measReset();
+  S.ctrApply({ meas: { m75: { ...saved.m75, h: "other-code" } } }); // result from other code: starts over
+  expect(S.measStatus("m75").n).toBe(0);
+  await S.measRun(async () => { n++; return { status: 200, j: { results: [] } }; });
+  expect(n).toBe(S.MEAS.m75.q.length);
+  S._measReset();
+});

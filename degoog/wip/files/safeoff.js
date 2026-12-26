@@ -40,26 +40,34 @@ const WIKI_UAS = [
   ["stock", "degoog/1.0 (+https://github.com/degoog-org/degoog)"],
   ["contact", "degoog-clean-titles/1.0 (https://github.com/acqcath/scripts; self-hosted search engine, wikipedia engine)"],
 ];
-const wikiHits = (ua) => {
+// task 141 (shared 42): the candidates ask at once (was one after another, up to 3 x 8 s at every install when WARP is
+// slow), the installed one first in the order, so the stable case keeps it and a bad WARP costs one 8 s wait, not 24
+const wikiHits = (ua) => new Promise((res) => {
   try {
-    const p = require("child_process").spawnSync("curl", ["-s", "-m", "8", "--socks5-hostname", process.env.DEGOOG_WARP || "ct-warp:1080", "-H", `User-Agent: ${ua}`, "-H", `Api-User-Agent: ${ua}`, "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=pittsburgh%20steelers&format=json&srlimit=15&sroffset=0&utf8=1"], { encoding: "utf8", timeout: 10000 });
-    return ((JSON.parse(p.stdout).query || {}).search || []).length;
-  } catch { return 0; }
-};
-for (const d of dirs) {
+    require("child_process").execFile("curl", ["-s", "-m", "8", "--socks5-hostname", process.env.DEGOOG_WARP || "ct-warp:1080", "-H", `User-Agent: ${ua}`, "-H", `Api-User-Agent: ${ua}`, "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=pittsburgh%20steelers&format=json&srlimit=15&sroffset=0&utf8=1"], { encoding: "utf8", timeout: 10000 }, (e, out) => {
+      try { res(((JSON.parse(out).query || {}).search || []).length); } catch { res(0); }
+    });
+  } catch { res(0); }
+});
+(async () => { for (const d of dirs) {
   if (!/(?:^|-)wikipedia$/i.test(d)) continue;
   const f = path.join(ED, d, "const", "wiki.js");
   try {
     const src = fs.readFileSync(f, "utf8");
     const have = (/["'](?:Api-)?User-Agent["']\s*:\s*["']([^"']*)/i.exec(src) || [])[1] || "";
     let pick = null, tried = [];
-    if (!process.env.DEGOOG_WIKI_UA_SKIP) for (const [n, ua] of WIKI_UAS) { const h = wikiHits(ua); tried.push(`${n} ${h}`); if (h > 0) { pick = [n, ua]; break; } }
+    if (!process.env.DEGOOG_WIKI_UA_SKIP) {
+      const order = [...WIKI_UAS.filter(([, ua]) => ua === have), ...WIKI_UAS.filter(([, ua]) => ua !== have)];
+      const hits = await Promise.all(order.map(([, ua]) => wikiHits(ua)));
+      order.forEach(([n], x) => tried.push(`${n} ${hits[x]}`));
+      const x = hits.findIndex((h) => h > 0); if (x >= 0) pick = order[x];
+    }
     if (!pick) { const k = WIKI_UAS.find(([, ua]) => ua === have) || WIKI_UAS[0]; pick = [`${k[0]} (kept: none answered)`, have || k[1]]; }
     const out = src.replace(/(["'](?:Api-)?User-Agent["']\s*:\s*)(["'])[^"']*\2/gi, (_, k, q) => `${k}${q}${pick[1]}${q}`);
     if (out !== src) fs.writeFileSync(f, out);
     console.log(/User-Agent/i.test(src) ? `Wikipedia engine: User-Agent ${pick[0]} (${tried.join(", ") || "not probed"}) (OK)` : "Wikipedia engine: NOTICE no User-Agent found in const/wiki.js");
   } catch (e) { console.log(`Wikipedia engine: NOTICE ${String(e && e.message || e).slice(0, 60)}`); }
-}
+} })();
 // SearXNG engines degoog runs through its compatibility layer: one <code>.py each, settings id searx-<code>-engine;
 // every one has the Safe Search setting (default "moderate" for image/video engines)
 const SX = process.env.DEGOOG_SEARX_ENGINES_DIR || `${DATA}/searx/engines`;
@@ -101,21 +109,19 @@ for (const d of dirs) {
   store[key] = { ...cur, ...want };
   tuned.push(`${d.replace(/^degoog-org-official-extensions-/, "")} (${diff.map(([k, v]) => `${k} ${cur[k] ?? "default"} -> ${v}`).join(", ")})`);
 }
-// AI summary for every search, not only ones ending in "?" (user's choice, 2026-11-26): the page shows it at the top
-// unless an answer, featured snippet or the phone's knowledge panel card takes that spot
-const AK = Object.keys(store).find((k) => k.toLowerCase() === "ai-summary-slot");
-if (AK && store[AK] && typeof store[AK] === "object" && (store[AK].questionMarkOnly === true || store[AK].questionMarkOnly === "true")) {
-  store[AK] = { ...store[AK], questionMarkOnly: false };
-  tuned.push("ai-summary (questions only -> every search)");
-}
 // Task 122 (Alex 2026-12-11: "can ours do better, so I can drop them?"): degoog's built-in and store plugins that our own
 // cards now cover are switched off here, like the engine rules above (degoog's "disabled" setting; the Settings list then
-// shows only what is used). Per-plugin reasons: NOTES.md "Built-in plugins". Kept on purpose: At a Glance and AI Summary
-// (the AI's model/provider settings are read by server/09-flags and 05-sports), No-JS page (not asked).
+// shows only what is used). Per-plugin reasons: NOTES.md "Built-in plugins". Task 128: At a Glance off too (its box was
+// already hidden by custom.css, yet it fetched a result's page on every search; a real-degoog run with it off kept
+// #at-a-glance in place, our cards in it and store slots placed in it). Task 132: AI Summary off too (the AI spot is our
+// own streamed answer, server/11-aiw + page/09; its panel was hidden and its model call doubled the GPU queue). Kept on
+// purpose: No-JS page (not asked).
 // [folder name in data/plugins or built-in id, kind]: store plugins are found by folder (any prefix), built-ins by fixed id
 const OFF = [["define", "command"], ["time", "command"], ["weather", "command"], ["math-slot", "slot"]];
-const OFF_BUILTIN = ["uuid-command", "ip-command", "speedtest-command", "help-command", "wikipedia-slot"];
+const OFF_BUILTIN = ["uuid-command", "ip-command", "speedtest-command", "help-command", "wikipedia-slot", "at-a-glance-slot"];
 const offIds = [...OFF_BUILTIN];
+// AI Summary: the key it already has (built-in id or a store folder's id), else the built-in id
+offIds.push((Object.keys(store).find((k) => k.toLowerCase() === "ai-summary-slot") || Object.keys(store).find((k) => /ai-summary/i.test(k)) || "ai-summary-slot").toLowerCase());
 let pdirs = [];
 try { pdirs = fs.readdirSync(`${DATA}/plugins`, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name); } catch {}
 for (const [name, kind] of OFF) {
@@ -132,6 +138,10 @@ for (const id of offIds) {
   store[key] = { ...cur, disabled: "true" };
   dropped.push(id);
 }
+// task 146: degoog keeps the whole settings store in memory and rewrites the whole file on any settings save, so an edit made
+// here while it runs can be written over by its older copy. The installer runs this once more after the restart with
+// --again: if any plugin had come back on, it is switched off again and the exit code is 3 (the installer restarts degoog).
+if (process.argv.includes("--again") && dropped.length) { process.exitCode = 3; console.log(`Built-in plugins: came back on after the restart: ${dropped.join(", ")}`); }
 if (dropped.length) { tuned.push(`switched off (our cards cover them): ${dropped.join(", ")}`); }
 if (tuned.length) changed.push("");
 if (changed.length) {

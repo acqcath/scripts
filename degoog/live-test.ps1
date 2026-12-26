@@ -6,14 +6,11 @@ $ProgressPreference = 'SilentlyContinue'
 $rows = New-Object Collections.Generic.List[string]
 function Row($n, $ok, $note = '') { $s = if ($ok -eq $true) { 'PASS' } elseif ($ok -eq $false) { 'FAIL' } else { [string]$ok }; $rows.Add(('{0,-34} {1,-5} {2}' -f $n, $s, $note)) }
 $dir = Join-Path $env:LOCALAPPDATA 'clean-titles'
-$pod = Test-Path (Join-Path $dir 'engine-podman.txt')
-$E = if ($pod) { 'podman' } else { 'docker' }
+$E = 'podman'
 Write-Host "[1/4] engine and containers ($E)..."
 Row 'Engine' ((& $E version 2>$null | Out-String).Length -gt 0) $E
-if ($pod) {
-  try { $mi = (podman machine inspect 2>$null | Out-String | ConvertFrom-Json)[0]; Row 'Podman machine running' ($mi.State -eq 'running') $mi.State; Row 'Podman user-mode networking' ([bool]$mi.UserModeNetworking) }
-  catch { Row 'Podman machine' $false $_.Exception.Message }
-}
+try { $mi = (podman machine inspect 2>$null | Out-String | ConvertFrom-Json)[0]; Row 'Podman machine running' ($mi.State -eq 'running') $mi.State; Row 'Podman user-mode networking' ([bool]$mi.UserModeNetworking) }
+catch { Row 'Podman machine' $false $_.Exception.Message }
 $c = & $E ps -q --filter volume=/app/data 2>$null | Select-Object -First 1
 Row 'degoog container running' ([bool]$c) $c
 $w = & $E ps -q --filter name=ct-warp 2>$null | Select-Object -First 1
@@ -44,7 +41,7 @@ Row 'Watcher running' ([Threading.Mutex]::TryOpenExisting('Local\degoog-clean-ti
 $lnk = Join-Path ([Environment]::GetFolderPath('Startup')) 'degoog clean-titles watcher.lnk'
 Row 'Watcher starts at sign-in' (Test-Path $lnk)
 Row 'Old every-minute task gone' (-not (Get-ScheduledTask -TaskName 'degoog clean-titles update' -ErrorAction SilentlyContinue))
-if ($pod) { $rk = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).PSObject.Properties | Where-Object { [string]$_.Value -match 'podman-start' }; Row 'Podman starts at sign-in' ([bool]$rk) }
+$rk = (Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -ErrorAction SilentlyContinue).PSObject.Properties | Where-Object { [string]$_.Value -match 'podman-start' }; Row 'Podman starts at sign-in' ([bool]$rk)
 $wp = Get-CimInstance Win32_Process -Filter "Name like 'powershell%' or Name like 'pwsh%'" -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'watcher\.ps1' }
 Row 'Watcher process alive' ([bool]$wp) ($(if ($wp) { "pid $(@($wp)[0].ProcessId)" }))
 $sl = Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -match 'ct-wait\.js' }
@@ -60,10 +57,12 @@ Write-Host '[3/4] status, WARP and odd searches inside degoog (~1-2 min)...'
 const P = process.env.DEGOOG_PORT || 4444, B = `http://127.0.0.1:${P}`;
 const out = [], R = (n, ok, note = "") => out.push(`${n.padEnd(34)} ${ok === true ? "PASS" : ok === false ? "FAIL" : ok} ${note}`.trimEnd());
 const get = async (path, ms = 20000) => { const t0 = Date.now(); try { const r = await fetch(B + path, { signal: AbortSignal.timeout(ms) }); const tx = await r.text(); let j = null; try { j = JSON.parse(tx); } catch {} return { s: r.status, j, tx, ms: Date.now() - t0 }; } catch (e) { return { s: 0, err: String(e.name || e), ms: Date.now() - t0 }; } };
-const bridge = async (route, qs = "") => { try { const r = await fetch(B + "/api/command", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ query: `!cleantitles bridge ${route} ${qs}` }), signal: AbortSignal.timeout(15000) }); return { s: r.status, tx: await r.text() }; } catch (e) { return { s: 0, tx: String(e) }; } };
+// task 141 (audit M22): the plugin folder's bridge.js (the installer puts it there): one copy of the call + decode
+const BR = (() => { try { return require("/app/data/plugins/clean-titles/bridge.js"); } catch { return null; } })();
+const bridge = async (route, qs = "") => BR ? BR.call(route, qs) : { s: 0, j: null, tx: "bridge.js missing from the plugin folder" };
 (async () => {
   try { const p = Bun.spawnSync(["curl", "-s", "-m", "10", "--socks5-hostname", "ct-warp:1080", "https://www.cloudflare.com/cdn-cgi/trace"]); const t = p.stdout.toString(); R("WARP through ct-warp", /warp=(on|plus)/.test(t), (t.match(/warp=\w+/) || [p.stderr.toString().slice(0, 60) || "no answer"])[0]); } catch (e) { R("WARP through ct-warp", false, String(e).slice(0, 60)); }
-  const st = await bridge("status"); let S = {}; try { const h = JSON.parse(st.tx).html || ""; S = JSON.parse(h.replace(/&quot;|&#34;/g, '"').replace(/&#x27;/g, "'").replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&")); } catch {}
+  const st = await bridge("status"); const S = st.j || {};
   R("Plugin bridge status", st.s === 200 && !!S.ver, `http ${st.s}`); console.log(`VER ${S.ver || ""}`);
   R("Page script installed", !!S.ver && !S.pageMissing, S.ver || "");
   R("AI (GPU) answering", S.ai === true, S.aiMs !== undefined ? `${S.aiMs} ms` : "");

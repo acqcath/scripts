@@ -1,151 +1,4 @@
 // ----- server/12-routes.js: routes: the one route table (every /bridge call lands here) -----
-// ----- Status (v106): the same health /status shows, also posted to a public ntfy feed so Claude can check degoog
-// from anywhere with no step for the user (the Claude app's browser pane can't load the tailnet address). Counts,
-// times and error text only, never searches. Posted when it changes (a report saved or sent, a send failing) and
-// every 6 h (ntfy keeps 12 h); read with https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=12h (last line = now).
-const STATUS_TOPIC = "degoog-ct-status-8ad2948359f5";
-const statusNow = async () => {
-  let ver = "";
-  try { const h = fs.readFileSync(PAGE_FILE, "utf8"); const m = /\/public\/ct\/(ct\.[0-9a-f]+\.js)/.exec(h); ver = (/\/\/ clean-titles (v[\w.-]+)/.exec(m ? fs.readFileSync(`/app/src/public/ct/${m[1]}`, "utf8").slice(0, 80) : h) || [])[1] || ""; } catch {}
-  const t0 = Date.now();
-  let ai = false;
-  try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
-  const i = flagIssue();
-  return ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), kind: kindStatus(), eval: evalStatus(), blk: blkStatus(), probe: probeStatus(), rk: rkStatus(), rel: { ...REL }, dict: { ...DICTN }, qa: { ...QAN }, meta: mtStatus(), fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const l = needsRead().lanes; return l.length ? { lanes: l } : {}; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, model: visChatName() || "" }, spd: spdStatus() });
-};
-let statusT = 0, statusLast = "";
-// Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
-// e.g. ntfy's 429, still counted as posted). Shown on /status, in the feed's next post and in the report prompt, and
-// the PC job posts the status itself from Windows when this is set (autoupdate-job.ps1 `PostStatus`).
-const STATUS_ERR = { why: "", at: 0 };
-// NEXT task 28: ntfy turns a message over 4096 bytes into an attachment that expires after 3 h. The status topic gets
-// one message under that (health first, then whatever still fits); the rest goes to <topic>-stats in parts, each also
-// under it (`more` names the keys there), at most every 30 min.
-const STATUS_MAX = 3700; // + the "#sig" line (task 111: ~170 bytes) stays under ntfy's 4096
-const bytes = (o) => Buffer.byteLength(JSON.stringify(o));
-const STATUS_FIRST = ["ver", "pageMissing", "ai", "flags", "issue", "post", "needsPc", "job", "timing"];
-export const statusSplit = (st) => {
-  const core = {}, rest = [];
-  const keys = [...STATUS_FIRST.filter((k) => k in st), ...Object.keys(st).filter((k) => !STATUS_FIRST.includes(k)).sort((a, b) => bytes(st[a] ?? null) - bytes(st[b] ?? null))];
-  for (const k of keys) {
-    if (st[k] === undefined) continue;
-    if (bytes({ ...core, [k]: st[k] }) <= STATUS_MAX - 300) core[k] = st[k]; else rest.push(k);
-  }
-  const parts = [];
-  let cur = {};
-  const put = (k, v) => {
-    const next = { ...cur, [k]: cur[k] && typeof v === "object" ? { ...cur[k], ...v } : v };
-    if (bytes(next) <= STATUS_MAX - 100) { cur = next; return; }
-    if (Object.keys(cur).length) { parts.push(cur); cur = {}; return put(k, v); }
-    // one value too big by itself: its entries go one by one (readers merge the parts), a long string is cut
-    if (v && typeof v === "object") { for (const [kk, vv] of Object.entries(v)) put(k, { [kk]: bytes(vv) > STATUS_MAX / 2 ? JSON.stringify(vv).slice(0, 1500) : vv }); }
-    else cur = { [k]: String(v).slice(0, 1500) };
-  };
-  for (const k of rest) put(k, st[k]);
-  if (Object.keys(cur).length) parts.push(cur);
-  if (rest.length) core.more = rest;
-  return { core: JSON.stringify(core), parts: parts.map((p, i) => JSON.stringify({ part: `${i + 1}/${parts.length}`, ver: st.ver, ...p })) };
-};
-const statusText = async () => {
-  const st = await statusNow(); delete st.aiMs; delete st.up;
-  st.job && st.job.failed && (st.job.failed = String(st.job.failed).replace(/session_\w+|[A-Z]:\\\S+/g, "-"));
-  try { waitsCheck(st); } catch {}
-  return statusSplit(st);
-};
-// only the PC's real degoog posts: a test server (bun test, a lane's headless copy) has no needs.json from the PC job
-const statusReal = () => process.env.NODE_ENV !== "test" && !process.env.CT_NO_TIMERS && fs.existsSync(`${DIR}/needs.json`);
-// Feed trust (task 111, audit B2): the ntfy topics are public (anyone can read and post), so every post on them is
-// signed. Ed25519, private key only on this machine (DIR/feed-key.pem, made on first use, mode 600); the public key is
-// pinned in the repo (degoog/wip/FEED-PUB.md) and ctl.py/status.py drop any post that is unsigned, signed by another
-// key or older than 12 h (a replayed old post). The signed bytes name the topic, so a post can't move to another one.
-// Body = payload + "\n#sig v1 <ms> <public key b64url> <signature b64url>" (feedverify.py checks the same bytes).
-const FEED_KEY = () => `${DIR}/feed-key.pem`;
-let _feedKey = null;
-const feedKey = () => {
-  if (_feedKey) return _feedKey;
-  let priv;
-  try { priv = createPrivateKey(fs.readFileSync(FEED_KEY(), "utf8")); }
-  catch {
-    priv = generateKeyPairSync("ed25519").privateKey;
-    try { fs.writeFileSync(FEED_KEY(), priv.export({ type: "pkcs8", format: "pem" }), { mode: 0o600 }); } catch {}
-  }
-  const pub = createPublicKey(priv).export({ format: "jwk" }).x;
-  return (_feedKey = { priv, pub });
-};
-export const feedSign = (topic, payload, now = Date.now()) => {
-  const k = feedKey();
-  const sig = edSign(null, Buffer.from(`degoog-feed-v1\n${topic}\n${now}\n${payload}`), k.priv).toString("base64url");
-  return `${payload}\n#sig v1 ${now} ${k.pub} ${sig}`;
-};
-export const feedCheck = (topic, body, pub) => {
-  const m = /^([\s\S]*)\n#sig v1 (\d+) ([\w-]{43}) ([\w-]{86})$/.exec(String(body));
-  if (!m || (pub && m[3] !== pub)) return null;
-  try {
-    const key = createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: m[3] }, format: "jwk" });
-    return edVerify(null, Buffer.from(`degoog-feed-v1\n${topic}\n${m[2]}\n${m[1]}`), key, Buffer.from(m[4], "base64url")) ? { payload: m[1], ts: +m[2], pub: m[3] } : null;
-  } catch { return null; }
-};
-const ntfy = async (topic, payload) => {
-  NTFY.log.push(Date.now());
-  const body = feedSign(topic, payload);
-  const r = await fetch(`https://ntfy.sh/${topic}`, { method: "POST", body, signal: AbortSignal.timeout(10000) });
-  if (r.status === 429) NTFY.hit = Date.now();
-  if (!r.ok) throw new Error(`ntfy http ${r.status} ${(await r.text().catch(() => "")).slice(0, 120)}`);
-};
-// Quota (v237, ⚑ 2026-12-09: "ntfy http 429 daily message quota reached"): ntfy.sh allows ~250 messages a day per
-// IP, shared with ⚑ pictures (09-flags.js) and the PC's own fallback post. Before, every PC job wake forced a post
-// (push=1), an engine flapping posted each flip and the -stats parts went every 30 min. Now: the status topic posts
-// at once only when a key Alex/Claude act on changes (STATUS_NOW keys), anything else at most every 60 min (a force =
-// only "post if changed or > 1 h old"); -stats every 6 h; task 59: gap 1 h, feed capped at FEED_DAY a rolling 24 h, a 429 pauses 3 h (ntfy resets on a rolling window,
-// not at 00:00 UTC), the reason stays on /status and the PC is told not to post it from Windows either (same IP, same quota).
-const STATUS_NOW = ["ver", "pageMissing", "ai", "flags", "issue", "needsPc"];
-const STATUS_GAP = 60 * 60e3; // task 59: was 20 min (72 a day)
-export const statusKey = (txt) => { try { const o = JSON.parse(txt); return JSON.stringify(STATUS_NOW.map((k) => o[k] ?? null)); } catch { return txt; } };
-export const statusWhen = (now, s) => {
-  // -> {post: bool, at?: ms to try again}; s = {txt, last, lastKey, at, quiet, force}
-  if (s.quiet && now < s.quiet) return { post: false, quiet: true };
-  if (s.txt === s.last && now - s.at < (s.force ? 3600e3 : 5.5 * 3600e3)) return { post: false, same: true };
-  if (statusKey(s.txt) !== s.lastKey || !s.at) return { post: true };
-  if (now - s.at >= STATUS_GAP) return { post: true };
-  return { post: false, at: s.at + STATUS_GAP - now };
-};
-const QUIET_429 = 3 * 3600e3; // ntfy's window rolls (task 59), so after a 429 try again in 3 h, not at 00:00 UTC
-const statusPush = async (force) => {
-  statusT = 0;
-  if (!statusReal()) return { ok: false, why: "test" };
-  let txt = "";
-  const now = Date.now();
-  if (statusPush.quiet && now < statusPush.quiet) return { ok: true, quiet: true, why: STATUS_ERR.why };
-  if (NTFY.hit && now - NTFY.hit < QUIET_429) { statusPush.quiet = NTFY.hit + QUIET_429; return { ok: true, quiet: true, why: STATUS_ERR.why }; } // a picture met the 429
-  if (ntfyUsed(now) >= FEED_DAY) return { ok: true, quiet: true, why: `feed budget ${FEED_DAY}/24 h used (the rest is kept for pictures)` };
-  try {
-    const s = await statusText(); txt = s.core;
-    const parts = s.parts.join("\n"), age = now - statusPush.statsAt;
-    if (parts && (age > 12 * 3600e3 || (age > 6 * 3600e3 && parts !== statusPush.stats))) {
-      for (const p of s.parts) await ntfy(`${STATUS_TOPIC}-stats`, p);
-      statusPush.stats = parts; statusPush.statsAt = now;
-    }
-    const w = statusWhen(now, { txt, last: statusLast, lastKey: statusPush.key, at: statusPush.at, force });
-    if (!w.post) {
-      if (w.at && !statusT) { statusT = setTimeout(statusPush, w.at + 1000); statusT.unref && statusT.unref(); }
-      return { ok: true, txt, same: !!w.same, held: !!w.at };
-    }
-    await ntfy(STATUS_TOPIC, txt);
-    statusLast = txt; statusPush.key = statusKey(txt); statusPush.at = now; STATUS_ERR.why = ""; STATUS_ERR.at = 0;
-    return { ok: true, txt };
-  } catch (e) {
-    STATUS_ERR.why = String((e && (e.cause && e.cause.code ? `${e.message} (${e.cause.code})` : e.message)) || e).slice(0, 200); STATUS_ERR.at = STATUS_ERR.at || Date.now();
-    if (/ntfy http 429/.test(STATUS_ERR.why)) { statusPush.quiet = now + QUIET_429; return { ok: true, quiet: true, why: STATUS_ERR.why }; }
-    // one more try in a minute (a restart's first seconds can lack a network); later changes post again anyway
-    if (!statusPush.retry) { statusPush.retry = setTimeout(() => { statusPush.retry = 0; statusPush(); }, 60000); statusPush.retry.unref && statusPush.retry.unref(); }
-    return { ok: false, txt, signed: txt ? feedSign(STATUS_TOPIC, txt) : "", why: STATUS_ERR.why };
-  }
-};
-statusPush.at = 0; statusPush.statsAt = 0; statusPush.stats = ""; statusPush.key = ""; statusPush.quiet = 0;
-// a burst of changes (several reports saved, a send and its mark) = one post a few seconds later
-const statusSoon = () => { if (!statusT) { statusT = setTimeout(statusPush, 5000); statusT.unref && statusT.unref(); } };
-globalThis.__ctStatusSoon = statusSoon; // engine health (11-rank.js engAdd) posts when an engine starts or stops answering
-{ const t = setTimeout(statusSoon, 20000); t.unref && t.unref(); const iv = setInterval(statusSoon, 6 * 3600e3); iv.unref && iv.unref(); }
 // ⚑ 1796924592223 (a one-word name's card offered "How do desmo valves work?": the engines' "People also ask" can be
 // about a near-miss word, and the reranker scores it as on topic). A question is kept, for the card's spare lines and
 // the PAA box alike, only when it names what was searched: every word of a short search (1-3 words), at least half of
@@ -187,13 +40,14 @@ export const routes = [
       const id = Math.max(now, ...F.list.map((f) => +f.id + 1 || 0));
       // shots: how many pictures of the screen follow (/flagshot); the report waits for them up to SHOT_WAIT
       const shotsWant = Math.max(0, Math.min(2, Math.round(+b.shots || 0)));
-      F.list.push({ id, t: at, saved: now, ...(cid ? { cid } : {}), ...(shotsWant && cid ? { shotsWant } : {}), q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 1000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap), log: flagLogClean(b.log), glance: flagGlanceClean(b.glance), unshown: flagUnshownClean(b.unshown), srvWhy: flagSrvWhy(WHY),
+      F.list.push({ id, t: at, saved: now, ...(cid ? { cid } : {}), ...(shotsWant && cid ? { shotsWant } : {}), q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 20000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap), log: flagLogClean(b.log), glance: flagGlanceClean(b.glance), unshown: flagUnshownClean(b.unshown), srvWhy: flagSrvWhy(WHY),
         page: (Array.isArray(b.page) ? b.page : []).slice(0, 60).map((x) => String(x || "").slice(0, 180)).filter(Boolean),
         top: (Array.isArray(b.top) ? b.top : []).slice(0, 10).map((r) => ({ ai: r && r.ai !== null && r.ai !== "" && Number.isFinite(+r.ai) ? Math.max(0, Math.min(1, +r.ai)) : null, title: String((r && r.title) || "").slice(0, 200), url: String((r && r.url) || "").slice(0, 500), snippet: String((r && r.snippet) || "").slice(0, 300) })).filter((r) => /^https?:\/\//.test(r.url)) });
+      flagKindTrim(F.list[F.list.length - 1], b.kind); // task 153: the kind of problem decides what it carries
       if (F.list.length > 500) { F.list = F.list.slice(-500); shotPrune(F.list); }
       saveFlags(); pcWrite(); statusSoon();
       // its pictures didn't all come: it goes without them once SHOT_WAIT is over (the PC's watcher wakes on pc.json)
-      if (shotsWant && cid) { const w = setTimeout(() => pcWrite(), SHOT_WAIT + 500); if (w.unref) w.unref(); }
+      if (F.list[F.list.length - 1].shotsWant) { const w = setTimeout(() => pcWrite(), SHOT_WAIT + 500); if (w.unref) w.unref(); }
       return jsonOut({ n: flagCount() });
     },
   },
@@ -233,14 +87,16 @@ export const routes = [
         saveFlags(); pcWrite(); statusSoon();
         return jsonOut({ flags: [], issue: "" });
       }
-      // The PC's job (../autoupdate-job.ps1 SendReports): the prompt itself, with no " or \ in it, because
+      // The PC's job (../runner.js takeReports): the prompt itself, with no " or \ in it, because
       // Windows PowerShell mangles those in arguments to programs
       const send = flagDue(open, i);
       if (new URL(req.url).searchParams.get("prompt") === "1") { FLAG_JOB.prompt = Date.now();
         // each picture as an encrypted ntfy link + key (uploaded once per 2 h; a failure is named in the prompt instead)
+        // ?only=<id>: one report by its number, sent or not (a task made from it in the dg chat, or a second try)
+        const only = new URL(req.url).searchParams.get("only"), list = only ? readFlags().list.filter((f) => String(f.id) === only) : open;
         const withShots = [];
-        for (const f of open) withShots.push(f.shots && Object.keys(f.shots).length ? { ...f, links: await shotLinks(f, shotPut) } : f);
-        const pk = flagPick(withShots, i ? i.text : ""), prompt = (pk.text + (installTiming() ? "\nLast install " + installTiming() : "")).replace(/["\\]/g, "'"); FLAG_JOB.pchars = prompt.length; return jsonOut({ n: pk.ids.length + (i ? 1 : 0), more: open.length - pk.ids.length, issue: !!i, ids: pk.ids.join(","), send, prompt }); }
+        for (const f of list) withShots.push(f.shots && Object.keys(f.shots).length ? { ...f, links: await shotLinks(f, shotPut) } : f);
+        const pk = flagPick(withShots, i && !only ? i.text : ""), before = flagBefore(readFlags().list, pk.ids, CT_FIXED), prompt = (pk.text + (before.length ? "\nReports just before it (it may carry on from one): " + JSON.stringify(before) : "") + (installTiming() ? "\nLast install " + installTiming() : "")).replace(/["\\]/g, "'"); FLAG_JOB.pchars = prompt.length; return jsonOut({ n: pk.ids.length + (i && !only ? 1 : 0), more: list.length - pk.ids.length, issue: !!i, ids: pk.ids.join(","), send, prompt }); }
       return jsonOut({ flags: open, issue: i ? i.text : "", send });
     },
   },
@@ -283,7 +139,7 @@ export const routes = [
     method: "get",
     path: "/needs",
     async handler(req) {
-      const q = String(new URL(req.url).searchParams.get("q") || "").trim().slice(0, 300), n = await needsFor(q);
+      const q = qOf(new URL(req.url).searchParams), n = await needsFor(q);
       if (!n) return jsonOut({ n: null });
       if (!SHOW_LEARN()) return jsonOut({ n: { ...n, cut: cutNow() } });
       const ar = layoutArms(n, q); // F6: each rule that would act is on or off for this search by its own A/B record
@@ -295,23 +151,11 @@ export const routes = [
     // A link opened from the results (M5): {q, k: block kind} -> {ok}
     method: "get",
     path: "/seen",
-    async handler(req) { const p = new URL(req.url).searchParams; return jsonOut({ ok: SHOW_LEARN() && learnOpen(String(p.get("q") || "").trim().slice(0, 300), String(p.get("k") || "")) }); },
-  },
-  {
-    // Answer card in a shape (M4): body {q, k: steps|compare|timeline|chart, r: [{t, s, u}]} -> {a: shaped answer or null}
-    method: "post",
-    path: "/shape",
-    async handler(req) { const b = await bodyOf(req); const q = String(b.q || "").trim().slice(0, 300); return jsonOut({ a: q ? (await shapeFor(q, String(b.k || ""), resIn(b))) || null : null }); },
-  },
-  {
-    // Ask AI from the glance card (v140): body {q, a, c, h, r} -> {a: answer text or null}
-    method: "post",
-    path: "/askai",
-    async handler(req) { const b = await bodyOf(req); return jsonOut({ a: (await askFor(b)) || null }); },
+    async handler(req) { const p = new URL(req.url).searchParams; return jsonOut({ ok: SHOW_LEARN() && learnOpen(qOf(p), String(p.get("k") || "")) }); },
   },
   {
     // v282 (task 42): the AI answer, streamed by long poll (the command bridge can't stream). Body {q, r, n, f?, h?,
-    // base?} -> {t: the text shown so far, d: 1 when done, x: 1 = no answer (Load again), s: size}; waits up to 8 s for
+    // base?, c?: a facts box's card (task 242: its follow-up)} -> {t: the text shown so far, d: 1 when done, x: 1 = no answer (Load again), s: size}; waits up to 8 s for
     // more than n characters
     method: "post",
     path: "/aiw",
@@ -354,27 +198,19 @@ export const routes = [
     path: "/fix",
     async handler(req) {
       const u = new URL(req.url);
-      const q = (u.searchParams.get("q") || "").slice(0, 200);
+      const q = qOf(u.searchParams);
       if (u.searchParams.get("keep")) { keep(q); keepOnce(q); _fix.clear(); _fixRun.clear(); }
       if (u.searchParams.get("acc")) { accept(u.searchParams.get("acc").slice(0, 200), q); _fix.clear(); _fixRun.clear(); }
       const { fix, words, dym, via } = await check(q);
-      const seen = new Set([norm(q), norm(fix || q)]);
-      // Several suggestions that are the same search plus a different place ("... in hull", "... in surin") are a
-      // list of other people's towns, not related searches: that whole group goes ("near me" stays)
-      const all = (await suggestions(fix || q)).map(norm).filter((x) => x && !seen.has(x) && seen.add(x));
-      const placeKey = (x) => { const m = /^(.+?) (in|at|near|from) (\S+(?: \S+){0,2})$/.exec(x); return m && m[3] !== "me" ? `${m[1]} ${m[2]}` : null; };
-      const groups = new Map();
-      for (const x of all) { const k = placeKey(x); if (k) groups.set(k, (groups.get(k) || 0) + 1); }
-      const related = all.filter((x) => { const k = placeKey(x); return (!k || groups.get(k) < 2) && relKeep(fix || q, x); }).slice(0, 8);
-      if (u.searchParams.get("w") && !probeKind(q)) { if (related.length) REL.n++; if (u.searchParams.get("rel")) REL.click++; ctrSave(); }
-      return jsonOut({ fix, words, dym, via, related });
+      // task 250: no related searches any more (the row was cut in v229; 1460 sent, 0 tapped): no suggestions fetch here
+      return jsonOut({ fix, words, dym, via });
     },
   },
   {
     method: "get",
     path: "/qs",
     async handler(req) {
-      const q = (new URL(req.url).searchParams.get("q") || "").slice(0, 200);
+      const q = qOf(new URL(req.url).searchParams);
       let qs = [], sc = null;
       try { if (!skip(norm(q))) qs = (await questions(q)).filter((t) => qsNames(t, q)); } catch {}
       // v199: each question's fit to the search on the results' own scale (the answer AI, same as ctRel), so the page
@@ -394,7 +230,7 @@ export const routes = [
       if (!relayPathOk(path)) return new Response("bad path", { status: 400 });
       const post = j.method === "POST";
       try {
-        const r = await fetch(`http://127.0.0.1:${Number(process.env.DEGOOG_PORT) || 4444}${path}`, { method: post ? "POST" : "GET", headers: j.type ? { "Content-Type": String(j.type) } : {}, body: post ? String(j.body ?? "") : undefined, signal: AbortSignal.timeout(90000) });
+        const r = await fetch(selfUrl(path), { method: post ? "POST" : "GET", headers: j.type ? { "Content-Type": String(j.type) } : {}, body: post ? String(j.body ?? "") : undefined, signal: AbortSignal.timeout(90000) });
         return jsonOut({ status: r.status, type: r.headers.get("content-type") || "", text: await r.text() });
       } catch (e) {
         return new Response(JSON.stringify({ status: 502, type: "text/plain", text: String(e) }), { headers: { "Content-Type": "application/json" } });
@@ -418,7 +254,7 @@ export const routes = [
       }
       const sites = sitesFromLists(block, score);
       mirrorTo(sites);
-      return jsonOut({ sites, auto: autoList().filter((d) => sites[d] === "lower"), seo: SEO_ON, ai: aiWith(aiStatus(data)), flags: flagCount(), flagDue: flagDue(flagOpen(), flagIssue()), fx: readFx().rates ? { date: FX.date, rates: FX.rates } : null, fold: foldLine() });
+      return jsonOut({ sites, auto: autoList().filter((d) => sites[d] === "lower"), seo: SEO_ON, ai: aiWith(aiStatus()), flags: flagCount(), flagDue: flagDue(flagOpen(), flagIssue()), fx: readFx().rates ? { date: FX.date, rates: FX.rates } : null, fold: foldLine(), weak: weakLine() });
     },
   },
   {
@@ -441,15 +277,15 @@ export const routes = [
     path: "/product",
     // Product panel (M6): ?q=search&u=top result addresses (| separated, at most 6) -> {v: merged product or null}
     async handler(req) {
-      const sp = new URL(req.url).searchParams, q = (sp.get("q") || "").trim().slice(0, 300);
+      const sp = new URL(req.url).searchParams, q = qOf(sp);
       const us = (sp.get("u") || "").split("|").map((x) => x.trim()).filter((x) => /^https?:\/\//.test(x)).slice(0, 6);
       // + src: the glance card for a repo/package/paper among the top results (srcFor), which takes the card's place
       if (!q || !us.length) return jsonOut({ v: null, src: null });
       // task 69: the results hook's run for this search when there is one (prodBundle), so the card is the same either way
-      return jsonOut(await prodBundle(q, async () => {
+      return jsonOut(cxSend(await prodBundle(q, async () => {
         const [v, src] = await Promise.all([productFor(q, us), srcFor(us).catch(() => null)]);
         return { v, src, ld: ldFor(q) }; // v220: + a top page's JSON-LD kind card (recipe, film, book, app, shop)
-      }));
+      })));
     },
   },
   {
@@ -482,7 +318,7 @@ export const routes = [
     method: "get",
     path: "/rel",
     async handler(req) {
-      const g = await relBundle((new URL(req.url).searchParams.get("q") || "").slice(0, 300));
+      const g = await relBundle(qOf(new URL(req.url).searchParams));
       return jsonOut({ r: g ? g.u.map((u, i) => [u, g.rel[i]]).filter((x) => typeof x[1] === "number") : null });
     },
   },
@@ -495,11 +331,20 @@ export const routes = [
     },
   },
   {
+    // task 167: forum rows' reply counts, asked by the page after the rows are drawn (server/23-cc ccFor, page/02 ccPass)
+    method: "get",
+    path: "/cc",
+    async handler(req) {
+      const sp = new URL(req.url).searchParams, sp2 = (k) => (sp.get(k) || "").split(" ").filter((x) => /^https?:\/\//.test(x)).slice(0, 40);
+      return jsonOut({ c: await ccFor(sp2("u"), sp2("h")) });
+    },
+  },
+  {
     method: "get",
     path: "/kp",
     async handler(req) {
-      const sp = new URL(req.url).searchParams, q = (sp.get("q") || "").slice(0, 100), id = sp.get("id") || "";
-      return jsonOut({ kp: id ? await kpById(id) : await kpBundle(q, () => kpFor(q)) });
+      const sp = new URL(req.url).searchParams, q = qOf(sp), id = sp.get("id") || "";
+      return jsonOut({ kp: cxSend(id ? await kpById(id) : await kpBundle(q, () => kpFor(q))) });
     },
   },
   {
@@ -511,7 +356,7 @@ export const routes = [
       const sp = new URL(req.url).searchParams, a = (sp.get("a") || "").slice(0, 80), b = (sp.get("b") || "").slice(0, 80);
       const strip = (v) => { if (!v) return null; const { alts, cards, ms, res, ...c } = v; return c.qid && c.title ? c : null; };
       const [x, y] = a && b ? await Promise.all([kpFor(a).catch(() => null), kpFor(b).catch(() => null)]) : [null, null];
-      return jsonOut({ a: strip(x), b: strip(y) });
+      return jsonOut(cxSend({ a: strip(x), b: strip(y) }));
     },
   },
   {
@@ -519,7 +364,7 @@ export const routes = [
     method: "get",
     path: "/ctx",
     async handler(req) {
-      const sp = new URL(req.url).searchParams, q = (sp.get("q") || "").slice(0, 100);
+      const sp = new URL(req.url).searchParams, q = qOf(sp);
       let p = []; try { p = JSON.parse(sp.get("p") || "[]"); } catch {}
       p = Array.isArray(p) ? p.map((x) => String(x || "").slice(0, 200)).filter(Boolean).slice(0, 16) : [];
       const kp = q && p.length ? await kpFor(q) : null;
@@ -530,8 +375,8 @@ export const routes = [
     method: "get",
     path: "/sports",
     async handler(req) {
-      const q = (new URL(req.url).searchParams.get("q") || "").slice(0, 100);
-      return jsonOut({ g: await sportsFor(q) });
+      const q = qOf(new URL(req.url).searchParams);
+      return jsonOut(cxSend({ g: await sportsFor(q) }));
     },
   },
   {
@@ -540,7 +385,7 @@ export const routes = [
     path: "/wx",
     async handler(req) {
       const p = (new URL(req.url).searchParams.get("p") || "").slice(0, 80);
-      return jsonOut({ w: await wxFor(p) });
+      return jsonOut(cxSend({ w: await wxFor(p) }));
     },
   },
   {
@@ -549,7 +394,7 @@ export const routes = [
     path: "/pkg",
     async handler(req) {
       const p = new URL(req.url).searchParams;
-      return jsonOut({ p: await pkgFor(p.get("e") || "", p.get("n") || "") });
+      return jsonOut(cxSend({ p: await pkgFor(p.get("e") || "", p.get("n") || "") }));
     },
   },
   {
@@ -558,7 +403,7 @@ export const routes = [
     path: "/flt",
     async handler(req) {
       const p = new URL(req.url).searchParams;
-      return jsonOut({ f: await fltFor(p.get("n") || "") });
+      return jsonOut(cxSend({ f: await fltFor(p.get("n") || "") }));
     },
   },
   {
@@ -567,7 +412,7 @@ export const routes = [
     path: "/dict",
     async handler(req) {
       const w = (new URL(req.url).searchParams.get("w") || "").slice(0, 60);
-      return jsonOut({ d: await dictFor(w) });
+      return jsonOut(cxSend({ d: await dictFor(w) }));
     },
   },
   {
@@ -598,7 +443,7 @@ export const routes = [
     path: "/stk",
     async handler(req) {
       const u = new URL(req.url).searchParams, r = u.get("r") || "1d";
-      return jsonOut({ s: await stkFor((u.get("p") || "").slice(0, 60), r) });
+      return jsonOut(cxSend({ s: await stkFor((u.get("p") || "").slice(0, 60), r) }));
     },
   },
   {
@@ -646,6 +491,12 @@ export const routes = [
     handler: () => new Response(histPage(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }),
   },
   {
+    // Task 147: Settings > Result types links here (server/22-demo.js)
+    method: "get",
+    path: "/gallery",
+    handler: () => new Response(galleryPage(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }),
+  },
+  {
     method: "get",
     path: "/history.json",
     handler: () => jsonOut({ on: PERSONAL, searches: persCount().s, imported: PERSONAL ? histCount() : 0 }),
@@ -665,7 +516,7 @@ export const routes = [
     // M4: a page you kept twice for these words, for the search box's suggestions while you type them (on only)
     method: "get",
     path: "/refind",
-    handler: (req) => jsonOut(persRefind(new URL(req.url).searchParams.get("q") || "")),
+    handler: (req) => jsonOut(persRefind(qOf(new URL(req.url).searchParams))),
   },
   {
     // Personalized results (M1): a result opened / back on the results, from the page; kept only when it's on
@@ -688,7 +539,7 @@ export const routes = [
     // v207 (task 14): where the intent's best result landed on the page: ?q, body {s: [[address...] per result/box]}
     method: "post",
     path: "/rkp",
-    async handler(req) { const b = await bodyOf(req); const q = String(new URL(req.url).searchParams.get("q") || "").trim().slice(0, 300); return jsonOut({ ok: !!q && rkPage(q, b && b.s, b && b.h) }); },
+    async handler(req) { const b = await bodyOf(req); const q = qOf(new URL(req.url).searchParams); return jsonOut({ ok: !!q && rkPage(q, b && b.s, b && b.h) }); },
   },
   {
     // Page-load timings from the page (milliseconds only), last 60 kept in perf.json for the installer's self-check
@@ -783,6 +634,7 @@ export default {
     { key: "aiModel", label: "AI model", type: "text", default: "qwen3:8b", description: "Model name on that server. Thinking is always off here." },
     { key: "aiKey", label: "AI key", type: "password", secret: true, default: "", description: "Only if the server wants one; empty for Ollama." },
     { key: "aiTimeout", label: "AI timeout (seconds)", type: "text", default: "60", description: "How long to wait for that model before giving up." },
+    { key: "gallery", label: "Result types", type: "info", description: "[See every kind of result with sample results, in a page and alone](/api/plugin/clean-titles/gallery)" },
     { key: "personal", label: "Personalized results", type: "toggle", default: false, description: "Off: nothing about your searches is kept after you close the tab, and every feature works from the page in front of you. On: this server (and only this server) keeps your searches and the results you open, so the typo fixer learns names you use, the layout learns which boxes solve your searches, and SEO junk sites are lowered for good. Turning it off deletes all of it." },
     { key: "personalHistory", label: "Browser history", type: "info", visibleWhen: { key: "personal", equals: "true" }, description: "[Import browser history, or delete everything kept](/api/plugin/clean-titles/history)" },
   ],
@@ -811,6 +663,8 @@ export default {
     if (ctx && typeof ctx.signProxyUrl === "function") _sign = ctx.signProxyUrl;
     if (ctx && typeof ctx.fetch === "function") _fetch = ctx.fetch;
     try { if (!process.env.CT_NO_TIMERS) { const m = setTimeout(() => mtHook(), 1500); if (m.unref) m.unref(); } } catch {} // task 44
+    try { if (!process.env.CT_NO_TIMERS) { const g = setTimeout(() => egRun().catch(() => {}), 60000); if (g.unref) g.unref(); } } catch {} // task 178: once, after degoog has loaded its engines
+    ntfyLoad();
     try { ctrLoad(); } catch {} // v205: blocked-site and ranking counts survive restarts (server/16-probe.js)
     if (!process.env.CT_NO_TIMERS) { aiSchedule(); fxSchedule(); trendSchedule(); evalSchedule(); seoListSchedule(); const t = setTimeout(() => ensureData(), 90000); if (t.unref) t.unref();
       // First search after a restart: read the typo fixer's word lists now (off the request path) instead of on it

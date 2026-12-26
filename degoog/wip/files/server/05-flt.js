@@ -4,7 +4,7 @@
 // flight". The reply's shape is from a published client's models, unprobed (no key yet): WHY.flt says what came back
 // (kill signal: any "no answer" / "odd reply" once a key is in).
 let FLTKEY = "";
-const _flt = new Map(), FLTST = { n: 0, ok: 0 };
+const _flt = new Lru(100), FLTST = { n: 0, ok: 0 };
 export const fltKeySet = (k) => { const s = String(k || "").trim(), v = /^[\x21-\x7e]{10,200}$/.test(s) ? s : ""; if (v !== FLTKEY) _flt.clear(); FLTKEY = v; return !!v; };
 const fltSide = (m) => {
   const a = m.airport || {}, s = (x) => String(x || "").slice(0, 40);
@@ -38,7 +38,6 @@ export const fltFor = async (number, now = Date.now()) => {
   FLTST.n++; if (v && (v.dep || v.nf)) FLTST.ok++;
   why("flt", `ok ${FLTST.ok}/${FLTST.n}${v && v.dep ? (v.dep.sch && v.arr.sch ? "" : " · last: no times") : v && v.nf ? " · last: no such flight" : v && v.key ? ` · last: key refused ${status}` : v && v.limit ? " · last: limit" : status === 200 ? " · last: odd reply" : ` · last: no answer ${status}`}`);
   if (!v) return null;
-  if (_flt.size > 100) _flt.clear();
   _flt.set(n, { until: now + (v.dep ? (/^(Arrived|Canceled)$/.test(v.status) ? 6 * 3600000 : 180000) : v.nf ? 600000 : 60000), v });
   return v;
 };

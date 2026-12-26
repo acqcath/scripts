@@ -1,12 +1,12 @@
 // ----- server/11-aiw.js: the top box's AI answer, streamed (v282) -----
-// ===== The AI answer, streamed and checked (v282, NEXT task 42; SNIPPETS.md Round 2 rule 8 + Round 4 4.5/4.6; GATE v282) =====
+// ===== The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer) =====
 // Alex 2026-12-10: "3.7 seconds is ufcking atrocious"; "it shoudld feel like gemini, possibly better"; "literally do not
 // cite your sources, just have sources". One answer job per search words (+ follow-up), started by the results hook the
 // moment the engines answer (it replaced the glance ask there: model-filled cards were 1 in the v278 sample, and the
 // glance answer queued ahead of this one on the same GPU), streamed from ct-vision at the box's priority. The page
 // long-polls /aiw (degoog's command bridge can't stream) and gets the text shown so far.
 // Checked before shown (D3 C, invisible): each sentence's numbers and names must be in the results (or the search); a
-// sentence that fails is dropped, never shown then removed. Size (core aiSize, SNIPPETS 4.6): the page reserved it
+// sentence that fails is dropped, never shown then removed. Size (core aiSize, SPEC.md AI answer): the page reserved it
 // from the same words; the model is told the budget in words. Kept with the results at temperature 0 (task 39): a
 // reload gets the same text from the cache.
 // Never fails visibly (rule 8): no first words in 10 s or an error = ask again at once (greedy: the same words, so only
@@ -20,12 +20,17 @@ const AIW_SIZE = {
   steps: { n: 240, say: "Give the steps as numbered lines (\"1. ...\"), at most 8, each one short imperative step under 14 words. Before them at most one short sentence, only if it is needed." },
 };
 const AIW_FU = "Answer the follow-up question in 1-3 short sentences of plain text, from the results first (say so briefly if they don't settle it).";
-export const AIW = new Map();
+export const AIW = new Lru(300);
 // v321 (task 83): the check's counters live in SPDS.aiwc (saved with the speed counters): before, a restart (every
 // install) zeroed them, so the feed's spd.aiw read n 0 next to 31 answers in spd.ai.aiw. dk = the last 20 dropped
 // sentences' failing number or name ("n:230", "w:Moisseiff"; never the search's words), so task (b) can see whether the
 // check is wrong. Read through aiwS(): ctrApply replaces the object on load.
-const aiwS = () => { const o = SPDS.aiwc || (SPDS.aiwc = {}); for (const [k, v] of [["n", 0], ["fail", 0], ["kept", 0], ["drop", 0], ["d1", 0], ["retry", 0]]) if (typeof o[k] !== "number") o[k] = v; if (!o.sizes || typeof o.sizes !== "object") o.sizes = {}; if (!o.rw || typeof o.rw !== "object") o.rw = {}; if (!Array.isArray(o.dk)) o.dk = []; return o; };
+const aiwS = () => { const o = SPDS.aiwc || (SPDS.aiwc = {}); for (const [k, v] of [["n", 0], ["fail", 0], ["kept", 0], ["drop", 0], ["d1", 0], ["retry", 0]]) if (typeof o[k] !== "number") o[k] = v; if (!o.sizes || typeof o.sizes !== "object") o.sizes = {}; if (!o.rw || typeof o.rw !== "object") o.rw = {}; if (!Array.isArray(o.dk)) o.dk = []; for (const k of ["box", "bg", "fu"]) if (!o[k] || typeof o[k] !== "object") o[k] = { n: 0, fail: 0 }; return o; };
+// task 242 (task 234: 220 of 1028 answers ended empty, but n counted every hook-started answer, looked at or not): box =
+// answers a page read to their end (fail = ended with nothing shown: the share Alex sees, target under 2%), fu = the same
+// for follow-ups (AI box and facts box), bg = answers that ended before any page asked for them (probe searches, and
+// searches whose page showed a card instead), so a background failure never reads as a box failure
+const aiwTally = (k, job) => { const o = aiwS()[k]; o.n++; if (job.fail) o.fail++; };
 const aiwFold = txtFold;
 // Numbers: every number of 2+ digits (and any decimal) in a sentence must be in the results or the search (digits only,
 // "1,280 m" = "1280"); single digits pass (step counts, "2 times"). Names: a capitalized word that doesn't start the
@@ -33,12 +38,57 @@ const aiwFold = txtFold;
 const AIW_COMMON = new Set("i it its the a an this that these those you your yes no in on at for to of and or but if when while after before most many some first then also however because there here they he she we".split(" "));
 // numIn: n appears in raw as its own number, not inside a longer one ("30" is not in "2030" or "1,300")
 const numIn = (raw, n) => { for (let i = raw.indexOf(n); i >= 0; i = raw.indexOf(n, i + 1)) { const a = raw[i - 1] || "", b = raw[i + n.length] || ""; if (!/\d/.test(a) && !/\d/.test(b)) return true; } return false; };
-// aiwWhy: "" = the sentence passes, else what failed ("n:<number>" or "w:<name>")
+// aiwWhy: "" = the sentence passes, else what failed ("n:<number>" or "w:<name>" = in no result; "1:<what>" = not all in
+// ONE result; "neg:<word>" = that result says the opposite yes/no)
+// v4xx (task 172, RESEARCH plan 3): pooled, the check passed "Humor writer X died in 2016" (the OTHER X died) and "X has
+// not published a book" (a result says X did). Now a sentence's numbers and names must be together in ONE result (the
+// search's own words count anywhere: hay.q), and its yes/no must be that result's: a word the sentence negates ("not",
+// "never", "no longer", "n't", "no") must be negated in the result's clause that matches it best, and the other way
+// round. Namesakes are split off before (aiwSplit), so their results never back a sentence. Hand-made hays (no per) keep
+// the pooled check.
+const AIW_NEG = new Set("not never no none nobody nothing neither nor cannot".split(" "));
+const AIW_STOP = new Set([...AIW_COMMON, ..."has have had was were is are be been being did does do will would can could with from into about than which who whom what where why how his her their them him our out only just more less very also still yet has been ever any all own one two new old per via may get got use let say said put set way too".split(" ")]);
+const aiwWs = (f) => f.replace(/[,;:()]/g, " | ").split(/[^\p{L}\p{N}'’|]+/u).filter(Boolean).map((w) => w.replace(/['’]s$/, "")); // "|" = a comma: a negation never reaches past it
+const aiwNegAt = (ws, i) => { for (let j = i - 1; j >= Math.max(0, i - 4) && ws[j] !== "|"; j--) { const w = ws[j]; if ((AIW_NEG.has(w) && !(w === "no" && /^\d/.test(ws[j + 1] || ""))) || /n['’]t$/.test(w)) return true; } return false; };
+const aiwHasNeg = (ws) => ws.some((w, i) => (AIW_NEG.has(w) && !(w === "no" && /^\d/.test(ws[i + 1] || ""))) || /n['’]t$/.test(w));
+const aiwClauses = (f) => f.split(/[.;!?:]\s|\s[-–—]\s|,?\s(?:but|while|although|though|whereas|however)\s/).map(aiwWs).filter((x) => x.length);
+const aiwStem = (w) => w.slice(0, Math.max(3, w.length - 2));
+// task 188: opposite words. "X is still alive" passed when the only result says X died: only not/never/no flipped a
+// clause. Measured first on 20 made-up opposite pairs + their 10 right twins + task 172's 39 right sentences (ct-vision,
+// 2026-12-23): the reranker (asked "does the document confirm or contradict the query") scored "still alive" vs "died"
+// 0.98, above 12 of the 39 right sentences, so no line splits them; the embeddings put opposites as close as synonyms
+// (acquitted~convicted 0.56 > acquitted~cleared 0.38). Neither is good enough, so: this short list of opposite words.
+// A sentence's clause with a word of one side fails in a result whose clauses hold only the other side (a negated word
+// counts as the other side: "not alive" = dead, and then a result with only "died" backs it).
+const AIW_OPP = [
+  ["alive living survives survived", "dead died dies deceased"],
+  ["open opens opened opening reopened reopens", "closed closes closing shut shuttered"],
+  ["won win wins winner", "lost lose loses loser"],
+  ["rose rises risen increased increases grew raised", "fell falls fallen decreased decreases declined dropped lowered"],
+  ["married", "single unmarried"],
+  ["safe", "unsafe dangerous"],
+  ["free", "paid"],
+  ["acquitted innocent", "convicted guilty"],
+  ["passed", "failed"],
+  ["includes included including", "excludes excluded excluding"],
+  ["active", "dormant inactive extinct"],
+  ["legal allowed permitted", "illegal banned prohibited forbidden"],
+  ["approved accepted", "rejected denied"],
+  ["available", "unavailable discontinued"],
+  ["success successful bestseller hit", "failure flop unsuccessful"],
+  ["heavier", "lighter"], ["higher", "lower"], ["bigger larger", "smaller"], ["longer", "shorter"], ["older", "younger"],
+  ["faster", "slower"], ["cheaper", "pricier"], ["true", "false"], ["public", "private"],
+];
+const AIW_OPPW = new Map(AIW_OPP.flatMap(([a, b], i) => [...a.split(" ").map((w) => [w, i * 2]), ...b.split(" ").map((w) => [w, i * 2 + 1])]));
+// the opposite words of a clause: [pair*2 + side, negated], a negated word on its other side
+const aiwOpp = (ws) => ws.flatMap((w, i) => { const k = AIW_OPPW.get(w); if (k === undefined) return []; const n = aiwNegAt(ws, i); return [[n ? k ^ 1 : k, n]]; });
 export const aiwWhy = (sent, hay) => {
   const s = String(sent || "").replace(/^\s*(?:\d+[.)]|[-•*])\s+/, "");
+  const nums = [], names = [];
   for (const n of (s.match(/\d[\d,.]*\d|\d/g) || []).map((x) => x.replace(/[,]/g, "").replace(/\.$/, ""))) {
     if (n.length < 2 && !n.includes(".")) continue;
     if (!hay.nums.has(n) && !numIn(hay.raw, n)) return `n:${n.slice(0, 20)}`;
+    nums.push(n);
   }
   const words = s.split(/\s+/).slice(1);
   for (const w0 of words) {
@@ -46,14 +96,131 @@ export const aiwWhy = (sent, hay) => {
     if (w.length < 3 || !/^\p{Lu}/u.test(w) || AIW_COMMON.has(w.toLowerCase())) continue;
     const f = aiwFold(w), stem = f.slice(0, Math.max(3, f.length - 2));
     if (!hay.text.includes(stem)) return `w:${w.slice(0, 30)}`;
+    names.push(stem);
   }
-  return "";
+  if (!hay.per || !hay.per.length) return "";
+  // what must be in one result: numbers and names the search doesn't hold
+  const need = [...nums.filter((n) => !numIn(hay.qraw, n)).map((n) => ["n", n]), ...names.filter((t) => !hay.q.includes(t)).map((t) => ["w", t])];
+  // the sentence's clauses: content words (stems) and whether the clause negates them
+  const cls = aiwClauses(aiwFold(s)).map((ws) => {
+    const st = [];
+    let neg = false;
+    ws.forEach((w, i) => { if (w.length < 3 || w === "|" || AIW_STOP.has(w) || AIW_NEG.has(w) || /^\d/.test(w)) return; st.push(aiwStem(w)); if (aiwNegAt(ws, i)) neg = true; });
+    if (!st.length && aiwHasNeg(ws)) neg = true;
+    return { st, neg, opp: aiwOpp(ws) };
+  }).filter((c) => c.st.length || c.neg);
+  const has = (r, [k, v]) => (k === "n" ? r.nums.has(v) || numIn(r.raw, v) : r.text.includes(v));
+  const held = hay.per.filter((r) => need.every((x) => has(r, x)));
+  if (!held.length) return `1:${need.map((y) => y[1]).join("+").slice(0, 40)}`;
+  // how result r reads clause c: v 1 = says the same (every best-matching clause has the same yes/no), -1 = a best-matching
+  // clause says the opposite, 0 = silent; o = how many of the clause's words that best match holds
+  const say = (r, c) => {
+    if (!c.st.length) return { v: r.cl.some(aiwHasNeg) ? 1 : 0, o: 0 };
+    let best = 0;
+    const m = r.cl.map((ws) => {
+      let o = 0, neg = false;
+      for (const t of c.st) { const i = ws.findIndex((w) => w.startsWith(t)); if (i >= 0) { o++; if (aiwNegAt(ws, i)) neg = true; } }
+      if (o > best) best = o;
+      return { o, neg };
+    });
+    // task 188: a result that holds only the other side of one of the clause's opposite words says the opposite; one
+    // that holds only the side a negated word turns into ("no longer alive" -> died) says the same
+    if (c.opp.length) {
+      const ro = new Set(r.cl.flatMap((ws) => aiwOpp(ws).map((x) => x[0])));
+      if (c.opp.some(([k]) => ro.has(k ^ 1) && !ro.has(k))) return { v: -1, o: Math.max(best, 1) };
+      if (c.opp.some(([k, n]) => n && ro.has(k))) return { v: 1, o: Math.max(best, 1) };
+    }
+    return { v: !best ? 0 : m.some((x) => x.o === best && x.neg !== c.neg) ? -1 : 1, o: best };
+  };
+  // a clause passes in a result that says the same at least as closely as any result says the opposite; a plain (not
+  // negated) one also where it is silent, if no result says the opposite. A negated one always needs its result to say so.
+  const no = cls.map((c) => Math.max(0, ...hay.per.map((r) => { const x = say(r, c); return x.v < 0 ? x.o : 0; })));
+  let bad = "";
+  for (const r of held) {
+    const k = cls.findIndex((c, j) => { const x = say(r, c); return !((x.v > 0 && x.o >= no[j]) || (x.v === 0 && !c.neg && !no[j])); });
+    if (k < 0) return "";
+    bad = cls[k].st[0] || "no";
+  }
+  return `neg:${bad.slice(0, 30)}`;
 };
 export const aiwCheck = (sent, hay) => !aiwWhy(sent, hay);
-const aiwHay = (q, rs, extra = "") => {
+// ----- namesakes (task 172): results about another person or place with the searched name -----
+// A result is about "a" <name> when it holds the search's name (its words written capitalized in the snippets); its
+// sentence with the name gives role, life dates and (for places) where it is. Results whose role, dates or place
+// conflict with the top-ranked ones are another one with the name: the model never sees them, the check never uses them.
+const AIW_ROLE = [
+  ["writer", /\b(?:writer|author|novelist|columnist|humou?rist|journalist|poet|essayist|cartoonist)s?\b/],
+  ["music", /\b(?:singer|musician|rapper|songwriter|guitarist|drummer|composer|pianist|violinist|band)s?\b/],
+  ["actor", /\b(?:actor|actress|comedian|entertainer)s?\b/],
+  ["politics", /\b(?:politician|senator|congressman|congresswoman|mayor|governor|minister|lawmaker|legislator|councillor|councilman)s?\b/],
+  ["sport", /\b(?:footballer|athlete|boxer|coach|pitcher|quarterback|golfer|swimmer|cyclist|wrestler|sprinter|(?:football|baseball|basketball|soccer|tennis|hockey|rugby|cricket|chess|golf) player)s?\b/],
+  ["science", /\b(?:scientist|physicist|chemist|biologist|professor|researcher|mathematician|economist|engineer)s?\b/],
+  ["business", /\b(?:businessman|businesswoman|entrepreneur|executive|ceo|investor|banker)s?\b/],
+  ["law", /\b(?:lawyer|judge|attorney)s?\b/],
+  ["medicine", /\b(?:doctor|physician|surgeon|nurse|dentist)s?\b/],
+  ["art", /\b(?:painter|sculptor|artist|photographer|architect|designer)s?\b/],
+  ["film", /\b(?:director|filmmaker|producer|screenwriter)s?\b/],
+  ["clergy", /\b(?:pastor|priest|bishop|rabbi|imam|preacher)s?\b/],
+  ["food", /\b(?:restaurant|cafe|bistro|diner|bakery|pizzeria|steakhouse|brewery)s?\b/],
+];
+const AIW_YR = "(1[5-9]\\d\\d|20[0-2]\\d)";
+const AIW_QW = new Set("who what when where why how is are was were did does do the a an of in on for to and age old net worth wife husband born died death dead alive bio biography wiki news books book movies songs married kids children height".split(" "));
+const aiwWho = (r, name) => {
+  const raw = aiwFold(r.s).includes(name) ? r.s : r.t, f = aiwFold(raw), i = f.indexOf(name); // the snippet's sentence with the name, else the title
+  if (i < 0) return null;
+  const a = Math.max(0, f.lastIndexOf(". ", i) + 1, i - 40), e = f.indexOf(". ", i + name.length);
+  const w = f.slice(a, e < 0 ? f.length : e + 1), W = raw.slice(a, e < 0 ? raw.length : e + 1);
+  const o = { roles: new Set(), born: 0, died: 0, place: "" };
+  for (const [k, re] of AIW_ROLE) if (re.test(w)) o.roles.add(k);
+  let m = w.match(new RegExp(`\\((?:born |b\\. ?)?${AIW_YR}\\s*[-–—]\\s*${AIW_YR}?\\s*\\)`)) || w.match(new RegExp(`\\(born[^()]{0,25}?\\b${AIW_YR}\\b`));
+  if (m) { o.born = +m[1]; if (m[2]) o.died = +m[2]; }
+  if (!o.born && (m = w.match(new RegExp(`\\bborn\\b[^.;()]{0,25}?\\b${AIW_YR}\\b`)))) o.born = +m[1];
+  if (!o.died && (m = w.match(new RegExp(`\\b(?:died|passed away|death)\\b[^.;()]{0,25}?\\b${AIW_YR}\\b`)))) o.died = +m[1];
+  if ((m = W.match(/\b(?:based in|located in|headquartered in|(?:restaurant|cafe|bistro|diner|bakery|pizzeria|steakhouse|brewery|church|school|shop|store) in)\s+([A-Z][\p{L}]+(?:[ ,]+[A-Z][\p{L}]+)?)/u))) o.place = aiwFold(m[1]);
+  return o.roles.size || o.born || o.died || o.place ? o : null;
+};
+const aiwClash = (a, b, ta) => {
+  if (a.born && b.born && Math.abs(a.born - b.born) > 1) return true;
+  if (a.died && b.died && a.died !== b.died) return true;
+  if ((a.died && b.born && b.born > a.died) || (b.died && a.born && a.born > b.died)) return true;
+  if (a.place && b.place && !b.place.includes(a.place.split(/[ ,]+/)[0]) && !a.place.includes(b.place.split(/[ ,]+/)[0])) return true;
+  if (a.roles.size && b.roles.size && ![...b.roles].some((x) => a.roles.has(x)) && ![...b.roles].some((x) => AIW_ROLE.find((y) => y[0] === x)[1].test(ta))) return true;
+  return false;
+};
+// q, rs -> { rs: the results about the searched one (and those that can't be told), name: "" or the name when others were split off }
+export const aiwSplit = (q, rs) => {
+  const qws = aiwWs(aiwFold(q)), snip = rs.map((r) => r.s).join(" ");
+  const isName = (w) => {
+    if (w.length < 2 || AIW_QW.has(w) || /^\d/.test(w)) return false;
+    let up = 0, lo = 0;
+    for (const m of snip.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])(${w.replace(/[^\p{L}\p{N}]/gu, ".")})(?![\\p{L}\\p{N}])`, "giu"))) (/^\p{Lu}/u.test(m[1]) ? up++ : lo++);
+    return up > 0 && up >= lo;
+  };
+  let run = [], best = [];
+  for (const w of qws) { if (isName(w)) { run.push(w); if (run.length > best.length) best = run.slice(); } else run = []; }
+  if (!best.length) return { rs, name: "" };
+  const name = best.join(" ");
+  let me = null, mt = "";
+  const keep = [];
+  let other = 0;
+  for (const r of rs) {
+    const o = aiwWho(r, name);
+    if (!o) { keep.push(r); continue; }
+    if (!me) { me = { ...o, roles: new Set(o.roles) }; mt = aiwFold(`${r.t} ${r.s}`); keep.push(r); continue; }
+    if (aiwClash(me, o, mt)) { other++; continue; }
+    keep.push(r); mt += ` ${aiwFold(`${r.t} ${r.s}`)}`;
+    for (const x of o.roles) me.roles.add(x);
+    for (const k of ["born", "died", "place"]) if (!me[k] && o[k]) me[k] = o[k];
+  }
+  return { rs: keep, name: other ? name : "" };
+};
+export const aiwHay = (q, rs0, extra = "") => {
+  const rs = aiwSplit(q, rs0).rs;
   const text = aiwFold(`${q} ${extra} ${rs.map((r) => `${r.t} ${r.s} ${r.u}`).join(" ")}`);
   const raw = text.replace(/(\d),(\d)/g, "$1$2");
-  return { text, raw, nums: new Set((raw.match(/\d[\d.]*\d|\d/g) || []).map((x) => x.replace(/\.$/, ""))) };
+  const qf = aiwFold(`${q} ${extra}`);
+  const per = rs.map((r) => { const t = aiwFold(`${r.t} ${r.s} ${r.u}`), rr = t.replace(/(\d),(\d)/g, "$1$2"); return { text: t, raw: rr, nums: new Set((rr.match(/\d[\d.]*\d|\d/g) || []).map((x) => x.replace(/\.$/, ""))), cl: [...aiwClauses(aiwFold(r.t)), ...aiwClauses(aiwFold(r.s))] }; });
+  return { text, raw, nums: new Set((raw.match(/\d[\d.]*\d|\d/g) || []).map((x) => x.replace(/\.$/, ""))), q: qf, qraw: qf.replace(/(\d),(\d)/g, "$1$2"), per };
 };
 // The next whole sentence or line in t from i: ends at . ! ? followed by a space or a line break, or at a line break.
 // Not yet complete (the model is still writing it) -> -1, unless last (the answer ended).
@@ -81,10 +248,32 @@ const aiwFeed = (job, last = false) => {
   }
 };
 const aiwWake = (job) => { for (const f of job.wait) f(); job.wait.clear(); };
+// report 1798134615025: a search for a product's name has its own site first, and the answer only repeated that site's pitch
+// ("free for basic use, ideal for students"). True when a top-3 result's own domain name is the searched name (squashed), so
+// the model is told to say what it is in plain words and add what the other pages say (limits, price, complaints, who it suits)
+export const aiwOwn = (q, rs) => {
+  const sq = String(q || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return (rs || []).slice(0, 3).some((r) => {
+    let h = ""; try { h = new URL(r.u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return false; }
+    const parts = h.split("."), lab = (parts.length > 2 && /^(co|com|org|ac)$/.test(parts[parts.length - 2]) ? parts[parts.length - 3] : parts[parts.length - 2] || "").replace(/[^a-z0-9]/g, "");
+    return lab.length >= 5 && sq.includes(lab);
+  });
+};
+const AIW_OWN = "\n\nNote: the first result is the searched thing's own website, which only advertises it. Do not repeat its pitch. In one plain sentence say what it is, then use the other results for what people actually find: what it costs or its limits, who it suits, and any common complaints or alternatives.";
 // the model's messages and token cap for a job (v335: also the llama.cpp probe's, server/20-llmp.js, from {q, rs, size})
-const aiwMsgs = (job) => {
+export const aiwMsgs = (job) => {
   const sz = AIW_SIZE[job.size] || AIW_SIZE.medium;
-  const user = `Search: ${job.q}${job.rs.length ? `\n\nResults:\n${resText(job.rs)}` : ""}`;
+  // task 172: when results about other people or places with the searched name were split off (aiwSplit), the model is told
+  const many = job.many ? `\n\nNote: other people or places are also named ${job.many}; these results are about one of them. Answer only about this one, and add one short sentence saying there are others with the name.` : "";
+  const user = `Search: ${job.q}${job.rs.length ? `\n\nResults:\n${resText(job.rs)}` : ""}${many}${!job.f && aiwOwn(job.q, job.rs) ? AIW_OWN : ""}`;
+  // task 242: a facts box's follow-up (job.card): the card's facts are its first "result" (the check reads them as one), the
+  // earlier questions are told only so the model knows what this one means (their answers are never a base)
+  if (job.card) {
+    const said = job.h.map(([x]) => x).filter(Boolean);
+    const cu = `Search: ${job.q}\n\n${job.card.t}\n${job.card.s}${job.rs.length ? `\n\nResults:\n${resText(job.rs)}` : ""}`;
+    const ask = `${said.length ? `Earlier questions (only to understand this one): ${said.join(" / ")}\n\n` : ""}Question: ${job.f}`;
+    return { msgs: enMsgs([{ role: "system", content: `${AIW_HEAD} ${AIW_FU} Use only the card and the results: never answer from what you know.` }, { role: "user", content: cu }, { role: "assistant", content: "Ready." }, { role: "user", content: ask }]), n: 160 };
+  }
   const msgs = enMsgs(job.f ? [{ role: "system", content: `${AIW_HEAD} ${AIW_FU}` }, { role: "user", content: user }, { role: "assistant", content: job.base || "Ready." },
     ...job.h.flatMap(([hq, ha]) => [{ role: "user", content: hq }, { role: "assistant", content: ha }]), { role: "user", content: job.f }]
     : [{ role: "system", content: `${AIW_HEAD} ${sz.say}` }, { role: "user", content: user }]);
@@ -100,12 +289,17 @@ const aiwRun = async (job) => {
     let a = "";
     if (k) job.retry = true;
     if (job.sent == null) job.sent = Date.now() - job.t0; // v332: was !job.sent, so a 0 ms send was overwritten by the retry's (feed sent p90 10000)
-    // greedy (temperature 0): a second ask writes the same words, so only the part past the text already read is new
-    const r = await visChatStream(msgs, n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; if (a.length > job.raw.length && a.startsWith(job.raw)) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0, ...(p ? { firstMs: 60000 } : {}) }); // v321: probe searches never queue ahead of a person's answer
-    if (r.ok) meta = r.meta;
+    // greedy (temperature 0): a second ask writes the same words, so only the part past the text already read is new.
+    // audit SB26: it only has to agree with the part already passed to the page (raw up to pos); a retry that wrote
+    // other words after that point used to be ignored, leaving the half answer final. One that changed shown words
+    // can't be used (the page only appends) and is counted as rw.div
+    const r = await visChatStream(msgs, n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; if (a.length > job.raw.length && a.startsWith(job.raw.slice(0, job.pos))) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0, ...(p ? { firstMs: 60000 } : {}) }); // v321: probe searches never queue ahead of a person's answer
+    if (r.ok) { meta = r.meta; if (k && job.mine && !a.startsWith(job.raw.slice(0, job.pos))) { const rw = aiwS().rw; rw.div = (rw.div || 0) + 1; } }
     else {
       job.why = r.why;
       if (r.why === "Preempted" && p++ < 4) { job.pre = (job.pre || 0) + 1; k--; job.retry = false; }
+      // v404: model loading or parked = wait for it (a person's answer only; at most once), then ask again without using a try
+      else if (r.why === "http 503" && job.mine && !job.w503 && !a) { job.w503 = true; const rw = aiwS().rw; rw.wait503 = (rw.wait503 || 0) + 1; if (await visChatReady()) { k--; job.retry = false; } else rw[r.why] = (rw[r.why] || 0) + 1; }
       else if (job.mine) { // v332 (task 87): why asks fail (v331 feed: retry on 31 of 70 answers, reasons unknown)
         const w = r.why === "AbortError" ? (r.got ? "stall" : "nofirst") : String(r.why || "?").slice(0, 24), rw = aiwS().rw;
         rw[w] = (rw[w] || 0) + 1;
@@ -120,6 +314,7 @@ const aiwRun = async (job) => {
   aiwFeed(job, true);
   job.done = true; job.ms = Date.now() - job.t0;
   if (!job.shown.trim()) { job.fail = true; AIW.delete(job.key); } // nothing passed the check counts as no answer
+  if (!job.seen) aiwTally("bg", job);
   if (!job.mine) return aiwWake(job);
   const S = aiwS();
   S.n++; if (job.fail) S.fail++; S.kept += job.kept; S.drop += job.drop; if (job.d1) S.d1++; if (job.retry) S.retry++;
@@ -145,19 +340,28 @@ const aiwRun = async (job) => {
   try { ctrSave(); } catch {}
   aiwWake(job);
 };
-// b = {q, r: results, f?: follow-up question, h?: [[q, a]] earlier follow-ups, base?: the answer shown} -> the job
+// task 242: the facts box's card {name, what, facts: [{k, v}], x: summary} -> one result-like entry {t, s, u} (null = none)
+export const aiwCard = (c) => {
+  if (!c || typeof c !== "object" || !String(c.name || "").trim()) return null;
+  const facts = (Array.isArray(c.facts) ? c.facts : []).slice(0, 8).map((x) => `${String((x && x.k) || "").slice(0, 40)}: ${String((x && x.v) || "").slice(0, 160)}`).filter((x) => x.length > 2);
+  return { t: `Card: ${String(c.name).slice(0, 120)}${c.what ? ` (${String(c.what).slice(0, 160)})` : ""}`, s: [...facts, String(c.x || "").slice(0, 1500)].filter(Boolean).join("\n"), u: "" };
+};
+// b = {q, r: results, c?: a facts box's card (its follow-up), f?: follow-up question, h?: [[q, a]] earlier follow-ups, base?: the answer shown} -> the job
 export const aiwJob = (b) => {
-  const q = String((b && b.q) || "").trim().slice(0, 300);
+  let q = String((b && b.q) || "").trim().slice(0, 300);
   if (!q) return null;
+  q = readAs(q) || q; // task 163: asked as meant, by the hook and the page alike (one job)
   const f = String((b && b.f) || "").trim().slice(0, 300);
   const h = (Array.isArray(b.h) ? b.h : []).slice(-4).filter((x) => Array.isArray(x) && x[0] && x[1]).map(([x, y]) => [String(x).slice(0, 300), String(y).slice(0, 800)]);
-  const key = `${q.toLowerCase()}|${f.toLowerCase()}|${h.map((x) => x[0].toLowerCase()).join("|")}`;
+  const card = f ? aiwCard(b && b.c) : null;
+  const key = `${q.toLowerCase()}|${f.toLowerCase()}|${h.map((x) => x[0].toLowerCase()).join("|")}${card ? `|c:${card.t.toLowerCase()}` : ""}`;
   const had = AIW.get(key);
-  if (had) { AIW.delete(key); AIW.set(key, had); return had; }
-  const rs = resIn(b || {});
-  const job = { key, q, f, h, base: String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay: aiwHay(q, rs, f ? `${f} ${String((b && b.base) || "")}` : ""), raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q) };
+  if (had) return had;
+  const sp = aiwSplit(q, resIn(b || {})), rs = sp.rs; // task 172: the model gets only the results about the searched one
+  // task 242: a card follow-up is checked against the card + results with only the question's own words besides (no base)
+  const hay = card ? aiwHay(q, [card, ...resIn(b || {})], f) : aiwHay(q, rs, f ? `${f} ${String((b && b.base) || "")}` : "");
+  const job = { key, q, f, h, card, many: card ? "" : sp.name, base: card ? "" : String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay, raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q) };
   AIW.set(key, job);
-  while (AIW.size > 300) AIW.delete(AIW.keys().next().value);
   aiwRun(job).catch(() => { job.done = true; if (!job.shown.trim()) { job.fail = true; AIW.delete(key); } aiwWake(job); });
   return job;
 };
@@ -165,8 +369,10 @@ export const aiwJob = (b) => {
 export const aiwPoll = async (b, ms = 8000) => {
   const job = aiwJob(b);
   if (!job) return { t: "", d: 1, x: 1 };
+  job.seen = true;
   const n = Math.max(0, Number((b && b.n) || 0));
   if (!job.done && job.shown.length <= n) await new Promise((res) => { const t = setTimeout(res, ms); job.wait.add(() => { clearTimeout(t); res(); }); });
+  if (job.done && !job.told) { job.told = true; aiwTally(job.f ? "fu" : "box", job); try { ctrSave(); } catch {} }
   return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size };
 };
-export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, d1: S.d1, retry: S.retry, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };
+export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, d1: S.d1, retry: S.retry, box: { ...S.box }, fu: { ...S.fu }, bg: { ...S.bg }, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };

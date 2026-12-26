@@ -1,0 +1,30 @@
+{
+    "Image":  "docker.io/wardpearce/materialious-full:latest",
+    "Network":  "materialious-net",
+    "Gateway":  "materialious-warp-gateway",
+    "App":  "materialious-full",
+    "HostPort":  3010,
+    "ServePort":  8444,
+    "Origin":  "https://libre.tigon-cat.ts.net:8444",
+    "Env":  {
+                "RATE_LIMIT_DISABLED":  "false",
+                "PUBLIC_PROXY_DISABLED":  "false",
+                "PUBLIC_DANGEROUS_ALLOW_ANY_PROXY":  "false",
+                "PUBLIC_DEFAULT_INVIDIOUS_INSTANCE":  "",
+                "PUBLIC_DEFAULT_RETURNYTDISLIKES_INSTANCE":  "https://returnyoutubedislikeapi.com",
+                "PUBLIC_DEFAULT_SPONSERBLOCK_INSTANCE":  "https://sponsor.ajay.app",
+                "PUBLIC_DEFAULT_DEARROW_INSTANCE":  "https://sponsor.ajay.app",
+                "PUBLIC_DEFAULT_DEARROW_THUMBNAIL_INSTANCE":  "https://dearrow-thumb.ajay.app",
+                "WHITELIST_BASE_DOMAIN":  "youtube.com,google.com,googlevideo.com,ytimg.com,ggpht.com",
+                "PUBLIC_DEFAULT_SETTINGS":  "{\"darkMode\":true,\"themeColor\":\"#ff0000\",\"searchSuggestions\":true,\"region\":\"US\",\"defaultPage\":\"home\",\"watchOnYouTubeButton\":false,\"proxyVideos\":true,\"savePlaybackPosition\":true,\"theatreModeByDefault\":false,\"autoplayNextByDefault\":false,\"defaultQuality\":\"1440\",\"returnYtDislikes\":true,\"sponsorBlock\":true,\"sponsorBlockCategoriesv2\":{\"sponsor\":\"automatic\",\"selfpromo\":\"automatic\",\"interaction\":\"manual\",\"intro\":\"manual\",\"outro\":\"manual\",\"preview\":\"timeline\",\"filler\":\"timeline\"},\"sponsorBlockDisplayToast\":false,\"deArrowEnabled\":false}",
+                "COOKIE_SECRET":  "REPLACE_WITH_A_LONG_RANDOM_STRING",
+                "DATABASE_CONNECTION_URI":  "sqlite:///materialious-data/materialious.db",
+                "PUBLIC_INTERNAL_AUTH":  "true",
+                "PUBLIC_REQUIRE_AUTH":  "false",
+                "PUBLIC_REGISTRATION_ALLOWED":  "true",
+                "PUBLIC_QUICK_CONNECT":  "true",
+                "PUBLIC_CAPTCHA_DISABLED":  "true",
+                "HISTORY_CULLING":  "-1",
+                "ORIGIN":  "https://libre.tigon-cat.ts.net:8444"
+            }
+}

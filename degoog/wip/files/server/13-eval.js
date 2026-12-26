@@ -2,7 +2,7 @@
 // Why: the reranker's yes-probability on judgment prompts never reached 1/2 (seo 0/1136, every kind 0/876 on the live
 // feed), so the p >= 1/2 cuts were inert. A cut has to come from labeled data scored by the model that makes the call,
 // and that model only runs on the PC. So the server fetches public labeled sets, scores them with ct-vision's /rank at
-// idle (never while a search is answered: SEO_BUSY, and 15 s after the last search, the installer's idle rule), and
+// idle (never while a search is answered: SEO_BUSY, and 15 s after the last search), and
 // posts only metrics to the status feed (`eval`). Nothing from your searches is read or written here.
 // Sets (all public):
 // - rel: TREC Deep Learning 2019 passage ranking (NIST qrels: grade 0 = off topic, 1 = related, 2-3 = relevant; texts
@@ -10,7 +10,7 @@
 // - kind: Multilingual CORE, English dev split (TurkuNLP; register labels): paper = ra (research article), shop = ds
 //   (description with intent to sell), forum = ID (interactive discussion), news = ne (news report). Puzzle, social and
 //   paywall have no labels anywhere public: they stay shadow. CORE has full texts and no addresses, so each document
-//   is shown to the model the way a result is (seoDoc: a title line, then up to 400 characters).
+//   is shown to the model the way a result is (a title line, the site, then up to 400 characters of snippet).
 // - seo: no public text-level SEO-spam labels exist (PERSONAL.md research); the probe lists the ECIR-24 corpus files on
 //   Zenodo so a later run can see whether domain labels are among them.
 // Results are cached in eval.json by model + set + prompt signature: a new model or prompt re-runs it, nothing else.
@@ -194,7 +194,7 @@ export const evalSchedule = () => {
   // the last eval's cuts apply from the first search after a restart (the installer's self-check searches included);
   // evalRun re-checks the model 2 min later and re-runs only if the model or prompts changed
   try { const j = JSON.parse(fs.readFileSync(evalFile(), "utf8")); if (j && j.res) Object.assign(EVAL, { state: "done", res: j.res, at: j.at, sig: j.sig }); } catch {}
-  const go = () => { evalRun().catch(() => {}); try { probeKick(); } catch {} try { llpKick(); } catch {} try { l134Kick(); } catch {} }; // the m75 measurement rides the same wakes (server/16-probe.js); v189: the engine trial runs after the eval (needs its cut), no-op once done
+  const go = () => { evalRun().catch(() => {}); try { probeKick(); } catch {} }; // the m75 measurement rides the same wakes (server/16-probe.js); v189: the engine trial runs after the eval (needs its cut), no-op once done
   const t = setTimeout(go, 120000); if (t.unref) t.unref();
   const iv = setInterval(go, 6 * 3600e3); if (iv.unref) iv.unref();
 };
@@ -207,6 +207,9 @@ export const evalStatus = () => ({ ...(EVAL.res ? { ...EVAL.res, at: new Date(EV
 // The relevance fold line (page FOLD via /sites, server/11 aiOnTopic): a result the answer AI scores at or below it is
 // folded as not about the search; null (no eval yet, or no mostly-off block) = the AI folds nothing
 export const foldLine = () => { const r = EVAL.res && EVAL.res.rel; return r && typeof r.fold === "number" ? r.fold : null; };
+// Task 161: the line that splits on from off topic best on the same labels (highest F1). A score under it is a weak sign,
+// never a verdict: the page folds on it only together with a second sign (page/02 relPass). null = not known, no fold
+export const weakLine = () => { const r = EVAL.res && EVAL.res.rel; return r && typeof r.bestCut === "number" ? r.bestCut : null; };
 export const kindCut = (k) => { const r = EVAL.res && EVAL.res.kind && EVAL.res.kind[k]; return !r ? 0.5 : r.cut == null ? Infinity : r.cut; };
 // v183: kind k = yes at the eval cut (true P(kind) >= 1/2 with CORE's web base rate). v178 re-estimated the base
 // rate from live scores by EM, but snippets score higher than CORE's full texts (shop 0.67): cut, CUTS.md.

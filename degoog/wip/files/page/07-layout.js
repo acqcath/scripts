@@ -57,7 +57,7 @@ const topGap = () => {
   // product) above the first result wasn't measured, so lining up the first result's source line pulled the card up
   // under the header and the tabs. Only the first showing one can be the highest.
   first(lay.querySelectorAll("#results-list > :not(.result-item)"));
-  for (const e of [...lay.querySelectorAll("#ct-fix, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
+  for (const e of [...lay.querySelectorAll("#ct-fix, #results-main > .ct-mean, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
     const r = restRect(e);
     if (!(r.height > 0) || r.top >= top || r.top < layTop - 1) continue; // a box's text never starts above its top: no style read needed
     // a line of text starts where its letters start, not where its line spacing starts; a measured placeholder row
@@ -94,7 +94,7 @@ let gapAgain = false;
 // v353 (task 93, jank trace): from the page's DOM-change pass the gap is measured once per frame, in the frame's own
 // requestAnimationFrame (still before paint, so a changed gap never shows). Run in every pass it forced 2 whole-page
 // style recalcs per pass, and endless scroll's page going in runs ~3 passes (degoog redraws the sidebar's engine
-// panel each time): 5-6 forced recalcs = ~150-250 ms of a 330-550 ms frame on a phone-speed CPU (GATE v353).
+// panel each time): 5-6 forced recalcs = ~150-250 ms of a 330-550 ms frame on a phone-speed CPU.
 let gapRaf = 0;
 const gapSoon = () => {
   if (gapRaf) return;
@@ -185,8 +185,7 @@ const skelLearn = () => {
   const rows = [...list.children].filter((e) => e.classList.contains("result-item") && e.style.display !== "none" && !e.classList.contains("ct-grouped"));
   if (imgs.length < 6 && rows.length < 3) return;
   skelFor = key;
-  const later = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 2000 }) : (f) => setTimeout(f, 600);
-  later(() => {
+  idle(() => {
     if (searchId() !== key) return;
     const w = list.clientWidth;
     if (!w) return;
@@ -205,25 +204,82 @@ const skelLearn = () => {
       shapes.push(s);
     }
     skelPut(skelKey(w), { rows: shapes });
-  });
+  }, 2000, 600);
 };
 // A standard result row for a width with nothing measured yet (the list's text column is at most 44rem, custom.css)
 const skelDefRows = (w) => {
   const c = Math.min(w, 704);
   return [{ h: 106, gap: 24, ut: 2, top: 0, b: [[0, 3, 16, 16, 8], [24, 6, Math.round(c * 0.2), 10, 4], [0, 32, Math.round(c * 0.68), 15, 4], [0, 64, Math.round(c * 0.96), 10, 4], [0, 86, Math.round(c * 0.74), 10, 4]] }];
 };
+// Task 157 (⚑ 1797713370864, Alex 2026-12-21): placeholders at the address bar's first paint, none on a switch whose
+// results are in hand. (1) Each drawn placeholder's boxes, where they sit on the page (first 1.2 screens), are kept per
+// tab|phone/PC|window width: the early listener (inline.js, top of <head>) replays them over the page at its first
+// paint, ~0.5 s before degoog's own script starts the search; absolutely placed, so nothing moves, and dropped as soon as
+// the real placeholder (or a result) is drawn here. Its paint time goes to the speed report (spd ph).
+const SK0 = "ct-skel0";
+const sk0Key = () => `${curType()}|${PHONE.matches ? "p" : "d"}|${innerWidth}`; // the exact window width: boxes are where they sat
+const sk0Drop = () => document.getElementById("ct-sk0")?.remove();
+// Read where it settled (what's above the list, e.g. the tab row's Tools fields or the top box's lines, comes in the
+// same moments): in the frame it's drawn and again 250 ms on, the later read winning
+const sk0Rec = (g) => { requestAnimationFrame(() => sk0Put(g)); setTimeout(() => sk0Put(g), 250); };
+const sk0Put = (g) => {
+  if (!g.isConnected || !g.dataset.ctSkel) return;
+  const out = [], H = innerHeight * 1.2;
+  for (const e of g.querySelectorAll(".ct-skb, .ct-skb-in, .ct-skt")) {
+    const r = e.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2 || r.top > H) continue;
+    out.push([r.left + scrollX, r.top + scrollY, r.width, r.height, Math.min(r.height / 2, parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0)].map((v) => Math.round(v * 10) / 10));
+    if (out.length >= 160) break;
+  }
+  if (out.length < 3) return;
+  let all = {};
+  try { all = JSON.parse(localStorage.getItem(SK0) || "{}") || {}; } catch {}
+  const k = sk0Key();
+  delete all[k];
+  all[k] = { b: out };
+  const ks = Object.keys(all);
+  for (const x of ks.slice(0, Math.max(0, ks.length - 12))) delete all[x];
+  try { localStorage.setItem(SK0, JSON.stringify(all)); } catch {}
+};
+// (2) A tab switch whose results are already in hand (the early listener's answer for this search and tab,
+// __ctHas): no placeholder at all; degoog's own stays invisible for the few ms until the results replace it (never
+// another tab's results, Alex 2026-12-21). Safety: not replaced within 400 ms = drawn after all.
+// (3) Not in hand: this tab's own placeholder at once (below), in the same frame degoog clears the old results.
+let skShown = "";
+const skelHeld = (g) => {
+  if (g.ctOut) return false;
+  const has = globalThis.__ctHas;
+  if (typeof has !== "function" || !has(curQ(), curType(), pageOf())) return false;
+  if (!g.ctHeld) { g.ctHeld = 1; setTimeout(() => { if (g.isConnected && !g.dataset.ctSkel) { g.ctOut = 1; skel(g); } }, 400); }
+  return true;
+};
+// The width the screen really has: on a touch screen never more than the screen itself (the layout can be ~980 wide
+// while an iPhone page is still loading); elsewhere the window's
+const COARSE = matchMedia("(pointer: coarse)"); // not TOUCH: that one also asks for a narrow layout
+const devW = () => {
+  let s = Infinity;
+  try { if (COARSE.matches && screen.width > 0) s = matchMedia("(orientation: landscape)").matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); } catch {}
+  return Math.min(innerWidth || s, s, document.documentElement.clientWidth || Infinity);
+};
 // degoog just drew a placeholder: redraw it in the shape of what comes, before the screen updates
 const skel = (root) => {
   for (const g of root.matches?.(".skeleton-results, .skeleton-image-grid") ? [root] : root.querySelectorAll?.(".skeleton-results, .skeleton-image-grid") || []) {
     if (g.dataset.ctSkel) continue;
+    if (!g.classList.contains("skeleton-results--more") && skelHeld(g)) continue;
     g.dataset.ctSkel = "1";
+    if (!g.classList.contains("skeleton-results--more")) { skShown = searchId(); g.style.setProperty("--ct-skd", `${-(performance.now() % 1600)}ms`); sk0Rec(g); }
+    sk0Drop();
     const w = g.clientWidth || document.getElementById("results-list")?.clientWidth || innerWidth;
     const t = skelGet()[skelKey(w)];
     if (g.classList.contains("skeleton-image-grid")) {
       // degoog's own column count for this width (render-media.tsx COLUMN_STEPS), the real grid's gaps (custom.css)
       // v237 ⚑ ("why is four columns loading on my phone"): a phone is always the 3 columns its real grid has (custom.css),
       // whatever width the placeholder measured before the page settled
-      const cols = innerWidth <= 520 ? 2 : PHONE.matches || w <= 800 ? 3 : w <= 1100 ? 4 : w <= 1400 ? 5 : 6; // v249: 2 up to 520 px (inline.js patches degoog's steps)
+      // ⚑ 1797708068601 (iPhone, v383: "still starts as 4 columns instead of 2 while loading"): while an iPhone page is
+      // still loading, the page can be laid out wider than the screen (innerWidth and the placeholder's own width read
+      // ~980), so every width read here said desktop. The screen's real width (devW) decides, never the early layout.
+      const dw = devW(), cw = Math.min(w, dw);
+      const cols = dw <= 520 ? 2 : PHONE.matches || dw <= 800 || cw <= 800 ? 3 : cw <= 1100 ? 4 : cw <= 1400 ? 5 : 6; // v249: 2 up to 520 px (inline.js patches degoog's steps)
       const ar = (t && t.ar) || [140, 100, 175, 115, 155, 90, 135, 105].map((h) => h / 200); // degoog's tiles at a 200px column
       const per = Math.max(3, Math.ceil(((innerHeight * 1.2) / (w / cols)) / (ar.reduce((a, b) => a + b, 0) / ar.length)));
       const line = (cls, pct) => { const s = document.createElement("span"); s.className = cls; const i = document.createElement("i"); i.className = "ct-skt"; i.style.width = `${pct}%`; s.append(i); return s; };
@@ -273,12 +329,12 @@ const skel = (root) => {
     g.replaceChildren(...cards);
   }
 };
-// ===== Right expectations before anything loads (task 76; GATE.md v284) =====
+// ===== Right expectations before anything loads (task 76) =====
 // Per tab|phone/PC|word class (CT.predClass, from the search words only), this device keeps the last finals: m = a
 // meanings row came (0/1), top = the first result's offset in the list (px). The skeleton uses a value only when
 // CT.predPick finds PRED_RATE agreement; the search's report (page/04 spdSend -> /spd) carries predicted vs final, so
 // the feed's spd.pred gives the match rate per class and the mean shift in px. Only the class and numbers are sent.
-const PRED = "ct-pred";
+const PRED = "ct-pred2"; // v402: the meanings row left the list (above the box), so older tops counted it
 const predGet = () => { try { return JSON.parse(localStorage.getItem(PRED) || "{}") || {}; } catch { return {}; } };
 const predK = (cls) => `${curType()}|${PHONE.matches ? "p" : "d"}|${cls}`;
 let SKP = null; // this search's skeleton: what it predicted
@@ -301,7 +357,7 @@ const predFinal = (q) => {
   if (s.cols) { out.pcol = s.cols; out.fcol = list.querySelectorAll(".image-column").length || null; return out; }
   const r = [...list.children].find((e) => e.classList.contains("result-item") && e.style.display !== "none");
   if (!r) return out;
-  const top = Math.round(restRect(r).top - list.getBoundingClientRect().top), fm = list.querySelector(".ct-mean") ? 1 : 0;
+  const top = Math.round(restRect(r).top - list.getBoundingClientRect().top), fm = document.querySelector(".ct-mean") ? 1 : 0;
   // task 82 (b): the top box measured the same way, predicted only, not drawn yet: 0 none / 1 card / 2 AI answer + its height
   const g = document.getElementById("at-a-glance"), gr = g && g.getClientRects().length ? g.getBoundingClientRect() : null;
   const fbh = gr && gr.height >= 8 ? Math.round(gr.height) : 0, fb = !fbh ? 0 : g.querySelector(".ct-aiw, .ct-ans") ? 2 : 1;

@@ -7,9 +7,10 @@ ver = sys.argv[1]
 # installer is read from GitHub right now (other chats release in parallel); CT_NO_GUARD=1 only for offline tests.
 import os, subprocess
 def main_ver():
-    # v272: "+" = a shallow clone takes main as it is now (main moves every few minutes with STATUS.md; without it the fetch was refused as non-fast-forward and every release stopped)
+    # v272: "+" = a shallow clone takes main as it is now (main can move while this runs; without it the fetch was refused as non-fast-forward and every release stopped)
+    cut = subprocess.run(['git', 'rev-parse', '--is-shallow-repository'], capture_output=True, text=True).stdout.strip() == 'true'  # a whole clone stays whole
     for _try in range(4):  # task 130: one transient fetch failure stopped a whole check run
-        if not subprocess.run(['git', 'fetch', '-q', '--depth=1', 'origin', '+main:refs/remotes/origin/main']).returncode: break
+        if not subprocess.run(['git', 'fetch', '-q', *(['--depth=1'] if cut else []), 'origin', '+main:refs/remotes/origin/main']).returncode: break
         time.sleep(3)
     else: raise SystemExit('patch_installer: git fetch failed 4 times')
     s = subprocess.run(['git', 'show', 'origin/main:degoog/install.ps1'], check=True, capture_output=True, text=True).stdout
@@ -25,8 +26,8 @@ page = open('files/ct-page.js', encoding='utf-8').read()
 assert page.startswith(f'// clean-titles {ver}\n'), 'run build.py with CT_VERSION first'
 assert open('files/ct-page.min.js', encoding='utf-8').read().startswith(f'// clean-titles {ver}\n'), 'ct-page.min.js is stale: run build.py with CT_VERSION first'
 embeds = {  # target in installer -> source file
-    '$t\\index.js': 'files/index.js', '$t\\script.js': 'files/ct-page.min.js', '$t\\names.js': 'files/names.js', '$t\\inline.js': 'files/inline.js',
-    '$t\\custom.css': 'files/custom.min.css', '$t\\setcss.js': 'files/setcss.js', '$t\\aittl.js': 'files/aittl.js', '$t\\safeoff.js': 'files/safeoff.js',
+    '$t\\index.js': 'files/index.js', '$t\\script.js': 'files/ct-page.min.js', '$t\\names.js': 'files/names.js', '$t\\bridge.js': 'files/bridge.js', '$t\\inline.js': 'files/inline.js',
+    '$t\\custom.css': 'files/custom.min.css', '$t\\setcss.js': 'files/setcss.js', '$t\\aittl.js': 'files/aittl.js', '$t\\safeoff.js': 'files/safeoff.js', '$t\\demo.js': 'files/demo.js',
     '$env:TEMP\\ct-check.js': 'files/ctcheck.js',
 }
 vision = {'$vd\\Dockerfile': 'files/vision/Dockerfile', '$vd\\app.py': 'files/vision/app.py', '$vd\\setup.sh': 'files/vision/setup.sh'}

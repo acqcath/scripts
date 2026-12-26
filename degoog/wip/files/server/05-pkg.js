@@ -3,7 +3,7 @@
 // search gives the release date and weekly downloads. PyPI: its JSON; weekly downloads from pypistats (left out if it
 // doesn't answer). crates.io gives 90-day downloads only, so that is what the card says. Counted in WHY.pkg (kill
 // signal: < 90% ok).
-const PKG_TTL = 3600000, _pkg = new Map(), PST = { n: 0, ok: 0 };
+const PKG_TTL = 3600000, _pkg = new Lru(300), PST = { n: 0, ok: 0 };
 export const pkgRepo = (u) => {
   let s = String((u && u.url) || u || "").trim().replace(/^git\+/, "").replace(/^git@([^:]+):/, "https://$1/").replace(/^(?:git|ssh):\/\/(?:git@)?/, "https://").replace(/^github:/, "https://github.com/");
   if (/^[\w.-]+\/[\w.-]+$/.test(s)) s = `https://github.com/${s}`;
@@ -51,7 +51,6 @@ export const pkgFor = async (eco, name, now = Date.now()) => {
   PST.n++; if (v) PST.ok++;
   why("pkg", `ok ${PST.ok}/${PST.n}${v ? (v.nf ? " · last: no such package" : !v.dl ? ` · last: ${eco} no downloads` : "") : ` · last: ${eco} ${status || "no answer"}`}`);
   if (!v) return null;
-  if (_pkg.size > 300) _pkg.clear();
   _pkg.set(k, { t: now, v });
   return v;
 };

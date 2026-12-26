@@ -14,8 +14,24 @@ export const net = async (url, { etag = "", timeout = 10000, max = 2_000_000, ac
     if (r.status === 304) return { status: 304, text: "", etag };
     if (redirect === "manual" && r.status >= 300 && r.status < 400) return { status: r.status, text: "", etag: "", location: r.headers.get("location") || "" };
     if (!r.ok) return { status: r.status, text: "", etag: "" };
-    const text = await r.text();
-    if (text.length > max) return { status: 0, text: "", etag: "" };
+    // Cap before reading (audit P3/SA1): a stated length over max is refused unread, and a body is read in chunks
+    // and dropped the moment it passes max, so a huge page never sits whole in memory
+    const big = { status: 0, text: "", etag: "" };
+    if (+(r.headers.get("content-length") || 0) > max) { try { r.body?.cancel(); } catch {} return big; }
+    let text = "";
+    if (r.body && typeof r.body.getReader === "function") {
+      const rd = r.body.getReader(), dec = new TextDecoder();
+      let n = 0;
+      for (;;) {
+        const { done, value } = await rd.read();
+        if (done) break;
+        n += value.length;
+        if (n > max) { try { rd.cancel(); } catch {} return big; }
+        text += dec.decode(value, { stream: true });
+      }
+      text += dec.decode();
+    } else text = await r.text();
+    if (text.length > max) return big;
     return { status: r.status, text, etag: r.headers.get("etag") || "" };
   } catch { return { status: 0, text: "", etag: "" }; }
 };

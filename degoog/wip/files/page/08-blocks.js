@@ -1,6 +1,19 @@
 // ----- page/08-blocks.js: sitelinks, forums, videos, top stories -----
 // Each step runs on its own: one error can't stop the others (errors go to the browser console)
 // ===== Sitelinks, Discussions and forums, Videos, Top stories =====
+// "Search <site>" under a site search's sitelinks: the typed words (or the search itself) + site:<host>, a normal search
+const slSearch = (host) => {
+  const f = mk("form", "ct-slq"); f.setAttribute("role", "search");
+  const i = mk("input", "ct-slq-in"); i.type = "search"; i.name = "ct-slq"; i.placeholder = `Search ${host}`; i.setAttribute("aria-label", `Search ${host}`); i.enterKeyHint = "search";
+  const b = mk("button", "ct-slq-go"); b.type = "submit"; b.setAttribute("aria-label", "Search"); b.append(mk("span", "ct-slq-ic"));
+  f.append(i, b);
+  f.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const q = `${i.value.trim() || curQ()} site:${host}`;
+    try { const u = new URL(location.href); u.searchParams.set("q", q); u.searchParams.delete("page"); location.href = u.pathname + u.search; } catch { location.href = `?q=${encodeURIComponent(q)}`; }
+  });
+  return f;
+};
 // Built from the results already on the page (endless-scroll pages too), so they cost nothing: nothing is shown twice,
 // nothing is lost (the per-site limit hides extra pages; these put them back to use), and each box sits where its
 // best result ranked. Only Top stories asks for more, and only when the results themselves look like news.
@@ -24,30 +37,14 @@ const forumName = (u, h) => {
   if (/\.stackexchange\.com$/.test(h) && /^\/questions\/\d+/.test(p)) return h.replace(/\.stackexchange\.com$/, "").replace(/^./, (c) => c.toUpperCase()) + " Stack Exchange";
   if (/(^|\.)quora\.com$/.test(h) && p.length > 1 && !/^\/(profile|topic|search)\b/.test(p)) return "Quora";
   if (/(^|\.)github\.com$/.test(h) && /^\/[^/]+\/[^/]+\/discussions\/\d+/.test(p)) return `GitHub · ${p.split("/")[2]}`;
+  if (/^\/post\/\d+\/?$/.test(p) && /(^|\.)lemmy\.|^(?:sh\.itjust\.works|programming\.dev|lemm\.ee|beehaw\.org|feddit\.[a-z.]+|sopuli\.xyz|slrpnk\.net|infosec\.pub|discuss\.tchncs\.de)$/.test(h)) return h; // task 167: Lemmy
   if ((h === "lobste.rs" && p.startsWith("/s/")) || (h === "tildes.net" && p.length > 1)) return h;
   if (/^(forums?|community|communities|discuss|discussions?|discourse|boards)\./.test(h) || /\/(forums?|threads?)\/[^/]|showthread\.php|viewtopic\.php|\/community\/[^/]+\/(td-p|m-p)\/|\/t\/[^/]+\/\d+/.test(p)) return h;
   return "";
 };
-// Dates: "3 hours ago" is exact; "Nov 20, 2026" only gives the day
-const when = (t) => {
-  t = String(t || "").replace(/·/g, " ").trim();
-  if (!t) return null;
-  const m = /(\d+)\s+(minute|hour|day|week|month)s?\s+ago/i.exec(t);
-  if (m) return { t: Date.now() - Number(m[1]) * { minute: 6e4, hour: 36e5, day: 864e5, week: 6048e5, month: 2592e6 }[m[2].toLowerCase()], exact: /minute|hour/i.test(m[2]) };
-  const d = Date.parse(t);
-  return isNaN(d) ? null : { t: d, exact: false };
-};
-const ago = (w) => {
-  if (!w) return "";
-  const s = (Date.now() - w.t) / 1000;
-  if (w.exact) return s < 3600 ? `${Math.max(1, Math.round(s / 60))} min ago` : `${Math.round(s / 3600)} hours ago`;
-  const d = new Date(w.t), day = new Date(d.getFullYear(), d.getMonth(), d.getDate());
-  const days = Math.round((new Date().setHours(0, 0, 0, 0) - day.getTime()) / 864e5);
-  if (days <= 0) return "Today";
-  if (days === 1) return "Yesterday";
-  if (days < 7) return `${days} days ago`;
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", ...(days > 300 ? { year: "numeric" } : {}) });
-};
+// Dates: "3 hours ago" is exact; "Nov 20, 2026" only gives the day (core pubStamp)
+const when = (t) => { const p = CT.pubStamp(t); return p ? { t: p, exact: /\d\s*(?:s|mi|h)[a-z]*\.?\s+ago\b/i.test(t) } : null; };
+const ago = (w) => (w ? CT.ageShort(w.t) : "");
 const fresh = (w) => !!w && Date.now() - w.t < (w.exact ? 2 : 3) * 864e5;
 // "Looks like news": 3+ different sites with an exact "N minutes/hours ago" stamp from the last 24 h. Measured on the
 // 50 recorded web searches: only steelers and taylor swift pass. v49's rule (2+ sites dated within 2-3 days) also
@@ -81,7 +78,7 @@ const info = (el) => {
   let r = null;
   const a = el.querySelector("a.result-title");
   try {
-    const u = new URL(a.href), h = u.hostname.replace(/^(www|m|old)\./, "");
+    const u = new URL(a.href), h = hostOf(u);
     // The date: degoog's own (if row cleanup hasn't run), else the one cleanup moved to the source line (raw text kept)
     const p = el.querySelector(".result-snippet"), dEl = (p && p.querySelector(".result-date")) || el.querySelector(".result-url-row .ct-date");
     const raw = (a.textContent || "").replace(/\s+/g, " ").trim();
@@ -89,8 +86,11 @@ const info = (el) => {
       el, u, h, href: a.href, title: (el.dataset.ctCap ? cleanTitle(raw, a.href) : "") || raw,
       snippet: p ? (p.textContent || "").replace(dEl && p.contains(dEl) ? dEl.textContent : "", "").replace(/^\s*·\s*/, "").trim() : "",
       w: when(dEl ? dEl.dataset.raw || dEl.textContent : ""), thumb: el.querySelector(".result-thumbnail-wrap:not([style*='none']) img")?.src || "",
-      fav: favOf(h, el.querySelector("img.result-favicon")?.src || ""), dur: el.querySelector(".degoog-result--video-duration")?.textContent.trim() || "",
+      dur: el.querySelector(".degoog-result--video-duration")?.textContent.trim() || "",
     };
+    // The icon is read when a card is drawn, not when the row was first seen: a row whose own icon is not there (degoog
+    // swapped a failed one for a letter, or it came in late) takes the one another result of the same site has
+    Object.defineProperty(r, "fav", { get: () => { const im = el.querySelector("img.result-favicon"); return favOf(h, im && im.getAttribute("src") ? im.src : ""); }, enumerable: true });
     r.video = VIDEO_URL(u, h) || !!el.querySelector(".degoog-result--thumb--video");
     const ai = AIW.get(aiKey(resultUrl(el)));
     if (ai) { r.ai = ai.p; r.best = ai.best; }
@@ -141,8 +141,11 @@ const forumRow = (r) => {
   const meta = mk("span", "ct-meta"); meta.append(favImg(r.fav), mk("span", "ct-src", (sci && sci.j) || r.forum));
   const cc = CT.commentCut(r.snippet), com = r.el && r.el.dataset.ctCom;
   const n = cc || com ? null : COUNT.exec(r.snippet);
-  const bits = [com ? CT.commentLabel(+com) : cc ? CT.commentLabel(cc.n) : n ? `${n[1].trim()} ${n[2].toLowerCase()}` : "", CT.sciBits(sci), sci && sci.y ? "" : ago(r.w)].filter(Boolean);
+  // task 167: the reply count last ("· 3 yr · 84 replies"); one that comes later is added by page/02 comPut
+  const cnt = com ? CT.commentLabel(+com) : cc ? CT.commentLabel(cc.n) : n ? `${n[1].trim()} ${n[2].toLowerCase()}` : "";
+  const bits = [CT.sciBits(sci), sci && sci.y ? "" : ago(r.w)].filter(Boolean);
   if (bits.length) meta.append(mk("span", "ct-when", bits.join(" · ")));
+  if (cnt) meta.append(mk("span", "ct-when ct-com", cnt));
   const snip = cc ? r.snippet.slice(cc.len) : r.snippet.replace(new RegExp(`^\\s*${COUNT.source}[\\s.·:-]*`, "i"), "");
   // The community is already on the line above: drop it from the title (" : r/SteamDeck", " - Stack Overflow")
   const t = r.title.replace(/\s*[:|\-–—]\s*r\/[\w-]+\s*$/i, "").replace(new RegExp(`\\s*[-|–—:]\\s*${r.forum.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i"), "") || r.title;
@@ -240,13 +243,15 @@ const placeAt = (worth, share, fmt = fmtNow()) => {
 // Once per Web search, 5 s after its first pass (boxes placed, folds done): the first 10 things in the list top to
 // bottom, a result as [its address], a box as ["box", its addresses...]. Page 1 only (endless scroll adds below).
 let RKS = "";
+// task 248: which kind of box (server RKB names)
+const rkBox = (el) => { const c = el.classList; return c.contains("ct-forum") ? "forum" : c.contains("ct-video") ? "video" : c.contains("ct-news") ? "news" : c.contains("ct-paper") ? "paper" : c.contains("ct-site") ? "site" : c.contains("ct-sl") ? "sl" : el.id === "ct-qa" ? "paa" : c.contains("ct-kp") ? "kp" : c.contains("ct-grp") ? "fold" : "other"; };
 const rkSlots = (list) => {
   const out = [];
   for (const el of list.children) {
     if (out.length >= 10) break;
     if (el.style && el.style.display === "none") continue;
     if (el.classList.contains("result-item")) { if (shown(el)) { const a = el.querySelector("a.result-title"); if (a) out.push([a.href]); } continue; }
-    if (isBox(el) || el.classList.contains("ct-grp") || el.classList.contains("ct-sl")) out.push(["box", ...[...el.querySelectorAll("a[href^='http']")].slice(0, 11).map((a) => a.href)]);
+    if (isBox(el) || el.classList.contains("ct-grp") || el.classList.contains("ct-sl")) out.push(["box:" + rkBox(el), ...[...el.querySelectorAll("a[href^='http']")].slice(0, 11).map((a) => a.href)]);
   }
   return out;
 };
@@ -256,8 +261,8 @@ const rkReport = (key) => {
   setTimeout(() => {
     try {
       if (searchId() !== key || !webTab) return;
-      const q = new URLSearchParams(location.search).get("q") || "", list = document.getElementById("results-list");
-      if (!q || !list || Number(new URLSearchParams(location.search).get("page") || 1) > 1) return;
+      const q = qRaw(), list = document.getElementById("results-list");
+      if (!q || !list || pageOf() > 1) return;
       const h = [...list.querySelectorAll(".result-item")].filter((el) => el.style.display === "none").slice(0, 30).map((el) => { const x = el.querySelector("a.result-title"); return x ? x.href : ""; }).filter(Boolean); // v211: results the page hid (cap, copies)
       bridge("rkp", { q }, JSON.stringify({ s: rkSlots(list), h })).catch(() => {});
     } catch {}
@@ -282,7 +287,7 @@ const groups = () => {
   // the Discussions box (v173): the first result that isn't a thread or a video leads, the thread joins the box or,
   // alone, goes right under that result. First paint only; Google's order otherwise stays as it is.
   let lead = null;
-  if (top.forum && SHOW.forum && !shaped() && !(G.old.has(top.el)) && CT.contentAsk(new URLSearchParams(location.search).get("q") || "")) {
+  if (top.forum && SHOW.forum && !shaped() && !(G.old.has(top.el)) && CT.contentAsk(qRaw())) {
     const alt = rows.find((r) => shown(r.el) && !r.forum && !r.video);
     if (alt) { lead = top; top = alt; }
   }
@@ -298,11 +303,12 @@ const groups = () => {
   const late = rows.some((r) => painted(r.el));
 
   // Sitelinks: the top result's other pages from your results, under it (they leave the list, so no repeats)
-  // Task 86 slice b (⚑ 'desmos', GATE v307): on a site search (planPage's ctx.navSite, page 1) they go under the site
+  // Task 86 slice b (⚑ 'desmos'): on a site search (planPage's ctx.navSite, page 1) they go under the site
   // meant's own first row, wherever it ranks, and are its other pages in the engines' order, up to 6, with no worth
   // check against the result below: the AI scored all 30 'desmos' results 0.97-1.0, so "fits better than what it
   // pushes down" dropped them and the site's pages became one "N more from desmos.com" line. They are what a site
   // search asks for. Pages the answer AI folded as off-topic stay out.
+  const SL_MAX = 3;
   const navS = LP && LP.key === key && LP.ctx && LP.ctx.navSite;
   const onNav = (r) => !!navS && !!r && (r.h === navS || r.h.endsWith(`.${navS}`));
   const navRow = navS ? rows.find((r) => shown(r.el) && onNav(r) && !r.video && !r.forum && !r.el.dataset.ctUnrel) : null;
@@ -311,10 +317,13 @@ const groups = () => {
   if (SHOW.sl && !slH.video && !slH.forum && !painted(G.sl || slH.el)) {
     const base = slH.href.split("#")[0];
     const same = rows.filter((r) => r !== slH && (navRow ? onNav(r) && !r.el.dataset.ctUnrel : r.h === slH.h) && !used(r.el) && !r.video && !r.forum && r.href.split("#")[0] !== base);
-    const have = G.sl ? G.sl.children.length : 0;
-    // each sitelink is worth its place only if it fits better than the result it pushes down (no AI: up to 4)
+    const have = G.sl ? G.sl.querySelectorAll(".ct-sl-i").length : 0;
+    // each sitelink is worth its place only if it fits better than the result it pushes down (no AI: up to SL_MAX)
+    // ⚑ 1797707770454 ('dkms': 6 sitelinks + 2 more under one result, "keep three and then have a thing where it
+    // searches just based on that website alone"): at most 3 everywhere; a site search also gets a "Search <site>" box
+    // under them (Bing's and Google's sitelinks search box), which reaches the rest of the site's pages
     const below = rows.find((r) => r !== slH && shown(r.el) && !same.includes(r));
-    const keep = !same.length ? [] : navRow ? same.slice(0, Math.max(0, 6 - have)) : CT.blockPick(same, 1, below && typeof below.ai === "number" ? below.ai : null, 4 - have, 0);
+    const keep = !same.length ? [] : navRow ? same.slice(0, Math.max(0, SL_MAX - have)) : CT.blockPick(same, 1, below && typeof below.ai === "number" ? below.ai : null, SL_MAX - have, 0);
     if (keep.length && (G.sl || keep.length >= 2)) {
       if (!G.sl) { G.sl = fadeIn(mk("div", "ct-sl")); slH.el.querySelector(".result-body")?.append(G.sl); }
       const brand = slH.title.split(/\s[-|·:–—]\s/).pop();
@@ -323,9 +332,10 @@ const groups = () => {
         const t = r.title.split(/\s[-|·:–—]\s/).filter((x) => x !== brand).join(" - ") || r.title;
         a.append(mk("span", "ct-sl-t", t));
         if (r.snippet) a.append(mk("span", "ct-sl-d", r.snippet));
-        G.sl.append(a);
+        (G.sl.querySelector(".ct-slq") ? G.sl.querySelector(".ct-slq").before(a) : G.sl.append(a));
         r.el.classList.add("ct-grouped");
       }
+      if (navRow && !G.sl.querySelector(".ct-slq") && !/(^|\s)site:/i.test(curQ())) G.sl.append(slSearch(navS));
     }
   }
   // 2+ of a kind become one box, placed where the first of them ranked (the top result stays a normal result, but a
@@ -342,6 +352,13 @@ const groups = () => {
       const have = new Set(rows.map((r) => r.href.split("#")[0]));
       c = c.concat(extra.filter((r) => !have.has(r.href.split("#")[0]) && have.add(r.href.split("#")[0])));
     }
+    // task 139 (c): a crosspost (same post, other subreddit) once: the best-ranked copy is the candidate; the other
+    // copies leave the list only once their twin is in the box (below)
+    const twins = new Map();
+    if (kind === "forum") {
+      const seenK = new Set(s && s.tk ? s.tk : []);
+      c = c.filter((r) => { const k = CT.threadKey(r.title, r.snippet); if (!k) return true; if (s && s.tk && s.tk.has(k)) { r.el?.classList.add("ct-grouped"); return false; } if (seenK.has(k)) { if (r.el) (twins.get(k) || twins.set(k, []).get(k)).push(r.el); return false; } seenK.add(k); return true; });
+    }
     if (!s && c.length < 2) return;
     // only what's worth the results it pushes down (CT.blockPick); a box already drawn may take more, never fewer
     c = CT.blockPick(c, at && at.share, at && at.nw, max - (s ? s.row.children.length : 0), s ? 0 : 2, at && !s && !isRow ? at.nws : null); // a sideways row costs one slot whatever it holds
@@ -355,7 +372,10 @@ const groups = () => {
       const m = moreBtn(label, tab); if (m) s.append(m);
     }
     const n = s.row.children.length;
-    for (const r of c.slice(0, at && typeof at.nw === "number" ? c.length : Math.max(0, max - n))) { if (!(stack && stack(s, r))) s.row.append(build(r)); r.el?.classList.add("ct-grouped"); }
+    for (const r of c.slice(0, at && typeof at.nw === "number" ? c.length : Math.max(0, max - n))) {
+      if (!(stack && stack(s, r))) s.row.append(build(r)); r.el?.classList.add("ct-grouped");
+      if (kind === "forum") { const k = CT.threadKey(r.title, r.snippet); if (k) { (s.tk ||= new Set()).add(k); for (const el of twins.get(k) || []) el.classList.add("ct-grouped"); } }
+    }
     s.wrap?.upd();
   };
   if (shaped()) return; // a plain list of the type asked for: no boxes or rows
@@ -371,19 +391,19 @@ const groups = () => {
     const j = ready(name, key);
     return (j && j.results || []).map((x) => {
       let u; try { u = new URL(x.url); } catch { return null; }
-      const h = u.hostname.replace(/^(www|m|old)\./, "");
+      const h = hostOf(u);
       return { u, h, href: x.url, title: cleanTitle(String(x.title || ""), x.url) || String(x.title || ""), snippet: String(x.snippet || ""), fav: favOf(h, x.favicon || ""),
         w: x.publishedAt ? { t: Date.parse(`${x.publishedAt}T12:00:00Z`), exact: false } : null, ai: typeof x.ctRel === "number" ? x.ctRel : undefined, forum: forumOf(u, h) };
     }).filter((r) => r && r.title && relOk(r.title, r.href));
   };
-  if (SHOW.forum) {
+  if (SHOW.forum && (G.forum || CT.forumsAsked(needs))) { // task 139 (b): one rule for every web search (core forumsAsked)
     const ex = G.forum ? [] : fetched("forums", (u, h) => forumName(u, h) || siteName(h));
     const fs = bShare("forums");
     let at = fs == null || G.forum ? null : place(worthOf(fs, rows.filter((r) => r.forum && r !== top).map((r) => r.ai).concat(ex.map((r) => r.ai))), fs);
     if (lead && !G.forum) at = { after: top.el, nw: at ? at.nw : null, share: at ? at.share : null };
     box("forum", (r) => !!r.forum, 4, forumRow, "Discussions and forums", "forums", "More discussions", false, at, ex);
     if (lead && !used(lead.el)) endOf(top.el).after(lead.el); // too few for a box: the thread goes under the leader
-  }
+  } else if (lead && SHOW.forum) endOf(top.el).after(lead.el); // no box asked for: the thread still goes under the leader
   if (SHOW.papers !== false && !G.paper) {
     const ex = fetched("papers", (u, h) => siteName(h));
     const ps = bShare("papers");
@@ -409,9 +429,9 @@ const groups = () => {
     const at = j && place(CT.boxWorth(fmt, (j.results || []).map((x) => x && x.ctRel), "image"), fmt && fmt.image);
     const t = j && [...list.querySelectorAll(".result-item")].find(shown);
     const th = visThr();
-    const pics = j ? (j.results || []).filter((x) => x && x.thumbnail && x.url && relOk(x.title, x.url) && !(th && VS.p.get(origOf(x.thumbnail)) < th.low) && !aiImg((() => { try { return new URL(x.url).hostname.replace(/^www\./, ""); } catch { return ""; } })())).slice(0, 12) : [];
+    const pics = j ? (j.results || []).filter((x) => x && x.thumbnail && x.url && relOk(x.title, x.url) && !(th && VS.p.get(origOf(x.thumbnail)) < th.low) && !aiImg(hostOf(x.url))).slice(0, 12) : [];
     // pictures: the same rule as every box (worth the result pushed down); without the AI, a full row as before
-    // v229 (DESIGN.md, Alex: "same with images cant this be better somehow", stock photos on a discomfort question):
+    // v229 (SPEC.md, Alex: "same with images cant this be better somehow", stock photos on a discomfort question):
     // the row shows only when the search's needs say pictures help and they're worth the results they push down; no
     // worth data = no row (it used to show a full row on a guess). The Images tab is one tap away either way.
     const keep = at && typeof at.nw === "number" ? new Set(CT.blockPick(pics.map((x) => ({ x, ai: x.ctRel })), at.share, at.nw, pics.length).map((p) => p.x)) : null;
@@ -455,7 +475,7 @@ const groups = () => {
     const ns = bShare("news");
     if (ns == null && !hot(rows)) return;
     G.news = true;
-    const q = new URLSearchParams(location.search).get("q") || "";
+    const q = qRaw();
     if (!q) return;
     newsy.add(qHash(q));
     const j = ready("news", key);
@@ -464,7 +484,7 @@ const groups = () => {
     const seen = new Set();
     const items = (j.results || []).map((x) => {
       let u; try { u = new URL(x.url); } catch { return null; }
-      const h = u.hostname.replace(/^(www|m)\./, "");
+      const h = hostOf(u);
       const rel = /(\d+)\s+(minute|hour|day)s?\s+ago/i.exec(x.snippet || "");
       const w = rel ? when(rel[0]) : x.publishedAt ? { t: Date.parse(`${x.publishedAt}T12:00:00Z`), exact: false } : null;
       return { h, href: x.url, title: cleanTitle(String(x.title || ""), x.url) || String(x.title || ""), w, thumb: x.thumbnail || "", fav: favOf(h, x.favicon || ""), ai: x.ctRel };

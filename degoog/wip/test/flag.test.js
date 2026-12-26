@@ -7,7 +7,6 @@ const mkF = (i) => ({ t: 0, q: `q${i}`, type: "web", note: "n", top: Array.from(
 test("flag: prompt fits Claude's link, dropping snippets then older reports, never the current one", () => {
   const s = flagPrompt(Array.from({ length: 30 }, (_, i) => mkF(i)), "2 FAIL", 12000);
   expect(s.length).toBeLessThanOrEqual(12000);
-  expect(s).toContain("QUICKSTART");
   expect(s).not.toContain("degoog-flags");
   expect(s).toContain("2 FAIL");
   expect(s).toContain('"q":"q29"');
@@ -47,14 +46,19 @@ test("flag: ⚑ box saves; no count, no send link", async () => {
   expect(flag.textContent).toBe("⚑"); // no waiting count (user asked)
   flag.click();
   const box = document.getElementById("ct-flagbox");
-  expect(box.querySelectorAll(".ct-flag-cat").length).toBe(C.FLAG_CATS.length);
+  expect(box.querySelectorAll(".ct-flag-cat").length).toBe(C.FLAG_KINDS.length); // task 153: the kind pills, none pressed
+  expect(box.querySelectorAll('.ct-flag-cat[aria-pressed="true"]').length).toBe(0);
+  expect(box.textContent.toLowerCase().includes("brainstorm")).toBe(false); // nothing on screen mentions brainstorm
+  const fixBox = box.querySelector(".ct-flag-acts .ct-flag-fix input[type=checkbox]");
+  expect(fixBox.checked).toBe(false); expect(box.querySelector(".ct-flag-fix").textContent).toBe("Fix now"); // beside Send, off
   expect(box.querySelector(".ct-flag-ver")).toBe(null); // v236: no version text in the row
   expect(box.querySelector(".ct-flag-acts").textContent.includes("clean-titles")).toBe(false);
-  box.querySelector('[data-cat="brainstorm"]').click();
+  box.querySelector('[data-kind="looks"]').click(); box.querySelector('[data-kind="results"]').click(); // one choice: the last
+  expect([...box.querySelectorAll('.ct-flag-cat[aria-pressed="true"]')].map((x) => x.dataset.kind)).toEqual(["results"]);
   box.querySelector("textarea").value = "nike.com should be first";
   box.dispatchEvent(new win.Event("submit", { cancelable: true }));
   await new Promise((r) => setTimeout(r, 30));
-  expect(saved[0].q).toBe("nike shoes"); expect(saved[0].note).toBe("nike.com should be first"); expect(saved[0].cats).toEqual(["brainstorm"]); expect(Array.isArray(saved[0].glance)).toBe(true); expect(typeof saved[0].unshown).toBe("object");
+  expect(saved[0].q).toBe("nike shoes"); expect(saved[0].note).toBe("nike.com should be first"); expect(saved[0].cats).toEqual(["brainstorm"]); expect(saved[0].kind).toBe("results"); expect(saved[0].shots).toBe(0); // unchecked = waits; results: no pictures expect(Array.isArray(saved[0].glance)).toBe(true); expect(typeof saved[0].unshown).toBe("object");
   expect(saved[0].ctx && typeof saved[0].ctx.vw).toBe("number"); expect(Array.isArray(saved[0].ctx.boxes)).toBe(true); expect(saved[0].ctx.load).toBeTruthy(); expect(typeof saved[0].ctx.passes).toBe("object");
   expect(document.getElementById("ct-flagbox")).toBe(null); // closed the moment Send is tapped expect(saved[0].top[0].url).toBe("https://www.nike.com/");
   expect(box.querySelector("a")).toBe(null); // no manual send link: the PC job sends by itself
@@ -66,12 +70,37 @@ test("flag: ⚑ box saves; no count, no send link", async () => {
   expect(box2.querySelector(".ct-flag-acts button").textContent).toBe("Send");
   const ta = box2.querySelector("textarea");
   expect(ta.getAttribute("enterkeyhint")).toBe("send");
+  box2.querySelector(".ct-flag-fix input").checked = true; // Fix now
   ta.value = "second one";
   const ev = new win.KeyboardEvent("keydown", { key: "Enter", cancelable: true, bubbles: true });
   ta.dispatchEvent(ev);
   await new Promise((r) => setTimeout(r, 30));
   expect(ev.defaultPrevented).toBe(true);
-  expect(saved.length).toBe(2); expect(saved[1].note).toBe("second one");
+  expect(saved.length).toBe(2); expect(saved[1].note).toBe("second one"); expect(saved[1].cats).toEqual(["fix"]); expect("kind" in saved[1]).toBe(false); expect(saved[1].shots).toBe(2); // no kind = everything
+  expect(document.getElementById("ct-flagbox")).toBe(null);
+  // ⚑ 1797708068601: typing on the phone, every button works on the first tap (a category used to only put the
+  // keyboard away); the note keeps focus while a category is picked, × closes in one tap
+  flag.click();
+  const box3 = document.getElementById("ct-flagbox"), ta3 = box3.querySelector("textarea");
+  ta3.focus();
+  expect(document.activeElement).toBe(ta3);
+  const pick = box3.querySelector('[data-kind="looks"]');
+  expect(pick.getAttribute("aria-pressed")).toBe("false");
+  const pd = new win.PointerEvent("pointerdown", { bubbles: true, cancelable: true });
+  pick.dispatchEvent(pd);
+  expect(pd.defaultPrevented).toBe(true);
+  expect(pick.getAttribute("aria-pressed")).toBe("true");
+  expect(document.activeElement && document.activeElement.tagName).toBe("TEXTAREA");
+  pick.click(); // the tap's own click afterwards is eaten, never a second toggle
+  expect(pick.getAttribute("aria-pressed")).toBe("true");
+  // Fix now (a checkbox in a label): one tap sets it, keyboard stays
+  const fx = box3.querySelector(".ct-flag-fix input");
+  expect(fx.checked).toBe(false);
+  fx.dispatchEvent(new win.PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+  expect(fx.checked).toBe(true);
+  expect(document.activeElement && document.activeElement.tagName).toBe("TEXTAREA");
+  ta3.focus();
+  box3.querySelector(".ct-flag-x").dispatchEvent(new win.PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
   expect(document.getElementById("ct-flagbox")).toBe(null);
   await win.happyDOM.close();
 });
@@ -94,8 +123,10 @@ test("flag: a fixed report is told once, wherever degoog is opened first", () =>
 
 test("⚑ categories and context: server and page agree, junk dropped", () => {
   expect(SC).toEqual(C.FLAG_CATS);
-  expect(sCats(["fix", "x", "fix", "brainstorm", "order"])).toEqual(["fix", "brainstorm"]); // task 100: two toggles; old chip ids dropped
-  expect(C.FLAG_CATS.map((c) => c[1])).toEqual(["Brainstorm", "Fix now"]);
+  expect(sCats(["fix", "x", "fix", "brainstorm", "order"])).toEqual(["fix"]); // task 140: one value; a stale page's two picks count as Fix now
+  expect(sCats(["brainstorm", "order"])).toEqual(["brainstorm"]); expect(sCats([])).toEqual(["fix"]); // old "none = fix now"
+  expect(C.FLAG_CATS.map((c) => c[0])).toEqual(["brainstorm", "fix"]); // ids kept for stored reports and stale pages
+  expect(C.FLAG_KINDS.map((c) => c[1])).toEqual(["Looks", "Results", "Loading or broken"]);
   expect(sCats(null)).toEqual([]);
   const raw = { vw: 390.4, vh: 844, dpr: 3, phone: 1, load: { page: 812.6, results: "1500", bad: "x" }, boxes: [{ box: "results-list > result-item", n: 10 }, { box: "" }] };
   const want = { ver: "", vw: 390, vh: 844, dpr: 3, phone: true, load: { page: 813, results: 1500 }, boxes: [{ box: "results-list > result-item", n: 10 }], passes: { list: 12 }, batches: 4 };
@@ -162,8 +193,9 @@ test("page: product glance card in the list on PC too (no side column), arriving
   expect(card.previousElementSibling && card.previousElementSibling.classList.contains("result-item")).toBe(true); // nothing on screen pushed down
 });
 
-// Round 2 rule 13 (task 41): ✦ on a card = the AI answer about it in place (body swaps, back arrow restores), retried once
-test("page: card ✦ swaps the body to the AI answer in place, retries once, back arrow restores", async () => {
+// Task 220 (replaces Round 2 rule 13's ✦ swap): the glance card ends in "Ask a follow-up"; the answer lands under the
+// facts (which stay), retried once when empty; no ✦ button, no back arrow
+test("page: glance card asks a follow-up under its facts (checked /aiw, task 242), never swaps", async () => {
   const win = new Window({ url: "https://degoog.local/search?q=yamaha%20dbr10%20release", width: 1400, height: 900 });
   const { document } = win;
   win.localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: [], ai: { on: true } }));
@@ -174,7 +206,7 @@ test("page: card ✦ swaps the body to the AI answer in place, retries once, bac
     let out = {};
     if (/bridge needs /.test(q)) out = { n: { f: { video: 0.1, image: 0.1, text: 0.8 }, n: {}, b: { web: 0.5, product: 0.9, info: 0.2 }, s: {}, cut: 0.2 } };
     if (/bridge product /.test(q)) out = { v: { name: "DBR10", brand: "Yamaha", img: "", url: "https://usa.yamaha.com/dbr10", price: { lo: 299, hi: 299, cur: "USD", list: true }, rating: null, specs: [], rel: "Jan 21, 2016", from: ["usa.yamaha.com"] } };
-    if (/bridge askai /.test(q)) out = asks++ ? { a: "A 10-inch powered PA speaker." } : { a: null };
+    if (/bridge aiw /.test(q)) out = asks++ ? { t: "A 10-inch powered PA speaker.", d: 1, x: 0 } : { t: "", d: 0, x: 0 }; // task 242: long-polled /aiw
     return new win.Response(JSON.stringify({ html: JSON.stringify(out).replace(/&/g, "&amp;").replace(/</g, "&lt;") }), { status: 200, headers: { "Content-Type": "application/json" } });
   };
   win.matchMedia = (m) => ({ matches: /min-width: 1180px/.test(m), addEventListener() {}, removeEventListener() {} });
@@ -189,20 +221,19 @@ test("page: card ✦ swaps the body to the AI answer in place, retries once, bac
   win.HTMLElement.prototype.getBoundingClientRect = gbcr0;
   const card = document.querySelector(".ct-glance");
   expect(card).toBeTruthy();
-  const star = card.querySelector(".ct-gl-ask");
-  expect(star).toBeTruthy();
-  star.click();
-  expect(card.classList.contains("ct-gl-ai")).toBe(true);
-  expect(card.querySelector(".ct-gl-aiv .ct-gl-qa[aria-busy] .ct-ai-line")).toBeTruthy(); // waits at its final size
-  for (let i = 0; i < 10 && card.querySelector(".ct-gl-qa[aria-busy]"); i++) await new Promise((r) => setTimeout(r, 20));
-  expect(asks).toBe(2); // the null answer was retried once at once
-  expect(card.querySelector(".ct-gl-aiv .ct-gl-qt").textContent).toBe("A 10-inch powered PA speaker.");
-  expect(card.querySelector(".ct-gl-in").placeholder).toBe("Ask a follow-up");
-  card.querySelector(".ct-gl-back").click();
+  expect(card.querySelector(".ct-gl-ask, .ct-gl-back")).toBeNull();
+  const fa = card.querySelector(".ct-fa");
+  expect(fa && fa.querySelector(".ct-aiw-in").placeholder).toBe("Ask a follow-up");
+  expect(asks).toBe(0); // nothing asked until you ask
+  const facts = card.querySelector(".ct-gl-facts, .ct-kp-head");
+  fa.querySelector(".ct-aiw-in").value = "how loud is it";
+  fa.querySelector(".ct-aiw-ask").dispatchEvent(new win.Event("submit", { bubbles: true, cancelable: true }));
+  expect(fa.querySelector(".ct-fa-turn .ct-ai-line")).toBeTruthy(); // waits
+  for (let i = 0; i < 10 && fa.querySelector(".ct-fa-turn .ct-ai-line"); i++) await new Promise((r) => setTimeout(r, 20));
+  expect(asks).toBe(2); // asked again until the answer ended
+  expect(fa.querySelector(".ct-fa-a").textContent).toBe("A 10-inch powered PA speaker.");
+  expect(facts.isConnected && facts.parentNode === card).toBe(true);
   expect(card.classList.contains("ct-gl-ai")).toBe(false);
-  expect(card.querySelector(".ct-gl-facts")).toBeTruthy();
-  star.click();
-  expect(asks).toBe(2); // the same answer again, no second request
 });
 
 test("flag: a fixed report shows one small note at the bottom (told once by the server)", async () => {
@@ -369,6 +400,27 @@ test("needs: the PC job's notes and lane starts reach only the status feed (need
   expect(srv.needsRead().lanes).toEqual(ll.slice(-8));
   fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ pc: [] }));
   expect(srv.needsRead().lanes).toEqual([]);
+  expect(srv.needsRead().at).toBe("");   // task 138: job.at = the PC job's last write (a dead job shows)
+  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ at: "2026-12-19T06:00:00.1234567Z" }));
+  expect(srv.needsRead().at).toBe("2026-12-19T06:00:00.1234567Z");
+  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ at: "<b>x</b>" }));
+  expect(srv.needsRead().at).toBe("");
+});
+
+test("status feed (task 224): probe rows, every m75 reason and the phone rows reach the feed whole, never cut at 1500 characters", async () => {
+  const srv = await import("../files/index.js");
+  const m75 = Object.fromEntries(Array.from({ length: 36 }, (_, i) => [`search number ${i}`, `ok g:- d:search number ${i} b:t0c3:word${i}`]));
+  m75.gb = Object.fromEntries(Array.from({ length: 36 }, (_, i) => [`s${i}`, `t${i}c${i}:wordnumber${i}`]));
+  const m165 = { fail: Array.from({ length: 30 }, (_, i) => `place: iceland ${i} = m:step ${i}`), ms: { place: 4321 } };
+  const spd = { pg: Object.fromEntries(Array.from({ length: 12 }, (_, i) => [`web|phone${i}`, { n: 9, load: [100, 200], first: [50, 90], box: [40, 80], note: "z".repeat(150) }])), mean: { mn: 5, mmiss: 1, mw: [10, 20] } };
+  const st = { ver: "v1", probe: { m75, m165 }, spd, flags: 0 };
+  const s = srv.statusSplit(st), all = [s.core, ...s.parts];
+  for (const m of all) expect(Buffer.byteLength(m)).toBeLessThanOrEqual(3900);
+  const deep = (a, b) => (a && b && typeof a === "object" && typeof b === "object" && !Array.isArray(a) && !Array.isArray(b) ? Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((k) => [k, k in b ? deep(a[k], b[k]) : a[k]])) : b);
+  let merged = {};
+  for (const m of all) { const j = JSON.parse(m); delete j.part; delete j.more; merged = deep(merged, j); }
+  expect(merged.probe).toEqual(st.probe);
+  expect(merged.spd).toEqual(st.spd);
 });
 
 test("status feed (NEXT task 28): every message fits ntfy's 4096 bytes, waits are read, PS string objects are plain", async () => {
@@ -392,6 +444,13 @@ test("status feed (NEXT task 28): every message fits ntfy's 4096 bytes, waits ar
   expect(srv.needsRead().pc).toEqual(["a b"]);
   expect(srv.needsRead().lanes).toEqual(["lane started: task 3"]);
   expect(srv.needsRead().waits).toEqual([{ n: "24", when: "actw.at=456/456" }]);
+  // a wait is checked whenever the status is read, not only when a post goes out: with ntfy over its daily limit six tasks stood still (2026-12-23)
+  fs2.writeFileSync(`${dir}/needs.json`, JSON.stringify({ lanes: ["runner: started"], waits: [{ n: "151", when: "job.lanes~runner: started" }, { n: "9", when: "job.lanes~nope" }] }));
+  srv.NTFY.hit = Date.now();
+  await (await import("../files/index.js")).routes.find((x) => x.path === "/status").handler(new Request("http://x/status")); srv.NTFY.hit = 0;
+  expect(JSON.parse(fs2.readFileSync(`${dir}/pc.json`, "utf8")).met).toEqual(["151"]);
+  const push = fs2.readFileSync(path.join(import.meta.dir, "../files/server/12-feed.js"), "utf8").split("const statusPush =")[1];
+  expect(push.indexOf("await statusText()")).toBeLessThan(push.indexOf("QUIET_429")); // the PC job's own call (push=1) checks them too
 });
 
 // NEXT task 33 (Alex: "i just got a couldnt send error in reports"): degoog restarting for an update never fails a report
@@ -446,7 +505,7 @@ test("flag: unsent while degoog is down, sent by itself after a reload, once; th
   await w.happyDOM.close();
 });
 test("flag: the server saves a report sent twice only once, with the time it was sent", async () => {
-  const dir = fs.mkdtempSync("/tmp/ctflag-");
+  const dir = fs.mkdtempSync(require("node:path").join(require("node:os").tmpdir(), "ctflag-"));
   srv._setDegoog(null, dir);
   const at = Date.now() - 60000;
   const send = () => srv.default.execute(`bridge flag ${new URLSearchParams({ __body: JSON.stringify({ cid: "c-1", at, q: "once only", note: "x" }) })}`);
@@ -454,10 +513,10 @@ test("flag: the server saves a report sent twice only once, with the time it was
   const list = JSON.parse(fs.readFileSync(`${dir}/flags.json`, "utf8")).list.filter((f) => f.q === "once only");
   expect(list.length).toBe(1); expect(list[0].t).toBe(at);
 });
-test("flag: a Prefer/Lower/Hide tap while degoog is down is kept and saved by itself", async () => {
+test("flag: a Hide tap while degoog is down is kept and saved by itself", async () => {
   const url = "https://degoog.local/search?q=nike%20shoes", sent = [];
   const tap = async (win) => {
-    win.document.getElementById("results-list").insertAdjacentHTML("beforeend", '<div class="result-actions" data-host="nike.com"><div class="result-actions-menu"><div class="ct-seg"><button class="ct-seg-b" data-ct-site="lower">Lower</button></div></div></div>');
+    win.document.getElementById("results-list").insertAdjacentHTML("beforeend", '<div class="result-actions" data-host="nike.com"><div class="result-actions-menu"><div class="ct-seg"><button class="ct-seg-b" data-ct-site="hide">Hide</button></div></div></div>');
     win.document.querySelector(".ct-seg-b").click();
     await new Promise((r) => setTimeout(r, 30));
   };
@@ -466,7 +525,7 @@ test("flag: a Prefer/Lower/Hide tap while degoog is down is kept and saved by it
   await tap(a);
   expect(a.document.querySelector(".ct-seg-note")).toBe(null);
   const kept = a.localStorage.getItem("ct-outbox");
-  expect(JSON.parse(kept)[0].d).toEqual({ site: "nike.com", pref: "lower", was: false });
+  expect(JSON.parse(kept)[0].d).toEqual({ site: "nike.com", pref: "hide", was: false });
   await a.happyDOM.close();
   const b = new Window({ url });
   b.localStorage.setItem("ct-outbox", kept);
@@ -516,8 +575,8 @@ test("v236 ⚑ picture: encrypted hand-off round trip, link + key in the prompt,
   const links = await shotLinks(f, async () => "https://ntfy.sh/file/abc.bin");
   expect(links).toEqual([{ s: "open", err: "timeout", ms: 4000 }]);
   const p = flagPrompt([{ ...f, links: [{ s: "closed", w: 390, h: 844, ms: 300, url: "https://ntfy.sh/file/abc.bin", k: key }] }], "");
-  expect(p).toContain("shot.sh"); expect(p).toContain("https://ntfy.sh/file/abc.bin"); expect(p).toContain(key);
-  expect(flagPrompt([{ ...f }], "")).not.toContain("shot.sh");
+  expect(p).toContain("https://ntfy.sh/file/abc.bin"); expect(p).toContain(key);
+  expect(flagPrompt([{ ...f }], "")).not.toContain("shots =");
 });
 
 test("status feed quota (v237): only key changes post at once, the rest every 20 min, force = changed or 1 h old", async () => {
@@ -533,6 +592,8 @@ test("status feed quota (v237): only key changes post at once, the rest every 20
   expect(srv.statusWhen(t + 1000, { ...st, txt: c, quiet: t + 5000 }).post).toBe(false); // after a 429
   srv.NTFY.log.length = 0; for (let i = 0; i < srv.FEED_DAY; i++) srv.NTFY.log.push(t); // task 59: the feed's share of the day is counted
   expect(srv.ntfyUsed(t + 1000)).toBe(srv.FEED_DAY); expect(srv.ntfyUsed(t + 864e5 + 1)).toBe(0); srv.NTFY.log.length = 0;
+  // it survives a restart: in memory it began at 0 after each of 22 installs in a day, ntfy refused the rest (2026-12-23)
+  srv.NTFY.log.push(Date.now()); srv.NTFY.st = 5; srv.ntfySave(); srv.NTFY.log = []; srv.NTFY.st = 0; srv.ntfyLoad(); expect([srv.NTFY.log.length, srv.NTFY.st]).toEqual([1, 5]); srv.NTFY.log.length = 0; srv.NTFY.st = 0; srv.ntfySave();
 });
 
 test("v257 (Round 2 rule 3): fact labels carry meaning icons (clock/people/flame; pin/phone replace Address/Phone)", async () => {
@@ -606,4 +667,70 @@ test("questions: kept only when they name what was searched (⚑ 1796924592223)"
   expect(qsNames("Is the tool free?", "graph tool")).toBe(false);
   expect(qsNames("why do cats purr loudly at night", "why do cats purr loudly at night sometimes")).toBe(true);
   expect(qsNames("why do cats purr", "why do cats purr loudly at night sometimes")).toBe(false);
+});
+
+// Task 153: the kind decides what a report carries; Fix now unchecked = never sent to Claude, listed for the control chat
+import { flagKindTrim, flagParked, flagBrainstorm, flagPrune, flagKind } from "../files/index.js";
+const full = () => ({ id: 5, t: 1000, q: "secret search", type: "web", cats: ["brainstorm"], note: "logo  too big", shotsWant: 2,
+  ctx: { vw: 390, load: { page: 800 }, passes: { list: 3 }, batches: 2, boxes: [{ box: "a", n: 1 }], why: { kp: "x" } },
+  snap: [{ state: "closed", items: ["div 1,1"], errors: ["boom"] }], log: { ev: [[0, "f", "x"]] }, glance: [{ box: "g", text: "t" }],
+  unshown: { kp: ["photo"] }, srvWhy: { kp: "none" }, page: ["1. Nike https://nike.com"], top: [{ url: "https://nike.com", title: "Nike" }] });
+test("⚑ kind: each kind's payload; none = everything", () => {
+  expect(flagKind("bogus")).toBe(""); expect(flagKindTrim(full(), undefined)).toEqual(full()); // stale page: all, as now
+  const l = flagKindTrim(full(), "looks");
+  expect(l.kind).toBe("looks"); expect(l.snap[0].items).toEqual(["div 1,1"]); expect(l.shotsWant).toBe(2); expect(l.glance.length).toBe(1);
+  for (const k of ["top", "page", "log", "unshown", "srvWhy"]) expect(k in l).toBe(false);
+  expect(l.ctx.load).toBe(undefined); expect(l.ctx.why).toBe(undefined); expect(l.ctx.vw).toBe(390);
+  const r = flagKindTrim(full(), "results");
+  expect(r.top.length).toBe(1); expect(r.page.length).toBe(1); expect(r.ctx.why).toEqual({ kp: "x" }); expect(r.srvWhy).toEqual({ kp: "none" });
+  for (const k of ["snap", "log", "shotsWant"]) expect(k in r).toBe(false); expect(r.ctx.load).toBe(undefined);
+  const g = flagKindTrim(full(), "loading");
+  expect(g.log.ev.length).toBe(1); expect(g.ctx.load).toEqual({ page: 800 }); expect(g.ctx.passes).toEqual({ list: 3 }); expect(g.snap[0].errors).toEqual(["boom"]);
+  expect(g.snap[0].items).toBe(undefined); for (const k of ["top", "page", "glance", "unshown", "shotsWant"]) expect(k in g).toBe(false);
+  expect(flagPrompt([r], "")).toContain('"kind":"results"');
+});
+test("⚑ Fix now unchecked: never sent to Claude; the feed lists note + id only; old reports keep their way", async () => {
+  expect(flagParked(full())).toBe(true); expect(flagParked({ cats: ["fix"] })).toBe(false); expect(flagParked({})).toBe(false); // pre-cats reports: sent
+  expect(sCats(["brainstorm"])).toEqual(["brainstorm"]); expect(sCats(undefined)).toEqual([]);
+  const list = [full(), { ...full(), id: 6, cats: ["fix"] }, { ...full(), id: 7, kind: "looks", note: "" }, { ...full(), id: 8, t: 0 }];
+  const bs = flagBrainstorm(list, { 9: "v1" }, 1000 + 864e5);
+  expect(bs).toEqual([{ id: 8, note: "logo too big" }, { id: 7, kind: "looks", note: "" }, { id: 5, note: "logo too big" }]); // newest first, 6 (Fix now) not
+  expect(flagBrainstorm(list, null, 31 * 864e5).map((x) => x.id)).toEqual([]); // 30 days: gone
+  const txt = JSON.stringify(bs); expect(txt).not.toContain("secret"); expect(txt).not.toContain("nike"); expect(txt).not.toContain("photo");
+  expect(flagBrainstorm(list, { 5: "-" }, 1000).map((x) => x.id)).toEqual([8, 7]); // handled (fixed.json) = gone
+  expect(flagPrune(list, 31 * 864e5).map((x) => x.id)).toEqual([6]); // 30 days unclaimed: dropped; a fix report stays until told
+  // the route: a brainstorm report is saved but the PC job's /flags (and its prompt) never carries it; Fix now is sent
+  process.env.CT_NO_TIMERS = "1";
+  const rt = (p) => srv.routes.find((x) => x.path === p);
+  const req = (body) => new Request("http://l/flag", { method: "POST", body: JSON.stringify(body) });
+  await rt("/flag").handler(req({ q: "zz brainstorm q", cats: ["brainstorm"], kind: "looks", note: "just an idea", cid: "bs153a", shots: 2 }));
+  await rt("/flag").handler(req({ q: "zz fix q", cats: ["fix"], kind: "results", note: "fix it", cid: "bs153b", shots: 2, snap: [{ state: "open" }] }));
+  const flags = async (qs) => (await (await rt("/flags").handler(new Request("http://l/flags?" + qs, { method: "POST" }))).json());
+  const open = (await flags("")).flags;
+  expect(open.some((f) => f.q === "zz fix q")).toBe(true); expect(open.some((f) => f.q === "zz brainstorm q")).toBe(false);
+  const fx = open.find((f) => f.q === "zz fix q"); expect(fx.kind).toBe("results"); expect(fx.shotsWant).toBe(undefined); expect(fx.snap).toBe(undefined);
+  const pr = await flags("prompt=1"); expect(pr.prompt).not.toContain("just an idea");
+  const st = await (await rt("/status").handler(new Request("http://l/status"))).json();
+  expect(st.bs.some((x) => x.note === "just an idea" && x.kind === "looks")).toBe(true); expect(JSON.stringify(st.bs)).not.toContain("zz brainstorm q");
+});
+
+
+test("⚑ one report by its number, sent or not, with the ones just before it (2026-12-23: 'it didnt work' carried on from another)", async () => {
+  process.env.CT_NO_TIMERS = "1"; const rt = (p) => srv.routes.find((x) => x.path === p);
+  const flags = async (qs) => (await (await rt("/flags").handler(new Request("http://l/flags?" + qs, { method: "POST" }))).json());
+  const post = async (q, note) => { await rt("/flag").handler(new Request("http://l/flag", { method: "POST", body: JSON.stringify({ q, type: "web", cats: ["fix"], note }) })); return (await flags("")).flags.find((x) => x.q === q); };
+  const a = await post("zz first", "dates are too long"), b = await post("zz second", "see it didnt work");
+  await flags(`sent=1&issue=0&ids=${a.id},${b.id}`);
+  const p = await flags(`prompt=1&only=${b.id}`);
+  expect(p.ids).toBe(String(b.id)); expect(p.prompt).toContain("it didnt work"); expect(p.prompt).toContain("dates are too long"); expect(p.prompt).toContain("may carry on from one");
+  expect((await flags("prompt=1&only=5")).ids).toBe("");
+});
+
+test("⚑ note limit: generous, and Enter never sends a note sitting at the limit (2026-12-24)", () => {
+  const src = fs.readFileSync(new URL("../files/page/06-flag.js", import.meta.url), "utf8");
+  const max = +/const FLAG_NOTE_MAX = (\d+)/.exec(src)[1];
+  expect(max).toBeGreaterThanOrEqual(10000);
+  expect(src).toContain("t.maxLength = FLAG_NOTE_MAX");
+  expect(src).toContain("t.value.length < FLAG_NOTE_MAX) box.requestSubmit()");
+  expect(fs.readFileSync(new URL("../files/index.js", import.meta.url), "utf8")).toContain(`trim().slice(0, ${max}), ctx: flagCtxClean`);
 });

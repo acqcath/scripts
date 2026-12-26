@@ -32,7 +32,7 @@ python no module named pip / npm ERESOLVE; stardew best crops; can dogs eat grap
 | arosh StackOverflow + GitHub copycats, quenhus dev-filter | 797 | 0 | add: copycat class the current three don't cover (~790 new hosts) |
 | fmhy unsafe sites | 297 | 0 | add: malware / fake-download sites (284 new) |
 | wdmpa content farms 7k, hagezi fake 10k, franga2000 818, brave copycats | - | 0 | no: no hit, precision unchecked or covered |
-Page-fetch / learned score (affiliate links, Bevendorff ECIR 2024): still no (GATE v185: no labels to certify it; affiliate
+Page-fetch / learned score (affiliate links, Bevendorff ECIR 2024): still no (v185: no labels to certify it; affiliate
 density would also hit tomsguide/rtings).
 
 ## Design to build (small; no extra network or time in a search)
