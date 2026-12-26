@@ -33,3 +33,4 @@
 ## Seen on v1.19.19 over the home connection (2026-12-25)
 - The app's own /player request is answered OK for 2 videos; watch pages show 20 comments and 40+ linked videos. A playing video on the real address is still unconfirmed.
 - Setup screen inside embedded players (LibRedirect sends YouTube embeds to /embed/ID): browsers partition storage per embedding site, so setup reappeared on every site. PUBLIC_DEFAULT_SETTINGS can't fix it (the app reads it after the redirect to /setup). clean.js now picks the YouTube backend on first visit; tested with empty storage on /embed, /watch and /setup.
+- Broken picture instead of a player on sites that show a thumbnail first (Know Your Meme uses lite-youtube): LibRedirect also redirects i.ytimg.com/vi/... to Materialious, which answered 404. nginx now fetches /vi/ and /vi_webp/ from i.ytimg.com (needs an nginx reload to go live).
