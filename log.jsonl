@@ -235,3 +235,4 @@
 {"t":1798259599501,"k":"pc","id":"pc","busy":false,"ver":"v489"}
 {"t":1798260068065,"k":"end","id":"249","h":"0f2a560edc","cost":0.5677,"turns":45,"refused":[],"did":"A Wikidata product card now takes the shops' price from the result pages when the product name matches exactly (a leading brand word is ignored), and page product cards count in the feed's fill. This time build.py is unchanged, because the server has its own copy of the rule.","more":[],"say":[],"see":"A product card that had no Price now shows one, e.g. a search for a specific watch model that shops list. A different model's price is never used.","out":"done","v":"v490","pr":1201,"worked":true,"min":26.2,"est":30}
 {"t":1798260071961,"k":"pc","id":"pc","busy":false,"ver":"v490"}
+{"t":1798260071961,"k":"start","id":"252","h":"5b250c772d","m":"opus"}
