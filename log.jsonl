@@ -244,3 +244,4 @@
 {"t":1798261704509,"k":"start","id":"r1796974724393","h":"5f0c064667","m":"sonnet"}
 {"t":1798261715782,"k":"end","id":"r1796974724393","h":"5f0c064667","out":"failed","why":"the runner could not finish it: git -c: exit 1","cost":0,"turns":0,"min":0.2,"est":25}
 {"t":1798262056932,"k":"end","id":"253","h":"34153beb61","cost":0.0612,"turns":14,"refused":[],"did":"DG.md's `?` section now says any reply with work still going puts when all of it is done in the bold first line, e.g. \"all good, all done ~11:59 PM ET\"; the change now sits on the latest main.","more":[],"say":[],"out":"done","v":"v493","pr":1206,"worked":true,"min":19.2,"est":10}
+{"t":1798262399975,"k":"pc","id":"pc","busy":false,"ver":"v493"}
