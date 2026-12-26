@@ -28,3 +28,8 @@
 ## Testing traps (not real bugs)
 - On 127.0.0.1 the app refuses string POSTs without a content type (403 cross-site, since ORIGIN is the libre address). Set `content-type: application/json` on them or test on the real address.
 - The PC app's built-in browser cannot load https://libre.tigon-cat.ts.net:8444 (failed again 2026-12-24); use 127.0.0.1:3011.
+- Video playback CANNOT be tested on 127.0.0.1:3011: the app refuses the stream POSTs there (403 cross-site), and forcing a JSON content type onto them makes YouTube answer `sabr.malformed_config` (31 bytes). Only the real address counts.
+
+## Seen on v1.19.19 over the home connection (2026-12-25)
+- The app's own /player request is answered OK for 2 videos; watch pages show 20 comments and 40+ linked videos. A playing video on the real address is still unconfirmed.
+- Setup screen inside embedded players (LibRedirect sends YouTube embeds to /embed/ID): browsers partition storage per embedding site, so setup reappeared on every site. PUBLIC_DEFAULT_SETTINGS can't fix it (the app reads it after the redirect to /setup). clean.js now picks the YouTube backend on first visit; tested with empty storage on /embed, /watch and /setup.
