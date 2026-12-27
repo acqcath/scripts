@@ -182,3 +182,20 @@ test("two facts joined in one sentence pass when each part has its own result; a
     expect(`${s} ${S.aiwCheck(s, S.aiwHay(SETS[k].q, sp.rs))}`).toBe(`${s} false`);
   }
 });
+
+// 2026-12-27: real pages write "May 28, 1937: the bridge opens", where the ":" cut the date off from what it dates
+test("a date written before its event ('May 28, 1937: it opens') belongs to that event; a page's own date never does", () => {
+  const h = S.aiwHay("when did the golden gate bridge open", [
+    R("Today in History - May 27", "Opening Day ... On May 27, 1937, the Golden Gate Bridge was opened to the public for the first time for Pedestrian Day ..."),
+    R("Key Dates", "May 28, 1937: Golden Gate Bridge opens to vehicular traffic at noon, when the president pressed a telegraph key ..."),
+    R("Fiesta Week", "May 27, 1937. The Fiesta began at 6:00 a.m. with Pedestrian Day."),
+    R("Bridge photos", "March 9, 2024 ... The towers were painted orange."),
+    R("Construction begins", "On January 5, 1933, construction begins on the Golden Gate Bridge."),
+  ]);
+  for (const s of ["The Golden Gate Bridge opened to pedestrians on May 27, 1937, and to vehicles on May 28, 1937.",
+    "The Golden Gate Bridge opened to pedestrians on May 27, 1937, with vehicular traffic beginning on May 28, 1937.",
+    "The Golden Gate Bridge opened to the public on May 27, 1937, followed by vehicular traffic on May 28, 1937."]) expect(`${s} ${S.aiwWhy(s, h)}`).toBe(`${s} `);
+  for (const s of ["The Golden Gate Bridge opened to pedestrians on May 28, 1933, with vehicular traffic beginning on May 27, 1937.",
+    "Construction began on May 27, 1937, with vehicular traffic beginning on January 5, 1933.",
+    "It opened on May 27, 1937, and its towers were painted on March 9, 2024."]) expect(`${s} ${S.aiwWhy(s, h)}`).not.toBe(`${s} `);
+});
