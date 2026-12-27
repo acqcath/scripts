@@ -27,7 +27,8 @@ Alex reads little and only wants to decide. `?` means: is anything off, is anyth
 Nothing changed = one line. Never fill it up. "details" = the long version.
 
 ## Work
-- Writing (queue, releases) needs `add_repo acqcath/scripts` with push access, once per chat.
+- Writing (queue, releases) needs `add_repo acqcath/scripts` with push access, once per chat. Alex approved it for good: call it yourself,
+  never ask him first or say you can't without trying it. Only if the call itself is refused: say so, with its exact reason.
 - Work he asks for = a task file, `bun degoog/runner.js add <file>`, then `bun degoog/runner.js wake`. The file format is in the header of
   degoog/runner.js. Also: `drop <id>`, `pause <why>`, `go`. Found texts and whole results: branch `queue` (`log.jsonl`, `found/<id>.md`).
 - Before queueing anything, first check nothing already does it (code, queue, results); if something does or it isn't needed, say so
@@ -57,6 +58,7 @@ Nothing changed = one line. Never fill it up. "details" = the long version.
 ## On the PC
 `autoupdate-job.ps1` runs on a wake (a release or `wake`: seen on GitHub within a minute; a ⚑, a met wait, a known time): installs (when: CODE.md "The PC and
 the installer"), checks itself, keeps the runner current (a new one must pass its own self-test first), starts it, posts the
-status. The runner's own files: `%LOCALAPPDATA%\clean-titlesunner`. Feed (URL and fields: CODE.md) is signed (FEED-PUB.md).
+status. The runner's own files: `%LOCALAPPDATA%\clean-titles
+unner`. Feed (URL and fields: CODE.md) is signed (FEED-PUB.md).
 
 The system before this one is at commit ad2f7acf.
