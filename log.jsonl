@@ -326,3 +326,4 @@
 {"t":1798379822146,"k":"pc","id":"pc","busy":false,"ver":"v508"}
 {"t":1798379822146,"k":"start","id":"262","h":"086d5852db","m":"sonnet"}
 {"t":1798380613287,"k":"end","id":"262","h":"086d5852db","cost":0.1407,"turns":15,"refused":[],"did":"The cc block in the feed now records the status and first 200 letters of each failing Hacker News, Discourse or Lemmy answer, and which result field held a Reddit count, per engine.","more":["After a day of searches, read cc.err.hn and cc.fld in the feed, then fix Hacker News and pass the Reddit field on."],"say":[],"out":"done","v":"v509","pr":1242,"worked":true,"min":13.2,"est":30}
+{"t":1798380616955,"k":"pc","id":"pc","busy":false,"ver":"v509"}
