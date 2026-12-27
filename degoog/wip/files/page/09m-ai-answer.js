@@ -28,7 +28,7 @@ const aiwRun = (l) => {
   }
   // bulleted: a line that starts with "- " (2+ more inside: "Name - what it is" stays one item) or "...: - " (1+ more)
   let head = "", rest = "";
-  const lead = /^[-•*+]\s+(.*)$/.exec(l), colon = lead ? null : /^(.*?:)\s+[-•]\s+(?=\S)(.*)$/.exec(l);
+  const lead = /^[-•*+]\s+(.*)$/.exec(l), colon = lead ? null : /^(.*?[:.!?])\s+[-•]\s+(?=\S)(.*)$/.exec(l);
   if (lead) rest = lead[1]; else if (colon) { head = colon[1]; rest = colon[2]; } else return [l];
   const parts = rest.split(/\s+[-•]\s+(?=\S)/);
   if (parts.length < (lead ? 3 : 2)) return [l];
@@ -36,7 +36,7 @@ const aiwRun = (l) => {
 };
 const aiwBlocks = (t) => {
   const out = [], lines = [];
-  for (const raw of String(t || "").split(/\n+/)) { const l = raw.trim(); if (l) lines.push(...aiwRun(l)); }
+  for (const raw of String(t || "").split(/\n+/)) { const l = raw.replace(/(\*{1,2})(?=\S)([^*\n]*?\S)\1/g, "$2").trim(); if (l) lines.push(...aiwRun(l)); }
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     if (AIW_MARK.test(l)) { if (i + 1 < lines.length) lines[i + 1] = `${l} ${lines[i + 1]}`; continue; }
