@@ -373,3 +373,4 @@
 {"t":1798408137353,"k":"pc","id":"pc","busy":false,"ver":"v526"}
 {"t":1798408137353,"k":"start","id":"287","h":"e980a27100","m":"opus"}
 {"t":1798408998477,"k":"end","id":"285","h":"6472349b48","cost":0.4128,"turns":37,"refused":[],"did":"The runner no longer waits on a long task after an update (it holds back only while live tasks are under 30 min old), a dropped or changed task's chat is stopped within a minute, all tries of a task share 3 times its min, and the status says \"waits for 276 to end, then the runner updates\".","more":[],"say":[],"see":"After a runner update, a task queued behind a long one shows \"waits for 276 to end, then the runner updates\", not a start time.","out":"done","v":"v527","pr":1262,"worked":true,"auto":1,"rep":1,"min":45.2,"est":35}
+{"t":1798409351618,"k":"pc","id":"pc","busy":false,"ver":"v527"}
