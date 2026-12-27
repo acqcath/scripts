@@ -1,4 +1,4 @@
-// ----- server/08-vision.js: ct-vision (GPU reranker + image AI) calls, jsonOut, DOI landing sites -----
+// ----- server/08-vision.js: ct-vision (GPU reranker + meaning vectors) and the 35B in Basalt (the AI), jsonOut, DOI landing sites -----
 // Image AI (ct-vision container next to degoog, SigLIP 2 on the GPU): how well each image shows the search, and which
 // images look alike. Down or missing -> null, and the page just keeps its word rule.
 let VIS = process.env.CT_VISION_URL || "http://ct-vision:8077";
@@ -22,55 +22,79 @@ const visDown = () => {
   }, 3000);
   if (visPoll.unref) visPoll.unref();
 };
-// Chat (v172): ct-vision's own chat model (Qwen3-4B-Instruct, or 1.7B on a smaller GPU), the AI when ai-summary
-// has no model set. visChat -> the answer text, or null (down, still loading, no chat model). visChatName = the model
-// ct-vision last said it has ("" none or unknown), refreshed from /health at most every 30 s without waiting.
-const VCHAT = { name: "", t: 0 };
-export const visChatName = () => {
-  if (Date.now() - VCHAT.t > 30000) {
-    VCHAT.t = Date.now();
-    fetch(VIS + "/health", { signal: AbortSignal.timeout(2000) }).then((r) => (r.ok ? r.json() : null)).then((j) => { VCHAT.name = (j && j.chat) || ""; }, () => { VCHAT.name = ""; });
-  }
-  return VCHAT.name;
+// Chat (task 278, Alex 2026-12-26: "use its actual capability ... like gpt replacement"; no thinking for degoog): the
+// AI is the 35B (Qwen4, STQ 3-bit) in ONE Basalt process on Windows, listening on 127.0.0.1 only and started by the PC
+// watcher (autoupdate-job.ps1 Start-Basalt). This container reaches Windows' own 127.0.0.1 through podman's host gateway
+// (192.168.127.254 with user-mode networking, measured on the PC; CT_AI_URL overrides). The key Basalt asks for is the
+// one the watcher writes to basalt.key in the data folder. No other model steps in: until Basalt answers, the box says
+// the AI isn't available. Two asks run at once (max-running 2), so Alex's own long chat never holds up a box answer
+// (measured: first words 0.7-0.8 s either way). The old ct-vision chat models and their park/swap/game code are gone.
+let BAS = process.env.CT_AI_URL || "http://192.168.127.254:18095";
+const BKEY = { k: "", t: 0 };
+const basKey = () => {
+  if (process.env.CT_AI_KEY) return process.env.CT_AI_KEY;
+  if (Date.now() - BKEY.t > 10000) { BKEY.t = Date.now(); try { BKEY.k = fs.readFileSync(`${DIR}/basalt.key`, "utf8").trim(); } catch { BKEY.k = ""; } }
+  return BKEY.k;
 };
-// meta (optional, v217): filled with ct-vision's own timing of this answer (gen = model ms, wait = queued, toks = tokens)
+export const _setBas = (u, k = "") => { BAS = u; BKEY.k = k; BKEY.t = Date.now(); BSTATE.t = 0; }; // tests
+const bHead = () => ({ "Content-Type": "application/json", ...(basKey() ? { Authorization: `Bearer ${basKey()}` } : {}) });
+// Basalt's /health (no key needed): {loaded, loading, paused} -> "ok" | "loading" | "unloaded" (idle-unload: the next ask
+// loads it, ~16 s) | "game" (paused for a game by the watcher) | "down"; read at most once a second
+const BSTATE = { s: "", t: 0 };
+export const basState = async () => {
+  if (Date.now() - BSTATE.t < 1000) return BSTATE.s;
+  let s = "down";
+  try {
+    const r = await fetch(BAS + "/health", { signal: AbortSignal.timeout(2000) });
+    if (r.ok) { const j = await r.json(); s = j.paused ? "game" : j.loaded ? "ok" : j.loading ? "loading" : "unloaded"; }
+  } catch {}
+  BSTATE.s = s; BSTATE.t = Date.now();
+  return s;
+};
+const BMODEL = "qwen4";
+export const visChatName = () => { basState().catch(() => {}); return BSTATE.s === "ok" ? "Qwen4-35B (Basalt)" : ""; };
+// one ask's body: thinking off (Alex: none for degoog), greedy, so a second ask writes the same words
+const bBody = (messages, maxTokens, stream) => JSON.stringify({ model: BMODEL, messages, max_tokens: maxTokens, stream, enable_thinking: false, reasoning_effort: "none", temperature: 0, ...(stream ? { stream_options: { include_usage: true } } : {}) });
+// whole answer (cards, facts, the background) -> text or null; meta gets gen/toks
 export const visChat = async (messages, maxTokens = 300, ms = 60000, meta = null) => {
-  const j = await vis("/chat", { messages, max_tokens: maxTokens }, ms);
-  if (j && j.model) { VCHAT.name = j.model; VCHAT.t = Date.now(); }
-  if (j && meta) for (const k of ["gen", "wait", "toks", "lookup"]) if (j[k] != null) meta[k] = j[k];
-  return j && typeof j.text === "string" && j.text.trim() ? j.text : null;
+  if ((await basState()) === "game") return null;
+  try {
+    const t0 = Date.now();
+    const r = await fetch(BAS + "/v1/chat/completions", { method: "POST", headers: bHead(), body: bBody(messages, maxTokens, false), signal: AbortSignal.timeout(ms) });
+    if (!r.ok) return null;
+    const j = await r.json(), t = String(j?.choices?.[0]?.message?.content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+    if (meta) { meta.gen = Date.now() - t0; if (j.usage) meta.toks = j.usage.completion_tokens; }
+    return t || null;
+  } catch { return null; }
 };
-// v282 (NEXT task 42): the same chat, streamed (ct-vision /chat stream:true, NDJSON). onText(piece) for each piece as
-// the model writes it. pri: 0 = someone is looking at it (jumps ahead of facts and background asks on the GPU).
-// firstMs = no first words by then (queued behind a long answer, stuck) -> given up; ms = a stall between pieces.
-// since (v323) = when the search started (epoch ms): among pri-0 asks the newest search goes first and stops an older one
-// already writing (why "Preempted": ask again, it waits behind the newer answer)
-// -> {ok: true, meta} at the end, or {ok: false, why, got} (got = some text already came: the caller keeps it)
-// v404 (⚑ 1797711609111, "doesnt load most of the time"): /chat answers 503 while its model loads (every ct-vision
-// start) or is parked for a llama.cpp probe; both asks of an answer hit it within a second, so the box said "Couldn't
-// write an answer yet" (feed spd.aiw.rw "http 503" 138 of 337 answers). visChatReady waits for the model instead
-// (a person's answer ends a park at once: the probes stop on that search) -> true once /chat can answer, false at ms.
+// the box waits for a loading model (after Basalt starts, or after its idle unload) -> true once it can answer
 export const visChatReady = async (ms = 22000) => {
   const end = Date.now() + ms;
-  for (let unparked = false; Date.now() < end;) {
-    let st = "";
-    try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(2000) }); if (r.ok) st = String((await r.json()).chat_state || ""); } catch {}
-    if (st === "ok") { visDownUntil = 0; return true; }
-    if (st === "game") return false; // task 257: away for a game until it closes
-    if (st === "parked" && !unparked) { unparked = true; try { await fetch(VIS + "/chat/park", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: 0 }), signal: AbortSignal.timeout(5000) }); } catch {} }
-    if (st.startsWith("none")) return false; // no chat model at all: waiting won't help
+  while (Date.now() < end) {
+    const s = await basState();
+    if (s === "ok" || s === "unloaded") return true; // unloaded: the next ask loads it (firstMs allows for that)
+    if (s === "game") return false;
     await new Promise((r) => setTimeout(r, 1000));
   }
   return false;
 };
+// Asks running now, so a box ask (pri 0) can stop background ones (pri 2) and an older search's box answer (v323's rule,
+// kept): they end with why "Preempted" and ask again later. Basalt runs two at a time; a third would queue.
+const RUN = new Set();
+// streamed (the top box): onText(piece) as the model writes. firstMs = no first words by then (30 s when the model has
+// to load first); ms = a stall between pieces. -> {ok: true, meta} or {ok: false, why, got}; why "game" = paused for a game
 export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firstMs = 10000, ms = 8000, since = null } = {}) => {
-  if (Date.now() < visDownUntil) return { ok: false, why: "down", got: false };
-  const ac = new AbortController();
-  let t = setTimeout(() => ac.abort(), firstMs), got = false;
+  const st = await basState();
+  if (st === "game") return { ok: false, why: "game", got: false };
+  if (st === "down") return { ok: false, why: "down", got: false };
+  const ac = new AbortController(), me = { pri, t: since == null ? Date.now() : since, ac, pre: false };
+  if (pri === 0) for (const o of RUN) if (o.pri > 0 || (o.pri === 0 && o.t < me.t)) { o.pre = true; o.ac.abort(); }
+  RUN.add(me);
+  const t0 = Date.now();
+  let t = setTimeout(() => ac.abort(), st === "ok" ? firstMs : Math.max(firstMs, 30000)), got = false, first = null, toks = 0;
   try {
-    const r = await fetch(VIS + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages, max_tokens: maxTokens, pri, stream: true, ...(since != null ? { t: since } : {}) }), signal: ac.signal });
-    // task 257: "chat game" = the model left the GPU for a game: why "game" (no waiting, no retry, no other model)
-    if (r.status === 503) { let e = ""; try { e = String((await r.json()).error || ""); } catch {} if (e === "chat game") return { ok: false, why: "game", got }; }
+    const r = await fetch(BAS + "/v1/chat/completions", { method: "POST", headers: bHead(), body: bBody(messages, maxTokens, true), signal: ac.signal });
+    if (r.status === 503) { BSTATE.t = 0; if ((await basState()) === "game") return { ok: false, why: "game", got }; }
     if (!r.ok || !r.body) return { ok: false, why: `http ${r.status}`, got };
     const rd = r.body.getReader(), dec = new TextDecoder();
     let buf = "";
@@ -79,18 +103,23 @@ export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firs
       if (done) break;
       buf += dec.decode(value, { stream: true });
       for (let i; (i = buf.indexOf("\n")) >= 0;) {
-        const line = buf.slice(0, i); buf = buf.slice(i + 1);
-        let j = null; try { j = JSON.parse(line); } catch { continue; }
-        if (typeof j.d === "string") { got = true; clearTimeout(t); t = setTimeout(() => ac.abort(), ms); onText(j.d); }
-        else if (j.end) { if (j.model) { VCHAT.name = j.model; VCHAT.t = Date.now(); } try { ac.abort(); } catch {} return { ok: true, meta: j }; }
-        else if (j.err) return { ok: false, why: String(j.err), got };
+        const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
+        if (!line.startsWith("data:")) continue;
+        const d = line.slice(5).trim();
+        if (d === "[DONE]") return { ok: true, meta: { model: BMODEL, first, gen: Date.now() - t0, toks } };
+        let j = null; try { j = JSON.parse(d); } catch { continue; }
+        if (j.error) return { ok: false, why: String(j.error.message || j.error).slice(0, 40), got };
+        if (j.usage && j.usage.completion_tokens) toks = j.usage.completion_tokens;
+        const c = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+        if (typeof c === "string" && c) { if (first == null) first = Date.now() - t0; got = true; clearTimeout(t); t = setTimeout(() => ac.abort(), ms); onText(c); }
       }
     }
-    return { ok: false, why: "cut", got };
+    return got ? { ok: true, meta: { model: BMODEL, first, gen: Date.now() - t0, toks } } : { ok: false, why: "cut", got };
   } catch (e) {
-    if (!(e && (e.name === "AbortError" || e.name === "TimeoutError"))) visDown();
+    if (me.pre) return { ok: false, why: "Preempted", got };
+    if (!(e && (e.name === "AbortError" || e.name === "TimeoutError"))) BSTATE.t = 0;
     return { ok: false, why: (e && e.name) || "error", got };
-  } finally { clearTimeout(t); }
+  } finally { clearTimeout(t); RUN.delete(me); try { ac.abort(); } catch {} }
 };
 // Meaning vectors (ct-vision /embed, Qwen3-Embedding-0.6B): one batched call for the texts not seen yet, kept in
 // memory by text (an LRU of the last 2,000). Returns base64 fp16 unit vectors in the order asked (null where none),

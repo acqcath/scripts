@@ -310,6 +310,8 @@ const aiwRun = async (job) => {
       job.why = r.why;
       // task 257: the model is off the GPU while a game runs: say so at once (Alex: no smaller model in its place)
       if (r.why === "game") { job.game = true; break; }
+      // task 278: Basalt not running (or not reachable): the box says the AI isn't available at once (g: 2)
+      if (r.why === "down") { job.off = true; break; }
       if (r.why === "Preempted" && p++ < 4) { job.pre = (job.pre || 0) + 1; k--; job.retry = false; }
       // v404: model loading or parked = wait for it (a person's answer only; at most once), then ask again without using a try
       else if (r.why === "http 503" && job.mine && !job.w503 && !a) { job.w503 = true; const rw = aiwS().rw; rw.wait503 = (rw.wait503 || 0) + 1; if (await visChatReady()) { k--; job.retry = false; } else rw[r.why] = (rw[r.why] || 0) + 1; }
@@ -319,11 +321,7 @@ const aiwRun = async (job) => {
       }
     }
   }
-  if (!meta && !job.raw && !job.game) {
-    // last route: ai-summary's own model, when it has one (not streamed)
-    const t = await aiSummaryAsk(msgs, n).catch(() => null);
-    if (t) { job.raw = String(t); meta = { model: "ai-summary" }; }
-  }
+  // task 278: no last route to another model (ai-summary's): only the 35B answers, else the box says it isn't available
   aiwFeed(job, true);
   job.done = true; job.ms = Date.now() - job.t0;
   if (!job.shown.trim()) { job.fail = true; AIW.delete(job.key); } // nothing passed the check counts as no answer
@@ -386,6 +384,6 @@ export const aiwPoll = async (b, ms = 8000) => {
   const n = Math.max(0, Number((b && b.n) || 0));
   if (!job.done && job.shown.length <= n) await new Promise((res) => { const t = setTimeout(res, ms); job.wait.add(() => { clearTimeout(t); res(); }); });
   if (job.done && !job.told) { job.told = true; aiwTally(job.f ? "fu" : "box", job); try { ctrSave(); } catch {} }
-  return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size, ...(job.game && job.fail ? { g: 1 } : {}) };
+  return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size, ...((job.game || job.off) && job.fail ? { g: job.game ? 1 : 2 } : {}) };
 };
 export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, d1: S.d1, retry: S.retry, box: { ...S.box }, fu: { ...S.fu }, bg: { ...S.bg }, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };
