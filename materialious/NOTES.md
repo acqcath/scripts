@@ -63,6 +63,7 @@
 - Arrow keys: the app's own handler is a hold-to-scrub (pause, seek to a clock up to 0.25 s old, resume), so 3 taps moved 0 s. Measured after: tap to landed 3 to 180 ms inside the buffer, no pause.
 - Arrow keys and the bar: the app redraws only on "timeupdate", which comes when a seek has landed. clean.js sends one itself with the target. Measured: 2 ms from key to dot; 26 held steps never moved back; 100 s hold landed in 1.5 s.
 - jei3690P23M is "pending" in the PC pane (nothing past the first minute) while his own Zen played it at 4:04 the same day: test long seeks on dQw4w9WgXcQ.
+- SponsorBlock never skipped (found 2026-12-27): the switch was on but `sponsorBlockCategoriesv2` was empty (stored as `{"#$@__reference__":0}`), so the app never asked for segments. clean.js now sets them once (flag `clean-skip`). Tested in the pane: gxnptDPy47M jumps 36 s -> 53 s. A promo painted into the picture (YC's apply banner, 78uR65ljtUU has no segments) can't be skipped.
 
 ## Testing without the PC
 - Build the same version: clone Materialious/Materialious at its tag, node 24 (npm i node@24), PUBLIC_BUILD_WITH_BACKEND=true, npm ci --engine-strict=false --legacy-peer-deps, npm run build (~30 s), node build. Put nginx in front with the name and resolver swapped for 127.0.0.1:3000. YouTube is not reachable there, so playback and full pages still need the PC.

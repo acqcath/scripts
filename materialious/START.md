@@ -14,7 +14,7 @@ Lighter than degoog on purpose: no runner, no task chats, no release check. A ch
 7. His complaints and ideas go into Tasks below the same turn, in his words; done = removed here, decision in SPEC.md.
 
 ## State (2026-12-27)
-His PC runs exactly what is on main: 1.19.19 + clean layer. Newest: tighter player row, controls stay 1 s after the mouse leaves, English-only captions and voices. Nothing is on trial.
+His PC runs 1.19.19 + clean layer. Newest on main: SponsorBlock categories set, browser picture-in-picture button off; NOT on the PC until he runs Update-Layer.ps1. On trial: that the floating button is gone in his Zen.
 
 ## Tasks (best first)
 1. DESIGN, moved to its own chat 2026-12-27 (he asked for a handoff; "/mt design" starts it): the watch page under the video.

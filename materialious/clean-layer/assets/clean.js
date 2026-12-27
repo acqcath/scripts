@@ -22,7 +22,16 @@
     if (!has('backendInUse', '"yt"') && !/https?:/.test(s.getItem('invidiousInstance') || '')) s.setItem('backendInUse', '"yt"');
     // Set once: a theme picked later in Settings stays.
     if (s.getItem('clean-theme') !== '1') { s.setItem('advancedTheming', JSON.stringify(t)); s.setItem('clean-theme', '1'); }
+    // SponsorBlock is on by default with no categories, so it skips nothing. Set once, in the app's own saved form.
+    if (s.getItem('clean-skip') !== '1') {
+      if (!/automatic|manual|timeline/.test(s.getItem('sponsorBlockCategoriesv2') || '')) s.setItem('sponsorBlockCategoriesv2', JSON.stringify({
+        sponsor: 'automatic', selfpromo: 'automatic', interaction: 'manual', intro: 'manual', outro: 'manual', preview: 'timeline', filler: 'timeline', '#$@__reference__': 0
+      }));
+      s.setItem('clean-skip', '1');
+    }
   } catch {}
+  // No browser picture-in-picture button floating over the player (Firefox and Zen draw their own on every video).
+  addEventListener('loadstart', e => e.target.setAttribute?.('disablepictureinpicture', ''), true);
 })();
 
 /* Faster start: the app asks for a video's playback token only after its details, comments page and channel have loaded.
