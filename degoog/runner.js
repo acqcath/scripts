@@ -329,7 +329,12 @@ const git = (dir, args, o = {}) => {
 };
 const ID = ["-c", "user.name=degoog-runner", "-c", "user.email=degoog-runner@users.noreply.github.com"];
 class Queue {
-  constructor(dir) { this.dir = dir; }
+  constructor(dir, chat = "") { this.dir = dir; this.chat = chat; }
+  // other dg chats that wrote in the last `ms`: [{ chat, t, msg }] newest first; the commit message carries "chat: <id>" (task 284)
+  writers(ms = 30 * MIN, now = Date.now()) {
+    const o = git(this.dir, ["log", `--since=${Math.floor((now - ms) / 1000)}`, "--format=%ct%x1f%B%x1e"], { ok: true }) || "";
+    return o.split("\x1e").map((r) => r.trim().split("\x1f")).filter((r) => r.length > 1).map(([t, b]) => ({ t: Number(t) * 1000, chat: (b.match(/^chat: (\S+)$/m) || [])[1], msg: b.split("\n")[0] })).filter((w) => w.chat);
+  }
   pull() {
     if (!fs.existsSync(path.join(this.dir, ".git"))) { fs.rmSync(this.dir, { recursive: true, force: true }); fs.mkdirSync(path.dirname(this.dir), { recursive: true }); git("", ["clone", "-q", "--single-branch", "--branch", "queue", "-c", "core.autocrlf=false", cfg.repo, this.dir]); }
     else { git(this.dir, ["fetch", "-q", "origin", "queue"]); git(this.dir, ["reset", "-q", "--hard", "FETCH_HEAD"]); }
@@ -349,7 +354,7 @@ class Queue {
       this.pull(); edit(this.dir);
       git(this.dir, ["add", "-A"]);
       if (git(this.dir, ["diff", "--cached", "--quiet"], { ok: true }) !== null) return;
-      git(this.dir, [...ID, "commit", "-q", "-m", msg]);
+      git(this.dir, [...ID, "commit", "-q", "-m", this.chat ? `${msg}\n\nchat: ${this.chat}` : msg]);
       try { git(this.dir, ["push", "-q", cfg.repo, "HEAD:refs/heads/queue"]); return; }
       catch (e) { if (k >= 5) throw new Error(`the queue branch refused the push 6 times: ${short(e.message)}`); }
       spawnSync(process.execPath, ["-e", `await Bun.sleep(${500 * (k + 1)})`]);
@@ -861,7 +866,10 @@ const main = async ([cmd, ...a]) => {
   if (cmd === "check") return preflight();
   // the numbers that don't fit the status post, checked the same way: one JSON per line (samples.py reads them)
   if (cmd === "stats") { const T = `${TOPIC}-stats`, t = await (await fetch(`https://ntfy.sh/${T}/json?poll=1&since=12h`)).text(); return t.trim().split("\n").map((l) => { try { return verifyPost(JSON.parse(l).message, FEED_PUB, Date.now(), T)?.body; } catch {} }).filter(Boolean).join("\n"); }
-  const q = new Queue(path.join(E.CTR_QUEUE || path.join(os.tmpdir(), "degoog-queue")));
+  const qdir = path.join(E.CTR_QUEUE || path.join(os.tmpdir(), "degoog-queue"));
+  // each dg chat keeps a random id in its own temp folder (next to its queue copy) and signs what it writes with it; the PC never does
+  const chatId = (() => { const f = `${qdir}-chat`; try { const x = fs.readFileSync(f, "utf8").trim(); if (x) return x; } catch {} const x = crypto.randomBytes(4).toString("hex"); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, x); return x; })();
+  const q = new Queue(qdir, ["run", "check", "stats", "selftest", "wake", "init"].includes(cmd) ? "" : chatId);
   // branch `wake` gets a commit of its own; the PC asks GitHub for it every minute (files/ct-wait.js). It was a message through ntfy.sh, which
   // refuses a cloud chat once strangers on the same address have used up the day's messages, while this said "PC woken" (2026-12-23)
   if (cmd === "wake") {
@@ -877,7 +885,12 @@ const main = async ([cmd, ...a]) => {
     fs.rmSync(q.dir, { recursive: true, force: true }); return "queue branch made";
   }
   if (cmd === "status") {
-    const s = q.pull(), f = await feed(), held = s.log.filter((r) => r.until > Date.now()).at(-1), out = status({ ...s, now: Date.now(), feed: f, hold: held?.until || 0, holdWhy: held?.why, holdKnown: held?.known !== false, all: a.includes("--all") });
+    const s = q.pull(), f = await feed(), held = s.log.filter((r) => r.until > Date.now()).at(-1), others = q.writers().filter((w) => w.chat !== chatId), now = Date.now();
+    // results the other chat already marked as told in the last 30 min show here too: this chat's own mark is the floor
+    const told = others.filter((w) => w.msg === "seen").at(-1);
+    if (told) { const mine = q.writers().find((w) => w.chat === chatId && w.msg === "seen" && w.t > told.t - 30 * MIN), cut = mine ? mine.t : told.t - 1; s.seen = Math.min(s.seen, cut); }
+    let out = status({ ...s, now, feed: f, hold: held?.until || 0, holdWhy: held?.why, holdKnown: held?.known !== false, all: a.includes("--all") });
+    if (others.length) { const w = others[0]; out = out.replace(/\n/, `\nANOTHER DG CHAT IS ACTIVE: chat ${w.chat} last wrote ${clock(w.t, now)} ET (${w.msg}); check before you add, drop or pause${told ? "; results it told Alex in the last 30 min are listed again below" : ""}\n`); }
     if (!a.includes("--peek")) q.push("seen", (d) => fs.writeFileSync(path.join(d, "seen"), String(Date.now())));
     return out;
   }
