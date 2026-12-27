@@ -25,7 +25,7 @@ His PC runs 1.19.19 + clean layer. Newest on main: SponsorBlock categories set, 
    - Left before it can go live: 7 px of sideways overflow at 1280 (not compared with today's page); the comments' loading placeholder still has its box; "more" on long comments and the title copy not clicked yet. The Transcript tab is drawn, not built (the app's own transcript button works).
 2. Update to 1.19.21 (out 2026-12-27; new home sections, search filters, chapter list, playlist rename, a fix for lost watch history; nothing for the one-minute hang), then recheck comments, tab names, arrow keys and seek bar at 1280 and 375. Not checked at 375 so far.
 3. UI: go through home, subscriptions, search, playlists, history and settings at 1280 and 375. List what is noisy or oversized (heavy cards and borders), then one before/after picture of the whole set.
-4. Videos stop after about a minute, he now sees it often ("any time i start a new video"). Cause known, 1.19.21 does not fix it (NOTES.md "Same hang"). With each new Materialious version: check whether its token or stream code changed, and retest. No workaround past YouTube's bot check, no YouTube player.
+4. (Next to try: NOTES.md "Hang recovery, tried and removed".) Videos stop after about a minute, he now sees it often ("any time i start a new video"). Cause known, 1.19.21 does not fix it (NOTES.md "Same hang"). With each new Materialious version: check whether its token or stream code changed, and retest. No workaround past YouTube's bot check, no YouTube player.
 5. TikTok boxes on other sites say "Player error" in his Zen. That is TikTok's player, not ours. Only look if he brings it up.
 
 ## Model
