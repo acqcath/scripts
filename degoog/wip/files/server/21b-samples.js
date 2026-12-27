@@ -86,7 +86,7 @@ export const smLook = async (q) => {
   if (!all || all.length < 2) throw new Error(`search answered ${got ? got.status : 0}, ${all ? all.length : 0} results`);
   const vq = vsQuery(q);
   const [kp, prod, vs] = await Promise.all([
-    vq ? null : kpBundle(q, () => kpFor(q)).catch(() => null),
+    vq ? null : kpBundle(q, () => kpFor(kpQuery(q) || q)).catch(() => null),
     vq ? null : prodBundle(q, async () => got.j.ctProd || null).catch(() => null),
     vq ? Promise.all(vq.map((x) => kpFor(x).catch(() => null))) : null,
   ]);

@@ -8,8 +8,14 @@ const KP_ASK = / (?:specs|spec sheet|specifications|tech specs|price|msrp|launch
 export const kpSongAsk = (q) => / (?:lyrics|song lyrics|song meaning|chords|guitar chords)$/i.test(String(q || "").trim());
 // Model numbers (ps5, s24, m1, rtx4090, a7iv) are names; other letter-digit words (tracking numbers, code) aren't
 const KP_MODEL = /^\p{L}{1,4}\d{1,5}\p{L}{0,3}$/u;
+// Task 274: a place asked about by its size ("population of portugal", "whats the population of canada", "how big is
+// texas", "portugal population") is the place: the card's name is the place alone. And a site word ("toaster ovens
+// wikipedia", "wikipedia toaster ovens") is where to look, not part of the name (task 270).
+const KP_PLACE_ASK = [/^(?:what(?:'?s| is| are) )?(?:the )?(?:total )?(?:population|area|land area) (?:of|in) (?:the )?(.+)$/i, /^how (?:big|large) is (?:the )?(.+)$/i, /^how many people (?:live|are) in (?:the )?(.+)$/i, /^(.+?) population$/i];
+const KP_WIKI = /^(?:wikipedia|wiki) (?=\S)|(?<=\S) (?:on |in |from )?(?:wikipedia|wiki)$/i;
 export const kpQuery = (q) => {
-  const s = String(q || "").trim().replace(/\s+/g, " ").replace(KP_ASK, "");
+  let s = String(q || "").trim().replace(/\s+/g, " ").replace(/[?!.]+$/, "").replace(KP_WIKI, "").replace(KP_ASK, "");
+  for (const re of KP_PLACE_ASK) { const m = re.exec(s); if (m) { s = m[1]; break; } }
   if (s.length < 2 || s.length > 60 || s.split(" ").length > 5) return null;
   if (!/^[\p{L}\d][\p{L}\d .'&-]*$/u.test(s) || /^[\d .-]+$/.test(s) || KP_NOT.test(s)) return null;
   // Code-like words (useEffect, 1Z999…) aren't names of things
