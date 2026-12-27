@@ -343,6 +343,109 @@ function Run-Job($sha) {
 # A game or other full-screen app (Windows' own signal, the one that holds back notifications): heavy work waits
 try { Add-Type -Namespace Ct -Name Quns -MemberDefinition '[DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int s);' -ErrorAction Stop } catch {}
 function Busy { try { $qs = 0; return ([Ct.Quns]::SHQueryUserNotificationState([ref]$qs) -eq 0 -and $qs -in 2, 3, 4) } catch { return $false } }
+# Task 257 (Alex 2026-12-26: "i want best ai possible, if the big one not available then just say on degoog it aint
+# avialble"): while a game runs, degoog's chat model leaves the graphics card (ct-vision /chat/game) and comes back when
+# the game closes. No timer: Windows wakes this thread (SetWinEventHook: another window came to the front, or a
+# minimized one was restored; it sleeps in GetMessage between events), then it asks SHQueryUserNotificationState once,
+# again at 5 and 15 s (a game may go full screen a moment later), then sleeps. 3 = a full-screen Direct3D game; 2 = a
+# full-screen window, a game unless the front program is the one Windows opens web pages or videos with. Measured on the
+# PC (2026-12-26): a borderless full-screen window says 2. Only the game's own end (its process exits) brings the model
+# back: alt-tabbing out of a running game doesn't. In this watcher (it runs in Alex's signed-in session, so it gets the
+# events); its loop calls Again() on every wake, so a restarted ct-vision hears the state again. Log: game.txt
+$gameCs = @"
+using System; using System.Collections.Concurrent; using System.Diagnostics; using System.IO; using System.Runtime.InteropServices; using System.Text; using System.Threading;
+namespace Ct {
+public static class Game {
+  delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time);
+  [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr hwnd; public uint message; public UIntPtr wParam; public IntPtr lParam; public uint time; public int x, y; }
+  [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, WinEventProc proc, uint pid, uint tid, uint flags);
+  [DllImport("user32.dll")] static extern int GetMessage(out MSG m, IntPtr h, uint a, uint b);
+  [DllImport("user32.dll")] static extern bool PostThreadMessage(uint tid, uint msg, UIntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern UIntPtr SetTimer(IntPtr h, UIntPtr id, uint ms, IntPtr fn);
+  [DllImport("user32.dll")] static extern bool KillTimer(IntPtr h, UIntPtr id);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int s);
+  [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)] static extern int AssocQueryString(int flags, int str, string assoc, string extra, StringBuilder o, ref uint n);
+  const uint FOREGROUND = 3, MINIMIZEEND = 0x17, WM_TIMER = 0x113, WM_CHECK = 0x8001;
+  static WinEventProc proc; static uint tid; static UIntPtr t1, t2;
+  static int gamePid; static string gameName = ""; static Process gameProc;
+  static string exe = "podman.exe", log = null; public static bool DryRun;
+  static readonly BlockingCollection<bool> sends = new BlockingCollection<bool>();
+  public static string Last = "";
+  static void Log(string t) { Last = t; if (log == null) return; try { File.AppendAllText(log, DateTime.Now.ToString("s") + " " + t + Environment.NewLine); } catch {} }
+  // Start(engine, log file): one thread that sleeps in GetMessage and wakes only on Windows' window events
+  public static void Start(string engine, string logFile) {
+    exe = engine; log = logFile;
+    new Thread(Sender) { IsBackground = true, Name = "ct-game-send" }.Start();
+    var th = new Thread(Loop) { IsBackground = true, Name = "ct-game" }; th.Start();
+  }
+  // the watcher's loop calls this when degoog's containers may have restarted: the vision service hears the state again
+  public static void Again() { if (tid != 0) PostThreadMessage(tid, WM_CHECK, UIntPtr.Zero, IntPtr.Zero); }
+  static void Loop() {
+    tid = GetCurrentThreadId();
+    proc = OnEvent;
+    SetWinEventHook(FOREGROUND, FOREGROUND, IntPtr.Zero, proc, 0, 0, 0);
+    SetWinEventHook(MINIMIZEEND, MINIMIZEEND, IntPtr.Zero, proc, 0, 0, 0);
+    Check(true);
+    MSG m;
+    while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) {
+      if (m.message == WM_TIMER) { KillTimer(IntPtr.Zero, m.wParam); Check(false); }
+      else if (m.message == WM_CHECK) Check(true);
+    }
+  }
+  static void OnEvent(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time) {
+    Check(false);
+    // a game may go full screen a moment after it comes to the front: look again at 5 and 15 s, then sleep
+    if (gamePid == 0) {
+      if (t1 != UIntPtr.Zero) KillTimer(IntPtr.Zero, t1); if (t2 != UIntPtr.Zero) KillTimer(IntPtr.Zero, t2);
+      t1 = SetTimer(IntPtr.Zero, UIntPtr.Zero, 5000, IntPtr.Zero); t2 = SetTimer(IntPtr.Zero, UIntPtr.Zero, 15000, IntPtr.Zero);
+    }
+  }
+  static string Exe(string a) { var sb = new StringBuilder(1024); uint n = 1024; return AssocQueryString(0, 2, a, "open", sb, ref n) == 0 ? Path.GetFileNameWithoutExtension(sb.ToString()).ToLowerInvariant() : ""; }
+  // the programs Windows opens web pages and videos with: full screen there is a video, not a game
+  public static bool Viewer(string name) {
+    name = (name ?? "").ToLowerInvariant();
+    foreach (var a in new[] { "http", "https", ".html", ".mp4", ".mkv", ".webm", ".avi", ".mov" }) if (Exe(a) == name) return true;
+    return false;
+  }
+  static string NameOf(int pid) { try { return Process.GetProcessById(pid).ProcessName; } catch { return ""; } }
+  // state 3 = a full-screen Direct3D game; 2 = a full-screen window: a game unless it is the browser or video player
+  public static bool IsGame(int state, string name) { return state == 3 || (state == 2 && name != "" && !Viewer(name) && !name.Equals("explorer", StringComparison.OrdinalIgnoreCase)); }
+  static void Check(bool tell) {
+    int st = 0; try { SHQueryUserNotificationState(out st); } catch {}
+    uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+    string name = NameOf((int)pid);
+    bool closed = false;
+    if (gamePid != 0) {
+      // only the game's own end brings the model back (alt-tabbing out of a running game doesn't)
+      if (NameOf(gamePid) == gameName) { if (tell) sends.Add(true); return; }
+      Log("game closed: " + gameName); gamePid = 0; gameName = ""; gameProc = null; closed = true;
+    }
+    if (IsGame(st, name)) {
+      gamePid = (int)pid; gameName = name; Log("game: " + name + " (state " + st + ")"); sends.Add(true);
+      try { gameProc = Process.GetProcessById(gamePid); gameProc.EnableRaisingEvents = true; gameProc.Exited += (s, e) => Again(); } catch {}
+    } else if (tell || closed) sends.Add(false);
+  }
+  static void Sender() {
+    bool? said = null;
+    foreach (var on in sends.GetConsumingEnumerable()) {
+      if (sends.Count > 0) continue; // only the newest state matters
+      if (DryRun) { Log("send " + (on ? "on" : "off")); said = on; continue; }
+      try {
+        var code = "import urllib.request as u,json;print(u.urlopen(u.Request('http://127.0.0.1:8077/chat/game',json.dumps(dict(on=" + (on ? 1 : 0) + ")).encode(),{'Content-Type':'application/json'}),timeout=120).read().decode())";
+        var psi = new ProcessStartInfo(exe, "exec ct-vision python3 -c \"" + code + "\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        var p = Process.Start(psi); var o = p.StandardOutput.ReadToEnd(); p.WaitForExit(150000);
+        if (said != on || p.ExitCode != 0) Log("sent " + (on ? "on" : "off") + ": " + (o.Trim().Length > 0 ? o.Trim() : "exit " + p.ExitCode));
+        said = on;
+      } catch (Exception e) { Log("send failed: " + e.Message); }
+    }
+  }
+}
+}
+"@
+try { Add-Type -TypeDefinition $gameCs -ErrorAction Stop; [Ct.Game]::Start($ENG, (Join-Path $d 'game.txt')) } catch { WLog "game watch: $($_.Exception.Message)" }
 function Container {
   # audit M18: one call (volume filter), the inspect scan only as fallback (same as the job's Get-Degoog; this is a string, so its own copy)
   try { $c = docker ps -q --filter volume=/app/data 2>$null | Select-Object -First 1
@@ -378,6 +481,7 @@ while ($true) {
   try {
     $c = Container
     if (-not $c) { Wait-Container; continue }
+    try { [Ct.Game]::Again() } catch {}
     if (-not (Test-Path $wjs)) { Get-Files $sha; if (-not (Test-Path $wjs)) { Start-Sleep -Seconds 60; continue } }
     docker cp $wjs "${c}:/tmp/ct-wait.js" 2>$null | Out-Null
     # nothing counts as handled when the watcher starts: reports still waiting from before are sent (one try per start)

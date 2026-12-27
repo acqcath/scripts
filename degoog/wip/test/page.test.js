@@ -748,6 +748,26 @@ test("page: a one-word search gets the top box; no facts -> the AI; ✦ AI swaps
   expect(off.win.sessionStorage.getItem("ct-snip")).toBeNull(); // no quoted-sentence memory any more
 });
 
+// Task 257 (Alex 2026-12-26: "if the big one not available then just say on degoog it aint avialble"): while a game
+// runs (/aiw g: 1) the box says so in one plain line in its own place: no Load again, no spinner, no retries
+test("page: the AI box says the AI is off while a game runs, with nothing to tap", async () => {
+  const res = [1, 2, 3, 4].map((i) => ({ url: `https://s${i}.example.org/q`, title: `Quillmoss guide ${i}`, snippet: "Quillmoss is a garden plant." }));
+  const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true } }) };
+  const calls = [];
+  const r = await run("quillmoss", { res, store, calls, bridge: { aiw: { data: { t: "", d: 1, x: 1, g: 1 }, delay: 5 } } });
+  const g = r.document.getElementById("at-a-glance");
+  await until(() => g.querySelector(".ct-aiw-game"));
+  const tx = g.querySelector(".ct-aiw-text");
+  expect(tx.textContent).toBe("AI is off while a game is running. It comes back when you close it.");
+  expect(g.querySelector(".ct-aiw-again")).toBeNull();
+  expect(g.querySelector(".ct-ai-line")).toBeNull();
+  expect(g.querySelector(".ct-aiw-failed")).toBeNull();
+  const n = calls.filter((c) => c.route === "aiw").length;
+  await new Promise((x) => setTimeout(x, 300));
+  expect(calls.filter((c) => c.route === "aiw").length).toBe(n); // no retries
+  r.win.close();
+});
+
 // Task 49 (⚑ 1796784931577): "ephemeral def" showed the definition card, then it vanished and only the snippet box
 // kept loading, empty (the box's .ct-ans hid every other child of #at-a-glance). A command card once shown stays the
 // top box: no snippet slot over it, no glance ask. Fails on v246 (a nosnip box with loading lines, the card hidden).
