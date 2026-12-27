@@ -83,6 +83,7 @@ No reason = remove it or find the right value; counts follow what is actually wo
   duplicates" at the bottom of the page, shown only when endless scroll reaches the real end; one tap restores them in place.
 - A batch never folds all of its results. When no result holds the search's word, the topic over half of them share decides:
   off it and scored low folds; no shared topic = all stay. Forums never fold unrelated threads.
+- Wikipedia (task 287, "we shouldnt have wikipedia completely blocked ... it was only bad because it took up space in results where it did not belong"): Google's order leads; Wikipedia is never lifted (it explains concepts badly) and never hidden by site or topic. About the search, it keeps the place the engines gave it, also under its own card; off the point it is folded like any other off-point row.
 - No meaning folding: "no we're not doing 2. just do 1. but i was asking about where unrelated results appear i wasrevising that due ot inifinite scroll". (The default meaning's filter is in section 4.)
 - When nothing fits exactly, the closest results are just shown, with no message or label. Opened pages are not remembered.
   A failed search does not ask an extra engine. Asked as (1) "no page shows exactly X" line, (2) remembering opened pages on the

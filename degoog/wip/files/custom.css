@@ -1060,7 +1060,6 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* Knowledge panel (spec 3). degoog's own Wikipedia card is replaced by it, always (it also came after the results on
    phones, where the sidebar sits on top). The Wikipedia result the panel stands for is hidden before paint. */
 #results-sidebar > .sidebar-accordion:has(.wiki-card), #results-sidebar > :has(> .wiki-card) { display: none !important; }
-.result-item[data-ct-kp] { display: none !important; }
 .ct-kp { margin: 8px 0 20px; color: var(--text-primary); }
 .ct-kp-name { display: block; font-size: 20px; line-height: 26px; font-weight: 500; color: var(--text-primary) !important; text-decoration: none; overflow-wrap: anywhere; }
 .ct-kp-name:hover { text-decoration: underline; }
