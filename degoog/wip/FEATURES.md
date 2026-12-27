@@ -33,9 +33,9 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 
 ### 4. Result order (Google's order leads)
 - Does: Google's (Startpage's) order leads; Prefer/Lower and a few leads (named site) move results in tiers. A search word that names a result's own site ("cmu" -> cmu.edu) scopes the search: that site's pages whose title or address carry the rest of the topic words lead (up to 3, task 232).
-- Always true: Prefer is bounded by leadScore; a nav site beats a Prefer; forum threads keep Google's order; the same input gives the same page.
+- Always true: Prefer is bounded by leadScore; a nav site beats a Prefer; forum threads keep Google's order; the same input gives the same page; no date boost: a newer page only another engine ranked fills in after Google's order and stays shown (task 264).
 - Where: `files/server/11-rank.js :: googleLead` `files/server/19-same.js :: `
-- Guard: `test/server.test.js :: leadScore bounds Prefer` `test/replay.test.js :: every row's wanted result leads in the server's order` `test/determinism.test.js :: 30 synthetic searches x 5 runs give the same page every run`
+- Guard: `test/server.test.js :: leadScore bounds Prefer` `test/replay.test.js :: every row's wanted result leads in the server's order` `test/determinism.test.js :: 30 synthetic searches x 5 runs give the same page every run` `test/fresh264.test.js :: a newer page only another engine led with fills in after Google's order`
 - Gap: none
 
 ### 5. Typo fixing, People also ask (no related searches: cut v229, its fetch task 250)
