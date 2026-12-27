@@ -37,6 +37,8 @@ details:has(> #description)::details-content { display: block; content-visibilit
 details:not([open]):has(> #description)::details-content { max-height: 3em; line-height: 1.5; overflow: hidden; }
 details:not([open]) > .description { cursor: pointer; line-height: 1.5; }
 details:not([open]) > .description > article { visibility: hidden; }
+/* Closed, blank lines are joined so both lines hold text. */
+details:not([open]) > .description, details:not([open]) > .description * { white-space: normal !important; }
 #description nav > .max::after { content: 'more'; margin-inline-start: 10px; color: var(--primary); }
 details[open] > #description nav > .max::after { content: 'less'; }
 
