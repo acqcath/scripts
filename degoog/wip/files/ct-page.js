@@ -1,5 +1,5 @@
-// clean-titles v517
-const CT_VER = "v517";
+// clean-titles v50-preview
+const CT_VER = "v50-preview";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -4700,8 +4700,10 @@ const earlyStart = () => {
       if (early.get(name)?.key === key) return;
       const e = { key, data: undefined };
       early.set(name, e);
+      const t0 = performance.now(); // task 276: one time per fetch kind (request -> answer read), never the search text
+      const timed = () => { try { bridge("spd", {}, JSON.stringify({ bg: type, ms: Math.round(performance.now() - t0) })).catch(() => {}); } catch {} };
       fetch(`/api/search?q=${encodeURIComponent(q)}&type=${type}`, BG).then((x) => (x.ok ? x.json() : null))
-        .then((j) => { e.data = j && Array.isArray(j.results) && !j.ctFall ? j : null; }, () => { e.data = null; });
+        .then((j) => { e.data = j && Array.isArray(j.results) && !j.ctFall ? j : null; timed(); }, () => { e.data = null; });
     };
     const pic = SHOW.img !== false && !shaped(q) && (CT.visualQ(q) || visualSeen.has(qHash(q)));
     if (pic) imgGo();

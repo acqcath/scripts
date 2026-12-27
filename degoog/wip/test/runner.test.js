@@ -108,7 +108,7 @@ test("runner: a finished task is released, logged with cost and time, and shown 
 }, 60000);
 
 test("runner: every bad ending has a visible outcome and never repeats by itself", async () => {
-  reset(); const n = dispatched;
+  reset(); const np = prs.length;
   await add("b1", "lie\nACT2 lie"); await add("b2", "needs"); await add("b3", "budget"); await add("b4", "lock\nACT2 lock"); await add("b5", "chatty\nACT2 chatty", "", "find: a number");
   await add("b6", "find", "", "find: a number"); await add("b7", "work", "when: never.met>=1\nby: 2026-01-01");
   await cmd(["run"]);
@@ -121,7 +121,7 @@ test("runner: every bad ending has a visible outcome and never repeats by itself
   expect(o.b5[0]).toMatchObject({ out: "failed" });
   expect(o.b6[0].out).toBe("done"); expect(sh(`git -C ${T}/remote.git show queue:found/b6.md`)).toContain("forty two");
   expect([o.b7[0].out, o.b7[0].why]).toEqual(["needs", "it waited until 2026-01-01 for never.met>=1, which never came"]);
-  expect(dispatched).toBe(n); // none of them reached GitHub
+  expect(prs.length).toBe(np); // none of them reached GitHub
   const c = calls().length; await cmd(["run"]); expect(calls().length).toBe(c);
   const s = (await cmd(["status", "--peek"])).t;
   expect(s).toMatch(/## Yours, before you answer\n- b1 rows show it failed: it said done, but changed nothing/); expect(s).toContain("b2 rows show it stopped: Install the thing on the PC.");
