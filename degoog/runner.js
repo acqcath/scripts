@@ -2,7 +2,7 @@
 // degoog's task runner (how the work runs: degoog/wip/DG.md). One plain script, no model: it runs every task chat on the
 // PC, records how each one ended, and prints the status for `?`. A chat only changes files; everything around it is done here.
 //   PC (started hidden by autoupdate-job.ps1 Start-Runner on each wake; ends when nothing can start):  bun runner.js run
-//   dg chat:  bun degoog/runner.js status [--peek] [--all] | add <file> | drop <id> | pause [--for <id>] "<why>" | go [--anyway] | wake | init
+//   dg chat:  bun degoog/runner.js status [--peek] [--all] | add <file> [--replace] | drop <id> | pause [--for <id>] "<why>" | go [--anyway] | wake | init
 //   before a new version of this file replaces the running one on the PC:  bun runner.js selftest
 // Branch `queue` (never main, never in a task's copy of the code), ONE writer per file:
 //   dg chat: tasks/<id>.md, pause, seen        PC: log.jsonl (one line per start and end), found/<id>.md
@@ -880,10 +880,15 @@ const main = async ([cmd, ...a]) => {
     return out;
   }
   if (cmd === "add") { // a file named <id>.md (or several); finished tasks leave the queue here, their lines stay in the log
+    const replace = a.includes("--replace"); a = a.filter((x) => x !== "--replace");
     const bad = a.map((f) => [f, lint(parseTask(path.basename(f, ".md"), read(f)))]).filter((x) => x[1]); if (bad.length) throw new Error(bad.map((x) => `${x[0]}: ${x[1]}`).join("\n"));
     const s = q.pull(), known = new Set([...s.tasks.map((t) => t.id), ...s.log.map((r) => r.id), ...a.map((f) => path.basename(f, ".md"))]);
     for (const f of a) for (const x of parseTask("x", read(f)).after) if (!known.has(x)) throw new Error(`${f}: comes after "${x}", which no task ever was`);
-    q.push(`tasks: ${a.map((f) => path.basename(f, ".md")).join(" ")}`, (d) => { fs.mkdirSync(path.join(d, "tasks"), { recursive: true }); for (const t of s.tasks) if (stateOf(t, s.log).st === "done") fs.rmSync(path.join(d, "tasks", `${t.id}.md`), { force: true }); for (const f of a) fs.copyFileSync(f, path.join(d, "tasks", path.basename(f))); });
+    q.push(`tasks: ${a.map((f) => path.basename(f, ".md")).join(" ")}`, (d) => { fs.mkdirSync(path.join(d, "tasks"), { recursive: true }); for (const t of s.tasks) if (stateOf(t, s.log).st === "done") fs.rmSync(path.join(d, "tasks", `${t.id}.md`), { force: true }); for (const f of a) { // inside the push: holds when the other chat pushed in between
+      const to = path.join(d, "tasks", path.basename(f)), old = fs.existsSync(to) ? parseTask("x", read(to)).title : null;
+      if (!replace && old !== null && old !== parseTask("x", read(f)).title) throw new Error(`${path.basename(f, ".md")} is already queued as "${old}", another chat took that number: pick the next free one (or --replace to overwrite it)`);
+      fs.copyFileSync(f, to);
+    } });
     return "added";
   }
   if (cmd === "drop") { q.push(`drop ${a[0]}`, (d) => { fs.rmSync(path.join(d, "tasks", `${a[0]}.md`), { force: true }); if (/^r\d+$|\.\d+$/.test(a[0])) fs.appendFileSync(path.join(d, "dropped"), `${a[0]}\n`); }); return "dropped"; }
