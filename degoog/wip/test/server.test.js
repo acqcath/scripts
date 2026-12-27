@@ -1949,3 +1949,36 @@ test("css: the flag button's square tap area applies on PC too", () => {
   expect(m < 0 || close > m).toBe(true);
   expect(css).toMatch(/#ct-flag \{ position: relative; \}/);
 });
+
+// Task 270: "<thing> wiki" wants the article, whose title can be another name for the thing (the searched name only a
+// redirect to it); Wikipedia's search says which redirect it matched, and that article leads
+import { wikiNamed, googleLead } from "../files/index.js";
+test("task 270: a search naming Wikipedia gets the article under its other name", async () => {
+  const rows = () => [{ title: "Fizzle gadget shop", url: "https://shop.example/fizzle", score: 3 }, { title: "Fizzle gadgets list", url: "https://list.example/g", score: 2 }];
+  const api = JSON.stringify({ query: { search: [{ title: "Sparkwork device", redirecttitle: "Fizzle gadget", snippet: "A <b>sparkwork</b> device is" }, { title: "Gadget", snippet: "x" }] } });
+  let asked = "";
+  const ask = async (u) => { asked = u; return { status: 200, text: api }; };
+  for (const q of ["fizzle gadgets wiki", "fizzle gadgets wikipedia"]) {
+    const r = { results: rows() };
+    expect(await wikiNamed(r, q, {}, ask)).toBe(true);
+    expect(asked).toContain("srsearch=fizzle%20gadgets&");
+    expect(asked).toContain("redirecttitle");
+    googleLead(r, q, "web");
+    expect(r.results[0].url).toBe("https://en.wikipedia.org/wiki/Sparkwork_device");
+  }
+  // the engines' own copy of the article (deep in the list) moves up, never twice
+  const r2 = { results: [...rows(), { title: "Sparkwork device - Wikipedia", url: "https://en.m.wikipedia.org/wiki/Sparkwork_device", score: 1 }] };
+  expect(await wikiNamed(r2, "fizzle gadgets wiki", {}, ask)).toBe(true);
+  googleLead(r2, "fizzle gadgets wiki", "web");
+  expect(r2.results.length).toBe(3);
+  expect(r2.results[0].url).toBe("https://en.m.wikipedia.org/wiki/Sparkwork_device");
+  // Wikipedia's hit names neither the thing nor the redirect: nothing added; no site word or page 2: not asked
+  const off = async () => ({ status: 200, text: JSON.stringify({ query: { search: [{ title: "Gadget", snippet: "x" }] } }) });
+  const r3 = { results: rows() };
+  expect(await wikiNamed(r3, "fizzle gadgets wiki", {}, off)).toBe(false);
+  expect(r3.results.length).toBe(2);
+  let n = 0; const cnt = async () => { n++; return { status: 200, text: api }; };
+  expect(await wikiNamed({ results: rows() }, "fizzle gadgets", {}, cnt)).toBe(false);
+  expect(await wikiNamed({ results: rows() }, "fizzle gadgets wiki", { page: 2 }, cnt)).toBe(false);
+  expect(n).toBe(0);
+});
