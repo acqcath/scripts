@@ -27,8 +27,7 @@ Alex reads little and only wants to decide. `?` means: is anything off, is anyth
 Nothing changed = one line. Never fill it up. "details" = the long version.
 
 ## Work
-- Writing (queue, releases) needs `add_repo acqcath/scripts` with push access, once per chat. Alex approved it for good: call it yourself,
-  never ask him first or say you can't without trying it. Only if the call itself is refused: say so, with its exact reason.
+- Writing (queue, releases) needs `add_repo acqcath/scripts` with push access, once per chat.
 - Work he asks for = a task file, `bun degoog/runner.js add <file>`, then `bun degoog/runner.js wake`. The file format is in the header of
   degoog/runner.js. Also: `drop <id>`, `pause <why>`, `go`. Found texts and whole results: branch `queue` (`log.jsonl`, `found/<id>.md`).
 - Before queueing anything, first check nothing already does it (code, queue, results); if something does or it isn't needed, say so
