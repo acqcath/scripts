@@ -511,6 +511,8 @@ const runTask = async (t, log) => {
     let r = again && run.claim ? run.claim : await go(again ? CUT : brief(t) + (held.length ? `
 
 The kept work you go on from clashes with main: ${held.join(", ")} hold${held.length > 1 ? "" : "s"} both versions between <<<<<<< and >>>>>>> marks in your copy. Keep what both sides meant and remove the marks.` : ""), !!again);
+    // Claude has no such chat (it died before saving anything, 267 on 2026-12-26): the same task from its start, in a new one
+    if (again && !run.claim && /No conversation found/.test(r.why || "")) { copy(t); run.sid = crypto.randomUUID(); run.tries = 0; r = await go(brief(t), false); }
     for (let refusedPr = 0, joined = false, clash = held, fixes = 0; ; ) {
       if (r.out === "crash" && run.tries < 2) { r = await go(CUT, true); continue; }
       if (r.out === "crash") return end({ out: "failed", why: r.why });
