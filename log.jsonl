@@ -323,3 +323,4 @@
 {"t":1798378905898,"k":"pc","id":"pc","busy":false,"ver":"v507"}
 {"t":1798378905898,"k":"start","id":"275","h":"c0da77071f","m":"sonnet"}
 {"t":1798379818391,"k":"end","id":"275","h":"c0da77071f","cost":0.1509,"turns":14,"refused":[],"did":"An AI sentence that names an article, page or site title (in quotes, or after \"article called\", \"page titled\" and similar) is now dropped unless that title appears as a phrase in the results the AI was given.","more":[],"say":[],"see":"Search \"home appliance\": an AI line like \"a Wikipedia article called Electrical Appliances\" no longer shows, unless that exact title is in the results.","out":"done","v":"v508","pr":1241,"worked":true,"min":15.2,"est":35}
+{"t":1798379822146,"k":"pc","id":"pc","busy":false,"ver":"v508"}
