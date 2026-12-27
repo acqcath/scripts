@@ -338,7 +338,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `usedBy` :1055
   - `meantSwap` :1062
 
-## server/08-vision.js (325 lines)
+## server/08-vision.js (328 lines)
   - `_setVis` :6
   - `vis` :7
   - `visDown` :17
@@ -351,32 +351,32 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `visChat` :59
   - `visChatReady` :71
   - `visChatStream` :86
-  - `embFor` :130
-  - `f16` :147
-  - `dot` :155
-  - `ctxWalk` :161
-  - `ctxFor` :169
-  - `meanTexts` :196
-  - `meanPlace` :199
-  - `meanShares` :209
-  - `meanDef` :216
-  - `meanRows` :222
-  - `meanScores` :231
-  - `meanOtherLead` :247
-  - `meanNear` :258
-  - `bodyOf` :265
-  - `selfUrl` :269
-  - `qOf` :271
-  - `jsonOut` :272
-  - `stripT` :279
-  - `sentences` :280
-  - `doiPrefixOf` :284
-  - `doihLoad` :290
-  - `doihSave` :291
-  - `doiLanding` :292
-  - `doiHostAsk` :298
-  - `favFor` :312
-  - `doiNames` :316
+  - `embFor` :133
+  - `f16` :150
+  - `dot` :158
+  - `ctxWalk` :164
+  - `ctxFor` :172
+  - `meanTexts` :199
+  - `meanPlace` :202
+  - `meanShares` :212
+  - `meanDef` :219
+  - `meanRows` :225
+  - `meanScores` :234
+  - `meanOtherLead` :250
+  - `meanNear` :261
+  - `bodyOf` :268
+  - `selfUrl` :272
+  - `qOf` :274
+  - `jsonOut` :275
+  - `stripT` :282
+  - `sentences` :283
+  - `doiPrefixOf` :287
+  - `doihLoad` :293
+  - `doihSave` :294
+  - `doiLanding` :295
+  - `doiHostAsk` :301
+  - `favFor` :315
+  - `doiNames` :319
 
 ## server/08a-ai.js (42 lines)
 - **AI ask: English-only rule, own client (AICL), ct-vision fallback** :2
@@ -555,7 +555,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (415 lines)
+## server/11-aiw.js (417 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwS` :28
   - `aiwTally` :33
@@ -580,10 +580,10 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwOwn` :290
   - `aiwMsgs` :300
   - `aiwRun` :318
-  - `aiwCard` :380
-  - `aiwJob` :386
-  - `aiwPoll` :405
-  - `aiwStatus` :414
+  - `aiwCard` :382
+  - `aiwJob` :388
+  - `aiwPoll` :407
+  - `aiwStatus` :416
 
 ## server/11-rank.js (991 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
