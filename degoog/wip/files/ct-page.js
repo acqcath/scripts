@@ -1,5 +1,5 @@
-// clean-titles v528
-const CT_VER = "v528";
+// clean-titles v529
+const CT_VER = "v529";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -774,12 +774,25 @@ const mainTopic = (rs) => {
 // Task 161: a page on one word of a longer search (an encyclopedia page on the material in a shopping search): it names
 // under half of the search's 3+ words. A model name counts once ("dbr 12" = "dbr12"), and so do two words the page
 // writes together ("air fryer" = "airfryer"). Never a verdict alone: page/02 folds it only when the answer AI scores it low.
-const relThin = (q, text) => {
+// Task 288 ⚑ (a two-word name search showed pages on someone else who shares only the first name): the same for a
+// two-word search whose words stand together (relPair): a page naming one of the two is on another thing.
+const relThin = (q, text, two = null) => {
   const all = relToks(qPlus(q)), words = relWords(q).filter((w) => all.includes(w));
-  if (words.length < 3) return false;
   const toks = [...new Set(relToks(text))];
+  if (two && words.length === 2) return !pairIn(two, relToks(text)) && !two.every((w) => toks.some((t) => relHit(w, t)));
+  if (words.length < 3) return false;
   const pair = (w) => all.some((x, i) => (x === w && ((i + 1 < all.length && toks.includes(x + all[i + 1])) || (i > 0 && toks.includes(all[i - 1] + x)))));
   return words.filter((w) => toks.some((t) => relHit(w, t)) || pair(w)).length * 2 < words.length;
+};
+// Task 288: a two-word search whose words stand side by side ("ada lovelace", "actor model") and that this page's own
+// results mostly write side by side or joined (40%+ of them, at least 3, like relCore) is one name or term: -> its two
+// words, else null. Read from the results each time ("population of pittsburgh", "swift closures": no pair).
+const pairIn = (p, toks) => toks.includes(p[0] + p[1]) || toks.some((t, i) => t === p[0] && toks[i + 1] === p[1]);
+const relPair = (q, texts) => {
+  const all = relToks(qPlus(q)), words = relWords(q).filter((w) => all.includes(w)), n = (texts || []).length;
+  if (words.length !== 2 || n < 5 || all[all.indexOf(words[0]) + 1] !== words[1]) return null;
+  const k = texts.filter((x) => pairIn(words, relToks(x))).length;
+  return k >= Math.max(3, Math.ceil(n * 0.4)) ? words : null;
 };
 // Task 140 (b) ⚑ "make the image titles look better, especially the reddit r/ ones": a Reddit title's wrappers, read
 // once for every tab -> {title, sub}. "r/x on Reddit: T", "From the x community on Reddit: T", "T : r/x - Reddit",
@@ -2893,7 +2906,7 @@ const cardUseful = (c, q = "", o = {}) => {
 // so the one gate and the live types' word and answer rules ride along on it (server/01-base.js unpacks them).
 cardGood.live = { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cutStamp, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentAny, commentLabel, sciBits, dayDiff, relDate, pubStamp, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, DICT_SITE, DICT_TITLE, dictAsk, dictOff, minusOf, qPlus, minusHit, relWords, relIdent, matchShare, qOnly, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, mainTopic, relThin, redditTitle, fixQuotes, tidyTitle, FLAG_CATS, FLAG_KINDS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, threadKey, forumsAsked, blockShare, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, CARD_MUST, cardAsks, glanceKind, cardGood, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, PIC_KINDS, PIC_GROUP, picShape, picOn, picScores, picLines, picButtons, picFill, priceFill, FACT_ROWS, FACT_OWN, factKind, factRows, meanWords, prim, chipText, meaningSwitch, sameMeaning, meaningTyped, MEAN_OTHER_TEXT, meanOther, meanLead, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer, chance, SNIP_TYPES, snipTypeOf, wxQuery, snipWord, UF_DAY, ufAbout, cardUseful };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cutStamp, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentAny, commentLabel, sciBits, dayDiff, relDate, pubStamp, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, DICT_SITE, DICT_TITLE, dictAsk, dictOff, minusOf, qPlus, minusHit, relWords, relIdent, matchShare, qOnly, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, mainTopic, relThin, relPair, redditTitle, fixQuotes, tidyTitle, FLAG_CATS, FLAG_KINDS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, threadKey, forumsAsked, blockShare, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, CARD_MUST, cardAsks, glanceKind, cardGood, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, PIC_KINDS, PIC_GROUP, picShape, picOn, picScores, picLines, picButtons, picFill, priceFill, FACT_ROWS, FACT_OWN, factKind, factRows, meanWords, prim, chipText, meaningSwitch, sameMeaning, meaningTyped, MEAN_OTHER_TEXT, meanOther, meanLead, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer, chance, SNIP_TYPES, snipTypeOf, wxQuery, snipWord, UF_DAY, ufAbout, cardUseful };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -3409,6 +3422,9 @@ const relPass = () => {
     for (const el of fresh) RP.txt.push(`${resultUrl(el)} ${el.querySelector("a.result-title")?.textContent || ""} ${el.querySelector(".result-snippet")?.textContent || ""}`);
     if (RP.txt.length >= 5) RP.core = CT.relCore(words, RP.txt);
   }
+  // Task 288: a two-word name or term the results write together (core relPair): a page naming one of its words is thin
+  if (RP.pair === undefined && RP.txt.length >= 5) RP.pair = [CT.relPair(q0, RP.txt), fixQ ? CT.relPair(fixQ, RP.txt) : null];
+  const [pair, pairFix] = RP.pair || [];
   const core = RP.core || [];
   let out = [];
   for (const el of fresh) {
@@ -3433,10 +3449,10 @@ const relPass = () => {
     // The first result is judged like every other (v146 ⚑: a "DID" medical page and a store's home page sat at the top
     // of a politics question and a made-up word, both scored ~0 by the answer AI); a batch never folds all its results
     // Task 161: a page on one word of a 3+ word search that the AI also scores low goes too, and shared topic words
-    // don't bring it back (r.thin)
+    // don't bring it back (r.thin); task 288: also on one word of a two-word name the results write together
     r.weak = aiWeak(ai);
     r.not = !!ai && ai.p < 0; // task 189: shared topic words never bring it back
-    r.thin = r.weak && !qIdent && CT.relThin(q0, txt) && (!fixQ || CT.relThin(fixQ, txt));
+    r.thin = r.weak && !qIdent && CT.relThin(q0, txt, pair) && (!fixQ || CT.relThin(fixQ, txt, pairFix));
     RP.all.push(r);
     const ok = coreOk && named && (!ai || aiAbout(ai.p)) && !r.thin;
     if (ok) RP.ok++;

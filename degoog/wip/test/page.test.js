@@ -1520,6 +1520,18 @@ test("task 164: a tap on the follow-up field's rim focuses it; the box keeps its
     expect(await go("walnut desk organizer", [shop(1, 0.9), wiki(0.002), shop(2, 0.002), shop(3, 0.7), shop(4, 0.8), shop(5, 0.6)])).toEqual([1]);
     expect(await go("walnut desk organizer", [shop(1, 0.9), wiki(0.4), shop(2, 0.002), shop(3, 0.7), shop(4, 0.8), shop(5, 0.6)])).toEqual([]);
   });
+  // Task 288 ⚑: a two-word name: a page on someone else who shares only the first name, scored low, folds (fold, never
+  // hide); the same page scored as about it stays, and so does a low page naming both words. Made-up names.
+  test("page task 288: a page sharing one word of a two-word name the results write together folds when low", async () => {
+    const own = (i, p) => [`Orvin Kestrel essay ${i}`, `Orvin Kestrel writes about sailing, part ${i}.`, p];
+    const saint = (p) => ["St. Orvin the Elder - Biography", "Orvin the Elder was an early monk of the valley.", p];
+    const rows = [own(1, 0.95), saint(0.004), own(2, 0.9), own(3, 0.002), own(4, 0.8), own(5, 0.7)];
+    expect(await go("orvin kestrel", rows)).toEqual([1]);
+    expect(await go("orvin kestrel", rows.map((r, i) => (i === 1 ? saint(0.5) : r)))).toEqual([]); // the AI says it is about it: stays
+    // the two words apart in the search ("orvin and kestrel" pages) or rarely together in the results: no name, all stay
+    const apart = [own(1, 0.95), saint(0.004), ...[2, 3, 4, 5].map((i) => [`Kestrel nests ${i}`, `Where kestrel birds nest near orvin hills, ${i}.`, 0.8])];
+    expect(await go("orvin kestrel", apart)).toEqual([]);
+  });
 }
 
 // task 175 (SPEC.md The picture card): a kind whose pictures passed the PC's probe (card data pk) gets the
