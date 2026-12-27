@@ -1,5 +1,5 @@
-// clean-titles v510
-const CT_VER = "v510";
+// clean-titles v511
+const CT_VER = "v511";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -3561,7 +3561,7 @@ const siteBox = (f, els) => {
   while (below && !(below.classList.contains("result-item") && below.style.display !== "none" && !below.classList.contains("ct-grouped"))) below = below.nextElementSibling;
   const bs = below ? sc(below) : undefined;
   if (typeof bs !== "number") return null;
-  const pick = CT.blockPick(els.map((el) => ({ el, ai: sc(el) })), fmt.text, fmt.text * bs, 4, 2);
+  const pick = CT.blockPick(els.map((el) => ({ el, ai: sc(el) })), fmt.text, fmt.text * bs, LIST_MAX, 2);
   if (pick.length < 2) return null;
   const t0 = f.after.querySelector("a.result-title")?.textContent || "";
   if (pick.every((p) => CT.vidSimilar(t0, p.el.querySelector("a.result-title")?.textContent || ""))) return null;
@@ -6511,7 +6511,12 @@ const scroller = () => {
 const imFrame = () => { const hw = parseFloat(String(frameAR()).split("/")[1]); return (hw > 0 ? Math.min(2, Math.max(0.5, 1 / hw)) : 1.4).toFixed(3); };
 // ⚑ report (Alex, 2026-12-11: "a lot of things popping up in discussions and forums ... lets keep it to 3"): a list box
 // (threads, papers) on Web holds at most 3; worth still decides how many up to it; "More …" opens the full tab.
-const LIST_MAX = 3;
+// task 265 (Alex: "it just goes on for so long", the same box again): 2, shared by every list box (threads, papers, a
+// site's "More from"). Why 2: a row is ~150 px on a phone (source line, 2-line title, 3-line snippet, padding), so 3 rows +
+// heading + "More" fill two thirds of an 846 px screen (the report's), 2 under half; a box never grows after it is shown,
+// what is cut is one tap away ("More ..." opens the tab, a site's rest stays in its fold line). Row taps are kept on the
+// server only per kind (page/03 SEEN_KIND), not per row: the number rests on the screen, not on taps.
+const LIST_MAX = 2;
 const section = (cls, title) => { const s = fadeIn(mk("section", `ct-grp ${cls}`)); s.append(mk("h3", "ct-gh", title)); return s; };
 
 const COUNT = /(\d[\d,.]*\s*[kK]?)\+?\s+(comments?|answers?|replies|reply|posts?|votes?)\b/i;

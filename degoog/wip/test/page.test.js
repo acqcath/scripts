@@ -195,7 +195,7 @@ test("page M2: papers fetched only when they could beat the first screen, placed
   expect(typedCalls).toEqual(["science"]);
   const s = document.querySelector(".ct-paper");
   expect(s).toBeTruthy();
-  expect(s.querySelectorAll(".ct-fi").length).toBe(3);
+  expect(s.querySelectorAll(".ct-fi").length).toBe(2);
   expect(s.previousElementSibling.classList.contains("result-item")).toBe(true); // right after the top result
   await new Promise((r) => setTimeout(r, 50));
   expect(calls.some((c) => c.route === "cut" && Number(c.params.get("w")) > 0)).toBe(true);
@@ -578,8 +578,8 @@ test("a site's extra results that fit well and differ get their own box", async 
   const { document } = await siteRun(DIFF, 0.9);
   const box = document.querySelector(".ct-site");
   expect(box.querySelector(".ct-gh").textContent).toContain("More from");
-  expect(box.querySelectorAll(".ct-fi").length).toBe(3);
-  expect([...document.querySelectorAll(".ct-fold")].map((e) => e.textContent).join(" ")).not.toContain("more from");
+  expect(box.querySelectorAll(".ct-fi").length).toBe(2);
+  expect([...document.querySelectorAll(".ct-fold")].map((e) => e.textContent).join(" ")).toContain("more from");
 });
 test("a site's extra results that fit weakly stay a fold line", async () => {
   const { document } = await siteRun(DIFF, 0.1);
@@ -1793,7 +1793,7 @@ test("page task 231: a card without its own icon takes the site's icon from anot
 
 // ⚑ report 2026-12-11 (Alex: "a lot of things popping up in discussions and forums ... lets keep it to 3"): the Web tab's
 // Discussions box holds at most 3 threads (it held 10 with scores, 4 without)
-test("page: Discussions and forums box shows at most 3 threads", async () => {
+test("page: Discussions and forums box shows at most 2 threads", async () => {
   const subs = ["bartenders", "Mixology", "wine", "cocktails", "brunch", "Cooking", "drinks"];
   const res = [
     { title: "Zorbel Fizz Recipe", url: "https://recipes.example/zorbel-fizz", snippet: "How to make a zorbel fizz at home with sparkling wine and juice." },
@@ -1806,7 +1806,7 @@ test("page: Discussions and forums box shows at most 3 threads", async () => {
   expect(errors).toEqual([]);
   const f = document.querySelector(".ct-forum");
   expect(f).not.toBeNull();
-  expect(f.querySelectorAll(".ct-fi").length).toBe(3);
+  expect(f.querySelectorAll(".ct-fi").length).toBe(2);
 });
 
 // task 250 (feed: Forums PC load p90 66.5 s while its first/net p90 were 2.2 s): a page that sat hidden (opened in a
@@ -1836,4 +1836,27 @@ test("r1798304650180: an empty side column takes no room above the answer card",
   expect(a.document.getElementById("sidebar-col").classList.contains("ct-blank")).toBe(true);
   const css = fs.readFileSync(new URL("../files/custom.css", import.meta.url), "utf8");
   expect(css).toMatch(/#sidebar-col\.ct-blank \{ margin: 0 !important/);
+});
+
+// task 265 (Alex: "it just goes on for so long ... esp where that's not clearly what im looking for"): a made-up product
+// search. Forums wanted: the box holds 2 threads (the rest one tap away under "More discussions"), on a phone and a PC
+// width; forums not wanted: no box at all and the threads stay ordinary results.
+test("page task 265: the Discussions box is 2 rows when wanted and absent when not, phone and PC", async () => {
+  const subs = ["glowtips", "gadgets", "shopping", "reviews", "deals", "buyitnow"];
+  const res = [
+    { title: "Plorbex Gel SPF 50 - Official Store", url: "https://plorbex.example/gel", snippet: "Plorbex Gel SPF 50 sunscreen, 1.7 oz." },
+    ...subs.map((r, i) => ({ title: `Plorbex gel thread number ${i + 1} about spf : r/${r}`, url: `https://www.reddit.com/r/${r}/comments/x${i}1/plorbex_gel_${i}/`, snippet: `Plorbex gel spf 50 opinions, thread ${i + 1}, light and no white cast on skin.` })),
+    { title: "Plorbex Gel review", url: "https://reviews.example/plorbex", snippet: "Plorbex gel spf 50 reviewed." },
+    { title: "Plorbex Gel ingredients", url: "https://ingredients.example/plorbex", snippet: "Plorbex gel spf 50 ingredient list." },
+  ];
+  const bridge = (forums) => ({ needs: { data: { n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums, news: 0.1, papers: 0.1, info: 0.1, answer: 0.1, web: 0.5 }, ms: 5, cut: null } }, delay: 5 } });
+  for (const [w, h] of [[390, 844], [1280, 800]]) {
+    const pre = (win) => win.happyDOM.setViewport({ width: w, height: h });
+    const yes = await run("plorbex gel spf 50 reviews", { res, engines: 60, pre, bridge: bridge(0.7) });
+    expect(yes.errors).toEqual([]);
+    expect(yes.document.querySelectorAll(".ct-forum .ct-fi").length).toBe(2);
+    const no = await run("plorbex gel spf 50", { res, engines: 60, pre, bridge: bridge(0.1) });
+    expect(no.errors).toEqual([]);
+    expect(no.document.querySelector(".ct-forum")).toBeNull();
+  }
 });
