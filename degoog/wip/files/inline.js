@@ -287,6 +287,23 @@ try {
   else if (s.split("const DEFAULT_MAX_DIFFICULTY = 4;").length === 2) { s = s.replace("const DEFAULT_MAX_DIFFICULTY = 4;", "const DEFAULT_MAX_DIFFICULTY = 5;"); fs.writeFileSync(af, s); console.log("anubis limit: patched to 5"); }
   else console.log("anubis limit: degoog's code changed, not patched");
 } catch (e) { console.log(`anubis limit: not patched (${e.message})`); }
+// Task 292: degoog crashed (uncaught "EPIPE: broken pipe, write", exit 1) about 44 s after every restart, right after
+// "Youtube Noapi failed after ~11 s status=timeout". degoog's searx runner (compatibility-layer/rpc.ts) writes a page it
+// fetched for the Python runner into its stdin; a big page doesn't fit the pipe, so Bun's write/flush return a promise,
+// the engine's timeout kills the runner, and that promise rejects with EPIPE with nobody listening = the whole server
+// dies. Each write/flush/end on that pipe now ignores EPIPE only (the runner is gone; runBridge already reports the
+// engine's failure); any other error still surfaces as before. Idempotent; degoog's code changed = not patched.
+try {
+  const rf = "/app/src/server/extensions/compatibility-layer/rpc.ts";
+  let s = fs.readFileSync(rf, "utf8");
+  const call = /^(\s*)((?:proc\.)?stdin\.(?:write|flush|end)\((?:`[^`]*`)?\));$/gm, def = "const RUNNER_TIMEOUT_MS";
+  if (s.includes("__ctPipe")) console.log("runner pipe: in place");
+  else if ((s.match(call) || []).length === 5 && s.split(def).length === 2) {
+    s = s.replace(call, (m, ws, c) => `${ws}__ctPipe(${c});`)
+      .replace(def, () => `const __ctPipe = (p: unknown): void => { if (p && typeof (p as any).then === "function") (p as Promise<unknown>).catch((e: any) => { if (e?.code !== "EPIPE") throw e; }); };\n${def}`);
+    fs.writeFileSync(rf, s); console.log("runner pipe: patched");
+  } else console.log("runner pipe: degoog's code changed, not patched");
+} catch (e) { console.log(`runner pipe: not patched (${e.message})`); }
 // v249 (task 55): Images on a phone are 2 columns (degoog's own steps start at 3 columns up to 800 px). The client bundle
 // is built, so its column steps are patched in place; page/07-layout.js's loading tiles count the same 2 up to 520 px.
 // Idempotent; if degoog's bundle changed the phone keeps its 3 columns (the loading tiles read the real count there).
