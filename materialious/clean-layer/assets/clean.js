@@ -225,11 +225,12 @@
   }
   setInterval(() => {
     const v = document.querySelector('#player-container video'), t = v?.currentTime;
-    still = pending && v && !v.paused && !v.ended && v.readyState < 3 && t === last ? still + 1 : 0;
+    // A retry that gets no answer at all logs no status, so it counts as pending too.
+    const key = 'clean-again:' + location.pathname, n = +sessionStorage.getItem(key) || 0;
+    still = (pending || n) && v && !v.paused && !v.ended && v.readyState < 3 && t === last ? still + 1 : 0;
     last = t;
     if (still < 6) return;
     still = 0;
-    const key = 'clean-again:' + location.pathname, n = +sessionStorage.getItem(key) || 0;
     if (n >= 3) return;
     sessionStorage.setItem(key, n + 1);
     const u = new URL(location.href);
