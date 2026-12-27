@@ -118,6 +118,18 @@ test("runner: a stray file named NUL never reaches a save, and never stops one",
   expect(fs.existsSync(`${T}/home/w/n1`)).toBe(false);
 }, 60000);
 
+// 2026-12-27: "nothing needs you" was said while a question about deleting files stood open, hidden in "+7 more"
+test("runner: a question for Alex stands under his decisions until it is answered, and sets the first line", async () => {
+  reset(); const put = (x) => fs.writeFileSync(`${T}/q1.md`, `title: talk: old files\narea: talk\nmin: 5\n${x}---\nThree files.\nDone when: Alex has decided.\n`);
+  put("ask: delete the three old files?\n"); expect((await cmd(["add", `${T}/q1.md`])).code).toBe(0);
+  for (let i = 0; i < 2; i++) { // telling him doesn't make it go away
+    const s = (await cmd(["status"])).t; expect(s).toMatch(/HIS FIRST LINE: \d+ quick decisions?, never/);
+    expect(s.split("## Yours")[0]).toContain("- not answered yet: delete the three old files? (q1)");
+  }
+  await cmd(["drop", "q1"]); const s = (await cmd(["status"])).t;
+  expect(s).not.toContain("delete the three old files"); expect(s).toContain('HIS FIRST LINE: "nothing needs you" only if');
+}, 60000);
+
 test("runner: every bad ending has a visible outcome and never repeats by itself", async () => {
   reset(); const np = prs.length;
   await add("b1", "lie\nACT2 lie"); await add("b2", "needs"); await add("b3", "budget"); await add("b4", "lock\nACT2 lock"); await add("b5", "chatty\nACT2 chatty", "", "find: a number");

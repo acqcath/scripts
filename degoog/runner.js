@@ -11,6 +11,7 @@
 //   past tasks), and if needed model (sonnet unless named), after (ids), when (feed signal a.b>=30 or a.b=text), by (YYYY-MM-DD, the
 //   end of any wait), files (must exist at the end), turns, cap (USD), system (yes = may change this machinery),
 //   from (a branch kept/... : the unfinished work of an earlier try, which a stopped or failed task leaves there; it goes on from it).
+//   ask (one question only Alex can answer: under "Alex decides" at every status until the line or the task is gone).
 //   The text must hold a line "Done when: ...".  title kinds: fix/add/tidy ship code; find returns findings; talk = for Alex, never run.
 import fs from "node:fs";
 import path from "node:path";
@@ -790,7 +791,8 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
   if (stuck) S.fail.push(`the PC has started nothing since ${at(moved)}: ${short((f.st.job?.lanes || []).filter((l) => / runner: /.test(l)).at(-1) || "it sent no reason", 220)}`);
   for (const t of tasks) {
     const s = stateOf(t, log), e = tm[t.id];
-    if (t.kind === "talk") S.talk.push(name(t));
+    if (t.ask) S.need.push(`not answered yet: ${t.ask} (${t.id})`);
+    if (t.kind === "talk") { if (!t.ask) S.talk.push(name(t)); }
     else if (s.st === "needs") s.ask ? S.need.push(`${name(t)}: ${s.ask.q} [${s.ask.options.join(" | ")}]`) : S.fail.push(`${name(t)} stopped: ${s.why}${s.kept ? ` (work kept: from: ${s.kept})` : ""}`);
     else if (s.st === "failed" && repairable(t, s, log) && !/^weekly guard/.test(pw[t.id] || "")) S.now.push(`${name(t)}: repairing itself, starts ${pw[t.id] ? `when free (${pw[t.id]})` : "next"} (it failed: ${short(s.why, 160)})`);
     else if (s.st === "failed") S.fail.push(`${name(t)} failed: ${s.why} (${at(s.t)}, ${usd(s)}${s.kept ? `, work kept: from: ${s.kept}` : ""})${repairable(t, s, log) ? ` (no repair yet: ${pw[t.id]})` : s.rep ? " (after its one repair)" : ""}`);
@@ -821,14 +823,20 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
   S.pc.push(f.at ? `last check-in ${at(Math.max(f.at, ...log.filter((r) => r.t <= now).slice(-1).map((r) => r.t)))}${now - f.at > 6 * 60 * MIN ? " (that is long ago: the PC may be off)" : ""}, ${f.st.ver || "version unknown"}`.replace(/v\d+$/, have ? `v${have}` : "$&") : "no signed check-in in 12 h: the PC is off or its job stopped");
   if (hold > now) S.pc.push(holdKnown ? `on hold until ${at(hold)}, then goes on by itself: ${short(holdWhy, 120)}` : `on hold, end not known, tries again at ${at(hold)}: ${short(holdWhy, 120)}`);
   if (hold > now && /signed out/.test(holdWhy)) S.need.push("Claude on the PC is signed out: no task runs until he signs in (the link is in the line below; none there: `wake`, then look again)");
-  for (const x of [].concat(f.st.job?.needsPc || f.st.needsPc || [])) S.need.push(short(typeof x === "string" ? x : x.text || JSON.stringify(x)));
+  for (const x of [].concat(f.st.job?.needsPc || f.st.needsPc || [])) {
+    const l = short(typeof x === "string" ? x : x.text || JSON.stringify(x)), m = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d) UTC .*task runner can't start/.exec(l);
+    if (m && log.some((r) => (r.k === "start" || r.k === "end") && r.t > Date.parse(`${m[1]}T${m[2]}:59Z`))) continue; // it has worked since: an old note, not his
+    S.need.push(l);
+  }
   if (f.st.issue) S.fail.push(`self-check: ${short(f.st.issue)}`);
   for (const [m, w] of Object.entries(f.st.prog?.say || {})) if (/^failed/.test(w)) S.fail.push(`measuring ${m}: ${short(w.replace(/^failed: /, ""), 160)}`);
   if (wk.length) S.pc.push(`last 7 days: ${good.length} finished $${sum(good).toFixed(2)}, ${bad.length} not $${sum(bad).toFixed(2)}${wk.some((r) => r.cost == null && r.out !== "held") ? " (some costs unknown)" : ""}`);
   if (!all && S.talk.length > 1) S.talk.splice(1, S.talk.length, `+${S.talk.length - 1} more (--all)`);
   const H = { need: "Alex decides", fail: "Yours, before you answer", see: "He will notice", now: "Running", next: "Next", talk: "To bring up", pc: "PC" };
   const head = !paused ? "" : !g ? `  PAUSED: ${paused}` : g.over ? `  PAUSED for ${g.id}, which has ended: lifts at the PC's next look` : `  PAUSED for ${g.id} (${g.why}): only it runs, no release or install, until it ends${gEnd ? ` ~${at(gEnd)}` : ""}`;
-  return `${at(now)} ET${head}\n${Object.entries(H).map(([k, h]) => `## ${h}\n${S[k].length ? S[k].map((l) => `- ${l}`).join("\n") : "none"}`).join("\n")}`;
+  // the answer's first line is decided here: a chat once said "nothing needs you" over a question it had asked him twice (2026-12-27)
+  const first = S.need.length ? `HIS FIRST LINE: ${S.need.length} quick decision${S.need.length > 1 ? "s" : ""}, never "nothing needs you"` : 'HIS FIRST LINE: "nothing needs you" only if this chat has no unanswered question either; it has one = add it as `ask:` now';
+  return `${at(now)} ET${head}\n${first}\n${Object.entries(H).map(([k, h]) => `## ${h}\n${S[k].length ? S[k].map((l) => `- ${l}`).join("\n") : "none"}`).join("\n")}`;
 };
 
 // ---------- self-test: a new version must pass on the PC before it replaces the running one
