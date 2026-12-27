@@ -56,7 +56,7 @@
 - NOT the early token: jumping past the first minute, the 6 usable tries gave early 1 played, 2 stuck; app's own token 1 played, 2 stuck. Small sample, no sign of a difference, so it stays.
 - 1.19.20 changes nothing in the token or stream code (diff of player/, api/youtubejs, shared/). Updating will not fix this.
 - TRAP: after about 4 to 5 test loads in a row videos stop starting at all, even with 20 s between them and tokens answering 200. Cause unknown. Keep tests to 4 loads, then wait minutes.
-- Idea waiting for his answer: when a video hangs like this, carry on at the same second in YouTube's own player (the app has one: youTubeEmbedFallback). Its trigger is an error, and this hang raises none. It loads YouTube's player on his device (privacy: his call). Check first that LibRedirect does not send that player straight back to Materialious (guess).
+- DROPPED 2026-12-27: handing a hung video to YouTube's own player. It would show Google what he watches, which is what this app is for avoiding. Don't offer it again. A reload sometimes gets an accepted token.
 - Comments: the app turns "1.2K" into 12 (extractNumber drops everything but digits), for totals, likes and reply counts. clean.js corrects the answer to the comments request; YouTube's exact total is in the same answer (countText).
 - Arrow keys: the app's own handler is a hold-to-scrub (pause, seek to a clock up to 0.25 s old, resume), so 3 taps moved 0 s. Measured after: tap to landed 3 to 180 ms inside the buffer, no pause.
 - Arrow keys and the bar: the app redraws only on "timeupdate", which comes when a seek has landed. clean.js sends one itself with the target. Measured: 2 ms from key to dot; 26 held steps never moved back; 100 s hold landed in 1.5 s.
