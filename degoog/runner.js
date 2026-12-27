@@ -379,6 +379,16 @@ const feed = async () => {
 };
 
 // ---------- one chat
+// All tries of a task (the first chat and every resume) share ONE limit of 3 times its min (task 285: each try had its own, so one task ran
+// over two hours on an estimate of 25 min). Waits for a usage limit don't count: only the time its chats ran.
+export const limitMs = (t) => (Number(E.CTR_LATE_MS) || Math.max(10, Math.round(t.min * 3)) * MIN);
+export const budget = (run, t) => limitMs(t) - (run.spent || 0);
+// a live task whose file is gone (`drop`) or whose text changed (new h) ends within a minute and frees its slot
+export const gone = (live, tasks) => live.filter((t) => !tasks.some((x) => x.id === t.id && x.h === t.h));
+// a new runner.js on disk waits for the live tasks to end only while they are short: past this a long task never holds back what comes after it
+export const UPDATE_WAIT = 30 * MIN;
+export const holdsForUpdate = (newer, running, now) => newer && running.length > 0 && running.every((at) => now - at < UPDATE_WAIT);
+const stopping = new Set();
 const killTree = (p) => { try { if (WIN) spawnSync("taskkill", ["/T", "/F", "/PID", String(p)], { windowsHide: true }); else process.kill(-p, "SIGKILL"); } catch {} };
 const chat = (t, dir, text, o) => new Promise((done) => {
   const drill = t.kind === "drill", late = Math.max(10, Math.round(t.min * 3));
@@ -395,7 +405,7 @@ const chat = (t, dir, text, o) => new Promise((done) => {
   let out = "", err = "", over = 0;
   p.stdout.on("data", (b) => (out += b)); p.stderr.on("data", (b) => (err += b)); p.stdin.on("error", () => {});
   p.stdin.end(text);
-  const lid = setTimeout(() => { over = late; killTree(p.pid); }, (Number(E.CTR_LATE_MS) || late * MIN));
+  const lid = setTimeout(() => { over = late; killTree(p.pid); }, (o.left ?? (Number(E.CTR_LATE_MS) || late * MIN)));
   const cut = drill && t.killat && !o.resume ? setInterval(() => { if (fs.existsSync(path.join(dir, t.killat))) { clearInterval(cut); killTree(p.pid); } }, 50) : 0;
   o.pid?.(p.pid);
   let ended = false;
@@ -564,11 +574,18 @@ const runTask = async (t, log) => {
   // this exact task was cut off: go on in its own chat and copy. Held before its chat ever began (degoog or GitHub away) = there is
   // no chat to go on in: it starts fresh (r1796974724393 failed with "No conversation found", 2026-12-26)
   const again = run.h === t.h && run.sid && run.began && fs.existsSync(work(t.id));
-  if (!again) run = { h: t.h, sid: crypto.randomUUID(), tries: 0, away: run.h === t.h ? run.away : 0 };
+  if (!again) run = { h: t.h, sid: crypto.randomUUID(), tries: 0, spent: 0, away: run.h === t.h ? run.away : 0 };
+  if (t.rep && run.rep !== t.rep) { run.rep = t.rep; run.spent = 0; } // its one repair gets its own 3 times min
   const sum = { cost: 0, turns: 0, known: true, refused: [] };
   const go = async (text, resume) => {
+    if (stopping.has(t.id)) return { out: "stopped", why: "dropped, or its text changed, while it ran", refused: [] };
+    const left = budget(run, t);
+    if (left <= 0) return { out: "failed", why: `stopped: all its tries together ran past its ${Math.round(limitMs(t) / MIN)} min (3 times its min)`, cost: 0, turns: 0, refused: [] };
     run.tries++; run.began = true; save(run);
-    const r = await chat(t, work(t.id), text, { sid: run.sid, resume, n: run.tries > 1 ? `-${run.tries}` : "", pid: (pid) => { run.pid = pid; save(run); } });
+    const t0 = Date.now();
+    const r = await chat(t, work(t.id), text, { sid: run.sid, left, resume, n: run.tries > 1 ? `-${run.tries}` : "", pid: (pid) => { run.pid = pid; save(run); } });
+    if (r.out !== "usage" && r.out !== "signin") run.spent = (run.spent || 0) + Date.now() - t0;
+    if (stopping.has(t.id)) return { ...r, out: "stopped", why: "dropped, or its text changed, while it ran", refused: r.refused || [] };
     if (r.out === "usage" || r.out === "signin") run.tries--; // not its fault: doesn't count
     if (r.answered) sum.worked = true;
     run.claim = r.out === "claims" ? r : null; save(run);
@@ -697,13 +714,16 @@ const loop = async () => {
       const f = await feed(), hold = Number(read(holdF())) || 0;
       if (s.tasks.some((t) => t.when)) f.st = { ...f.st, met: serverMet() };
       // started by a runner that died: it goes on (runTask resumes its chat); its line in the log stays "running"
+      for (const t of gone([...live.values()], s.tasks)) if (!stopping.has(t.id)) { stopping.add(t.id); say(`stop ${t.id}: dropped or changed`); try { killTree(JSON.parse(read(path.join(cfg.home, "runs", `${t.id}.json`))).pid); } catch {} }
       const orphan = s.tasks.filter((t) => !live.has(t.id) && stateOf(t, s.log).st === "running");
       const p = plan({ all: s.tasks, tasks: s.tasks.filter((t) => !orphan.includes(t)), log: s.log, feed: f.st, now, paused: s.paused, hold, busy: [...live.values(), ...orphan] });
       if (p.expire.length) q.log(...p.expire.map(({ t, why }) => ({ t: now, k: "end", id: t.id, h: t.h, out: "needs", why })));
       const busy = p.start.length + orphan.length > 0 && gaming();
       const pc = s.log.filter((r) => r.k === "pc").at(-1) || {}, ver = installed() || pc.ver;
-      if (busy !== !!pc.busy || ver !== pc.ver) q.log({ t: now, k: "pc", id: "pc", busy, ver }); // so `?` can say why nothing starts, and what is on the PC
-      const newer = read(SELF) !== BORN, start = busy || newer ? [] : [...orphan.filter((t) => (hold <= now || t.kind === "run") && (!s.paused || !g || t.id === g.id)), ...p.start];
+      const newer = read(SELF) !== BORN, upd = holdsForUpdate(newer, [...live.values()].map((t) => stateOf(t, s.log).at || now), now);
+      const waitFor = upd ? [...live.keys()].join(", ") : "";
+      if (busy !== !!pc.busy || ver !== pc.ver || waitFor !== (pc.upd || "")) q.log({ t: now, k: "pc", id: "pc", busy, ver, ...(waitFor ? { upd: waitFor } : {}) }); // so `?` can say why nothing starts, and what is on the PC
+      const start = busy || upd || (newer && !live.size) ? [] : [...orphan.filter((t) => (hold <= now || t.kind === "run") && (!s.paused || !g || t.id === g.id)), ...p.start];
       const fresh = start.filter((t) => !orphan.includes(t));
       if (fresh.length) q.log(...fresh.map((t) => ({ t: now, k: "start", id: t.id, h: t.h, m: t.model || "sonnet", ...(t.local ? { title: t.title, min: t.min } : {}), ...auto(t) })));
       for (let t of start) {
@@ -727,9 +747,9 @@ const loop = async () => {
         await nap(hold);
         continue;
       }
-      const e = await Promise.race([...[...live.values()].map((t) => t.end), nap(Date.now() + 5 * MIN).then(() => null)]); // a new task pokes; 5 min: a pause shows up too
+      const e = await Promise.race([...[...live.values()].map((t) => t.end), nap(Date.now() + MIN).then(() => null)]); // a new task pokes; 1 min: a pause or a drop shows up too
       if (!e) continue;
-      live.delete(e.t.id);
+      live.delete(e.t.id); stopping.delete(e.t.id);
       const { found, ...o } = e.o, row = { t: Date.now(), k: "end", id: e.t.id, h: e.t.h, ...o, ...auto(e.t), ...(e.t.raw?.match(/\d{10,}/g) ? { reps: [...new Set(e.t.raw.match(/\d{10,}/g))] } : {}), min: Math.round((Date.now() - e.at) / 6000) / 10, est: e.t.min };
       if (o.out === "usage") Object.assign(row, claudeSide(last.log, e.t, o.why, Date.now()));
       if (o.out === "away") { row.out = "held"; row.until = Date.now() + 10 * MIN; row.why = `GitHub can't be reached: ${o.why}`; }
@@ -800,6 +820,7 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
     else if (s.st !== "done") {
       const bad = lint(t); if (bad) { S.fail.push(`${name(t)}: can't start, ${bad}`); continue; }
       if (!e) waits.push(`${t.id} ${waitsFor(t)}`);
+      else if (pcRow?.upd && !gate) S.next.push(`${name(t)}: waits for ${pcRow.upd} to end, then the runner updates`);
       else if ((gate && t.id !== g?.id) || stuck) S.next.push(`${name(t)}: ~${Math.round((e.end - now) / MIN)} min after ${gate || "the PC starts again"}`);
       else S.next.push(`${name(t)}: starts ~${at(e.start)}, done ~${at(e.end)}${/^after|hold/.test(p.why[t.id] || "") ? ` (${p.why[t.id]})` : /^weekly guard/.test(pw[t.id] || "") ? ` (${pw[t.id]})` : ""}${t.fu ? ` (follow-up from ${t.fu}, queued by itself)` : ""}`);
     }
