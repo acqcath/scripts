@@ -223,7 +223,7 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Does: one script on the PC runs every task chat and records how it ended; GitHub tests, numbers and merges; the PC job installs and wakes. How: DG.md.
 - Always true: every task ends with a visible outcome; a chat's "done" counts only after GitHub's check; after a limit the work goes on by itself; private report text never leaves the PC.
 - Where: `../runner.js :: loop` `../runner.js :: status` `../autoupdate-job.ps1 :: Start-Runner` `files/server/09c-pcwake.js :: `
-- Guard: `test/runner.test.js :: ` `test/leftovers.test.js :: ` `test/pcjob.test.js :: every read of main has three routes` `test/clip.test.js :: Set-Clipboard`
+- Guard: `test/runner.test.js :: ` `test/leftovers.test.js :: ` `test/pcjob.test.js :: every read of main has three routes` `test/pcjob.test.js :: no install while a pause guards a task` `test/clip.test.js :: Set-Clipboard`
 - Gap: none
 
 ### 27. One palette for every control (task 233)

@@ -2,7 +2,7 @@
 // degoog's task runner (how the work runs: degoog/wip/DG.md). One plain script, no model: it runs every task chat on the
 // PC, records how each one ended, and prints the status for `?`. A chat only changes files; everything around it is done here.
 //   PC (started hidden by autoupdate-job.ps1 Start-Runner on each wake; ends when nothing can start):  bun runner.js run
-//   dg chat:  bun degoog/runner.js status [--peek] [--all] | add <file> | drop <id> | pause "<why>" | go | wake | init
+//   dg chat:  bun degoog/runner.js status [--peek] [--all] | add <file> | drop <id> | pause [--for <id>] "<why>" | go [--anyway] | wake | init
 //   before a new version of this file replaces the running one on the PC:  bun runner.js selftest
 // Branch `queue` (never main, never in a task's copy of the code), ONE writer per file:
 //   dg chat: tasks/<id>.md, pause, seen        PC: log.jsonl (one line per start and end), found/<id>.md
@@ -66,8 +66,22 @@ export const lint = (t) => !t.kind ? 'its title must start with "fix: ", "add: "
   : !(t.min > 0) ? "it has no time estimate (min)"
   : !/^done when: \S/im.test(t.text) ? 'it has no "Done when:" line'
   : t.kind === "run" && !script(t) ? "it has no ```sh block to run"
+  : t.kind === "run" && winPaths(script(t)) ? winPaths(script(t))
   : t.when && !SIGNAL.test(t.when) ? `its wait "${t.when}" can't be checked`
   : t.when && !/^\d{4}-\d\d-\d\d$/.test(t.by || "") ? "it waits without an end date (by)" : "";
+// a script that switches MSYS path conversion off hands curl (a Windows program) its /c/... paths as they are, which it can't
+// write to: every download of 259 failed after 23 min of waiting (2026-12-26). Its -o must come from cygpath -m/-w.
+export const winPaths = (s) => {
+  if (!/\bMSYS_NO_PATHCONV=1|\bMSYS2_ARG_CONV_EXCL=/.test(s)) return "";
+  const safe = new Set([...s.matchAll(/\b(\w+)=["']?\$\(cygpath -[mw]\b/g)].map((m) => m[1]));
+  for (const l of s.split("\n")) if (/\bcurl\b/.test(l)) for (const m of l.matchAll(/\s(?:-[A-Za-z]*o|--output)(?:\s+|=)/g)) {
+    const r = l.slice(m.index + m[0].length), v = r.match(/^"?\$\{?(\w+)/);
+    if (/^-(?:\s|$)/.test(r) || /^"?\$\(cygpath -[mw]\b/.test(r) || (v && safe.has(v[1]))) continue;
+    const arg = r.match(/^("[^"]*"|\S+)/)[1];
+    return `its script switches path conversion off (MSYS_NO_PATHCONV) and gives curl -o ${arg}, a path the Windows curl can't write to: write -o "$(cygpath -m ${arg})" (or a variable set from cygpath -m)`;
+  }
+  return "";
+};
 const SIGNAL = /^([\w.-]+)\s*(>=|=)\s*(.+)$/;
 export const signal = (st, expr) => {
   const [, p, op, v] = expr.match(SIGNAL) || []; let x = st;
@@ -87,7 +101,15 @@ const doneIds = (tasks, log) => new Set([...log.filter((r) => r.k === "end" && r
 // what can start now, and the reason for everything that can't
 // the feed leaves numbers out when it is full, so on the PC degoog's server says itself which waits are met (`met`)
 const met = (feed, t) => (feed?.met || []).includes(t.id) || signal(feed, t.when);
+// `pause --for <id> "<why>"` (the pause file holds "for <id>: <why>"): only that task starts or goes on, no release or install,
+// until it ends, however it ends (done, failed, stopped, dropped, or cut off for running too long): then it lifts by itself
+export const guardOf = (paused, tasks, log) => {
+  const m = String(paused || "").match(/^for (\S+): ([\s\S]*)$/); if (!m) return null;
+  const t = tasks.find((x) => x.id === m[1]);
+  return { id: m[1], why: m[2], t, over: !t || /^(?:done|failed|needs)$/.test(stateOf(t, log).st) };
+};
 export const plan = ({ tasks, all = tasks, log, feed, now, paused, hold, busy = [], slots = cfg.slots }) => {
+  const g = guardOf(paused, all, log); if (g?.over) paused = "";
   const start = [], why = {}, expire = [], done = doneIds(all, log), areas = new Set(busy.map((t) => t.area));
   let free = slots - busy.length;
   for (const t of tasks) {
@@ -99,7 +121,7 @@ export const plan = ({ tasks, all = tasks, log, feed, now, paused, hold, busy = 
     const dep = t.after.filter((a) => !done.has(a));
     if (dep.length) { why[t.id] = `after ${dep.join(", ")}`; continue; }
     if (t.when && !met(feed, t)) { why[t.id] = `waits for ${t.when}`; continue; }
-    if (paused) { why[t.id] = "paused"; continue; }
+    if (paused && t.id !== g?.id) { why[t.id] = g ? `paused for ${g.id}` : "paused"; continue; }
     if (hold > now && t.kind !== "run") { why[t.id] = "on hold"; continue; } // a script uses no Claude: a usage limit never stops it
     if (areas.has(t.area) || areas.has("all") || (t.area === "all" && areas.size)) { why[t.id] = `${t.area} is busy`; continue; }
     if (free <= 0) { why[t.id] = "next in line"; continue; }
@@ -347,6 +369,7 @@ const release = async (t, dir, did) => {
   git(dir, ["push", "-q", "-f", cfg.repo, `HEAD:refs/heads/${b}`]);
   const pr = open[0]?.number || (await gh("POST", "pulls", { title: t.local ? `fix: ${short(did, 90)}` : t.title, head: b, base: "main", body: `Task ${t.id}. ${did}` })).number;
   const old = (await gh("GET", `issues/${pr}/comments?per_page=100`)).length;
+  while (/^[^:]+/.test(read(guardF())) && read(guardF()).split(":")[0] !== t.id) await sleep(cfg.poll); // a pause guards another task: no release under it
   await gh("POST", "actions/workflows/degoog-release.yml/dispatches", { ref: "main", inputs: { pr: String(pr) } });
   for (let n = 1, end = Date.now() + 60 * MIN; Date.now() < end; n++, await sleep(cfg.poll)) {
     if (n % 8 === 0) { let v; try { v = await out(pr); } catch {} if (v) { try { await gh("PATCH", `pulls/${pr}`, { state: "closed" }); await main(["wake"]); } catch {} return { v, pr }; } }
@@ -545,6 +568,8 @@ const wakeAt = (ms) => { if (!cfg.next) return; const cur = Date.parse(read(cfg.
 // a game or another full-screen app: running chats go on, new ones wait
 const gaming = () => WIN && /^[234]$/.test((spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Add-Type -Namespace C -Name Q -MemberDefinition '[DllImport(\"shell32.dll\")] public static extern int SHQueryUserNotificationState(out int s);'; $s=0; [void][C.Q]::SHQueryUserNotificationState([ref]$s); $s"], { encoding: "utf8", windowsHide: true, timeout: 30000 }).stdout || "").trim());
 const holdF = () => path.join(cfg.home, "hold");
+// held while a pause guards a task (`pause --for`): autoupdate-job.ps1 installs nothing and release() sends nothing for another task
+const guardF = () => path.join(cfg.home, "guard");
 // One runner at a time (it holds a local port). A second start only pokes the first, which then looks at the queue at once; it never
 // takes over (a take-over once left nobody running: the old one had gone, the new one never bound the port, 2026-12-23). A new version
 // on disk is started by the old one itself, once no chat is running.
@@ -568,6 +593,10 @@ const loop = async () => {
       if (Date.now() - beat > 30 * MIN) { beat = Date.now(); wakeAt(beat + 35 * MIN); } // if this process dies, the job starts it again and the cut-off task goes on
       await takeReports(say);
       const s = (last = q.pull()), now = Date.now(); s.tasks.push(...localTasks(s));
+      const g = guardOf(s.paused, s.tasks, s.log);
+      if (g?.over) { q.push(`pause for ${g.id} lifted: it ended`, (d) => { if (read(path.join(d, "pause")).trim() === s.paused) fs.rmSync(path.join(d, "pause"), { force: true }); }); say(`pause for ${g.id} lifted`); s.paused = ""; }
+      if (g && !g.over) fs.writeFileSync(guardF(), `${g.id}: ${g.why}`);
+      else if (fs.existsSync(guardF())) { fs.rmSync(guardF(), { force: true }); wakeAt(now + MIN); } // the install it held back comes at the job's next look
       const f = await feed(), hold = Number(read(holdF())) || 0;
       if (s.tasks.some((t) => t.when)) f.st = { ...f.st, met: serverMet() };
       // started by a runner that died: it goes on (runTask resumes its chat); its line in the log stays "running"
@@ -577,7 +606,7 @@ const loop = async () => {
       const busy = p.start.length + orphan.length > 0 && gaming();
       const pc = s.log.filter((r) => r.k === "pc").at(-1) || {}, ver = installed() || pc.ver;
       if (busy !== !!pc.busy || ver !== pc.ver) q.log({ t: now, k: "pc", id: "pc", busy, ver }); // so `?` can say why nothing starts, and what is on the PC
-      const newer = read(SELF) !== BORN, start = busy || newer ? [] : [...orphan.filter((t) => hold <= now || t.kind === "run"), ...p.start];
+      const newer = read(SELF) !== BORN, start = busy || newer ? [] : [...orphan.filter((t) => (hold <= now || t.kind === "run") && (!s.paused || !g || t.id === g.id)), ...p.start];
       const fresh = start.filter((t) => !orphan.includes(t));
       if (fresh.length) q.log(...fresh.map((t) => ({ t: now, k: "start", id: t.id, h: t.h, m: t.model || "sonnet", ...(t.local ? { title: t.title, min: t.min } : {}) })));
       for (const t of start) {
@@ -651,7 +680,8 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
     const a = t.after.map((id) => tasks.find((x) => x.id === id)).find((x) => x && !tm[x.id] && !seen.includes(x.id)), st = a && stateOf(a, log).st;
     return !a ? `after ${t.after.join(", ")}, not finished` : `after ${a.id}, which ${st === "failed" || st === "needs" ? "did not finish (above)" : waitsFor(a, [...seen, t.id])}`;
   };
-  const gate = paused ? "you say go" : busy ? "the full-screen app on the PC closes" : "";
+  const g = guardOf(paused, tasks, log), gEnd = g && tm[g.id]?.end;
+  const gate = g ? `${g.id} ends` : paused ? "you say go" : busy ? "the full-screen app on the PC closes" : "";
   if (busy) S.pc.push(`a full-screen app is open since ${at(busy)}: tasks start by themselves when it closes`);
   if (stuck) S.fail.push(`the PC has started nothing since ${at(moved)}: ${short((f.st.job?.lanes || []).filter((l) => / runner: /.test(l)).at(-1) || "it sent no reason", 220)}`);
   for (const t of tasks) {
@@ -663,7 +693,7 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
     else if (s.st !== "done") {
       const bad = lint(t); if (bad) { S.fail.push(`${name(t)}: can't start, ${bad}`); continue; }
       if (!e) waits.push(`${t.id} ${waitsFor(t)}`);
-      else if (gate || stuck) S.next.push(`${name(t)}: ~${Math.round((e.end - now) / MIN)} min after ${gate || "the PC starts again"}`);
+      else if ((gate && t.id !== g?.id) || stuck) S.next.push(`${name(t)}: ~${Math.round((e.end - now) / MIN)} min after ${gate || "the PC starts again"}`);
       else S.next.push(`${name(t)}: starts ~${at(e.start)}, done ~${at(e.end)}${/^after|hold/.test(p.why[t.id] || "") ? ` (${p.why[t.id]})` : ""}`);
     }
   }
@@ -690,7 +720,8 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
   if (wk.length) S.pc.push(`last 7 days: ${good.length} finished $${sum(good).toFixed(2)}, ${bad.length} not $${sum(bad).toFixed(2)}${wk.some((r) => r.cost == null && r.out !== "held") ? " (some costs unknown)" : ""}`);
   if (!all && S.talk.length > 1) S.talk.splice(1, S.talk.length, `+${S.talk.length - 1} more (--all)`);
   const H = { need: "Alex decides", fail: "Yours, before you answer", see: "He will notice", now: "Running", next: "Next", talk: "To bring up", pc: "PC" };
-  return `${at(now)} ET${paused ? `  PAUSED: ${paused}` : ""}\n${Object.entries(H).map(([k, h]) => `## ${h}\n${S[k].length ? S[k].map((l) => `- ${l}`).join("\n") : "none"}`).join("\n")}`;
+  const head = !paused ? "" : !g ? `  PAUSED: ${paused}` : g.over ? `  PAUSED for ${g.id}, which has ended: lifts at the PC's next look` : `  PAUSED for ${g.id} (${g.why}): only it runs, no release or install, until it ends${gEnd ? ` ~${at(gEnd)}` : ""}`;
+  return `${at(now)} ET${head}\n${Object.entries(H).map(([k, h]) => `## ${h}\n${S[k].length ? S[k].map((l) => `- ${l}`).join("\n") : "none"}`).join("\n")}`;
 };
 
 // ---------- self-test: a new version must pass on the PC before it replaces the running one
@@ -702,6 +733,7 @@ export const selftest = () => {
   ok(P([a, b, c]).start.length === 2, "two at a time");
   ok(P([a, mk("2", { area: "1" })]).start.length === 1, "one per area");
   ok(P([a], { paused: "x" }).start.length === 0 && P([a], { hold: now + 1 }).start.length === 0, "pause and usage hold");
+  ok(P([a, b], { paused: "for 2: x" }).start.map((t) => t.id).join() === "2" && P([a, b], { paused: "for 2: x", log: [{ t: 1, k: "end", id: "2", h: b.h, out: "failed" }] }).start.length === 1, "a pause for one task, lifted when it ends");
   ok(P([mk("4", { text: "no end" })]).expire.length === 1, "an incomplete task never starts");
   ok(P([mk("5", { more: "when: a.b>=3\nby: 2026-12-01" })]).expire.length === 1, "a wait ends");
   ok(P([mk("6", { more: "when: a.b>=3\nby: 2027-01-01" })], { feed: { a: { b: 3 } } }).start.length === 1, "a met wait starts");
@@ -761,8 +793,17 @@ const main = async ([cmd, ...a]) => {
     return "added";
   }
   if (cmd === "drop") { q.push(`drop ${a[0]}`, (d) => { fs.rmSync(path.join(d, "tasks", `${a[0]}.md`), { force: true }); if (/^r\d+$/.test(a[0])) fs.appendFileSync(path.join(d, "dropped"), `${a[0]}\n`); }); return "dropped"; }
+  // a pause that guards a task is lifted only by its end, or by `--anyway` when Alex said yes to exactly that
+  const guarded = (s) => { const g = guardOf(s.paused, s.tasks, s.log); if (!g || g.over || a.includes("--anyway")) return; const e = times({ tasks: s.tasks, log: s.log, now: Date.now(), hold: 0, feed: {} })[g.id]?.end; throw new Error(`refused: the pause protects ${g.id} (${g.why}) and ends by itself when ${g.id} ends${e ? `, ~${clock(e, Date.now())} ET` : ""}; lift it only if Alex said yes to exactly that: go --anyway`); };
+  if (cmd === "pause" && a[0] === "--for") {
+    const s = q.pull(), t = s.tasks.find((x) => x.id === a[1]), st = t && stateOf(t, s.log).st;
+    if (!t) throw new Error(`no task ${a[1]} in the queue`); if (/^(?:done|failed|needs)$/.test(st)) throw new Error(`${a[1]} has already ended (${st})`);
+    guarded(s); q.push(`pause for ${a[1]}`, (d) => fs.writeFileSync(path.join(d, "pause"), `for ${a[1]}: ${a[2] || "a long run"}`));
+    return `paused for ${a[1]}: only it runs, no release or install; lifts by itself when ${a[1]} ends`;
+  }
+  if (cmd === "pause" || cmd === "go") guarded(q.pull());
   if (cmd === "pause") { q.push("pause", (d) => fs.writeFileSync(path.join(d, "pause"), a[0] || "paused")); return "paused: running tasks finish, nothing new starts"; }
   if (cmd === "go") { q.push("go", (d) => fs.rmSync(path.join(d, "pause"), { force: true })); return main(["wake"]); }
-  throw new Error("commands: run | check | status [--peek] [--all] | add <file>... | drop <id> | pause <why> | go | wake | init | selftest");
+  throw new Error("commands: run | check | status [--peek] [--all] | add <file>... | drop <id> | pause [--for <id>] <why> | go [--anyway] | wake | init | selftest");
 };
 if (import.meta.main) main(process.argv.slice(2)).then((x) => { console.log(x); process.exit(0); }, (e) => { console.error(e.message); process.exit(1); });

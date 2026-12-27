@@ -312,6 +312,43 @@ test("runner: pause stops new tasks and says how long each needs; go starts them
   expect((await cmd(["add", `${T}/g2.md`])).t).toContain('no "Done when:" line');
 }, 60000);
 
+// task 260: a chat paused everything by hand for 259's long test; 259 died, the pause stayed, and nothing stopped another chat's `go`
+test("runner: a pause for one task lets only it run, holds installs, can't be lifted by a plain go, and ends with the task however it ends", async () => {
+  reset(); const Q = () => sh(`git -C ${T}/remote.git ls-tree --name-only queue`).split("\n");
+  const run = async (id, body) => { fs.writeFileSync(`${T}/${id}.md`, `title: run: long test\narea: ${id}\nmin: 20\n---\n\`\`\`sh\n${body}\n\`\`\`\nDone when: a number\n`); const r = await cmd(["add", `${T}/${id}.md`]); if (r.code) throw new Error(r.t); };
+  await run("pg1", `sleep 1; cat "$CTR_HOME/guard"; echo; [ -f "${T}/calls" ] && echo other-chat-ran || echo alone`); await add("pg2", "work");
+  expect((await cmd(["pause", "--for", "pg1", "long test on the PC"])).t).toContain("lifts by itself when pg1 ends");
+  expect((await cmd(["status", "--peek"])).t).toMatch(/PAUSED for pg1 \(long test on the PC\): only it runs, no release or install, until it ends ~/);
+  for (const a of [["go"], ["pause", "Alex said so"]]) { const r = await cmd(a); expect(r.code).toBe(1); expect(r.t).toMatch(/^refused: the pause protects pg1 \(long test on the PC\) and ends by itself when pg1 ends, ~.* ET; .*go --anyway$/); }
+  expect(Q()).toContain("pause");
+  await cmd(["run"]);
+  expect(ends("pg1")[0].out).toBe("done");
+  const f = sh(`git -C ${T}/remote.git show queue:found/pg1.md`); expect(f).toContain("pg1: long test on the PC"); expect(f).toContain("alone");
+  expect(ends("pg2")[0].out).toBe("done"); expect(Q()).not.toContain("pause"); expect(fs.existsSync(`${T}/home/guard`)).toBe(false);
+  // failed, cut off for running too long, dropped before it ran: each ends the pause, and the waiting task starts in the same run
+  for (const [id, body, why] of [["pg3", "exit 3", "ended with code 3"], ["pg5", "sleep 30", "ran past its"], ["pg7", "", ""]]) {
+    reset(); await run(id, body || "echo x"); await add(`${id}b`, "work"); await cmd(["pause", "--for", id, "x"]);
+    if (!body) await cmd(["drop", id]);
+    await cmd(["run"], { CTR_LATE_MS: "400" });
+    if (body) { expect(ends(id)[0].out).toBe("failed"); expect(ends(id)[0].why).toContain(why); } else expect(ends(id)).toEqual([]);
+    expect(ends(`${id}b`)[0].out).toBe("done"); expect(Q()).not.toContain("pause");
+  }
+  expect((await cmd(["status", "--peek"])).t).toMatch(/## Yours, before you answer\n(?:- .*\n)*- pg3 long test failed: ended with code 3/);
+  // only when Alex said yes to exactly that
+  reset(); await run("pg9", "echo x"); await cmd(["pause", "--for", "pg9", "x"]); expect((await cmd(["go", "--anyway"])).code).toBe(0); expect(Q()).not.toContain("pause");
+}, 120000);
+
+test("runner: a script that switches path conversion off must give curl -o a Windows path (259's first try saved nothing)", () => {
+  const L = (f) => R.lint(R.parseTask("259", fs.readFileSync(path.join(import.meta.dir, "fixtures", f), "utf8")));
+  expect(L("task259-first.md")).toBe(`its script switches path conversion off (MSYS_NO_PATHCONV) and gives curl -o "$4", a path the Windows curl can't write to: write -o "$(cygpath -m "$4")" (or a variable set from cygpath -m)`);
+  expect(L("task259-fixed.md")).toBe("");
+  const S = (body) => R.winPaths(`export MSYS_NO_PATHCONV=1\n${body}`);
+  expect(S(`WM=$(cygpath -m "$W"); curl -fsSLo "$WM/a.zip" https://x`)).toBe("");
+  expect(S(`curl -s -o - https://x | sh; curl -fsSL -o "$(cygpath -w "$W/a")" https://x`)).toBe("");
+  expect(S(`curl -fsSL --output /c/Users/a.zip https://x`)).toContain("gives curl -o /c/Users/a.zip");
+  expect(R.winPaths(`curl -o "$4" https://x`)).toBe("");
+});
+
 test("runner: its check names what is missing before any task starts; a stop leaves its reason", async () => {
   await add("w1", "work", "when: probe.x>=1\nby: 2099-01-01"); expect((await cmd(["check"])).t).toBe("ready");
   expect(JSON.parse(fs.readFileSync(`${T}/home/waits.json`, "utf8"))).toEqual([{ n: "w1", when: "probe.x>=1" }]); await cmd(["drop", "w1"]);
