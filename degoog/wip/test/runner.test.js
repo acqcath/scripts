@@ -16,6 +16,7 @@ const fs = require("fs"), a = process.argv.slice(2), v = (k) => a[a.indexOf(k) +
 if (a[0] === "--version") { console.log("2.9"); process.exit(0); }
 const text = fs.readFileSync(0, "utf8"), res = a.includes("--resume"), sid = v(res ? "--resume" : "--session-id"), mem = "${T}/mem-" + sid;
 if (!res) fs.writeFileSync(mem, text);
+if (res && !fs.existsSync(mem)) { console.error("No conversation found with session ID: " + sid); process.exit(1); }
 const full = fs.readFileSync(mem, "utf8"), act = (full.match(res ? /ACT2 (\\w+)/ : /ACT (\\w+)/) || [])[1] || "work";
 fs.appendFileSync("${T}/calls", JSON.stringify({ res, act, text, args: a, tok: process.env.GH_TOKEN || "", rules: fs.existsSync("CLAUDE.md") }) + "\\n");
 const out = (o) => { console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, num_turns: 3, total_cost_usd: res ? 0.3 : 0.2, permission_denials: [], result: "ok", ...o })); process.exit(0); };
@@ -130,6 +131,14 @@ test("runner: a chat that dies is resumed once in its own copy; one that hangs i
   await add("c3", "hang\nACT2 hang"); await cmd(["run"], { CTR_LATE_MS: "400" });
   expect(ends("c3")[0].why).toContain("ran past its");
 }, 90000);
+
+test("runner: a chat Claude no longer knows is started again from the beginning, not failed", async () => {
+  reset(); await add("s2", "work"); const h = R.parseTask("s2", fs.readFileSync(`${T}/s2.md`, "utf8")).h;
+  fs.mkdirSync(`${T}/home/w/s2`, { recursive: true }); fs.mkdirSync(`${T}/home/runs`, { recursive: true });
+  fs.writeFileSync(`${T}/home/runs/s2.json`, JSON.stringify({ h, sid: "00000000-0000-4000-8000-000000000002", tries: 1, began: true, away: 0 }));
+  await cmd(["run"]);
+  expect(ends("s2")[0].out).toBe("done"); expect(calls().at(-1).res).toBe(false);
+}, 60000);
 
 test("runner: a task held before its chat began starts a new chat, not one that never existed", async () => {
   reset(); await add("s1", "work"); const h = R.parseTask("s1", fs.readFileSync(`${T}/s1.md`, "utf8")).h;
