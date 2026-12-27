@@ -7,7 +7,9 @@
 // language of the search or of the results it reads (names and quoted titles stay as written)
 export const EN_RULE = " Always write in English, whatever the language of the search or the results; names and titles stay as written.";
 export const enMsgs = (messages) => { let done = false; const out = messages.map((m) => (!done && m.role === "system" && (done = true) ? { ...m, content: String(m.content) + EN_RULE } : m)); return done ? out : [{ role: "system", content: EN_RULE.trim() }, ...out]; };
-const aiAsk = async (messages, maxTokens = 1500, meta = null) => { messages = enMsgs(messages); return (await aiSummaryAsk(messages, maxTokens)) || visChat(messages, Math.min(maxTokens, 800), 60000, meta); };
+// task 278 (Alex: only the 35B answers; "if the big one not available then just say on degoog it aint avialble"): every
+// ask goes to the 35B in Basalt (server/08-vision visChat); no other model steps in, so ai-summary's model is not asked
+const aiAsk = async (messages, maxTokens = 1500, meta = null) => visChat(enMsgs(messages), Math.min(maxTokens, 800), 60000, meta);
 // Our own small OpenAI-compatible client (task 123): base URL, key, model and timeout are this plugin's Settings fields
 // (AICL, set in configure); no read of ai-summary's folder or its provider code, so a degoog update can't break it.
 // No model set -> null (aiAsk then falls to ct-vision's chat model). No thinking: a fallback answer must be quick.

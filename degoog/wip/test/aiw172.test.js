@@ -142,15 +142,15 @@ test("task 172: namesakes are told apart; the model gets only the searched one's
   expect(S.aiwSplit(SETS.marsk.q, SETS.marsk.rs).rs.length).toBe(2); // the review (no dates) stays with the novelist
   const asks = [];
   const srv = Bun.serve({ port: 0, async fetch(req) {
-    if (req.method !== "POST") return new Response("{}");
+    if (req.method !== "POST") return Response.json({ loaded: true }); // a fake Basalt (task 278)
     asks.push(await req.json());
     const enc = new TextEncoder();
     return new Response(new ReadableStream({ start(c) {
-      for (const d of ["Dave Quillon is an American humor writer. ", "He died in 2016. ", "There are others named Dave Quillon."]) c.enqueue(enc.encode(JSON.stringify({ d }) + "\n"));
-      c.enqueue(enc.encode(JSON.stringify({ end: 1, model: "fake" }) + "\n")); c.close();
+      for (const d of ["Dave Quillon is an American humor writer. ", "He died in 2016. ", "There are others named Dave Quillon."]) c.enqueue(enc.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: d } }] })}\n\n`));
+      c.enqueue(enc.encode("data: [DONE]\n\n")); c.close();
     } }));
   } });
-  S._setVis(`http://localhost:${srv.port}`);
+  S._setVis(`http://localhost:${srv.port}`); S._setBas(`http://localhost:${srv.port}`);
   const b = { q: "dave quillon", r: SETS.quillon.rs };
   let p = await S.aiwPoll({ ...b, n: 0 });
   while (!p.d) p = await S.aiwPoll({ ...b, n: p.t.length });
@@ -159,5 +159,26 @@ test("task 172: namesakes are told apart; the model gets only the searched one's
   expect(u).not.toContain("politician");
   expect(u).toContain("also named dave quillon");
   srv.stop(true);
-  S._setVis("http://ct-vision:8077");
+  S._setVis("http://ct-vision:8077"); S._setBas("http://ct-vision:8077");
+});
+
+// 2026-12-27: the 35B joins two facts in one sentence; the box threw the right answer away because no single result held
+// all its numbers. Each part now stands by itself; parts of two different people or things still never mix.
+test("two facts joined in one sentence pass when each part has its own result; a wrong part still drops it all", () => {
+  const h = S.aiwHay("when did the golden gate bridge open", [
+    R("Today in History - May 27", "On May 27, 1937, San Francisco's Golden Gate Bridge was opened to the public for the first time for Pedestrian Day."),
+    R("Golden Gate Bridge history", "The bridge opened to vehicular traffic on May 28, 1937, at noon."),
+    R("Bridge facts", "Construction began on January 5, 1933. The main span is 4,200 feet long."),
+  ]);
+  for (const s of ["The Golden Gate Bridge opened to pedestrians on May 27, 1937, and to vehicles on May 28, 1937.",
+    "It opened on May 27, 1937, and its main span is 4,200 feet long."]) expect(`${s} ${S.aiwWhy(s, h)}`).toBe(`${s} `);
+  for (const s of ["The Golden Gate Bridge opened to pedestrians on May 28, 1933, and to vehicles on May 27, 1937.",
+    "It opened on January 27, 1937, and to vehicles on May 28, 1933.",
+    "It opened on May 27, 1937, and its main span is 1,933 feet long.",
+    "Construction began on May 27, 1933, and it opened on May 28, 1937."]) expect(`${s} ${S.aiwWhy(s, h)}`).not.toBe(`${s} `);
+  for (const [k, s] of [["quillon", "Dave Quillon was born in 1947 and died in 2016."], ["venstrop", "Maria Venstrop was born in 1905 and won silver in 1996."],
+    ["heron", "Blue Heron Cafe opened in 2009 and closed in 2021."]]) {
+    const sp = S.aiwSplit(SETS[k].q, SETS[k].rs); // as the box does it: the other one's results are gone
+    expect(`${s} ${S.aiwCheck(s, S.aiwHay(SETS[k].q, sp.rs))}`).toBe(`${s} false`);
+  }
 });

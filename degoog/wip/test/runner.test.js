@@ -567,6 +567,8 @@ test("runner: a finished task's follow-ups that say where are queued once, a dup
   const done = (id, more, x = {}) => ({ t: Date.now(), k: "end", id, h: "h", out: "done", did: "d", more, ...x });
   expect(R.followUps([], [done("q", ["fix `a()` in files/a.js twice", "no place named here"])], Date.now()).map((t) => [t.id, t.kind, t.area, R.lint(t)])).toEqual([["q.1", "fix", "follow-up", ""]]);
   expect(R.followUps([], [done("q.1", ["fix `a()` in files/a.js twice"], { fu: "q" })], Date.now())).toEqual([]);
+  // finished before follow-ups queued themselves: already handled, never dug up again (even inside the 7 days)
+  const old = Date.UTC(2026, 11, 26); expect(R.followUps([], [done("q", ["fix `a()` in files/a.js twice"], { t: old })], old + 3600000)).toEqual([]);
 }, 90000);
 
 test("runner: the weekly guard stops new starts by itself; no night of them can cost more than the week's other tasks, and none loops", () => {
@@ -585,3 +587,17 @@ test("runner: the weekly guard stops new starts by itself; no night of them can 
   // running ones hold their reserve too
   expect(P([...wk(13), ...fails, { t: now, k: "start", id: "zz", h: "z", auto: 1 }]).start.length).toBe(1);
 });
+
+test("runner: a second chat adding under a taken number is refused; a new text under the same title and --replace still work", async () => {
+  reset(); const put = (t, x) => { fs.writeFileSync(`${T}/n1.md`, `title: ${t}\narea: n1\nmin: 20\n---\nACT ${x}\nDone when: x.\n`); return cmd(["add", `${T}/n1.md`], { CTR_QUEUE: `${T}/dg-two` }); };
+  const queued = () => sh(`git -C ${T}/remote.git show queue:tasks/n1.md`);
+  fs.writeFileSync(`${T}/n1.md`, "title: fix: first chat\narea: n1\nmin: 20\n---\nACT hold\nDone when: x.\n");
+  expect((await cmd(["add", `${T}/n1.md`])).code).toBe(0);
+  const r = await put("fix: second chat", "other"); expect(r.code).toBe(1); expect(r.t).toContain("already queued");
+  expect(queued()).toContain("first chat");
+  expect((await put("fix: first chat", "retry text")).code).toBe(0); expect(queued()).toContain("retry text");
+  const r2 = await cmd(["add", `${T}/n1.md`, "--replace"], { CTR_QUEUE: `${T}/dg-two` }); expect(r2.code).toBe(0);
+  fs.writeFileSync(`${T}/n1.md`, "title: fix: third\narea: n1\nmin: 20\n---\nACT z\nDone when: x.\n");
+  expect((await cmd(["add", `${T}/n1.md`, "--replace"], { CTR_QUEUE: `${T}/dg-two` })).code).toBe(0); expect(queued()).toContain("third");
+  await cmd(["drop", "n1"]);
+}, 60000);

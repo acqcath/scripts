@@ -89,22 +89,7 @@ test("speed: results go out when the reranker is done, not when the slow card/pr
 }, 10000);
 
 // v349 (task 113): the /glance and /sumai routes and their two tests (summary joins the glance miss) are gone.
-// v217: the chat model decodes with prompt lookup (same tokens, ~2x fewer model passes on copy-heavy answers) and
-// falls back to plain generate on any error. The full check (tiny random Qwen3: same tokens as plain greedy) needs
-// torch: test/chat_check.py, run here when torch is installed.
-test("speed: ct-vision's chat uses prompt lookup decoding with a plain fallback (and test/chat_check.py when torch is here)", () => {
-  const src = fs.readFileSync(new URL("../files/vision/app.py", import.meta.url), "utf8");
-  const fn = /def chat\(messages, max_new(?:, emit=None, stop=None)?\):\n((?: {4}.*\n)+)/.exec(src)[1];
-  expect(fn).toContain("prompt_lookup_num_tokens=CH_LOOKUP");
-  expect(fn).toMatch(/CH_STAT\["lookup"\] = False/);
-  expect(fn).toMatch(/if out is None: out = m\.generate\(\*\*x, .*\*\*kw\)/);
-  const py = Bun.spawnSync([python(), "-c", "import torch, transformers"]);
-  if (py.exitCode !== 0) return; // no torch in this sandbox
-  const r = Bun.spawnSync([python(), "test/chat_check.py", "files/vision/app.py"], { cwd: fromUrl("..", import.meta.url) });
-  expect(r.stdout.toString()).toContain("chat lookup ok");
-  // v282 (task 42): streamed answers match the whole answer, the stop event ends one, the box's asks go first
-  for (const ok of ["chat stream ok, lookup", "chat stream ok, plain", "chat stop ok", "chat lock ok"]) expect(r.stdout.toString()).toContain(ok);
-}, 180000);
+// v217's prompt lookup check of ct-vision's chat model is gone with that model (task 278: the 35B in Basalt answers).
 
 // v335 (task 79 slice 1): a page load no longer downloads the page script, suffix list, theme CSS and font again
 // (degoog's `/public/*.js` cache rule misses files in folders) nor 148 KB of inline custom CSS: inline.js adds one

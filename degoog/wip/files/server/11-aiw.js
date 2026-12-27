@@ -87,7 +87,8 @@ const aiwTitles = (s) => [
   ...[...s.matchAll(/["“„«]([^"”“»]{3,80})["”»]/gu)].map((m) => m[1]),
   ...[...s.matchAll(new RegExp(String.raw`\b(?:article|page|site|website|entry|post|title|titled|called|named|entitled)\s+(?:(?:titled|called|named|entitled)\s+)?(${AIW_TW}(?:\s+(?:(?:of|the|and|in|for|on|to|a)\s+)*${AIW_TW})+)`, "gu"))].map((m) => m[1]),
 ];
-export const aiwWhy = (sent, hay) => {
+const AIW_JOIN = /,?\s+(?:and|while|but|plus)\s+(?=.*\d)|;\s+/;
+export const aiwWhy = (sent, hay, joined = false) => {
   const s = String(sent || "").replace(/^\s*(?:\d+[.)]|[-•*])\s+/, "");
   const nums = [], names = [];
   for (const n of (s.match(/\d[\d,.]*\d|\d/g) || []).map((x) => x.replace(/[,]/g, "").replace(/\.$/, ""))) {
@@ -122,7 +123,20 @@ export const aiwWhy = (sent, hay) => {
   }).filter((c) => c.st.length || c.neg);
   const has = (r, [k, v]) => (k === "n" ? r.nums.has(v) || numIn(r.raw, v) : r.text.includes(v));
   const held = hay.per.filter((r) => need.every((x) => has(r, x)));
-  if (!held.length) return `1:${need.map((y) => y[1]).join("+").slice(0, 40)}`;
+  if (!held.length) {
+    // two facts joined in one sentence ("to walkers on May 27, 1937, and to cars on May 28, 1937"; the 35B writes these
+    // often): no result has to hold both. Each part must stand by itself: its numbers together in ONE clause of one
+    // result, with a content word of the sentence, and the part passes every check here alone.
+    const one = `1:${need.map((y) => y[1]).join("+").slice(0, 40)}`, parts = joined ? [] : s.split(AIW_JOIN);
+    if (parts.length < 2) return one;
+    const nm = new Set((s.match(/\p{Lu}[\p{L}'’-]*/gu) || []).map((w) => aiwStem(aiwFold(w)))), all = cls.flatMap((c) => c.st).filter((t) => !nm.has(t)); // a name alone ties nothing: a namesake has it too
+    const ok = parts.every((x) => {
+      const ns = (x.match(/\d[\d,.]*\d|\d/g) || []).map((n) => n.replace(/,/g, "").replace(/\.$/, "")).filter((n) => n.length > 1 && !numIn(hay.qraw, n));
+      if (aiwWhy(`- . ${x}`, hay, true)) return false; // "." = its first word is checked as a name too
+      return !ns.length || hay.per.some((r) => r.cl.some((ws) => ns.every((n) => ws.join(" ").replace(/(\d) \| (\d{3})(?!\d)/g, "$1$2").split(" ").includes(n)) && all.some((t) => ws.some((w) => w.startsWith(t)))));
+    });
+    return ok ? "" : one;
+  }
   // how result r reads clause c: v 1 = says the same (every best-matching clause has the same yes/no), -1 = a best-matching
   // clause says the opposite, 0 = silent; o = how many of the clause's words that best match holds
   const say = (r, c) => {
@@ -310,6 +324,8 @@ const aiwRun = async (job) => {
       job.why = r.why;
       // task 257: the model is off the GPU while a game runs: say so at once (Alex: no smaller model in its place)
       if (r.why === "game") { job.game = true; break; }
+      // task 278: Basalt not running (or not reachable): the box says the AI isn't available at once (g: 2)
+      if (r.why === "down") { job.off = true; break; }
       if (r.why === "Preempted" && p++ < 4) { job.pre = (job.pre || 0) + 1; k--; job.retry = false; }
       // v404: model loading or parked = wait for it (a person's answer only; at most once), then ask again without using a try
       else if (r.why === "http 503" && job.mine && !job.w503 && !a) { job.w503 = true; const rw = aiwS().rw; rw.wait503 = (rw.wait503 || 0) + 1; if (await visChatReady()) { k--; job.retry = false; } else rw[r.why] = (rw[r.why] || 0) + 1; }
@@ -319,11 +335,7 @@ const aiwRun = async (job) => {
       }
     }
   }
-  if (!meta && !job.raw && !job.game) {
-    // last route: ai-summary's own model, when it has one (not streamed)
-    const t = await aiSummaryAsk(msgs, n).catch(() => null);
-    if (t) { job.raw = String(t); meta = { model: "ai-summary" }; }
-  }
+  // task 278: no last route to another model (ai-summary's): only the 35B answers, else the box says it isn't available
   aiwFeed(job, true);
   job.done = true; job.ms = Date.now() - job.t0;
   if (!job.shown.trim()) { job.fail = true; AIW.delete(job.key); } // nothing passed the check counts as no answer
@@ -386,6 +398,6 @@ export const aiwPoll = async (b, ms = 8000) => {
   const n = Math.max(0, Number((b && b.n) || 0));
   if (!job.done && job.shown.length <= n) await new Promise((res) => { const t = setTimeout(res, ms); job.wait.add(() => { clearTimeout(t); res(); }); });
   if (job.done && !job.told) { job.told = true; aiwTally(job.f ? "fu" : "box", job); try { ctrSave(); } catch {} }
-  return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size, ...(job.game && job.fail ? { g: 1 } : {}) };
+  return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size, ...((job.game || job.off) && job.fail ? { g: job.game ? 1 : 2 } : {}) };
 };
 export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, d1: S.d1, retry: S.retry, box: { ...S.box }, fu: { ...S.fu }, bg: { ...S.bg }, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };
