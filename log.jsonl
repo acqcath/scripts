@@ -356,3 +356,4 @@
 {"t":1798393075083,"k":"end","id":"280","h":"b512d8e7e6","out":"failed","why":"the runner could not finish it: git add: error: open(\"degoog/wip/NUL\"): No such file or directory error: unable to index file 'degoog/wip/NUL' fatal: adding files failed","worked":true,"cost":4.571,"turns":120,"min":33,"est":45}
 {"t":1798393083744,"k":"start","id":"279","h":"a3358d81cf","m":"sonnet"}
 {"t":1798393083744,"k":"start","id":"280","h":"b512d8e7e6","m":"opus","auto":1,"rep":1}
+{"t":1798393090980,"k":"end","id":"280","h":"b512d8e7e6","out":"failed","why":"the runner could not finish it: EBUSY: resource busy or locked, rm 'C:\\Users\\Alex\\AppData\\Local\\clean-titles\\runner\\w\\280'","cost":0,"turns":0,"auto":1,"rep":1,"min":0.1,"est":45}
