@@ -14,6 +14,7 @@
 - Way of working (2026-12-26): don't end on "say go": the next task just starts.
 - Seek bar with arrow keys (2026-12-26): "works great. however progress on the thing should show while doing arrow keys. look at hwo youtube does it then do it better". Built: dot and clock move on the key press (before the video lands), the total of the run ("+15 s") sits above the dot, controls leave 1 s after the last key instead of 5. The number is out again (same day): "looks great. it dont need the numbers just minimal as possible. like how it locks to each 5 seconds."
 - One seek engine (2026-12-26): "it was able to do arrows feedback but it was very smooth instead, i didnt olike that [...] we just gotta get rid fo that shit s o it never loads in [...] completely get rid of whatever thing and fulllly replace." Built: the app never receives the arrow keys; presses before the first picture add up and the video opens there. Rule: where our version replaces an app part, the app's part is cut off from the first moment, never left as a fallback.
+- Player row (2026-12-26, my find on his screenshot of an embed): the fullscreen button was cut off at that size. Built: tighter row, 80 px volume bar, and no "fit to window" button in embeds, where it does nothing.
 
 ## Old layout ideas (worked out with ChatGPT, its chats are gone; read from commit 705a722 on 2026-12-26)
 He said: "i dont want tit like chat mde it but i want u to see the ideas we came up wwith and bring them back into the discussionf or layout and ui".
