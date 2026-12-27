@@ -653,7 +653,7 @@ export const dictOff = (q, url, title) => {
 const REL_TOK = /(?<![\p{L}\p{N}.])\.net(?![\p{L}\p{N}])|[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)+|(?<![\p{L}\p{N}])[a-z](?:#|\+\+)(?![\p{L}\p{N}#+])|\d+(?:\.\d+)+(?![\p{L}\p{N}])|[\p{L}\p{N}]+/gu;
 const relToks = (t) => {
   const out = [];
-  for (const [w] of String(t || "").toLowerCase().replace(/(\d)[-\/](?=\d)/g, "$1").matchAll(REL_TOK)) {
+  for (const [w] of txtFold(t).replace(/(\d)[-\/](?=\d)/g, "$1").matchAll(REL_TOK)) {
     if (!w.includes("-")) { out.push(w); continue; }
     if (/\d/.test(w) && /\p{L}/u.test(w)) out.push(w);
     out.push(...w.split("-"));

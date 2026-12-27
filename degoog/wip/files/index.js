@@ -337,7 +337,7 @@ var dictOff = (q, url, title) => {
 var REL_TOK = /(?<![\p{L}\p{N}.])\.net(?![\p{L}\p{N}])|[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)+|(?<![\p{L}\p{N}])[a-z](?:#|\+\+)(?![\p{L}\p{N}#+])|\d+(?:\.\d+)+(?![\p{L}\p{N}])|[\p{L}\p{N}]+/gu;
 var relToks = (t) => {
   const out = [];
-  for (const [w] of String(t || "").toLowerCase().replace(/(\d)[-\/](?=\d)/g, "$1").matchAll(REL_TOK)) {
+  for (const [w] of txtFold(t).replace(/(\d)[-\/](?=\d)/g, "$1").matchAll(REL_TOK)) {
     if (!w.includes("-")) {
       out.push(w);
       continue;
@@ -1801,8 +1801,17 @@ var KP_NOT = /^(?:how|what|whats|why|when|where|who|whos|which|is|are|was|do|doe
 var KP_ASK = / (?:specs|spec sheet|specifications|tech specs|price|msrp|launch price|release date|discontinued|end of production|lyrics|song lyrics|song meaning|chords|guitar chords)$/i;
 var kpSongAsk = (q) => / (?:lyrics|song lyrics|song meaning|chords|guitar chords)$/i.test(String(q || "").trim());
 var KP_MODEL = /^\p{L}{1,4}\d{1,5}\p{L}{0,3}$/u;
+var KP_PLACE_ASK = [/^(?:what(?:'?s| is| are) )?(?:the )?(?:total )?(?:population|area|land area) (?:of|in) (?:the )?(.+)$/i, /^how (?:big|large) is (?:the )?(.+)$/i, /^how many people (?:live|are) in (?:the )?(.+)$/i, /^(.+?) population$/i];
+var KP_WIKI = /^(?:wikipedia|wiki) (?=\S)|(?<=\S) (?:on |in |from )?(?:wikipedia|wiki)$/i;
 var kpQuery = (q) => {
-  const s = String(q || "").trim().replace(/\s+/g, " ").replace(KP_ASK, "");
+  let s = String(q || "").trim().replace(/\s+/g, " ").replace(/[?!.]+$/, "").replace(KP_WIKI, "").replace(KP_ASK, "");
+  for (const re of KP_PLACE_ASK) {
+    const m = re.exec(s);
+    if (m) {
+      s = m[1];
+      break;
+    }
+  }
   if (s.length < 2 || s.length > 60 || s.split(" ").length > 5)
     return null;
   if (!/^[\p{L}\d][\p{L}\d .'&-]*$/u.test(s) || /^[\d .-]+$/.test(s) || KP_NOT.test(s))
@@ -11335,7 +11344,7 @@ export const smLook = async (q) => {
   if (!all || all.length < 2) throw new Error(`search answered ${got ? got.status : 0}, ${all ? all.length : 0} results`);
   const vq = vsQuery(q);
   const [kp, prod, vs] = await Promise.all([
-    vq ? null : kpBundle(q, () => kpFor(q)).catch(() => null),
+    vq ? null : kpBundle(q, () => kpFor(kpQuery(q) || q)).catch(() => null),
     vq ? null : prodBundle(q, async () => got.j.ctProd || null).catch(() => null),
     vq ? Promise.all(vq.map((x) => kpFor(x).catch(() => null))) : null,
   ]);
