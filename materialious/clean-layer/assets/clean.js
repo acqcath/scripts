@@ -55,6 +55,28 @@
   };
 })();
 
+/* Languages: a video keeps its original voice and English, never another dub. Captions list only English; a video without any
+   gets YouTube's own English translation of its captions. */
+(() => {
+  const real = window.fetch, en = s => /^en\b/i.test(s || '');
+  window.fetch = async function (u) {
+    const r = await real.apply(window, arguments);
+    if (!r.ok || !String(u?.url || u).includes('youtubei%2Fv1%2Fplayer')) return r;
+    try {
+      const j = await r.clone().json(), s = j.streamingData, c = j.captions?.playerCaptionsTracklistRenderer, all = c?.captionTracks || [];
+      const own = a => a.audioIsDefault || /\boriginal\b/i.test(a.displayName);
+      if (s?.adaptiveFormats?.some(f => f.audioTrack && own(f.audioTrack))) s.adaptiveFormats = s.adaptiveFormats.filter(f => !f.audioTrack || own(f.audioTrack) || en(f.audioTrack.id));
+      if (all.length) {
+        c.captionTracks = all.filter(t => en(t.languageCode));
+        const t = !c.captionTracks.length && (all.find(t => t.kind === 'asr' && t.isTranslatable) || all.find(t => t.isTranslatable));
+        if (t) c.captionTracks = [{ ...t, kind: undefined, baseUrl: t.baseUrl + '&tlang=en', languageCode: 'en', name: { simpleText: 'English (auto-translated)' } }];
+        c.audioTracks?.forEach(a => { delete a.captionTrackIndices; delete a.defaultCaptionTrackIndex; }); // they point into the full list
+      }
+      return new Response(JSON.stringify(j), { status: r.status, headers: { 'content-type': 'application/json' } });
+    } catch { return r; }
+  };
+})();
+
 /* Comments and tab names. */
 (() => {
   const $ = s => document.querySelector(s), watch = () => /^\/watch\//.test(location.pathname);
