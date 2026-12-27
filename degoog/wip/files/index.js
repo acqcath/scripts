@@ -8037,7 +8037,15 @@ const aiwTitles = (s) => [
   ...[...s.matchAll(/["“„«]([^"”“»]{3,80})["”»]/gu)].map((m) => m[1]),
   ...[...s.matchAll(new RegExp(String.raw`\b(?:article|page|site|website|entry|post|title|titled|called|named|entitled)\s+(?:(?:titled|called|named|entitled)\s+)?(${AIW_TW}(?:\s+(?:(?:of|the|and|in|for|on|to|a)\s+)*${AIW_TW})+)`, "gu"))].map((m) => m[1]),
 ];
-const AIW_JOIN = /,?\s+(?:and|while|but|plus)\s+(?=.*\d)|;\s+/;
+const AIW_JOIN = /,?\s+(?:and|while|but|plus|with|then|followed by)\s+(?=.*\d)|,\s+(?:then|followed by)\s+|;\s+/;
+// a result's sentences as word lists; "May 28, 1937: the bridge opens" and "May 27, 1937. The fiesta began" keep their
+// date with what it dates. Past "..." it is another piece of the page (often the page's own date): never joined.
+const AIW_DATE = /^\W*(?:on\s+)?(?:[a-z]+\.?\s+\d{1,2}(?:,?\s*\d{4})?|\d{1,2}\s+[a-z]+(?:,?\s*\d{4})?|\d{4})\W*$/;
+const aiwSents = (f) => f.split(/\s*(?:\.\.\.|…)\s*/).flatMap((piece) => {
+  const out = [];
+  for (const x of piece.split(/[.;!?]\s+/)) { if (out.length && AIW_DATE.test(out[out.length - 1])) out[out.length - 1] += `, ${x}`; else out.push(x); }
+  return out;
+}).map((x) => aiwWs(x.replace(/(\d),(\d{3})(?!\d)/g, "$1$2")));
 export const aiwWhy = (sent, hay, joined = false) => {
   const s = String(sent || "").replace(/^\s*(?:\d+[.)]|[-•*])\s+/, "");
   const nums = [], names = [];
@@ -8075,7 +8083,7 @@ export const aiwWhy = (sent, hay, joined = false) => {
   const held = hay.per.filter((r) => need.every((x) => has(r, x)));
   if (!held.length) {
     // two facts joined in one sentence ("to walkers on May 27, 1937, and to cars on May 28, 1937"; the 35B writes these
-    // often): no result has to hold both. Each part must stand by itself: its numbers together in ONE clause of one
+    // often): no result has to hold both. Each part must stand by itself: its numbers together in ONE sentence of one
     // result, with a content word of the sentence, and the part passes every check here alone.
     const one = `1:${need.map((y) => y[1]).join("+").slice(0, 40)}`, parts = joined ? [] : s.split(AIW_JOIN);
     if (parts.length < 2) return one;
@@ -8083,7 +8091,10 @@ export const aiwWhy = (sent, hay, joined = false) => {
     const ok = parts.every((x) => {
       const ns = (x.match(/\d[\d,.]*\d|\d/g) || []).map((n) => n.replace(/,/g, "").replace(/\.$/, "")).filter((n) => n.length > 1 && !numIn(hay.qraw, n));
       if (aiwWhy(`- . ${x}`, hay, true)) return false; // "." = its first word is checked as a name too
-      return !ns.length || hay.per.some((r) => r.cl.some((ws) => ns.every((n) => ws.join(" ").replace(/(\d) \| (\d{3})(?!\d)/g, "$1$2").split(" ").includes(n)) && all.some((t) => ws.some((w) => w.startsWith(t)))));
+      // "to cars on May 28" leans on the sentence's verb; "traffic beginning on May 28" says its own thing and needs its own word
+      const own = /^\s*(?:to|for|on|in|at|by)\s/i.test(x) ? [] : aiwWs(aiwFold(x)).filter((w) => w.length > 2 && !/^\d/.test(w) && !AIW_STOP.has(w) && !/^(?:beg[aiu]n|start)/.test(w)).map(aiwStem).filter((t) => !nm.has(t));
+      const tie = own.length ? own : all;
+      return !ns.length || hay.per.some((r) => r.sn.some((ws) => ns.every((n) => ws.includes(n)) && tie.some((t) => ws.some((w) => w.startsWith(t)))));
     });
     return ok ? "" : one;
   }
@@ -8194,7 +8205,7 @@ export const aiwHay = (q, rs0, extra = "") => {
   const text = aiwFold(`${q} ${extra} ${rs.map((r) => `${r.t} ${r.s} ${r.u}`).join(" ")}`);
   const raw = text.replace(/(\d),(\d)/g, "$1$2");
   const qf = aiwFold(`${q} ${extra}`);
-  const per = rs.map((r) => { const t = aiwFold(`${r.t} ${r.s} ${r.u}`), rr = t.replace(/(\d),(\d)/g, "$1$2"); return { text: t, raw: rr, nums: new Set((rr.match(/\d[\d.]*\d|\d/g) || []).map((x) => x.replace(/\.$/, ""))), cl: [...aiwClauses(aiwFold(r.t)), ...aiwClauses(aiwFold(r.s))] }; });
+  const per = rs.map((r) => { const t = aiwFold(`${r.t} ${r.s} ${r.u}`), rr = t.replace(/(\d),(\d)/g, "$1$2"); return { text: t, raw: rr, nums: new Set((rr.match(/\d[\d.]*\d|\d/g) || []).map((x) => x.replace(/\.$/, ""))), cl: [...aiwClauses(aiwFold(r.t)), ...aiwClauses(aiwFold(r.s))], sn: [...aiwSents(aiwFold(r.t)), ...aiwSents(aiwFold(r.s))] }; });
   return { text, raw, nums: new Set((raw.match(/\d[\d.]*\d|\d/g) || []).map((x) => x.replace(/\.$/, ""))), q: qf, qraw: qf.replace(/(\d),(\d)/g, "$1$2"), per };
 };
 // The next whole sentence or line in t from i: ends at . ! ? followed by a space or a line break, or at a line break.
