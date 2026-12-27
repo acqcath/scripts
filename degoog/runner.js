@@ -526,11 +526,19 @@ const localTasks = (s) => (fs.existsSync(repDir()) ? fs.readdirSync(repDir()) : 
 
 // ---------- one task, start to end: every way out returns an outcome
 const work = (id) => path.join(cfg.home, "w", id);
+// A Windows shell's "> NUL" in bash makes a real file named NUL: git can't add it and a plain delete can't remove its folder
+// (280's 33 minutes of work were lost to one, 2026-12-27). It is left out of every save; the \\\\?\\ form deletes it.
+const stage = (w) => git(w, ["add", "-A", "--", ".", ...["nul", "con", "aux", "prn"].map((x) => `:(exclude,icase,glob)**/${x}`)]);
+const rmWork = (w) => {
+  try { fs.rmSync(w, { recursive: true, force: true }); } catch (e) { if (!WIN) throw e; }
+  if (WIN && fs.existsSync(w)) spawnSync("cmd.exe", ["/d", "/s", "/c", `"rd /s /q "\\\\?\\${path.resolve(w)}""`], { windowsHide: true, windowsVerbatimArguments: true, timeout: 60000 });
+  if (fs.existsSync(w)) throw new Error(`its old copy could not be removed: ${w}`);
+};
 const copy = (t) => {
   const base = path.join(cfg.home, "repo"), w = work(t.id);
   if (!fs.existsSync(path.join(base, ".git"))) { fs.rmSync(base, { recursive: true, force: true }); git("", ["clone", "-q", "--filter=blob:none", "--no-checkout", "--single-branch", "--branch", "main", "-c", "core.autocrlf=false", "-c", "core.longpaths=true", cfg.repo, base], { ms: 900000 }); }
   whole(base); git(base, ["fetch", "-q", "origin", "main"]);
-  fs.rmSync(w, { recursive: true, force: true }); git(base, ["worktree", "prune"]);
+  rmWork(w); git(base, ["worktree", "prune"]);
   git(base, ["worktree", "add", "-q", "--detach", "--no-checkout", w, "FETCH_HEAD"]);
   // without the repo's own chat rules (CLAUDE.md, .claude) and the old pause file: they are for the system this replaces
   git(w, ["sparse-checkout", "set", "--no-cone", "/degoog/"]);
@@ -604,7 +612,7 @@ The kept work you go on from clashes with main: ${held.join(", ")} hold${held.le
       if (!bad) {
         const gen = read(path.join(w, "degoog/wip/gen.list")).split("\n").filter(Boolean);
         if (gen.length) git(w, ["checkout", "-q", "HEAD", "--", ...gen], { ok: true }); // the check rebuilds these
-        git(w, ["add", "-A"]);
+        stage(w);
         if (git(w, ["diff", "--cached", "--quiet"], { ok: true }) === null) git(w, [...ID, "commit", "-q", "-m", t.title]);
         clash = clash.filter((f) => /^(?:<{7}|>{7}) /m.test(read(path.join(w, f))));
         if (clash.length) bad = `${clash.join(", ")} still holds <<<<<<< or >>>>>>> marks`;
@@ -641,13 +649,13 @@ const keep = (t) => {
   if (t.local || t.report || t.kind === "run" || t.kind === "drill") return "";
   try {
     const w = work(t.id), b = `kept/${t.id}-${t.h.slice(0, 4)}`, gen = read(path.join(w, "degoog/wip/gen.list")).split("\n").filter(Boolean);
-    git(w, ["fetch", "-q", "origin", "+main:refs/remotes/origin/main"]); git(w, ["merge", "--abort"], { ok: true }); if (gen.length) git(w, ["checkout", "-q", "HEAD", "--", ...gen], { ok: true }); git(w, ["add", "-A"]);
+    git(w, ["fetch", "-q", "origin", "+main:refs/remotes/origin/main"]); git(w, ["merge", "--abort"], { ok: true }); if (gen.length) git(w, ["checkout", "-q", "HEAD", "--", ...gen], { ok: true }); stage(w);
     if (git(w, ["diff", "--cached", "--quiet"], { ok: true }) === null) git(w, [...ID, "commit", "-q", "-m", `unfinished: ${t.title}`]);
     if (!git(w, ["diff", "--name-only", "refs/remotes/origin/main...HEAD"]).trim()) return "";
     git(w, ["push", "-q", "-f", cfg.repo, `HEAD:refs/heads/${b}`]); return b;
   } catch { return ""; }
 };
-const clean = (t) => { fs.rmSync(path.join(cfg.home, "runs", `${t.id}.json`), { force: true }); if (t.report) fs.rmSync(path.join(repDir(), t.id), { recursive: true, force: true }); try { fs.rmSync(work(t.id), { recursive: true, force: true }); git(path.join(cfg.home, "repo"), ["worktree", "prune"], { ok: true }); } catch {} };
+const clean = (t) => { fs.rmSync(path.join(cfg.home, "runs", `${t.id}.json`), { force: true }); if (t.report) fs.rmSync(path.join(repDir(), t.id), { recursive: true, force: true }); try { rmWork(work(t.id)); git(path.join(cfg.home, "repo"), ["worktree", "prune"], { ok: true }); } catch {} };
 
 // ---------- the PC's loop
 // the PC looks again at the latest at `ms` (next-run.txt; an earlier time there stays)
