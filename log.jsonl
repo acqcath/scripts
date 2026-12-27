@@ -335,3 +335,5 @@
 {"t":1798381679510,"k":"pc","id":"pc","busy":false,"ver":"v511"}
 {"t":1798382353917,"k":"end","id":"273","h":"9a95839217","cost":0.097,"turns":14,"refused":[],"did":"The PC job's Viewer check now also treats every browser and video player registered in Windows (Clients\\StartMenuInternet and Clients\\Media) as not a game, so Edge or Chrome no longer count when they aren't the default.","more":[],"say":[],"see":"Play a video full screen in Edge or Chrome, even when it isn't your default browser: the AI should switch off, then come back after you leave full screen.","out":"done","v":"v512","pr":1245,"worked":true,"min":17.6,"est":25}
 {"t":1798382357447,"k":"pc","id":"pc","busy":false,"ver":"v512"}
+{"t":1798382361939,"k":"start","id":"276","h":"9450abe8e5","m":"sonnet"}
+{"t":1798382361939,"k":"start","id":"277","h":"074ce2bf76","m":"opus"}
