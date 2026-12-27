@@ -343,3 +343,4 @@
 {"t":1798387409576,"k":"start","id":"283","h":"55a8c184de","m":"sonnet"}
 {"t":1798387943314,"k":"pc","id":"pc","busy":false,"ver":"v513"}
 {"t":1798388598877,"k":"pc","id":"pc","busy":false,"ver":"v514"}
+{"t":1798388778545,"k":"end","id":"283","h":"55a8c184de","cost":0.1586,"turns":15,"refused":[],"did":"`add` now refuses a task number already queued under a different title, checked inside the push so a second chat's earlier push is caught, unless `--replace` is given. DG.md says so, and a runner test covers it.","more":[],"say":[],"out":"done","v":"v515","pr":1248,"worked":true,"min":22.8,"est":20}
