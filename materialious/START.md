@@ -6,15 +6,15 @@ Lighter than degoog on purpose: no runner, no task chats, no release check. A ch
 ## Every time
 1. Read this, SPEC.md (his decisions) and NOTES.md (what works, dead ends, testing traps).
 2. Order of tools: a built-in Materialious setting, then clean.css, then clean.js, then nginx. Check upstream first (github.com/Materialious/Materialious): it may already have it.
-3. PC not reachable from the chat: edit and test here (NOTES.md "Testing without the PC"), merge, then he runs one line: Update-Layer.ps1 (installs from main, reloads nginx, rolls back a bad config).
+3. Edit and test here (NOTES.md "Testing without the PC"), PR, merge. The PC installs `clean-layer/` from main by itself within a few minutes: degoog's job does it (Sync-Materialious in degoog/autoupdate-job.ps1, no tokens, nothing for him to run). Check: the status feed's job.lanes says `materialious: installed` or why not.
    PC reachable: edit there with device tools: C:\Users\Alex\Materialious\clean-layer\assets\ (clean.css, clean.js) is served uncached, so it is live on reload. nginx\default.conf needs his reload command: `podman exec materialious-clean-layer nginx -s reload`.
 4. Test in the PC app's browser pane on http://127.0.0.1:3011 with test-page.js (plays real videos locally). Look at the result at 1280, 375 and as a 560x315 embed.
-5. Same turn: copy the files here, PR, merge. PC and repo must have the same md5. Didn't help = undone before the next try.
+5. Same turn: PR, merge. Didn't help = undone before the next try.
 6. Small undoable look changes: just do them and show one before/after picture. Big ones: picture first.
 7. His complaints and ideas go into Tasks below the same turn, in his words; done = removed here, decision in SPEC.md.
 
 ## State (2026-12-27)
-His PC runs 1.19.19 + clean layer. Newest on main: SponsorBlock categories set, browser picture-in-picture button off; NOT on the PC until he runs Update-Layer.ps1. On trial: that the floating button is gone in his Zen.
+His PC runs 1.19.19 + clean layer. Newest on main: SponsorBlock categories set, browser picture-in-picture button off; installed by the PC itself after the merge. On trial: that the floating button is gone in his Zen.
 
 ## Tasks (best first)
 1. DESIGN, moved to its own chat 2026-12-27 (he asked for a handoff; "/mt design" starts it): the watch page under the video.

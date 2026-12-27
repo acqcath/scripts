@@ -243,3 +243,14 @@ test("the PC's GitHub sign-in: every place is tried until one works; none = a on
   expect(a).not.toMatch(/\(Busy\)/); // that function only exists in the watcher
   expect(body(src, "Start-Runner")).toMatch(/Ask-GitHub \$v\.gh/); expect(src).not.toMatch(/Put a GitHub token/);
 });
+
+test("Materialious' clean layer follows main by itself, before the busy and pause stops, and a refused config rolls back", () => {
+  const b = body(src, "Sync-Materialious");
+  for (const f of ["nginx/default.conf", "assets/clean.css", "assets/clean.js"]) expect(b).toContain(f);
+  expect(b).toMatch(/Read-Main "materialious\/clean-layer\/\$f"/);
+  expect(b).toMatch(/nginx -t/);
+  expect(b).toMatch(/WriteAllBytes\(\$p, \$old\[\$p\]\)/);
+  const call = src.search(/^Sync-Materialious\r?$/m);
+  expect(call).toBeGreaterThan(0);
+  expect(call).toBeLessThan(src.indexOf("if ($env:CT_BUSY) { Finish-Wake; return }"));
+});
