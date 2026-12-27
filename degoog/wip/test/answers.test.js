@@ -647,3 +647,12 @@ test("task 213: a clear-leading meaning and a place's travel results give the ca
   const plant = { name: "Vetiver", title: "Chrysopogon zizanioides", desc: "species of grass", type: "" };
   expect(A.kpAgree(plant, rs([["https://f.example.com/vetiver-guerlain", "Vetiver Guerlain travel guide hotels"], ["https://g.example.com/vetiver", "Vetiver cologne"], ["https://h.example.com/vetiver", "Vetiver eau de toilette"], ["https://en.wikipedia.org/wiki/Chrysopogon_zizanioides", "x"], ["https://i.example.com/vetiver", "Vetiver"]]), "guerlain vetiver")).toBe(false);
 });
+
+test("task 274: a place asked by its size, and a site word, give the place's own name", async () => {
+  // any wording of a question about a place is the place's card (m165 rows)
+  for (const [q, s] of [["population of portugal", "portugal"], ["how big is texas", "texas"], ["whats the population of canada", "canada"], ["what is the population of canada?", "canada"], ["portugal population", "portugal"], ["how many people live in iceland", "iceland"], ["toaster ovens wikipedia", "toaster ovens"], ["wikipedia toaster ovens", "toaster ovens"], ["kyoto on wikipedia", "kyoto"]]) expect([q, A.kpQuery(q)]).toEqual([q, s]);
+  // an accented name is named by its plain spelling ("reykjavik" / Reykjavík): the card's name check
+  const { namesIt } = await import("../files/core.js");
+  expect(namesIt("reykjavik", "Reykjavík capital and largest city in Iceland", "")).toBe(true);
+  expect(namesIt("zurich", "Zürich city in Switzerland", "")).toBe(true);
+});
