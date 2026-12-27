@@ -58,6 +58,7 @@ export const parseTask = (id, raw) => {
   t.after = String(t.after || "").split(/[ ,]+/).filter(Boolean);
   return t;
 };
+const TRY_OVER = 15; // a "run: " task with min over this proves itself first (CT_TRY=1, at once, at most 2 min)
 const script = (t) => (t.text.match(/```sh\n([\s\S]*?)\n```/) || [])[1] || "";
 // why a task may not start, however long it waits ("" = complete)
 export const lint = (t) => !t.kind ? 'its title must start with "fix: ", "add: ", "tidy: ", "find: ", "run: " or "talk: "'
@@ -67,6 +68,7 @@ export const lint = (t) => !t.kind ? 'its title must start with "fix: ", "add: "
   : !/^done when: \S/im.test(t.text) ? 'it has no "Done when:" line'
   : t.kind === "run" && !script(t) ? "it has no ```sh block to run"
   : t.kind === "run" && winPaths(script(t)) ? winPaths(script(t))
+  : t.kind === "run" && t.min > TRY_OVER && !/CT_TRY/.test(script(t)) ? `it runs over ${TRY_OVER} min and never reads CT_TRY: it needs a quick try (every kind of step for real but tiny: first 1 MB of each download, each program's --version, no stopping, no settings, no graphics card) that exits 0 when CT_TRY=1`
   : t.when && !SIGNAL.test(t.when) ? `its wait "${t.when}" can't be checked`
   : t.when && !/^\d{4}-\d\d-\d\d$/.test(t.by || "") ? "it waits without an end date (by)" : "";
 // a script that switches MSYS path conversion off hands curl (a Windows program) its /c/... paths as they are, which it can't
@@ -389,16 +391,17 @@ const lacks = (t) => String(t.needs || "").split(/\s+/).filter(Boolean).flatMap(
   let gb; if (m[1] === "mem") gb = os.freemem() / 2 ** 30; else { const s = fs.statfsSync(cfg.home); gb = (s.bavail * s.bsize) / 2 ** 30; }
   return gb >= Number(m[2]) ? [] : [`${m[1] === "mem" ? "free memory" : "free disk"} is ${gb.toFixed(1)} GB, it needs ${m[2]}`];
 });
-const runScript = (t, dir, onPid) => new Promise((done) => {
-  const miss = lacks(t); if (miss.length) return done({ out: "failed", why: `not started: ${miss.join("; ")}` });
-  const f = path.join(cfg.home, "logs", `${t.id}-${Date.now()}.txt`), sh = path.join(cfg.home, "runs", `${t.id}.sh`); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.mkdirSync(path.dirname(sh), { recursive: true });
-  fs.writeFileSync(sh, `${script(t)}\n`); const fd = fs.openSync(f, "w"), env = { ...bare(E), GH_TOKEN: "none", GIT_TERMINAL_PROMPT: "0", GIT_CONFIG_GLOBAL: gitFile("git-chat", NOHELP) };
+const runScript = (t, dir, onPid, quick = false) => new Promise((done) => {
+  const miss = quick ? [] : lacks(t); if (miss.length) return done({ out: "failed", why: `not started: ${miss.join("; ")}` });
+  const f = path.join(cfg.home, "logs", `${t.id}-${quick ? "try-" : ""}${Date.now()}.txt`), sh = path.join(cfg.home, "runs", `${t.id}.sh`); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.mkdirSync(path.dirname(sh), { recursive: true });
+  fs.writeFileSync(sh, `${script(t)}\n`); const fd = fs.openSync(f, "w"), env = { ...bare(E), GH_TOKEN: "none", GIT_TERMINAL_PROMPT: "0", GIT_CONFIG_GLOBAL: gitFile("git-chat", NOHELP), ...(quick ? { CT_TRY: "1" } : {}) };
   const p = spawn(E.CLAUDE_CODE_GIT_BASH_PATH || "bash", [sh.replace(/\\/g, "/")], { cwd: dir, env, windowsHide: true, detached: !WIN, stdio: ["ignore", fd, fd] });
-  onPid(p.pid); let late = false, ended = false; const lid = setTimeout(() => { late = true; killTree(p.pid); }, Number(E.CTR_LATE_MS) || Math.max(10, t.min * 3) * MIN);
+  onPid(p.pid); let late = false, ended = false; const lid = setTimeout(() => { late = true; killTree(p.pid); }, (quick ? Number(E.CTR_TRY_MS) || 2 * MIN : Number(E.CTR_LATE_MS) || Math.max(10, t.min * 3) * MIN));
   const end = (code, e) => {
     if (ended) return; ended = true; clearTimeout(lid); fs.closeSync(fd);
     const all = read(f).trimEnd(), last = all.split("\n").filter((l) => l.trim());
     if (code === 0) return done({ out: "done", did: short(last.at(-1) || "it ran, with no output"), found: all.slice(-20000) });
+    if (quick) return done({ out: "failed", why: short(`the quick try failed: ${late ? "it ran past 2 min" : e || `ended with code ${code}`}. Last lines: ${last.slice(-4).join(" | ").slice(-600)}`, 900), found: all.slice(-20000) });
     done({ out: "failed", why: short(`${late ? `ran past its ${Math.max(10, t.min * 3)} min` : e || `ended with code ${code}`}. Last lines: ${last.slice(-6).join(" | ").slice(-700)}`, 900), found: all.slice(-20000) });
   };
   p.on("error", (x) => end(-1, x.message)); p.on("close", (c) => end(c));
@@ -501,7 +504,9 @@ const runTask = async (t, log) => {
     const w = work(t.id);
     const CUT = "You were cut off. Look at what is already done in your copy, finish only what is missing, check it, then fill in the result form.";
     if (again && run.tries >= 3) return end({ out: "failed", why: "it was cut off 3 times" });
-    if (t.kind === "run") { run.tries++; run.began = true; save(run); return end(await runScript(t, w, (pid) => { run.pid = pid; save(run); })); }
+    if (t.kind === "run") { run.tries++; run.began = true; save(run); 
+      if (t.min > TRY_OVER) { const q = await runScript(t, w, (pid) => { run.pid = pid; save(run); }, true); if (q.out !== "done") return end(q); }
+      return end(await runScript(t, w, (pid) => { run.pid = pid; save(run); })); }
     // cut off while its finished work was being checked: no new chat turn, only the check again
     let r = again && run.claim ? run.claim : await go(again ? CUT : brief(t) + (held.length ? `
 
