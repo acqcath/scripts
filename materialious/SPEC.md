@@ -17,6 +17,7 @@
 - Player row (2026-12-26, my find on his screenshot of an embed): the fullscreen button was cut off at that size. Built: tighter row, 80 px volume bar, and no "fit to window" button in embeds, where it does nothing.
 - Controls at the edge (2026-12-27): "very hard to hit cc since it just exits out of that menu kinda screenw ehre i can hit settings or  cc or whatever the moment i go near the border". Built: leaving the player hides the controls after 1 s instead of at once; coming back within it keeps them. Tested in the pane with a real mouse.
 - English only (2026-12-27), on the caption list full of languages: "should only be english pls", then "why korean". Built: captions list only English (a video without any gets YouTube's English translation); voices are the original and English, no other dubs.
+- Sponsor skipping and floating button (2026-12-27), on an embed: "wh did this sponsoir thing pop up thought we did sponsor block. or did we not". Built: skip categories set (sponsor and self-promo skip by themselves; intro, outro, reminders offer a button). The boxed button over the player was the browser's own picture-in-picture toggle: turned off.
 
 ## Old layout ideas (worked out with ChatGPT, its chats are gone; read from commit 705a722 on 2026-12-26)
 He said: "i dont want tit like chat mde it but i want u to see the ideas we came up wwith and bring them back into the discussionf or layout and ui".
