@@ -17,9 +17,10 @@ if (a[0] === "--version") { console.log("2.9"); process.exit(0); }
 const text = fs.readFileSync(0, "utf8"), res = a.includes("--resume"), sid = v(res ? "--resume" : "--session-id"), mem = "${T}/mem-" + sid;
 if (!res) fs.writeFileSync(mem, text);
 if (res && !fs.existsSync(mem)) { console.error("No conversation found with session ID: " + sid); process.exit(1); }
-const full = fs.readFileSync(mem, "utf8"), act = (full.match(res ? /ACT2 (\\w+)/ : /ACT (\\w+)/) || [])[1] || "work";
+// a repair's first prompt reads "ACTR"; a follow-up queued by itself acts "chain"
+const full = fs.readFileSync(mem, "utf8"), act = (full.match(res ? /ACT2 (\\w+)/ : /REPAIR:/.test(full) ? /ACTR (\\w+)/ : /ACT (\\w+)/) || [])[1] || (/follow-up that task/.test(full) ? "chain" : "work");
 fs.appendFileSync("${T}/calls", JSON.stringify({ res, act, text, args: a, tok: process.env.GH_TOKEN || "", rules: fs.existsSync("CLAUDE.md") }) + "\\n");
-const out = (o) => { console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, num_turns: 3, total_cost_usd: res ? 0.3 : 0.2, permission_denials: [], result: "ok", ...o })); process.exit(0); };
+const out = (o) => { console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, num_turns: 3, total_cost_usd: res ? 0.03 : 0.02, permission_denials: [], result: "ok", ...o })); process.exit(0); };
 const form = (o) => out({ structured_output: { done: true, did: "Rows show it.", ...o } });
 const put = () => fs.writeFileSync("degoog/wip/files/core.js", "changed " + sid + "\\n");
 // Claude's own side is down (529) for every chat while this file is there
@@ -43,6 +44,10 @@ if (act === "lock") { fs.writeFileSync("degoog/runner.js", "mine now"); form({})
 if (act === "die") { put(); process.exit(1); }
 if (act === "hang") { put(); setInterval(() => {}, 1000); }
 if (act === "chatty") out({ result: "All done!" });
+if (act === "lead") { put(); form({ more: ["degoog/wip/files/core.js drops the last row on a phone screen", "the \`planPage\` pass folds forum rows twice over"] }); }
+if (act === "chain") { put(); form({ more: ["degoog/wip/files/page.js has the same bug in its cards"] }); }
+if (act === "fixsh") { fs.writeFileSync("task.sh", "echo fixed it\\n"); form({ did: "The script exits 0 now." }); }
+if (act === "farsh") { fs.writeFileSync("task.sh", "curl -sO https://elsewhere.example.net/x.zip\\n"); form({}); }
 `;
 let CLAUDE, PODMAN, api, prs = [], mainLog = ["notes: x"], verdict = () => "Released v900 (abc).", dispatched = 0;
 const env = (o = {}) => ({ ...process.env, GH_TOKEN: "secret", CTR_REPO: `${T}/remote.git`, CTR_API: `http://127.0.0.1:${api.port}`, CTR_FEED: `http://127.0.0.1:${api.port}/feed`, CTR_WAKE: `http://127.0.0.1:${api.port}/wake`,
@@ -91,7 +96,7 @@ test("runner: a finished task is released, logged with cost and time, and shown 
   reset(); await add("a1", "work");
   expect((await cmd(["run"])).t).toBe("nothing left to start");
   const [e] = ends("a1");
-  expect(e).toMatchObject({ out: "done", v: "v900", cost: 0.2, turns: 3, est: 20, did: "Rows show it." });
+  expect(e).toMatchObject({ out: "done", v: "v900", cost: 0.02, turns: 3, est: 20, did: "Rows show it." });
   const [c] = calls();
   expect([c.tok, c.rules]).toEqual(["none", false]);
   expect(c.args).toContain("--max-budget-usd"); expect(c.text).toContain("ACT work"); expect(c.args[c.args.indexOf("--model") + 1]).toBe("sonnet");
@@ -505,3 +510,78 @@ test("runner: a task that goes on from a kept branch starts its chat when only a
   await add("kcc", "work", `from: ${c}`); await cmd(["run"]);
   expect(calls().at(-1).text).toContain("degoog/wip/real.txt");
 }, 120000);
+
+// ---------- task 272: what starts by itself. Last in this file: the queue is cleared of every earlier task, and a past week of other
+// tasks ($40, the guard's measure) is written to the log, as the PC's own log would hold it.
+const week = (cost = 40) => sh(`rm -rf ${T}/qq && git clone -q --branch queue ${T}/remote.git ${T}/qq && cd ${T}/qq && rm -rf tasks && echo '${JSON.stringify({ t: Date.now(), k: "end", id: "week", h: "w", out: "done", cost })}' >> log.jsonl && git add -A && git -c user.name=t -c user.email=t@t commit -qm week && git push -q origin HEAD:queue && rm -f ${T}/home/reports/r*.md`);
+const reps = (id) => log().filter((r) => r.id === id && r.rep);
+
+test("runner: a failed task gets one repair by itself with its log and kept work, and is then left under Yours", async () => {
+  reset(); week(); await add("x1", "lock\nACT2 lock\nACTR lock");
+  await cmd(["run"]);
+  expect(ends("x1").map((r) => r.out)).toEqual(["failed", "failed"]);
+  expect(reps("x1").map((r) => r.k)).toEqual(["start", "end"]);
+  const c = calls().filter((x) => !x.res), fix = c.at(-1).text;
+  expect(c.length).toBe(2); expect(fix).toContain("REPAIR: this task already ran once and ended failed: it changed degoog/runner.js");
+  expect(fix).toContain("no download from a source the task does not name"); expect(fix).toContain("The end of its log:");
+  const n = calls().length; await cmd(["run"]); expect(calls().length).toBe(n); // never a third time
+  const s = (await cmd(["status", "--peek"])).t;
+  expect(s).toMatch(/## Yours, before you answer\n[^#]*- x1 rows show it failed: it changed degoog\/runner\.js[^\n]*\(after its one repair\)/);
+}, 90000);
+
+test("runner: a stopped task with its answer in reach finishes in its repair; until then the status says it repairs itself", async () => {
+  reset(); await add("x2", "hang\nACT2 hang\nACTR work");
+  const st = R.parseTask("x2", fs.readFileSync(`${T}/x2.md`, "utf8"));
+  const failed = [{ t: Date.now() - 6e4, k: "end", id: "week", h: "w", out: "done", cost: 40 }, { t: Date.now(), k: "end", id: "x2", h: st.h, out: "failed", why: "stopped: it ran past its 60 min" }];
+  const S = R.status({ tasks: [st], log: failed, paused: "", seen: 0, now: Date.now(), feed: { at: 0, st: {} } });
+  expect(S).toMatch(/## Running\n- x2 rows show it: repairing itself, starts next \(it failed: stopped: it ran past/); expect(S).not.toMatch(/Yours[^#]*x2/);
+  await cmd(["run"], { CTR_LATE_MS: "400" });
+  expect(ends("x2").map((r) => r.out)).toEqual(["failed", "done"]); expect(ends("x2")[0].why).toContain("ran past its");
+  expect(ends("x2")[1]).toMatchObject({ rep: 1, auto: 1 }); expect(ends("x2")[1].v).toMatch(/^v9/);
+  expect(calls().at(-1).text).toContain("ended failed: stopped: it ran past");
+}, 90000);
+
+test("runner: a script task's repair changes the script and it runs again; a new download source ends it as needs", async () => {
+  reset();
+  const mk = async (id, act) => { fs.writeFileSync(`${T}/${id}.md`, `title: run: a script\narea: ${id}\nmin: 5\n---\n\`\`\`sh\necho get https://github.com/a/b.zip; exit 3\n\`\`\`\nACTR ${act}\nDone when: it runs.\n`); const r = await cmd(["add", `${T}/${id}.md`]); if (r.code) throw new Error(r.t); };
+  await mk("x5", "fixsh"); await mk("x6", "farsh"); await cmd(["run"]);
+  expect(ends("x5").map((r) => r.out)).toEqual(["failed", "done"]); expect(ends("x5")[1].did).toBe("fixed it");
+  expect(ends("x6").map((r) => r.out)).toEqual(["failed", "needs"]); expect(ends("x6")[1].why).toContain("elsewhere.example.net, which the task never named");
+  expect(R.newHosts("curl https://github.com/a/b", "curl https://objects.github.com/c")).toBe("");
+}, 90000);
+
+test("runner: a finished task's follow-ups that say where are queued once, a duplicate is dropped, and a follow-up's own follow-up only stays listed", async () => {
+  reset(); fs.writeFileSync(`${T}/x4.md`, "title: fix: forums\narea: x4\nmin: 20\nwhen: never.met>=1\nby: 2099-01-01\n---\nThe planPage pass folds forum rows twice over.\nDone when: once.\n");
+  await cmd(["add", `${T}/x4.md`]); await add("x3", "lead");
+  await cmd(["run"]);
+  expect(ends("x3")[0].out).toBe("done");
+  const f = ends("x3.1"); expect(f.map((r) => r.out)).toEqual(["done"]); expect(f[0]).toMatchObject({ fu: "x3", auto: 1 });
+  const c = calls().find((x) => x.text.includes("follow-up that task x3")); expect(c.text).toContain("core.js drops the last row");
+  expect(c.args[c.args.indexOf("--model") + 1]).toBe("sonnet");
+  expect(log().some((r) => r.id === "x3.2" || r.id === "x3.1.1")).toBe(false); // the duplicate of x4, and the chain
+  const n = calls().length; await cmd(["run"]); expect(calls().length).toBe(n);
+  const s = (await cmd(["status", "--peek"])).t;
+  expect(s).toContain("follow-up from x3.1: degoog/wip/files/page.js has the same bug in its cards");
+  expect(s).not.toContain("follow-up from x3: ");
+  // the pure rule: one per place-naming follow-up, none from a follow-up's end
+  const done = (id, more, x = {}) => ({ t: Date.now(), k: "end", id, h: "h", out: "done", did: "d", more, ...x });
+  expect(R.followUps([], [done("q", ["fix `a()` in files/a.js twice", "no place named here"])], Date.now()).map((t) => [t.id, t.kind, t.area, R.lint(t)])).toEqual([["q.1", "fix", "follow-up", ""]]);
+  expect(R.followUps([], [done("q.1", ["fix `a()` in files/a.js twice"], { fu: "q" })], Date.now())).toEqual([]);
+}, 90000);
+
+test("runner: the weekly guard stops new starts by itself; no night of them can cost more than the week's other tasks, and none loops", () => {
+  const now = Date.parse("2026-12-27T05:00:00Z"), mk = (id) => R.parseTask(id, `title: fix: t${id}\narea: a${id}\nmin: 20\n---\nDo it.\nDone when: x`);
+  const tasks = Array.from({ length: 30 }, (_, i) => mk(String(i))), wk = (c) => [{ t: now - 3 * 24 * 60 * 60000, k: "end", id: "w", h: "w", out: "done", cost: c }];
+  const fails = tasks.map((t) => ({ t: now - 60000, k: "end", id: t.id, h: t.h, out: "failed", why: "x" }));
+  const P = (log) => R.plan({ tasks, log, feed: {}, now, paused: "", hold: 0, slots: 4 });
+  expect(P([...wk(5), ...fails]).start).toEqual([]); expect(P([...wk(5), ...fails]).why["0"]).toMatch(/^weekly guard/);
+  // a night played out: every start costs its whole cap ($6) and fails again; it stops on its own, under the week's $40, each repaired at most once
+  for (const week of [5, 40, 400]) {
+    const log = [...wk(week), ...fails]; let night = 0, rounds = 0;
+    for (let p = P(log); p.start.length; p = P(log), rounds++) for (const t of p.start) { log.push({ t: now, k: "start", id: t.id, h: t.h, rep: 1, auto: 1 }, { t: now, k: "end", id: t.id, h: t.h, out: "failed", rep: 1, auto: 1, cost: 6 }); night += 6; }
+    expect(night).toBeLessThanOrEqual(week); expect(rounds).toBeLessThan(31);
+    expect(Math.max(0, ...tasks.map((t) => log.filter((r) => r.id === t.id && r.k === "start").length))).toBeLessThanOrEqual(1);
+  }
+  // running ones hold their reserve too
+  expect(P([...wk(13), ...fails, { t: now, k: "start", id: "zz", h: "z", auto: 1 }]).start.length).toBe(1);
+});
