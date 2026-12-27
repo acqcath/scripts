@@ -45,6 +45,12 @@ export const spdHook = (result, params, pk, h, ph) => {
 };
 export const spdPage = (b) => {
   if (!b || typeof b !== "object") return false;
+  if (b.bg != null) { // task 276: a background fetch's own time (News, Forums, Science), one list per kind, feed spd.bg
+    const k = String(b.bg).replace(/[^a-z]/g, "").slice(0, 12); if (!k || typeof b.ms !== "number") return false;
+    const o = SPDS.bg || (SPDS.bg = {}), a = o[k] || (o[k] = { n: 0 }); a.n++; spdPush(a, "ms", b.ms);
+    try { ctrSave(); } catch {}
+    return true;
+  }
   const ty = String(b.ty || "web").replace(/[^a-z]/g, "").slice(0, 12) || "web", dev = b.dev === "phone" ? "phone" : "pc", k = `${ty}|${dev}`;
   const o = SPDS.pg[k] || (SPDS.pg[k] = { n: 0, hit: 0, kpLate: 0, noBox: 0 });
   o.n++;
@@ -94,7 +100,7 @@ const meanSum = () => { const o = SPDS.mean || {}; return { mn: o.mn || 0, mmiss
 export const meanWaited = (ms, missed) => { const o = SPDS.mean && typeof SPDS.mean === "object" ? SPDS.mean : (SPDS.mean = { mn: 0, mmiss: 0, mw: [] }); if (!Array.isArray(o.mw)) o.mw = []; o.mn = (o.mn || 0) + 1; if (missed) o.mmiss = (o.mmiss || 0) + 1; spdPush(o, "mw", ms); };
 export const spdStatus = () => {
   const m = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, spdSum(v)]));
-  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), aiw: aiwStatus(), late: SPDS.late, mean: meanSum() };
+  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), bg: m(SPDS.bg || {}), aiw: aiwStatus(), late: SPDS.late, mean: meanSum() };
 };
 // One rank-speed sample: an answer's time, or a hang that ran out RANK_RUN_MS (so rankWait learns a hung model and stops
 // waiting 1.6 s on every search, audit SB16). A quick failure (model down, refused) says nothing about speed: none.

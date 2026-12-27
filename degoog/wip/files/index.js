@@ -8409,6 +8409,12 @@ export const spdHook = (result, params, pk, h, ph) => {
 };
 export const spdPage = (b) => {
   if (!b || typeof b !== "object") return false;
+  if (b.bg != null) { // task 276: a background fetch's own time (News, Forums, Science), one list per kind, feed spd.bg
+    const k = String(b.bg).replace(/[^a-z]/g, "").slice(0, 12); if (!k || typeof b.ms !== "number") return false;
+    const o = SPDS.bg || (SPDS.bg = {}), a = o[k] || (o[k] = { n: 0 }); a.n++; spdPush(a, "ms", b.ms);
+    try { ctrSave(); } catch {}
+    return true;
+  }
   const ty = String(b.ty || "web").replace(/[^a-z]/g, "").slice(0, 12) || "web", dev = b.dev === "phone" ? "phone" : "pc", k = `${ty}|${dev}`;
   const o = SPDS.pg[k] || (SPDS.pg[k] = { n: 0, hit: 0, kpLate: 0, noBox: 0 });
   o.n++;
@@ -8458,7 +8464,7 @@ const meanSum = () => { const o = SPDS.mean || {}; return { mn: o.mn || 0, mmiss
 export const meanWaited = (ms, missed) => { const o = SPDS.mean && typeof SPDS.mean === "object" ? SPDS.mean : (SPDS.mean = { mn: 0, mmiss: 0, mw: [] }); if (!Array.isArray(o.mw)) o.mw = []; o.mn = (o.mn || 0) + 1; if (missed) o.mmiss = (o.mmiss || 0) + 1; spdPush(o, "mw", ms); };
 export const spdStatus = () => {
   const m = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, spdSum(v)]));
-  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), aiw: aiwStatus(), late: SPDS.late, mean: meanSum() };
+  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), bg: m(SPDS.bg || {}), aiw: aiwStatus(), late: SPDS.late, mean: meanSum() };
 };
 // One rank-speed sample: an answer's time, or a hang that ran out RANK_RUN_MS (so rankWait learns a hung model and stops
 // waiting 1.6 s on every search, audit SB16). A quick failure (model down, refused) says nothing about speed: none.
@@ -9475,6 +9481,8 @@ export const statusWhen = (now, s) => {
   return { post: false, at: s.at + STATUS_GAP - now };
 };
 const QUIET_429 = 3 * 3600e3; // ntfy's window rolls (task 59), so after a 429 try again in 3 h, not at 00:00 UTC
+export const FEED_HARD = 200;
+export const statusStatsFit = (used, n) => used + n + 24 <= FEED_DAY; // 24 = a day of check-ins kept free
 const statusPush = async (force) => {
   statusT = 0;
   if (!statusReal()) return { ok: false, why: "test" };
@@ -9484,9 +9492,11 @@ const statusPush = async (force) => {
     const s = await statusText(); txt = s.core; // first, also when nothing may be posted: it checks the waits
     if (statusPush.quiet && now < statusPush.quiet) return { ok: true, quiet: true, why: STATUS_ERR.why };
     if (NTFY.hit && now - NTFY.hit < QUIET_429) { statusPush.quiet = NTFY.hit + QUIET_429; return { ok: true, quiet: true, why: STATUS_ERR.why }; } // a picture met the 429
-    if (ntfyUsed(now) >= FEED_DAY) return { ok: true, quiet: true, why: `feed budget ${FEED_DAY}/24 h used (the rest is kept for pictures)` };
+    // task 282: the signed check-in (one message) may go until ntfy's own ~250 a day is nearly used; the -stats parts (up to ~50
+    // at once on 2026-12-26 = the whole feed budget, so no check-in could go for a day) only if they fit below FEED_DAY
+    if (ntfyUsed(now) >= FEED_HARD) return { ok: true, quiet: true, why: `feed budget ${FEED_HARD}/24 h used` };
     const parts = s.parts.join("\n"), age = now - NTFY.st;
-    if (parts && (age > 12 * 3600e3 || (age > 6 * 3600e3 && parts !== statusPush.stats))) {
+    if (parts && (age > 12 * 3600e3 || (age > 6 * 3600e3 && parts !== statusPush.stats)) && statusStatsFit(ntfyUsed(now), s.parts.length)) {
       for (const p of s.parts) await ntfy(`${STATUS_TOPIC}-stats`, p);
       statusPush.stats = parts; NTFY.st = now; ntfySave();
     }
