@@ -771,12 +771,25 @@ export const mainTopic = (rs) => {
 // Task 161: a page on one word of a longer search (an encyclopedia page on the material in a shopping search): it names
 // under half of the search's 3+ words. A model name counts once ("dbr 12" = "dbr12"), and so do two words the page
 // writes together ("air fryer" = "airfryer"). Never a verdict alone: page/02 folds it only when the answer AI scores it low.
-export const relThin = (q, text) => {
+// Task 288 ⚑ (a two-word name search showed pages on someone else who shares only the first name): the same for a
+// two-word search whose words stand together (relPair): a page naming one of the two is on another thing.
+export const relThin = (q, text, two = null) => {
   const all = relToks(qPlus(q)), words = relWords(q).filter((w) => all.includes(w));
-  if (words.length < 3) return false;
   const toks = [...new Set(relToks(text))];
+  if (two && words.length === 2) return !pairIn(two, relToks(text)) && !two.every((w) => toks.some((t) => relHit(w, t)));
+  if (words.length < 3) return false;
   const pair = (w) => all.some((x, i) => (x === w && ((i + 1 < all.length && toks.includes(x + all[i + 1])) || (i > 0 && toks.includes(all[i - 1] + x)))));
   return words.filter((w) => toks.some((t) => relHit(w, t)) || pair(w)).length * 2 < words.length;
+};
+// Task 288: a two-word search whose words stand side by side ("ada lovelace", "actor model") and that this page's own
+// results mostly write side by side or joined (40%+ of them, at least 3, like relCore) is one name or term: -> its two
+// words, else null. Read from the results each time ("population of pittsburgh", "swift closures": no pair).
+const pairIn = (p, toks) => toks.includes(p[0] + p[1]) || toks.some((t, i) => t === p[0] && toks[i + 1] === p[1]);
+export const relPair = (q, texts) => {
+  const all = relToks(qPlus(q)), words = relWords(q).filter((w) => all.includes(w)), n = (texts || []).length;
+  if (words.length !== 2 || n < 5 || all[all.indexOf(words[0]) + 1] !== words[1]) return null;
+  const k = texts.filter((x) => pairIn(words, relToks(x))).length;
+  return k >= Math.max(3, Math.ceil(n * 0.4)) ? words : null;
 };
 // Task 140 (b) ⚑ "make the image titles look better, especially the reddit r/ ones": a Reddit title's wrappers, read
 // once for every tab -> {title, sub}. "r/x on Reddit: T", "From the x community on Reddit: T", "T : r/x - Reddit",

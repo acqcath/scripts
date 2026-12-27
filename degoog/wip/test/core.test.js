@@ -515,6 +515,18 @@ test("task 140 (b): one Reddit title rule for every tab; cut-off quotes go, inch
   expect(C.fixQuotes('"Quoted" title')).toBe('"Quoted" title');
 });
 
+test("task 288: relPair = a two-word name the results write together; relThin with it = a page naming one of the two", async () => {
+  const { relPair, relThin } = await import("../files/core.js");
+  const named = ["Orvin Kestrel - home", "orvinkestrel.example essays", "About Orvin Kestrel", "Orvin Kestrel on boats", "St. Orvin the Elder"];
+  expect(relPair("orvin kestrel", named)).toEqual(["orvin", "kestrel"]);
+  expect(relPair("orvin kestrel", ["Orvin hills", "Kestrel birds", "Orvin and the kestrel", "kestrel orvin", "Orvin Kestrel"])).toBe(null); // rarely together
+  expect(relPair("population of orvin", named)).toBe(null); // not two side-by-side words
+  const p = ["orvin", "kestrel"];
+  expect(relThin("orvin kestrel", "St. Orvin the Elder - Biography", p)).toBe(true);
+  expect(relThin("orvin kestrel", "Kestrel, Orvin: a life", p)).toBe(false);
+  expect(relThin("orvin kestrel", "orvinkestrel.example", p)).toBe(false);
+  expect(relThin("orvin kestrel", "St. Orvin the Elder - Biography")).toBe(false); // no pair: as before
+});
 test("task 161: mainTopic = what over half of the results share; relThin = under half of a 3+ word search", async () => {
   const { mainTopic, relThin } = await import("../files/core.js");
   const good = (i) => ({ title: `Garden bench ${i}`, snippet: "Wooden benches for the garden." }), odd = (i) => ({ title: `Casino bonus ${i}`, snippet: "Spin casino slots." });
