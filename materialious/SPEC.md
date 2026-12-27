@@ -16,6 +16,7 @@
 - One seek engine (2026-12-26): "it was able to do arrows feedback but it was very smooth instead, i didnt olike that [...] we just gotta get rid fo that shit s o it never loads in [...] completely get rid of whatever thing and fulllly replace." Built: the app never receives the arrow keys; presses before the first picture add up and the video opens there. Rule: where our version replaces an app part, the app's part is cut off from the first moment, never left as a fallback.
 - Player row (2026-12-26, my find on his screenshot of an embed): the fullscreen button was cut off at that size. Built: tighter row, 80 px volume bar, and no "fit to window" button in embeds, where it does nothing.
 - Controls at the edge (2026-12-27): "very hard to hit cc since it just exits out of that menu kinda screenw ehre i can hit settings or  cc or whatever the moment i go near the border". Built: leaving the player hides the controls after 1 s instead of at once; coming back within it keeps them. Tested in the pane with a real mouse.
+- English only (2026-12-27), on the caption list full of languages: "should only be english pls", then "why korean". Built: captions list only English (a video without any gets YouTube's English translation); voices are the original and English, no other dubs.
 
 ## Old layout ideas (worked out with ChatGPT, its chats are gone; read from commit 705a722 on 2026-12-26)
 He said: "i dont want tit like chat mde it but i want u to see the ideas we came up wwith and bring them back into the discussionf or layout and ui".

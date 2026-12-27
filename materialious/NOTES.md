@@ -57,6 +57,8 @@
 - 1.19.20 changes nothing in the token or stream code (diff of player/, api/youtubejs, shared/). Updating will not fix this.
 - TRAP: after about 4 to 5 test loads in a row videos stop starting at all, even with 20 s between them and tokens answering 200. Cause unknown. Keep tests to 4 loads, then wait minutes.
 - DROPPED 2026-12-27: handing a hung video to YouTube's own player. It would show Google what he watches, which is what this app is for avoiding. Don't offer it again. A reload sometimes gets an accepted token.
+- Languages: 78uR65ljtUU (a YC video) carries 20 automatic dubs, Korean among them, and 21 caption tracks. The app picked the English original in the pane, so why he met Korean was not reproduced (guess: after a refused segment Shaka moves to another variant, a dub included). clean.js now drops the dubs from YouTube's answer, so none can be picked. Tested on that video, one Spanish video without English captions and one with an English dub.
+- The one-minute hang hit him again on 78uR65ljtUU at 1:02; the same video ran past 2:00 in the pane (status 2, then more media).
 - Comments: the app turns "1.2K" into 12 (extractNumber drops everything but digits), for totals, likes and reply counts. clean.js corrects the answer to the comments request; YouTube's exact total is in the same answer (countText).
 - Arrow keys: the app's own handler is a hold-to-scrub (pause, seek to a clock up to 0.25 s old, resume), so 3 taps moved 0 s. Measured after: tap to landed 3 to 180 ms inside the buffer, no pause.
 - Arrow keys and the bar: the app redraws only on "timeupdate", which comes when a seek has landed. clean.js sends one itself with the target. Measured: 2 ms from key to dot; 26 held steps never moved back; 100 s hold landed in 1.5 s.

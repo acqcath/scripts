@@ -13,11 +13,16 @@ Lighter than degoog on purpose: no runner, no task chats, no release check. A ch
 6. Small undoable look changes: just do them and show one before/after picture. Big ones: picture first.
 7. His complaints and ideas go into Tasks below the same turn, in his words; done = removed here, decision in SPEC.md.
 
-## State (2026-12-26, 7 PM ET)
-His PC runs exactly what is on main (checked: same size and code): 1.19.19 + clean layer with compressed code, early token, real comment counts, comments on scroll, tab names, arrow keys and seek bar. He said "great". Nothing is on trial, no PR is open.
+## State (2026-12-27)
+His PC runs exactly what is on main: 1.19.19 + clean layer. Newest: tighter player row, controls stay 1 s after the mouse leaves, English-only captions and voices. Nothing is on trial.
 
 ## Tasks (best first)
-1. DESIGN, brainstorm open, his turn was skipped, so bring it up first: the watch page under the video. Shown as a picture of the real page 2026-12-26 and again 2026-12-27 (today next to the pick); no answer yet. Pick and leftover ideas: SPEC.md "Old layout ideas". The tension to talk about: an always-open description pushes the comments down, a closed one hides it; the pick shows its first two lines. Draft code: branch `materialious-layout`, up to date with main. Checked in the PC pane with real videos at 1280, 375 and wide mode. Left before merging: merge main into it first (it lacks the 2026-12-26/27 player fixes); 7 px of sideways overflow at 1280 (seen 2026-12-27; not compared with today's page); the comments' loading placeholder still has its box; long-comment "more" and title copy not clicked yet. The Transcript tab is drawn, not built (the app's own transcript button works).
+1. DESIGN, moved to its own chat 2026-12-27 (he asked for a handoff; "/mt design" starts it): the watch page under the video.
+   - Where it stands: he saw today next to the pick twice (2026-12-26, 2026-12-27) and never answered. Not approved, not rejected. Open with that one picture, then talk: an open brainstorm in prose, no tapped questions.
+   - The pick: no boxes; the first two lines of the description always visible, "more" opens the rest; long comments cut at four lines with "more"; plain icons instead of filled buttons; one centred column; clicking the title copies the YouTube link. The tension: an open description pushes the comments down, a closed one hides it.
+   - Leftover ideas and what is out: SPEC.md "Old layout ideas". His words on the description box: SPEC.md "Description".
+   - Draft code: branch `materialious-layout` (clean.css and clean.js only). First merge main into it: it lacks the player fixes of 2026-12-26 and 27. Picture: load test-page.js in the PC pane, open a real video at 1280 wide, screenshot, add the draft's css, screenshot again.
+   - Left before it can go live: 7 px of sideways overflow at 1280 (not compared with today's page); the comments' loading placeholder still has its box; "more" on long comments and the title copy not clicked yet. The Transcript tab is drawn, not built (the app's own transcript button works).
 2. Update to 1.19.21 (out 2026-12-27; new home sections, search filters, chapter list, playlist rename, a fix for lost watch history; nothing for the one-minute hang), then recheck comments, tab names, arrow keys and seek bar at 1280 and 375. Not checked at 375 so far.
 3. UI: go through home, subscriptions, search, playlists, history and settings at 1280 and 375. List what is noisy or oversized (heavy cards and borders), then one before/after picture of the whole set.
 4. Videos stop after about a minute, he now sees it often ("any time i start a new video"). Cause known, 1.19.21 does not fix it (NOTES.md "Same hang"). With each new Materialious version: check whether its token or stream code changed, and retest. No workaround past YouTube's bot check, no YouTube player.
