@@ -872,6 +872,25 @@ test("page: video channels that come late restack the grid the same as a reload 
   expect(look(first.document)).toEqual(want);
 });
 
+// task 287: the card about the thing never hides the thing's own article: the article keeps the engines' place (fold, never hide)
+test("page: a Wikipedia article about the search keeps its place under its own card", async () => {
+  const res = [
+    { url: "https://games.example.com/quillet", title: "Quillet rules", snippet: "The quillet is a flat wooden token used in old harbour games. Players slide it." },
+    { url: "https://en.wikipedia.org/wiki/Quillet", title: "Quillet - Wikipedia", snippet: "A quillet is a flat wooden token used in old harbour games." },
+    { url: "https://shop.example.com/quillet", title: "Buy quillet sets", snippet: "Quillet sets in stock." },
+  ];
+  const kp = { qid: "Q999287", title: "Quillet", name: "Quillet", type: "game", desc: "flat wooden token used in harbour games", extract: "A quillet is a flat wooden token.", facts: [{ k: "Made by", v: "Example Isles" }, { k: "Released", v: "1890" }, { k: "Players", v: "2" }, { k: "Platforms", v: "Board" }] };
+  const a = await run("quillet", { res, engines: 40, bridge: { kp: { data: { kp }, delay: 5 } } });
+  expect(a.errors).toEqual([]);
+  expect(a.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]')).not.toBeNull(); // the card shows
+  const rows = [...a.document.querySelectorAll("#results-list > .result-item")];
+  const w = rows.findIndex((r) => (r.querySelector("a.result-title")?.href || "").includes("wikipedia.org"));
+  expect(w).toBe(1); // the engines' place
+  expect(rows[w].dataset.ctKp).toBeUndefined();
+  expect(rows[w].style.display).not.toBe("none");
+  expect(fs.readFileSync(`${import.meta.dir}/../files/custom.css`, "utf8")).not.toContain("[data-ct-kp]");
+});
+
 // v172 ⚑: one fixed-size box on top. Wikipedia's card for the search is that box (not a snippet on top and a card
 // under it), with ✦ AI in it; a song's lyrics search gets the song's card there too
 test("page: the Wikipedia card is the top box, not a second box under a snippet; lyrics searches get the song", async () => {

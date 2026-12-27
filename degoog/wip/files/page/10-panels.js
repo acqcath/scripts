@@ -274,7 +274,7 @@ const kpPass = () => {
   const gl = { ...CT.priceFill(CT.picFill(CT.kpGlance(kp, q, res), pj && pj.ld), pj && pj.v), ...(kp0.pk ? { pk: kp0.pk } : {}) }, bad = CT.cardUseful(gl, q, { off: kp0.off, res, at: kp0.at }); // task 240: the one gate (about it, 3+ useful facts, units, fresh, results agree)
   if (bad) { cardWhy(key, "kp", gl, bad); return; }
   if (late) { if (infoTop(gl, "kp")) spdMark("kpLate"); return; }
-  for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
+  // task 287: the article's row keeps the place the engines gave it (the card no longer hides it: fold, never hide)
   // v172 ⚑ (one box on top, never a snippet and a card: "that snippet could be product info, song info, or ai
   // summary"): the card's data goes in the top box; the list card only when an answer holds the top
   const put = infoTop(gl, "kp");

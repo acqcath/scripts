@@ -26,7 +26,7 @@ test("server: /sites reads degoog's lists file (domains only) and agrees with co
 test("server: Sites in Settings mirror degoog's lists, and only rows changed there are written back", async () => {
   const srv = await import("../files/index.js");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-sites-"));
-  const lists = { domainBlockList: "pinterest.com\n/.*\\.spam\\..*/\nwww.example.org", domainScoreList: "wikipedia.org|40\nw3schools.com|-15", domainReplaceList: "" };
+  const lists = { domainBlockList: "pinterest.com\n/.*\\.spam\\..*/\nwww.example.org", domainScoreList: "docs.example.net|40\nw3schools.com|-15", domainReplaceList: "" };
   const stored = {}, writes = [];
   srv._setDegoog({
     readDomainLists: async () => ({ ...lists }),
@@ -51,7 +51,7 @@ test("server: Sites in Settings mirror degoog's lists, and only rows changed the
   cmd.configure({ sites: edited });
   await srv._sitesIdle();
   expect(lists.domainBlockList).toBe("/.*\\.spam\\..*/\nwww.example.org\nw3schools.com");
-  expect(lists.domainScoreList).toBe("wikipedia.org|40\nw3schools.com|-15"); // SA2: Hide/Show leave old score lines as they were
+  expect(lists.domainScoreList).toBe("docs.example.net|40\nw3schools.com|-15"); // SA2: Hide/Show leave old score lines as they were
   expect(JSON.parse(stored["clean-titles-command"].sites).map((r) => r.site)).toEqual(["w3schools.com", "www.example.org"]);
   // A change made from a result's menu (lists changed elsewhere) reaches Settings through /sites, and a start-up
   // afterwards with the old stored rows would be stale -- but rows were refreshed, so nothing is undone
@@ -1996,4 +1996,22 @@ test("task 276: the feed's spd.bg has one time per background fetch kind (News, 
   expect([g.news.n - b.news, g.forums.n - b.forums, g.science.n - b.science]).toEqual([1, 1, 1]);
   expect(g.news.ms[1]).toBeGreaterThanOrEqual(10300);
   expect(JSON.stringify(g)).not.toContain("secret");
+});
+
+// task 287: Wikipedia is never hidden as a site nor lifted; once per install its lines leave degoog's lists, and a
+// Hide given to it afterwards stays
+test("server: task 287: Wikipedia's block and score lines leave the lists once, other lines and patterns stay", async () => {
+  const srv = await import("../files/index.js");
+  expect(srv.wikiBack("pinterest.com\nwikipedia.org\n/wiki/\nen.m.wikipedia.org", "wikipedia.org|8\nreddit.com|10\nwww.wikipedia.org|-5")).toEqual({ block: "pinterest.com\n/wiki/", score: "reddit.com|10" });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-wiki-"));
+  const lists = { domainBlockList: "pinterest.com\nwikipedia.org", domainScoreList: "wikipedia.org|8\nreddit.com|10", domainReplaceList: "" };
+  srv._setDegoog({ readDomainLists: async () => ({ ...lists }), writeDomainList: async (k, v) => { lists[k] = v; }, setSettings: async () => {} }, dir);
+  srv.default.configure({});
+  await srv._sitesIdle();
+  expect(lists.domainBlockList).toBe("pinterest.com");
+  expect(lists.domainScoreList).toBe("reddit.com|10");
+  lists.domainBlockList += "\nwikipedia.org"; // hidden again later, by hand
+  srv.default.configure({});
+  await srv._sitesIdle();
+  expect(lists.domainBlockList).toBe("pinterest.com\nwikipedia.org");
 });
