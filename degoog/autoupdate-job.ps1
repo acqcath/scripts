@@ -344,16 +344,16 @@ function Run-Job($sha) {
 try { Add-Type -Namespace Ct -Name Quns -MemberDefinition '[DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int s);' -ErrorAction Stop } catch {}
 function Busy { try { $qs = 0; return ([Ct.Quns]::SHQueryUserNotificationState([ref]$qs) -eq 0 -and $qs -in 2, 3, 4) } catch { return $false } }
 # Task 257 (Alex 2026-12-26: "i want best ai possible, if the big one not available then just say on degoog it aint
-# avialble"): while a game runs, degoog's chat model leaves the graphics card (ct-vision /chat/game) and comes back when
+# avialble"): while a game runs, degoog's AI (the 35B in Basalt, task 278) leaves the graphics card and comes back when
 # the game closes. No timer: Windows wakes this thread (SetWinEventHook: another window came to the front, or a
 # minimized one was restored; it sleeps in GetMessage between events), then it asks SHQueryUserNotificationState once,
 # again at 5 and 15 s (a game may go full screen a moment later), then sleeps. 3 = a full-screen Direct3D game; 2 = a
 # full-screen window, a game unless the front program is the one Windows opens web pages or videos with. Measured on the
 # PC (2026-12-26): a borderless full-screen window says 2. Only the game's own end (its process exits) brings the model
 # back: alt-tabbing out of a running game doesn't. In this watcher (it runs in Alex's signed-in session, so it gets the
-# events); its loop calls Again() on every wake, so a restarted ct-vision hears the state again. Log: game.txt
+# events); its loop calls Again() on every wake, so a restarted Basalt hears the state again. Log: game.txt
 $gameCs = @"
-using System; using System.Collections.Concurrent; using System.Diagnostics; using System.IO; using System.Runtime.InteropServices; using System.Text; using System.Threading; using Microsoft.Win32;
+using System; using System.Collections.Concurrent; using System.Diagnostics; using System.IO; using System.Net; using System.Runtime.InteropServices; using System.Text; using System.Threading; using Microsoft.Win32;
 namespace Ct {
 public static class Game {
   delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time);
@@ -459,18 +459,126 @@ public static class Game {
       if (sends.Count > 0) continue; // only the newest state matters
       if (DryRun) { Log("send " + (on ? "on" : "off")); said = on; continue; }
       try {
-        var code = "import urllib.request as u,json;print(u.urlopen(u.Request('http://127.0.0.1:8077/chat/game',json.dumps(dict(on=" + (on ? 1 : 0) + ")).encode(),{'Content-Type':'application/json'}),timeout=120).read().decode())";
-        var psi = new ProcessStartInfo(exe, "exec ct-vision python3 -c \"" + code + "\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-        var p = Process.Start(psi); var o = p.StandardOutput.ReadToEnd(); p.WaitForExit(150000);
-        if (said != on || p.ExitCode != 0) Log("sent " + (on ? "on" : "off") + ": " + (o.Trim().Length > 0 ? o.Trim() : "exit " + p.ExitCode));
+        // task 278: the 35B in Basalt gives the card back (pause + unload) and takes it again (wake) - Basalt.Game
+        var o = Basalt.Pause(on);
+        if (said != on || !o.StartsWith("ok")) Log("sent " + (on ? "on" : "off") + ": " + o);
         said = on;
       } catch (Exception e) { Log("send failed: " + e.Message); }
     }
   }
 }
+// Task 278: the 35B (Qwen4, STQ 3-bit, Basalt v0.11.0, found/271.md) as degoog's AI and Alex's own chat. ONE Basalt
+// process, started here (this watcher starts at logon, so a PC restart brings it back) and started again when it ends
+// (its Exited event: no timer; 3 quick ends in 10 min = left off, logged). API on 127.0.0.1:18095, its chat page on
+// 127.0.0.1:18096, both behind a key (basalt\key.txt, made once); Tailscale serves both ports on the tailnet only
+// (https://<this PC's name>:18096 is the page, never the open internet). Two asks at once, so a long chat never holds up
+// a degoog answer. Idle 30 min = it unloads (the card back); the next ask loads it again (~16 s). A game: pause + unload
+// (Game.Sender -> Pause), wake when it closes. It starts after ct-vision answers (the text models must be on the card first:
+// Basalt takes whatever is free). Log: basalt.txt; Basalt's own log: basalt\serve.log (nothing leaves the PC).
+public static class Basalt {
+  public const string Ver = "v0.11.0", Api = "http://127.0.0.1:18095", Web = "http://127.0.0.1:18096";
+  static string dir, eng = "podman.exe", log, key = "", lastC = "";
+  static Process proc; static DateTime started; static readonly System.Collections.Generic.List<DateTime> ends = new System.Collections.Generic.List<DateTime>();
+  static readonly object gate = new object(); static bool off;
+  public static string Last = "";
+  static void Log(string t) { Last = t; if (log == null) return; try { File.AppendAllText(log, DateTime.Now.ToString("s") + " " + t + Environment.NewLine); } catch {} }
+  static string B(string rel) { return Path.Combine(dir, "basalt", rel); }
+  static string Bin { get { return B(@"" + Ver + @"\basalt-" + Ver + @"-windows-x64\bin\basalt.exe"); } }
+  // the config Basalt reads (task 271's winner: dflash2, int8 cache; 277: 2 GB RAM kept free); written each start
+  public static string Config(string model) {
+    return "{ \"version\": 2, \"models\": [{ \"model\": \"" + model.Replace("\\", "/") + "\", \"alias\": \"qwen4\", \"gpu\": 0, \"kv\": \"int8\", \"max-context\": 32768, \"drafter\": \"dflash2\", \"max-running\": 2, \"ram-reserve-mib\": 2048, \"checkpoint-pool-mib\": 1024, \"idle-unload\": 1800 }], \"server\": { \"host\": \"127.0.0.1\", \"port\": 18095 } }";
+  }
+  public static void Start(string d, string engine) {
+    dir = d; eng = engine; log = Path.Combine(d, "basalt.txt");
+    new Thread(() => { try { Boot(); } catch (Exception e) { Log("start failed: " + e.Message); } }) { IsBackground = true, Name = "ct-basalt" }.Start();
+  }
+  static bool Up() { try { var r = (HttpWebRequest)WebRequest.Create(Api + "/health"); r.Timeout = 2000; using (r.GetResponse()) return true; } catch { return false; } }
+  static string Run(string exe, string args, string stdin = null) {
+    try {
+      var psi = new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = stdin != null };
+      var p = Process.Start(psi); if (stdin != null) { p.StandardInput.Write(stdin); p.StandardInput.Close(); }
+      var o = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd(); p.WaitForExit(60000); return o;
+    } catch (Exception e) { return "error: " + e.Message; }
+  }
+  static void Boot() {
+    var model = B(@"models\stq3.basalt");
+    if (!File.Exists(Bin) || !File.Exists(model)) { Log("not on this PC: " + Bin); return; }
+    var kf = B("key.txt");
+    if (!File.Exists(kf)) { var b = new byte[24]; using (var g = System.Security.Cryptography.RandomNumberGenerator.Create()) g.GetBytes(b); File.WriteAllText(kf, BitConverter.ToString(b).Replace("-", "").ToLowerInvariant()); }
+    key = File.ReadAllText(kf).Trim();
+    File.WriteAllText(B("degoog.json"), Config(model));
+    // the text models first (at most 5 min: a ct-vision that never comes doesn't keep the AI off)
+    for (int i = 0; i < 60; i++) { if (Run(eng, "exec ct-vision python3 -c \"import urllib.request as u;u.urlopen('http://127.0.0.1:8077/health',timeout=3)\"").Trim() == "") break; Thread.Sleep(5000); }
+    if (!Adopt()) Launch();
+    Serve();
+  }
+  // already serving (this watcher restarted for a release): watch the one started first, the launcher (basalt.exe ->
+  // its Python server -> the engine, also basalt.exe, which ends and comes back on a wake)
+  static bool Adopt() {
+    if (!Up()) return false;
+    Process first = null;
+    foreach (var p in Process.GetProcessesByName("basalt")) try { if (first == null || p.StartTime < first.StartTime) first = p; } catch {}
+    if (first != null) { Watch(first); Log("already running (pid " + first.Id + ")"); }
+    return true;
+  }
+  static void Watch(Process p) { lock (gate) { proc = p; started = DateTime.Now; } try { p.EnableRaisingEvents = true; p.Exited += (s, e) => Ended(p); } catch {} }
+  static void Launch() {
+    lock (gate) {
+      if (off) return;
+      var sl = B("serve.log"); try { if (File.Exists(sl) && new FileInfo(sl).Length > 5000000) File.Delete(sl); } catch {}
+      var psi = new ProcessStartInfo(Bin, "serve --config \"" + B("degoog.json") + "\" --web-port 18096 --api-key " + key) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(Bin) };
+      psi.EnvironmentVariables["PATH"] = B("dll") + ";" + Environment.GetEnvironmentVariable("PATH");
+      var p = Process.Start(psi);
+      DataReceivedEventHandler w = (s, e) => { if (e.Data != null) try { File.AppendAllText(sl, e.Data + Environment.NewLine); } catch {} };
+      p.OutputDataReceived += w; p.ErrorDataReceived += w; p.BeginOutputReadLine(); p.BeginErrorReadLine();
+      try { p.PriorityClass = ProcessPriorityClass.Normal; } catch {} // not this watcher's BelowNormal: it answers a person
+      Watch(p); Log("started (pid " + p.Id + ")");
+    }
+    Game.Again(); // a game running now: it pauses at once
+  }
+  static void Ended(Process p) {
+    lock (gate) {
+      if (p != proc) return;
+      int code = -1; try { code = p.ExitCode; } catch {}
+      var now = DateTime.Now; ends.Add(now); ends.RemoveAll(t => (now - t).TotalMinutes > 10);
+      if (ends.Count >= 3) { off = true; Log("ended " + ends.Count + " times in 10 min (exit " + code + "): left off until the watcher starts again; see basalt\\serve.log"); return; }
+      Log("ended (exit " + code + "): starting again");
+    }
+    if (!Adopt()) Launch();
+  }
+  // this watcher's loop, each wake: degoog's container gets the key (once per container start; it lives in the data folder)
+  public static void Container(string c) {
+    if (string.IsNullOrEmpty(c) || key == "" || c == lastC) return;
+    var o = Run(eng, "exec -i " + c + " sh -c \"cat > /app/data/plugins/clean-titles/basalt.key\"", key);
+    if (o.Trim() == "") lastC = c; else Log("key to " + c + ": " + o.Trim());
+  }
+  // the chat page on the tailnet: Basalt's page calls its API on the same name at :18095, so both are served
+  static void Serve() {
+    var ts = Run("tailscale.exe", "serve status");
+    foreach (var port in new[] { "18096", "18095" })
+      if (!ts.Contains(":" + port)) Log("tailscale " + port + ": " + Run("tailscale.exe", "serve --bg --https=" + port + " http://127.0.0.1:" + port).Trim().Split('\n')[0]);
+  }
+  static string Post(string path, string body) {
+    var r = (HttpWebRequest)WebRequest.Create(Web + path); r.Method = "POST"; r.ContentType = "application/json"; r.Timeout = 120000;
+    r.Headers["Authorization"] = "Bearer " + key;
+    var b = Encoding.UTF8.GetBytes(body); using (var s = r.GetRequestStream()) s.Write(b, 0, b.Length);
+    using (var x = r.GetResponse()) using (var rd = new StreamReader(x.GetResponseStream())) return rd.ReadToEnd();
+  }
+  // on = a game: refuse new asks and unload (asks already running finish first: "busy" = try again); off = wake
+  public static string Pause(bool on) {
+    if (key == "") return "ok (not started)";
+    try {
+      if (!on) return "ok " + Post("/wake", "{}");
+      for (int i = 0; ; i++) { var o = Post("/pause", "{\"unload\": true}"); if (!o.Contains("busy") || i >= 20) return "ok " + o; Thread.Sleep(3000); }
+    } catch (Exception e) { return Up() ? "failed: " + e.Message : "ok (not running)"; }
+  }
+}
 }
 "@
 try { Add-Type -TypeDefinition $gameCs -ErrorAction Stop; [Ct.Game]::Start($ENG, (Join-Path $d 'game.txt')) } catch { WLog "game watch: $($_.Exception.Message)" }
+try { [Ct.Basalt]::Start($d, $ENG) } catch { WLog "basalt: $($_.Exception.Message)" }
+# task 277/278: Linux gets 4 GB (the text models and degoog use 2.9 GB), so Windows keeps 2 GB more for the 35B; from WSL's next start
+try { $wc = Join-Path $env:USERPROFILE '.wslconfig'; if (Test-Path $wc) { $t = [IO.File]::ReadAllText($wc); if ($t -match '(?m)^memory=6GB\s*$') { [IO.File]::WriteAllText($wc, ($t -replace '(?m)^memory=6GB', 'memory=4GB')); WLog 'wslconfig: memory=4GB from the next start' } } } catch {}
 function Container {
   # audit M18: one call (volume filter), the inspect scan only as fallback (same as the job's Get-Degoog; this is a string, so its own copy)
   try { $c = docker ps -q --filter volume=/app/data 2>$null | Select-Object -First 1
@@ -507,6 +615,7 @@ while ($true) {
     $c = Container
     if (-not $c) { Wait-Container; continue }
     try { [Ct.Game]::Again() } catch {}
+    try { [Ct.Basalt]::Container($c) } catch {}
     if (-not (Test-Path $wjs)) { Get-Files $sha; if (-not (Test-Path $wjs)) { Start-Sleep -Seconds 60; continue } }
     docker cp $wjs "${c}:/tmp/ct-wait.js" 2>$null | Out-Null
     # nothing counts as handled when the watcher starts: reports still waiting from before are sent (one try per start)

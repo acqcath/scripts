@@ -142,15 +142,15 @@ test("task 172: namesakes are told apart; the model gets only the searched one's
   expect(S.aiwSplit(SETS.marsk.q, SETS.marsk.rs).rs.length).toBe(2); // the review (no dates) stays with the novelist
   const asks = [];
   const srv = Bun.serve({ port: 0, async fetch(req) {
-    if (req.method !== "POST") return new Response("{}");
+    if (req.method !== "POST") return Response.json({ loaded: true }); // a fake Basalt (task 278)
     asks.push(await req.json());
     const enc = new TextEncoder();
     return new Response(new ReadableStream({ start(c) {
-      for (const d of ["Dave Quillon is an American humor writer. ", "He died in 2016. ", "There are others named Dave Quillon."]) c.enqueue(enc.encode(JSON.stringify({ d }) + "\n"));
-      c.enqueue(enc.encode(JSON.stringify({ end: 1, model: "fake" }) + "\n")); c.close();
+      for (const d of ["Dave Quillon is an American humor writer. ", "He died in 2016. ", "There are others named Dave Quillon."]) c.enqueue(enc.encode(`data: ${JSON.stringify({ choices: [{ delta: { content: d } }] })}\n\n`));
+      c.enqueue(enc.encode("data: [DONE]\n\n")); c.close();
     } }));
   } });
-  S._setVis(`http://localhost:${srv.port}`);
+  S._setVis(`http://localhost:${srv.port}`); S._setBas(`http://localhost:${srv.port}`);
   const b = { q: "dave quillon", r: SETS.quillon.rs };
   let p = await S.aiwPoll({ ...b, n: 0 });
   while (!p.d) p = await S.aiwPoll({ ...b, n: p.t.length });
@@ -159,5 +159,5 @@ test("task 172: namesakes are told apart; the model gets only the searched one's
   expect(u).not.toContain("politician");
   expect(u).toContain("also named dave quillon");
   srv.stop(true);
-  S._setVis("http://ct-vision:8077");
+  S._setVis("http://ct-vision:8077"); S._setBas("http://ct-vision:8077");
 });
