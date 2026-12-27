@@ -575,11 +575,12 @@ const runTask = async (t, log) => {
   // no chat to go on in: it starts fresh (r1796974724393 failed with "No conversation found", 2026-12-26)
   const again = run.h === t.h && run.sid && run.began && fs.existsSync(work(t.id));
   if (!again) run = { h: t.h, sid: crypto.randomUUID(), tries: 0, spent: 0, away: run.h === t.h ? run.away : 0 };
+  if (t.rep && run.rep !== t.rep) { run.rep = t.rep; run.spent = 0; } // its one repair gets its own 3 times min
   const sum = { cost: 0, turns: 0, known: true, refused: [] };
   const go = async (text, resume) => {
     if (stopping.has(t.id)) return { out: "stopped", why: "dropped, or its text changed, while it ran", refused: [] };
     const left = budget(run, t);
-    if (left <= 0) return { out: "failed", why: `its tries together ran past ${Math.round(limitMs(t) / MIN)} min (3 times its min)`, cost: 0, turns: 0, refused: [] };
+    if (left <= 0) return { out: "failed", why: `stopped: all its tries together ran past its ${Math.round(limitMs(t) / MIN)} min (3 times its min)`, cost: 0, turns: 0, refused: [] };
     run.tries++; run.began = true; save(run);
     const t0 = Date.now();
     const r = await chat(t, work(t.id), text, { sid: run.sid, left, resume, n: run.tries > 1 ? `-${run.tries}` : "", pid: (pid) => { run.pid = pid; save(run); } });

@@ -561,7 +561,7 @@ test("runner: a failed task gets one repair by itself with its log and kept work
 }, 90000);
 
 test("runner: a stopped task with its answer in reach finishes in its repair; until then the status says it repairs itself", async () => {
-  reset(); await add("x2", "hang\nACT2 hang\nACTR work");
+  reset(); await add("x2", "hang\nACTR work"); // one try only: all tries share 3 times its min (400 ms here), so no second hang
   const st = R.parseTask("x2", fs.readFileSync(`${T}/x2.md`, "utf8"));
   const failed = [{ t: Date.now() - 6e4, k: "end", id: "week", h: "w", out: "done", cost: 40 }, { t: Date.now(), k: "end", id: "x2", h: st.h, out: "failed", why: "stopped: it ran past its 60 min" }];
   const S = R.status({ tasks: [st], log: failed, paused: "", seen: 0, now: Date.now(), feed: { at: 0, st: {} } });
@@ -569,7 +569,7 @@ test("runner: a stopped task with its answer in reach finishes in its repair; un
   await cmd(["run"], { CTR_LATE_MS: "400" });
   expect(ends("x2").map((r) => r.out)).toEqual(["failed", "done"]); expect(ends("x2")[0].why).toContain("ran past its");
   expect(ends("x2")[1]).toMatchObject({ rep: 1, auto: 1 }); expect(ends("x2")[1].v).toMatch(/^v9/);
-  expect(calls().at(-1).text).toContain("ended failed: stopped: it ran past");
+  expect(calls().at(-1).text).toContain("ended failed: stopped: all its tries together ran past");
 }, 90000);
 
 test("runner: a script task's repair changes the script and it runs again; a new download source ends it as needs", async () => {
