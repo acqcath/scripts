@@ -199,3 +199,21 @@ test("a date written before its event ('May 28, 1937: it opens') belongs to that
     "Construction began on May 27, 1937, with vehicular traffic beginning on January 5, 1933.",
     "It opened on May 27, 1937, and its towers were painted on March 9, 2024."]) expect(`${s} ${S.aiwWhy(s, h)}`).not.toBe(`${s} `);
 });
+
+// 2026-12-27: the model's line dropped midway and the box ended on "... and to vehicular traffic the"
+test("an answer that breaks off is asked again, and a half sentence is never shown as the end", async () => {
+  let asks = 0, mode = "once";
+  const say = (d, f = null) => `data: ${JSON.stringify({ choices: [{ delta: d ? { content: d } : {}, finish_reason: f }] })}\n\n`;
+  const srv = Bun.serve({ port: 0, async fetch(req) {
+    if (req.method !== "POST") return Response.json({ loaded: true });
+    asks++;
+    const whole = mode === "once" && asks > 1;
+    return new Response(["Dave Quillon is an American humor writer. ", "He won a Pulitzer Prize ", ...(whole ? ["in 1988."] : [])].map((d) => say(d)).join("") + (whole ? say("", "stop") + "data: [DONE]\n\n" : mode === "cap" ? say("", "length") + "data: [DONE]\n\n" : ""));
+  } });
+  S._setVis(`http://localhost:${srv.port}`); S._setBas(`http://localhost:${srv.port}`);
+  const get = async (q) => { const b = { q, r: SETS.quillon.rs }; let p = await S.aiwPoll({ ...b, n: 0 }); while (!p.d) p = await S.aiwPoll({ ...b, n: p.t.length }); return p.t.trim(); };
+  expect(await get("dave quillon writer")).toBe("Dave Quillon is an American humor writer. He won a Pulitzer Prize in 1988."); expect(asks).toBe(2);
+  mode = "never"; expect(await get("dave quillon prize")).toBe("Dave Quillon is an American humor writer.");
+  mode = "cap"; expect(await get("dave quillon humor")).toBe("Dave Quillon is an American humor writer.");
+  srv.stop(true); S._setVis("http://ct-vision:8077"); S._setBas("http://ct-vision:8077");
+});
