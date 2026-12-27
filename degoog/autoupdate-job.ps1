@@ -355,6 +355,18 @@ function Busy { try { $qs = 0; return ([Ct.Quns]::SHQueryUserNotificationState([
 $gameCs = @"
 using System; using System.Collections.Concurrent; using System.Diagnostics; using System.IO; using System.Net; using System.Runtime.InteropServices; using System.Text; using System.Threading; using Microsoft.Win32;
 namespace Ct {
+// Task 291 (ShareX's capture overlay, full screen for a moment, kept the AI off for hours): the whole rule, no Windows calls
+public static class GameRule {
+  public const double MinSecs = 10, MinGpu = 3;
+  // state 3 = a full-screen Direct3D game, at once. state 2 (a full-screen window): a game only when it is no viewer and no
+  // explorer, has been full screen for MinSecs, and uses the card (gpu = percent over half a second; below 0 = could not measure)
+  public static bool Is(int state, bool viewer, bool explorer, double fullSecs, double gpu) {
+    if (state == 3) return true;
+    return state == 2 && !viewer && !explorer && fullSecs >= MinSecs && (gpu < 0 || gpu >= MinGpu);
+  }
+  // a running game gives the card back only when it is not in front and has not used the card for two checks in a row
+  public static bool Release(bool inFront, double gpu, int idleChecks) { return !inFront && gpu >= 0 && gpu < MinGpu && idleChecks >= 2; }
+}
 public static class Game {
   delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time);
   [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr hwnd; public uint message; public UIntPtr wParam; public IntPtr lParam; public uint time; public int x, y; }
@@ -370,7 +382,7 @@ public static class Game {
   [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)] static extern int AssocQueryString(int flags, int str, string assoc, string extra, StringBuilder o, ref uint n);
   const uint FOREGROUND = 3, MINIMIZEEND = 0x17, WM_TIMER = 0x113, WM_CHECK = 0x8001;
   static WinEventProc proc; static uint tid; static UIntPtr t1, t2;
-  static int gamePid; static string gameName = ""; static Process gameProc;
+  static int gamePid; static string gameName = ""; static Process gameProc; static int fullPid, idle; static DateTime fullSince; static UIntPtr t3;
   static string exe = "podman.exe", log = null; public static bool DryRun;
   static readonly BlockingCollection<bool> sends = new BlockingCollection<bool>();
   public static string Last = "";
@@ -391,7 +403,7 @@ public static class Game {
     Check(true);
     MSG m;
     while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) {
-      if (m.message == WM_TIMER) { KillTimer(IntPtr.Zero, m.wParam); Check(false); }
+      if (m.message == WM_TIMER) { bool held = m.wParam == t3 && t3 != UIntPtr.Zero; if (!held) KillTimer(IntPtr.Zero, m.wParam); Check(false, held); }
       else if (m.message == WM_CHECK) Check(true);
     }
   }
@@ -436,20 +448,45 @@ public static class Game {
     return reg.Contains(name);
   }
   static string NameOf(int pid) { try { return Process.GetProcessById(pid).ProcessName; } catch { return ""; } }
-  // state 3 = a full-screen Direct3D game; 2 = a full-screen window: a game unless it is the browser or video player
-  public static bool IsGame(int state, string name) { return state == 3 || (state == 2 && name != "" && !Viewer(name) && !name.Equals("explorer", StringComparison.OrdinalIgnoreCase)); }
-  static void Check(bool tell) {
+  // the card's use by one program, percent over half a second (all its engines); -1 = Windows would not say
+  static double Gpu(int pid) {
+    try {
+      var cs = new System.Collections.Generic.List<PerformanceCounter>();
+      foreach (var n in new PerformanceCounterCategory("GPU Engine").GetInstanceNames())
+        if (n.StartsWith("pid_" + pid + "_")) cs.Add(new PerformanceCounter("GPU Engine", "Utilization Percentage", n, true));
+      foreach (var c in cs) c.NextValue();
+      Thread.Sleep(500);
+      double sum = 0; foreach (var c in cs) { sum += c.NextValue(); c.Dispose(); }
+      return sum;
+    } catch { return -1; }
+  }
+  static void Check(bool tell, bool tick = false) {
     int st = 0; try { SHQueryUserNotificationState(out st); } catch {}
     uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid);
     string name = NameOf((int)pid);
     bool closed = false;
     if (gamePid != 0) {
       // only the game's own end brings the model back (alt-tabbing out of a running game doesn't)
-      if (NameOf(gamePid) == gameName) { if (tell) sends.Add(true); return; }
+      if (NameOf(gamePid) == gameName) {
+        if (tick) {
+          // minimized or behind another window and not using the card for two checks in a row: the card goes back
+          double g = Gpu(gamePid); idle = (g >= 0 && g < GameRule.MinGpu) ? idle + 1 : 0;
+          if (GameRule.Release((int)pid == gamePid, g, idle)) { Log("game gave the card back: " + gameName + " (gpu " + g.ToString("0.0") + ")"); KillTimer(IntPtr.Zero, t3); t3 = UIntPtr.Zero; gamePid = 0; gameName = ""; gameProc = null; sends.Add(false); return; }
+        }
+        if (tell) sends.Add(true); return;
+      }
       Log("game closed: " + gameName); gamePid = 0; gameName = ""; gameProc = null; closed = true;
+      if (t3 != UIntPtr.Zero) { KillTimer(IntPtr.Zero, t3); t3 = UIntPtr.Zero; }
     }
-    if (IsGame(st, name)) {
-      gamePid = (int)pid; gameName = name; Log("game: " + name + " (state " + st + ")"); sends.Add(true);
+    if (tick) return;
+    // how long this program has been full screen (state 2) in a row
+    if (st == 2 && pid != 0) { if (fullPid != (int)pid) { fullPid = (int)pid; fullSince = DateTime.UtcNow; } } else fullPid = 0;
+    double secs = fullPid != 0 ? (DateTime.UtcNow - fullSince).TotalSeconds : 0, gpu = -1;
+    bool viewer = false, expl = name.Equals("explorer", StringComparison.OrdinalIgnoreCase);
+    if (st == 2 && name != "") { viewer = Viewer(name); if (!viewer && !expl && secs >= GameRule.MinSecs) gpu = Gpu((int)pid); }
+    if ((st == 3 || name != "") && GameRule.Is(st, viewer, expl, secs, gpu)) {
+      gamePid = (int)pid; gameName = name; idle = 0; Log("game: " + name + " (state " + st + ", " + secs.ToString("0") + " s full screen, gpu " + gpu.ToString("0.0") + ")"); sends.Add(true);
+      t3 = SetTimer(IntPtr.Zero, UIntPtr.Zero, 60000, IntPtr.Zero);
       try { gameProc = Process.GetProcessById(gamePid); gameProc.EnableRaisingEvents = true; gameProc.Exited += (s, e) => Again(); } catch {}
     } else if (tell || closed) sends.Add(false);
   }
