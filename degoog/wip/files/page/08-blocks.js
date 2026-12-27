@@ -133,7 +133,12 @@ const scroller = () => {
 const imFrame = () => { const hw = parseFloat(String(frameAR()).split("/")[1]); return (hw > 0 ? Math.min(2, Math.max(0.5, 1 / hw)) : 1.4).toFixed(3); };
 // ⚑ report (Alex, 2026-12-11: "a lot of things popping up in discussions and forums ... lets keep it to 3"): a list box
 // (threads, papers) on Web holds at most 3; worth still decides how many up to it; "More …" opens the full tab.
-const LIST_MAX = 3;
+// task 265 (Alex: "it just goes on for so long", the same box again): 2, shared by every list box (threads, papers, a
+// site's "More from"). Why 2: a row is ~150 px on a phone (source line, 2-line title, 3-line snippet, padding), so 3 rows +
+// heading + "More" fill two thirds of an 846 px screen (the report's), 2 under half; a box never grows after it is shown,
+// what is cut is one tap away ("More ..." opens the tab, a site's rest stays in its fold line). Row taps are kept on the
+// server only per kind (page/03 SEEN_KIND), not per row: the number rests on the screen, not on taps.
+const LIST_MAX = 2;
 const section = (cls, title) => { const s = fadeIn(mk("section", `ct-grp ${cls}`)); s.append(mk("h3", "ct-gh", title)); return s; };
 
 const COUNT = /(\d[\d,.]*\s*[kK]?)\+?\s+(comments?|answers?|replies|reply|posts?|votes?)\b/i;
