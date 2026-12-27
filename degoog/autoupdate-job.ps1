@@ -819,6 +819,38 @@ function Stop-Log($key, $why) {
   if ($last -ne $why) { Job-Line "${key}: $why"; try { Set-Content -Path $f -Value $why } catch {} } else { Log "$(Get-Date -Format s) ${key}: $why (again)" }
 }
 function Clear-Stop($key) { Remove-Item (Join-Path $dir "stop-$key.txt") -ErrorAction SilentlyContinue }
+# Materialious (Alex 2026-12-27: "im not running ts every time"): its clean layer (materialious/ in the repo) follows
+# main like degoog does. Only files that differ are written, in place because the container mounts them; nginx reloads
+# only for its config, and a refused one puts the old files back. No folder = not set up on this PC.
+function Sync-Materialious {
+  $md = Join-Path $env:USERPROFILE 'Materialious\clean-layer'
+  if (-not $env:CT_MAIN -or -not (Test-Path $md)) { return }
+  $seenF = Join-Path $dir 'materialious-seen.txt'
+  if ((Test-Path $seenF) -and (Get-Content $seenF -Raw).Trim() -eq $env:CT_MAIN) { return }
+  $old = @{}
+  try {
+    $new = @{}
+    foreach ($f in 'nginx/default.conf', 'assets/clean.css', 'assets/clean.js') {
+      $t = Read-Main "materialious/clean-layer/$f"
+      if (-not $t -or $t.Length -lt 200) { throw "$f unreadable" }
+      $p = Join-Path $md $f
+      if ([IO.File]::ReadAllText($p) -cne $t) { $new[$p] = $t }
+    }
+    foreach ($p in @($new.Keys)) { $old[$p] = [IO.File]::ReadAllBytes($p); [IO.File]::WriteAllText($p, $new[$p], (New-Object Text.UTF8Encoding $false)) }
+    if (@($new.Keys | Where-Object { $_ -like '*default.conf' }).Count) {
+      $o = docker exec materialious-clean-layer nginx -t 2>&1 | Out-String
+      if ($LASTEXITCODE -ne 0) { throw "nginx refused the config: $o" }
+      $o = docker exec materialious-clean-layer nginx -s reload 2>&1 | Out-String
+      if ($LASTEXITCODE -ne 0) { throw "nginx did not reload: $o" }
+    }
+    Set-Content -Path $seenF -Value $env:CT_MAIN
+    if ($new.Count) { Job-Line "materialious: installed $($new.Count) file(s) from main $($env:CT_MAIN.Substring(0, [Math]::Min(7, $env:CT_MAIN.Length)))" }
+    Clear-Stop 'materialious'
+  } catch {
+    foreach ($p in @($old.Keys)) { [IO.File]::WriteAllBytes($p, $old[$p]) }
+    Stop-Log 'materialious' "not installed, old files kept: $(Short $_.Exception.Message)"
+  }
+}
 # task 28: a one-time wake (next-run.txt, the same one a failed install uses), never moved later; no periodic timer
 function Wake-At($when) { $cur = $null; if (Test-Path $nextF) { try { $cur = [datetime](Get-Content $nextF -Raw).Trim() } catch {} }; if (-not $cur -or $cur -le (Get-Date) -or $when -lt $cur) { NextRun $when } }
 # The task chats' tools are portable copies in tools\ (no installer, no UAC, nothing on screen): Git's bash, gh, python3, bun. GitHub
@@ -1042,6 +1074,7 @@ function Judge($sha, $out) {
   }
   else { Set-Content -Path $mark -Value $sha; if (-not $aiPending) { Clear-Note 'ai' }; Remove-Item $tried, (Join-Path $dir 'watch-until.txt'), $nextF -ErrorAction SilentlyContinue; Stop-Log 'install' "installer $sha installed ($(if ($out -match '(\d+) FAIL \(clean-titles self-check\)') { "$($Matches[1]) self-check FAIL" } else { 'self-check passed' }))" }
 }
+Sync-Materialious
 # degoog is in use or a full-screen app is open: everything but the install, which the watcher brings later
 if ($env:CT_BUSY) { Finish-Wake; return }
 # task 260: a pause guards a long task on this PC (`pause --for`): the runner holds runner\guard until that task ends; no install restarts degoog under it
