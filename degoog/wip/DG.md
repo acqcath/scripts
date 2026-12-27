@@ -57,6 +57,6 @@ Nothing changed = one line. Never fill it up. "details" = the long version.
 ## On the PC
 `autoupdate-job.ps1` runs on a wake (a release or `wake`: seen on GitHub within a minute; a ⚑, a met wait, a known time): installs (when: CODE.md "The PC and
 the installer"), checks itself, keeps the runner current (a new one must pass its own self-test first), starts it, posts the
-status. The runner's own files: `%LOCALAPPDATA%\clean-titlesunner`. Feed (URL and fields: CODE.md) is signed (FEED-PUB.md).
+status. The runner's own files: `%LOCALAPPDATA%\clean-titles\runner`. Feed (URL and fields: CODE.md) is signed (FEED-PUB.md).
 
 The system before this one is at commit ad2f7acf.
