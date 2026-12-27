@@ -291,3 +291,5 @@
 {"t":1798342497788,"k":"pc","id":"pc","busy":false,"ver":"v501"}
 {"t":1798344912708,"k":"end","id":"261","h":"735112982a","cost":0.5416,"turns":40,"refused":[],"did":"A `run:` task with `min` over 15 now runs its script first with CT_TRY=1 at once (stopped after 2 min) and the real run starts only if that exits 0. A failed try is logged as \"the quick try failed: ...\", and `lint` refuses a long script that never reads CT_TRY.","more":[],"say":["A queued `run:` task over 15 min whose script doesn't read CT_TRY is now refused at lint; its script needs a CT_TRY branch (1 MB fetches, --version, read-only checks) first."],"out":"done","v":"v502","pr":1233,"worked":true,"min":51.9,"est":30}
 {"t":1798344916700,"k":"pc","id":"pc","busy":false,"ver":"v502"}
+{"t":1798344921507,"k":"start","id":"264","h":"eebd15bec3","m":"opus"}
+{"t":1798344921507,"k":"start","id":"267","h":"0782cd4ea2","m":"sonnet"}
