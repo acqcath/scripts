@@ -633,7 +633,7 @@ const loop = async () => {
       const e = await Promise.race([...[...live.values()].map((t) => t.end), nap(Date.now() + 5 * MIN).then(() => null)]); // a new task pokes; 5 min: a pause shows up too
       if (!e) continue;
       live.delete(e.t.id);
-      const { found, ...o } = e.o, row = { t: Date.now(), k: "end", id: e.t.id, h: e.t.h, ...o, min: Math.round((Date.now() - e.at) / 6000) / 10, est: e.t.min };
+      const { found, ...o } = e.o, row = { t: Date.now(), k: "end", id: e.t.id, h: e.t.h, ...o, ...(e.t.raw?.match(/\d{10,}/g) ? { reps: [...new Set(e.t.raw.match(/\d{10,}/g))] } : {}), min: Math.round((Date.now() - e.at) / 6000) / 10, est: e.t.min };
       if (o.out === "usage") Object.assign(row, claudeSide(last.log, e.t, o.why, Date.now()));
       if (o.out === "away") { row.out = "held"; row.until = Date.now() + 10 * MIN; row.why = `GitHub can't be reached: ${o.why}`; }
       if (o.out === "signin") { row.out = "held"; row.why = "the PC's Claude is signed out"; row.until = Date.now() + 60 * MIN; fs.writeFileSync(path.join(cfg.home, "signed-out"), row.why); }
@@ -716,7 +716,8 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
     for (const x of r.more || []) S.fail.push(`follow-up from ${r.id}: ${x}`);
   }
   if (quiet.length) S.see.push(`+${quiet.length} he won't notice (${quiet.join(", ")})`);
-  for (const b of f.st.bs || []) if (!tasks.some((t) => t.raw.includes(String(b.id)))) S.talk.push(`⚑ ${short(b.note, 200)} (${b.id})`);
+  // a report nobody queued is Alex's to act on now (never cut); one a task named, queued or ended (its end row keeps the numbers), is not
+  for (const b of f.st.bs || []) if (!tasks.some((t) => t.raw.includes(String(b.id))) && !log.some((r) => r.k === "end" && r.out === "done" && (r.reps || []).includes(String(b.id)))) S.fail.push(`⚑ not queued yet: ${short(b.note, 200)} (${b.id})`);
   const wk = log.filter((r) => r.k === "end" && r.t > now - 7 * 24 * 60 * MIN), sum = (a) => a.reduce((x, r) => x + (r.cost || 0), 0), good = wk.filter((r) => r.out === "done"), bad = wk.filter((r) => r.out === "failed" || r.out === "needs");
   S.pc.push(f.at ? `last check-in ${at(Math.max(f.at, ...log.filter((r) => r.t <= now).slice(-1).map((r) => r.t)))}${now - f.at > 6 * 60 * MIN ? " (that is long ago: the PC may be off)" : ""}, ${f.st.ver || "version unknown"}`.replace(/v\d+$/, have ? `v${have}` : "$&") : "no signed check-in in 12 h: the PC is off or its job stopped");
   if (hold > now) S.pc.push(holdKnown ? `on hold until ${at(hold)}, then goes on by itself: ${short(holdWhy, 120)}` : `on hold, end not known, tries again at ${at(hold)}: ${short(holdWhy, 120)}`);
