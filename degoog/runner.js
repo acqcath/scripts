@@ -824,9 +824,10 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
   if (hold > now) S.pc.push(holdKnown ? `on hold until ${at(hold)}, then goes on by itself: ${short(holdWhy, 120)}` : `on hold, end not known, tries again at ${at(hold)}: ${short(holdWhy, 120)}`);
   if (hold > now && /signed out/.test(holdWhy)) S.need.push("Claude on the PC is signed out: no task runs until he signs in (the link is in the line below; none there: `wake`, then look again)");
   for (const x of [].concat(f.st.job?.needsPc || f.st.needsPc || [])) {
-    const l = short(typeof x === "string" ? x : x.text || JSON.stringify(x)), m = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d) UTC .*task runner can't start/.exec(l);
-    if (m && log.some((r) => (r.k === "start" || r.k === "end") && r.t > Date.parse(`${m[1]}T${m[2]}:59Z`))) continue; // it has worked since: an old note, not his
-    S.need.push(l);
+    // the PC takes a note away itself once the thing works: one that is still here is true now, however old its time is (its first
+    // time stays). On 2026-12-27 one was called old and hidden while no task could start for 40 min.
+    const l = short(typeof x === "string" ? x : x.text || JSON.stringify(x)); S.need.push(l);
+    if (/task runner can't start/.test(l)) S.fail.push("no task starts or gets recorded until that is fixed: the times under Running and Next are not true");
   }
   if (f.st.issue) S.fail.push(`self-check: ${short(f.st.issue)}`);
   for (const [m, w] of Object.entries(f.st.prog?.say || {})) if (/^failed/.test(w)) S.fail.push(`measuring ${m}: ${short(w.replace(/^failed: /, ""), 160)}`);

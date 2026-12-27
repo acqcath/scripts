@@ -130,6 +130,14 @@ test("runner: a question for Alex stands under his decisions until it is answere
   expect(s).not.toContain("delete the three old files"); expect(s).toContain('HIS FIRST LINE: "nothing needs you" only if');
 }, 60000);
 
+// 2026-12-27: the PC's GitHub sign-in had failed for 40 min; the note kept its first time, was called old, then hidden by a rule
+test("status: a PC note that is still there is shown, however old, and says when no task can run", () => {
+  const now = Date.parse("2026-12-27T18:20:00Z"), note = "2026-12-27 17:17 UTC degoog's task runner can't start on the PC: git push: Invalid username or token";
+  const s = R.status({ tasks: [], log: [{ t: Date.parse("2026-12-27T17:43:00Z"), k: "start", id: "x", h: "y" }], paused: "", seen: 0, now, feed: { at: now, st: { needsPc: [note] } } });
+  expect(s).toContain("HIS FIRST LINE: 1 quick decision"); expect(s.split("## Yours")[0]).toContain("can't start on the PC");
+  expect(s).toContain("no task starts or gets recorded until that is fixed");
+});
+
 test("runner: every bad ending has a visible outcome and never repeats by itself", async () => {
   reset(); const np = prs.length;
   await add("b1", "lie\nACT2 lie"); await add("b2", "needs"); await add("b3", "budget"); await add("b4", "lock\nACT2 lock"); await add("b5", "chatty\nACT2 chatty", "", "find: a number");

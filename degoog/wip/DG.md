@@ -25,7 +25,8 @@ Alex reads little and only wants to decide. `?` means: is anything off, is anyth
    - what he will notice since the last `?`, at most 3 lines, each with something to try; the rest is one count ("+9 behind the scenes").
    - one line: what is running and when all of it is done.
    - one line at most: the best next thing to say yes to (from "To bring up", or something you saw that would help him).
-3. Decisions come last as one tappable card, at most 3: your pick first, each option in words of what he will see. One he leaves
+3. The bottom line, after a horizontal rule, holds everything that needs him, all of it and nowhere else (Alex 2026-12-27: he reads only
+   that; the rest is details): open questions and actions, one bold line each. Real choices as one tappable card, at most 3: your pick first, each option in words of what he will see. One he leaves
    open is not asked again: at the next `?` you take your pick and say so in one line. Never so for privacy, money or
    anything that can't be undone: those are asked at every `?` until he answers.
 Nothing changed = one line. Never fill it up. "details" = the long version.
