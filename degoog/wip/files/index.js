@@ -8037,10 +8037,14 @@ const AIW_OPPW = new Map(AIW_OPP.flatMap(([a, b], i) => [...a.split(" ").map((w)
 const aiwOpp = (ws) => ws.flatMap((w, i) => { const k = AIW_OPPW.get(w); if (k === undefined) return []; const n = aiwNegAt(ws, i); return [[n ? k ^ 1 : k, n]]; });
 const AIW_TW = String.raw`[\p{Lu}][\p{L}\p{N}'’-]*`;
 const aiwTitles = (s) => [
-  ...[...s.matchAll(/["“„«]([^"”“»]{3,80})["”»]/gu)].map((m) => m[1]),
+  // task 280: quotes are paired in order ("a" ... "finite": the text BETWEEN two quoted words is no title)
+  ...[...s.matchAll(/"([^"]*)"|“([^”"]*)[”"]|„([^“”"]*)[“”"]|«([^»]*)»/gu)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4]).filter((x) => x.length >= 3 && x.length <= 80),
   ...[...s.matchAll(new RegExp(String.raw`\b(?:article|page|site|website|entry|post|title|titled|called|named|entitled)\s+(?:(?:titled|called|named|entitled)\s+)?(${AIW_TW}(?:\s+(?:(?:of|the|and|in|for|on|to|a)\s+)*${AIW_TW})+)`, "gu"))].map((m) => m[1]),
 ];
-const AIW_JOIN = /,?\s+(?:and|while|but|plus|with|then|followed by)\s+(?=.*\d)|,\s+(?:then|followed by)\s+|;\s+/;
+// task 280: also a list of names (", " before a capital) and joins without numbers: the 35B lists picks from different results
+// in one sentence ("Action News 4 and WPXI provide forecasts, while the National Weather Service ..."); each part still
+// has to stand alone, its own names and numbers together in ONE result
+const AIW_JOIN = /,?\s+(?:and|while|but|plus|whereas|though|although)\s+|,?\s+(?:with|then|followed by)\s+(?=.*\d)|,\s+(?:then|followed by)\s+|;\s+|,\s+(?=\p{Lu})/u;
 // a result's sentences as word lists; "May 28, 1937: the bridge opens" and "May 27, 1937. The fiesta began" keep their
 // date with what it dates. Past "..." it is another piece of the page (often the page's own date): never joined.
 const AIW_DATE = /^\W*(?:on\s+)?(?:[a-z]+\.?\s+\d{1,2}(?:,?\s*\d{4})?|\d{1,2}\s+[a-z]+(?:,?\s*\d{4})?|\d{4})\W*$/;
@@ -8049,8 +8053,25 @@ const aiwSents = (f) => f.split(/\s*(?:\.\.\.|…)\s*/).flatMap((piece) => {
   for (const x of piece.split(/[.;!?]\s+/)) { if (out.length && AIW_DATE.test(out[out.length - 1])) out[out.length - 1] += `, ${x}`; else out.push(x); }
   return out;
 }).map((x) => aiwWs(x.replace(/(\d),(\d{3})(?!\d)/g, "$1$2")));
+// task 286: a round number the sentence hedges ("around 308,000", "about 2.42 million") stands for the result's exact one
+// it rounds to (308,597; 2,421,992): it is checked as that number, so the 35B's rounding is no made-up number. Only within
+// its last digit's step, rounded or cut (308,000 = 307,500 to 308,999; 2.42 million = 2,415,000 to 2,429,999), never a plain year
+// ("around 2000"), and never unhedged: "308,000 people" alone must be there as written.
+const AIW_HEDGE = /((?:\b(?:around|about|approximately|roughly|nearly|almost|some|an estimated|estimated)\s+|~\s*)\$?)(\d[\d,]*(?:\.\d+)?)(\s+(?:thousand|million|billion))?(?![\d,.]*\d)/giu;
+const AIW_SCALE = { thousand: 1e3, million: 1e6, billion: 1e9 };
+const aiwNear = (s, hay) => s.replace(AIW_HEDGE, (all, h, n0, sc) => {
+  const n = n0.replace(/,/g, ""), k = sc ? AIW_SCALE[sc.trim().toLowerCase()] : 1;
+  if (!sc && /^\d{4}$/.test(n0)) return all; // a year
+  const d = n.split(".")[1] || "", z = sc ? 0 : (n.match(/0+$/) || [""])[0].length;
+  if (!sc && z < 2) return all; // "about 34": no rounding to undo
+  const v = Number(n) * k, step = (sc ? 10 ** -d.length : 10 ** z) * k;
+  if (!sc && (hay.nums.has(n) || numIn(hay.raw, n))) return all;
+  let best = null;
+  for (const x of hay.nums) { const r = Number(x); if (Number.isFinite(r) && r !== v && (Math.abs(r - v) <= step / 2 || (r > v && r < v + step)) && (best === null || Math.abs(r - v) < Math.abs(Number(best) - v))) best = x; }
+  return best === null ? all : `${h}${best}`;
+});
 export const aiwWhy = (sent, hay, joined = false) => {
-  const s = String(sent || "").replace(/^\s*(?:\d+[.)]|[-•*])\s+/, "");
+  const s = aiwNear(String(sent || "").replace(/^\s*(?:\d+[.)]|[-•*])\s+/, ""), hay);
   const nums = [], names = [];
   for (const n of (s.match(/\d[\d,.]*\d|\d/g) || []).map((x) => x.replace(/[,]/g, "").replace(/\.$/, ""))) {
     if (n.length < 2 && !n.includes(".")) continue;
@@ -8065,11 +8086,14 @@ export const aiwWhy = (sent, hay, joined = false) => {
   }
   const words = s.split(/\s+/).slice(1);
   for (const w0 of words) {
-    const w = w0.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
-    if (w.length < 3 || !/^\p{Lu}/u.test(w) || AIW_COMMON.has(w.toLowerCase())) continue;
-    const f = aiwFold(w), stem = f.slice(0, Math.max(3, f.length - 2));
-    if (!hay.text.includes(stem)) return `w:${w.slice(0, 30)}`;
-    names.push(stem);
+    // task 280: a joined word is checked by its capitalized pieces ("HTML-to-PDF", "GPS-free", "USPS.com/move")
+    for (const p of w0.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").split(/[-–/.]+(?=\p{L})/u)) {
+      const w = p.replace(/[^\p{L}\p{N}]+$/u, "");
+      if (w.length < 3 || !/^\p{Lu}/u.test(w) || AIW_COMMON.has(w.toLowerCase())) continue;
+      const f = aiwFold(w), stem = f.slice(0, Math.max(3, f.length - 2));
+      if (!hay.text.includes(stem)) return `w:${w.slice(0, 30)}`;
+      names.push(stem);
+    }
   }
   if (!hay.per || !hay.per.length) return "";
   // what must be in one result: numbers and names the search doesn't hold
@@ -8119,14 +8143,18 @@ export const aiwWhy = (sent, hay, joined = false) => {
       if (c.opp.some(([k]) => ro.has(k ^ 1) && !ro.has(k))) return { v: -1, o: Math.max(best, 1) };
       if (c.opp.some(([k, n]) => n && ro.has(k))) return { v: 1, o: Math.max(best, 1) };
     }
-    return { v: !best ? 0 : m.some((x) => x.o === best && x.neg !== c.neg) ? -1 : 1, o: best };
+    // task 280: a clause says the opposite only when it shares at least half the sentence clause's words ("PostgreSQL 13
+    // does not support MERGE" vs a result's "MERGE came in PostgreSQL 15" shares one of five): else it is silent
+    const opp = m.some((x) => x.o === best && x.neg !== c.neg);
+    return { v: !best ? 0 : opp ? (best * 2 >= c.st.length ? -1 : 0) : 1, o: best };
   };
-  // a clause passes in a result that says the same at least as closely as any result says the opposite; a plain (not
-  // negated) one also where it is silent, if no result says the opposite. A negated one always needs its result to say so.
+  // a clause passes in a result that says the same at least as closely as any result says the opposite, and also where
+  // it is silent, if no result says the opposite. Task 280: a negated one too (it needed its result to say so: 35 of the
+  // 35B's 40 negated sentences dropped on 122 exam searches were right, "Membership is not required", "npm cannot find")
   const no = cls.map((c) => Math.max(0, ...hay.per.map((r) => { const x = say(r, c); return x.v < 0 ? x.o : 0; })));
   let bad = "";
   for (const r of held) {
-    const k = cls.findIndex((c, j) => { const x = say(r, c); return !((x.v > 0 && x.o >= no[j]) || (x.v === 0 && !c.neg && !no[j])); });
+    const k = cls.findIndex((c, j) => { const x = say(r, c); return !((x.v > 0 && x.o >= no[j]) || (x.v === 0 && !no[j])); });
     if (k < 0) return "";
     bad = cls[k].st[0] || "no";
   }
@@ -8213,7 +8241,7 @@ export const aiwHay = (q, rs0, extra = "") => {
 };
 // The next whole sentence or line in t from i: ends at . ! ? followed by a space or a line break, or at a line break.
 // Not yet complete (the model is still writing it) -> -1, unless last (the answer ended).
-const aiwCut = (t, i, last) => {
+export const aiwCut = (t, i, last) => {
   const re = /[.!?](?=\s)|\n/g;
   re.lastIndex = i;
   for (let m; (m = re.exec(t));) {
@@ -8304,7 +8332,9 @@ const aiwRun = async (job) => {
   if ((!meta || meta.cut) && !/[^\d\s][.!?]["')\]]?\s*$/.test(job.raw)) job.raw = job.raw.slice(0, job.pos);
   aiwFeed(job, true);
   job.done = true; job.ms = Date.now() - job.t0;
-  if (!job.shown.trim()) { job.fail = true; AIW.delete(job.key); } // nothing passed the check counts as no answer
+  // nothing passed the check counts as no answer. Task 280: when the model did write and the check dropped every sentence,
+  // the job stays (the same words get the same line, never a Load again that asks for the same dropped text): g 3
+  if (!job.shown.trim()) { job.fail = true; if (job.drop && !job.kept && !job.game && !job.off) job.nb = true; else AIW.delete(job.key); }
   if (!job.seen) aiwTally("bg", job);
   if (!job.mine) return aiwWake(job);
   const S = aiwS();
@@ -8364,7 +8394,7 @@ export const aiwPoll = async (b, ms = 8000) => {
   const n = Math.max(0, Number((b && b.n) || 0));
   if (!job.done && job.shown.length <= n) await new Promise((res) => { const t = setTimeout(res, ms); job.wait.add(() => { clearTimeout(t); res(); }); });
   if (job.done && !job.told) { job.told = true; aiwTally(job.f ? "fu" : "box", job); try { ctrSave(); } catch {} }
-  return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size, ...((job.game || job.off) && job.fail ? { g: job.game ? 1 : 2 } : {}) };
+  return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size, ...((job.game || job.off || job.nb) && job.fail ? { g: job.game ? 1 : job.off ? 2 : 3 } : {}) };
 };
 export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, d1: S.d1, retry: S.retry, box: { ...S.box }, fu: { ...S.fu }, bg: { ...S.bg }, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };
 // ----- server/11-rank.js: results text for the model, the results hook __ctResults (reranker scores, featured snippet) -----
@@ -10804,9 +10834,6 @@ const PROG = {};
 export const progStatus = (now = Date.now(), st = probeStatus()) => {
   const out = {};
   const all = { m75: [MEAS_R.m75.n, MEAS.m75.q.length] };
-  const sm = Object.values(st.m154.rows).map((x) => parseInt(x, 10)); // "a/b" = a of b texts
-  all.m154 = ["done", "failed"].includes(st.m154.st) ? [0, 0] : [sm.reduce((a, x) => a + x, 0), Object.values(st.m154.rows).reduce((a, x) => a + Number(String(x).split("/")[1]), 0)];
-  all.m162 = rdProg();
   all.m158 = mnProg();
   all.m165 = cxProg();
   all.m174 = exProg();
@@ -10820,7 +10847,7 @@ export const progStatus = (now = Date.now(), st = probeStatus()) => {
   }
   return out;
 };
-export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m154: smStatus(), m162: rdStatus(), m158: mnStatus(), m165: cxStatus(), m174: exStatus(), m175: pcStatus(), m178: egStatus(), m179: esStatus() });
+export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m158: mnStatus(), m165: cxStatus(), m174: exStatus(), m175: pcStatus(), m178: egStatus(), m179: esStatus() });
 // ----- server/17-thumbs.js: Images-tab thumbnails fetched and kept on the PC (task 40) -----
 // degoog's image proxy (/api/proxy/image) fetched every thumbnail from its outside host on every ask and kept nothing.
 // Now: the moment an Images answer exists (results hook), its first TH_WARM thumbnails are fetched here, in parallel,
@@ -11274,14 +11301,11 @@ export const hedge = async (run, tP, frac = 0.6) => {
 };
 globalThis.__ctHedge = hedge;
 export const hedgeStatus = () => { const h = hedgeC(); return h.n ? `${h.hedged}+${h.retried}/${h.n} saved ${h.saved}` : ""; };
-// ----- server/20-llmp.js: what the model probes share (21b-samples.js, 21c-reads.js) -----
+// ----- server/20-llmp.js: real box prompts kept, and the box check's count on an answer -----
 // Task 95's probe (the 4B on llama.cpp vs HF) lived here and was retired in v393 (task 162): Alex dropped the
 // small model. Its file llm-probe-1.json stays: rec = 20 real box prompts ({q, results, size}: what aiwMsgs builds the
 // messages from), hf = the 4B's own measured row on them.
-const LLP_V = 1, LLP_N = 20, LLP_POLL = 30000;
-// the local candidate models (none since task 185: `run:` tasks test them); samples and reads rows are kept per name
-export const LLP_MODELS = [];
-const llpOver = () => true;
+const LLP_V = 1, LLP_N = 20;
 const LLP = { rec: [], hf: [] };
 let LLP_LOADED = "";
 const llpBase = () => `${DIR}/llm-probe-${LLP_V}`;
@@ -11301,96 +11325,17 @@ export const llpRec = (job) => {
   LLP.rec.push({ q: job.q, rs: job.rs.map((r) => ({ t: r.t, s: r.s, u: r.u })), size: job.size });
   llpSave();
 };
-const llpJob = (r) => ({ q: r.q, rs: r.rs, size: r.size, f: "", h: [], base: "" });
 // sentences of an answer and how many the box's check would drop (the same aiwFeed the box uses)
 export const llpCheck = (r, text) => {
   const job = { raw: String(text || ""), pos: 0, shown: "", kept: 0, drop: 0, hay: aiwHay(r.q, r.rs), mine: false, t0: Date.now(), first: 0 };
   aiwFeed(job, true);
   return { s: job.kept + job.drop, d: job.drop, w: job.shown.split(/\s+/).filter(Boolean).length };
 };
-// one prompt on the llama.cpp server: g = request to last token (prompt + writing, like HF's gen), t = tokens,
-// f = ms to the first words, dec = its own decode tokens/s, a = the text, rc = characters it spent thinking (task 154)
-// o (task 162): signal = cancel it, on = called with the text so far
-export const llpAsk = async (url, msgs, n, o = {}) => {
-  const t0 = Date.now();
-  let first = 0, a = "", tm = null, chunks = 0, rc = 0, buf = "";
-  const res = await fetch(`${url}/v1/chat/completions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: msgs, max_tokens: n, temperature: 0, stream: true, chat_template_kwargs: { enable_thinking: false } }), signal: o.signal ? AbortSignal.any([o.signal, AbortSignal.timeout(180000)]) : AbortSignal.timeout(180000) });
-  if (!res.ok || !res.body) return { why: `http ${res.status}` };
-  const rd = res.body.getReader(), dec = new TextDecoder();
-  for (;;) {
-    const { value, done } = await rd.read();
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    for (let i; (i = buf.indexOf("\n")) >= 0;) {
-      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
-      if (!line.startsWith("data:")) continue;
-      const d = line.slice(5).trim();
-      if (d === "[DONE]") continue;
-      let j = null; try { j = JSON.parse(d); } catch { continue; }
-      const dl = (j && j.choices && j.choices[0] && j.choices[0].delta) || {}, c = dl.content;
-      if (dl.reasoning_content) rc += dl.reasoning_content.length;
-      if (c) { if (!first) first = Date.now() - t0; a += c; chunks++; if (o.on) o.on(a); }
-      if (j && j.timings) tm = j.timings;
-    }
-  }
-  const g = Date.now() - t0;
-  return { g, t: (tm && tm.predicted_n) || chunks, f: first, dec: tm && tm.predicted_per_second ? Math.round(tm.predicted_per_second) : null, a, rc };
-};
-export const llpLl = async (r, url) => {
-  const { msgs, n } = aiwMsgs(llpJob(r)), { a, rc, ...x } = await llpAsk(url, msgs, n);
-  return x.why ? x : { ...x, ...llpCheck(r, a) };
-};
-const llpSleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t.unref) t.unref(); });
-const llpIdle = (ms) => !SEO_BUSY && Date.now() - LAST_SEARCH >= ms;
-const llpHealth = async (u, ms = 3000) => { try { const r = await fetch(u, { signal: AbortSignal.timeout(ms) }); return r.ok ? await r.json().catch(() => ({})) : null; } catch { return null; } };
-const llpSum = (xs, ll) => {
-  const ok = xs.filter((x) => x && x.g > 0 && x.t > 0);
-  const tps = ok.map((x) => (x.t * 1000) / x.g), wps = ok.map((x) => (x.w * 1000) / x.g), f = ok.map((x) => x.f).filter((v) => v > 0);
-  const r1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
-  const o = { n: ok.length, tps: [r1(quantile(tps, 0.5)), r1(quantile(tps, 0.9))], first: [quantile(f, 0.5), quantile(f, 0.9)], wps: r1(quantile(wps, 0.5)), s: ok.reduce((a, x) => a + x.s, 0), d: ok.reduce((a, x) => a + x.d, 0) };
-  if (ll) o.dec = quantile(ok.map((x) => x.dec).filter((v) => v > 0), 0.5);
-  return o;
-};
-// ----- server/21b-samples.js: task 154's AI samples: what each model WRITES for 16 fixed public searches -----
-// Why: the old model probe kept counts only; the top box is designed from real texts (Alex 2026-12-21). Public made-up searches,
-// never Alex's. Each search is captured once by the PC's own /api/search, tagged like the m75 probe (never recorded or
-// personalized): the 6 results today's box gets + the card the page would show (smCard: the page's own rules). Then the
-// current chat model ("now") and each candidate model, while it is up, answer every search two ways:
-//   a = today's box prompt (aiwMsgs), b = SM_B: + the card's checked facts, "what a glance needs, in the shape that fits, or NOTHING".
-// Kept in llm-probe-134.samples.json: full text, f = ms to the first words, g = total ms, n = tokens, d = the sentences the
-// box's check would drop. Feed: probe.m154 = {v, st, q, card, now, rows: {model: "32/32"}}; the texts go gzipped in parts on
-// the -stats topic (smPost), read with `python3 samples.py` in degoog/wip.
-const SM_V = 1, SM_TRIES = 3, SM_KEEP = 7 * 86400e3, SM_AGAIN = 11 * 3600e3, SM_PART = 3200;
-export const SM_Q = [
-  "how tall is mount kilimanjaro", "population of iceland", "who wrote the remains of the day", // a thing's fact, asked field
-  "how to descale a kettle", "how to take a screenshot on windows 11", // how-to
-  "why do cats purr", "is it safe to eat raw cookie dough", // why, yes/no
-  "best budget mechanical keyboard", // best-X
-  "sony wh-1000xm5", "buy waterproof hiking boots", // product, shopping
-  "airpods pro vs sony wf-1000xm5", "lcd vs oled", // compare
-  "photosynthesis", "roman empire", // broad topic
-  "mercury", // ambiguous name
-  "powell's books portland hours", // business
-];
-export const SM_B = "You write the glance at the top of a search results page: what a person takes in within two seconds. Use only the checked facts (when given) and the numbered search results below; never invent a number or a name. First decide what this search needs at a glance, then write only that, in the one shape that fits: ONE LINE (the fact with its unit, the name, yes or no with the reason, what the thing is), a SHORT LIST (2 to 5 lines starting with \"- \", for picks, differences or kinds), or STEPS (2 to 7 lines starting with \"1. \", each under 14 words). Under 60 words, steps under 90. The checked facts are right: when one answers the search, lead with it, and leave out facts the search doesn't need. Plain text only: no headings, no bold, no citations or source names, never mention 'the results', 'the facts' or 'the search'. If nothing below is worth showing at a glance, write exactly NOTHING.";
-const SM = { v: SM_V, sets: {}, tries: {}, out: {}, name: "", err: "", end: 0, posted: { at: 0, key: "" } };
-let SM_LOADED = "", SM_ST = "", SM_SEARCH = null, SM_GAP = null;
-export const _smSet = (o) => { ({ search: SM_SEARCH = SM_SEARCH, gap: SM_GAP = SM_GAP } = o || {}); }; // tests
-const smFile = () => `${DIR}/llm-probe-134.samples.json`;
-const smLoad = () => {
-  if (SM_LOADED === DIR) return;
-  SM_LOADED = DIR; SM_ST = "";
-  Object.assign(SM, { sets: {}, tries: {}, out: {}, name: "", err: "", end: 0, posted: { at: 0, key: "" } });
-  try { const j = JSON.parse(fs.readFileSync(smFile(), "utf8")); if (j.v === SM_V) for (const k of Object.keys(SM)) if (k in j && typeof j[k] === typeof SM[k]) SM[k] = j[k]; } catch {}
-};
-const smSave = () => { try { fs.writeFileSync(`${smFile()}.tmp`, JSON.stringify(SM)); fs.renameSync(`${smFile()}.tmp`, smFile()); } catch {} };
-// captured, or given up on after SM_TRIES
-const smReady = () => SM_Q.every((q) => SM.sets[q] || (SM.tries[q] || 0) >= SM_TRIES);
-const smAsks = () => SM_Q.filter((q) => SM.sets[q]).flatMap((q) => [[q, "a"], [q, "b"]]);
-const smHas = (m, q, w) => !!(SM.out[m] && SM.out[m][q] && SM.out[m][q][w]);
-// asks this model still owes (0 until the searches are captured: nothing to ask yet)
-export const smLeft = (m) => { smLoad(); return smReady() ? smAsks().filter(([q, w]) => !smHas(m, q, w)).length : 0; };
-
+// ----- server/21b-card.js: the card the page would show for a search, and one public search with its card data -----
+// Used by the card exam (21d-exam.js) and the pictures exam (24-pics.js). Task 154's samples and task 162's reads, which
+// measured the removed small chat models, lived in this file and 21c-reads.js until task 280.
+let SM_SEARCH = null;
+export const _smSet = (o) => { ({ search: SM_SEARCH = SM_SEARCH } = o || {}); }; // tests
 // ----- the card the page would show for this answer -----
 // The page's own rules, on data (page/10 kpPass, vsPass, productPass): change them there, change them here.
 // o.off = the kinds with no card now (cxOff); o.held gets {kind, name, why} of a card that was right but not good enough
@@ -11445,427 +11390,6 @@ export const smLook = async (q) => {
   ]);
   return { all, kp, prod, vs };
 };
-const smOne = async (q) => {
-  const { all, kp, prod, vs } = await smLook(q);
-  // the very results today's box was asked with (the hook's own job), else the first 6 of the answer
-  const job = AIW.get(`${q}||`);
-  const rs = job && job.rs && job.rs.length ? job.rs : resIn({ r: all.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
-  let card = null;
-  try { card = smCard(q, all, kp, prod, vs, { off: cxOff() }); } catch (e) { SM.err = `card: ${String((e && e.message) || e).slice(0, 80)}`; }
-  SM.sets[q] = { rs: rs.map((r) => ({ t: r.t, s: r.s, u: r.u })), size: aiSize(q).k, card };
-};
-export const smCapture = async () => {
-  smLoad();
-  while (!smReady()) {
-    for (const q of SM_Q) {
-      if (SM.sets[q] || (SM.tries[q] || 0) >= SM_TRIES) continue;
-      SM_ST = "search";
-      while (!prIdle()) await prSleep(Math.min(15000, LLP_POLL));
-      try { await smOne(q); } catch (e) { SM.tries[q] = (SM.tries[q] || 0) + 1; SM.err = `${q.slice(0, 20)}: ${String((e && e.message) || e).slice(0, 80)}`; }
-      smSave();
-      await prSleep(SM_GAP == null ? PROBE_GAP : SM_GAP);
-    }
-  }
-  // under half captured = the search was down, not the searches: from the start at the next wake
-  if (Object.keys(SM.sets).length * 2 < SM_Q.length) { SM.tries = {}; SM_ST = "search failed"; smSave(); return false; }
-  return true;
-};
-
-// ----- the asks -----
-const smFacts = (c) => (c ? `Checked facts about ${c.name}${c.what ? ` (${c.what})` : ""}:\n${c.facts.map(([k, v]) => `- ${k}: ${v}`).join("\n")}` : "");
-export const smMsgs = (q, w) => {
-  const s = SM.sets[q];
-  if (w === "a") return aiwMsgs(llpJob({ q, rs: s.rs, size: s.size }));
-  const f = smFacts(s.card);
-  return { msgs: enMsgs([{ role: "system", content: SM_B }, { role: "user", content: `Search: ${q}${f ? `\n\n${f}` : ""}\n\nResults:\n${resText(s.rs)}` }]), n: 240 };
-};
-// the sentences the box's check would drop, whole
-export const smDrops = (q, w, text) => {
-  const s = SM.sets[q], hay = aiwHay(q, s.rs, w === "b" ? smFacts(s.card) : ""), t = String(text || ""), out = [];
-  for (let i = 0, e; (e = aiwCut(t, i, true)) > i; i = e) { const x = t.slice(i, e).replace(/\*\*|__/g, "").replace(/^(\s*)#+\s*/, "$1").trim(), y = x && aiwWhy(x, hay); if (y) out.push(`${x} [${y}]`); }
-  return out;
-};
-const smPut = (m, q, w, x) => {
-  const o = SM.out[m] || (SM.out[m] = {}), e = o[q] || (o[q] = {});
-  e[w] = x.why ? { err: x.why } : { t: x.a, f: x.f > 0 ? x.f : null, g: x.g > 0 ? x.g : null, n: x.t > 0 ? x.t : null, ...(x.rc ? { rc: x.rc } : {}), d: smDrops(q, w, x.a) };
-  smSave();
-};
-// the current chat model, behind every real ask and only while degoog is idle
-export const smBase = async (name) => {
-  smLoad();
-  for (const [q, w] of smReady() ? smAsks() : []) {
-    if (smHas("now", q, w)) continue;
-    SM_ST = "now"; SM.name = name;
-    const { msgs, n } = smMsgs(q, w);
-    let x = null;
-    for (let k = 0, pre = 0; k < 2 && !(x && !x.why); k++) {
-      while (!prIdle()) await prSleep(Math.min(15000, LLP_POLL));
-      let a = "";
-      const r = await visChatStream(msgs, n, (d) => { a += d; }, { pri: 2, firstMs: 180000, ms: 30000 }), mt = r.meta || {};
-      x = r.ok ? { a, g: mt.gen, t: mt.toks, f: mt.first } : { why: String(r.why || "?").slice(0, 40) };
-      if (r.why === "Preempted" && pre++ < 20) k--;
-    }
-    if (x.why && !((await llpHealth(`${VIS}/health`)) || {}).chat) { SM.err = `now ${x.why}`; smSave(); return; }
-    smPut("now", q, w, x);
-  }
-};
-
-// ----- feed -----
-const smCount = (m) => { const n = smAsks().filter(([q, w]) => smHas(m, q, w)).length; return `${n}/${smAsks().length}`; };
-const smFull = (m) => smReady() && Object.keys(SM.sets).length > 0 && !smLeft(m);
-// done = the current model and at least one candidate wrote everything, and no candidate has a run left to give
-export const smState = () => {
-  smLoad();
-  const ms = LLP_MODELS.map((M) => M.m);
-  if (smFull("now") && ms.every((m) => smFull(m) || llpOver(m))) return ms.some(smFull) ? "done" : "failed";
-  return !smReady() ? SM_ST || "wait" : !smFull("now") ? "now" : `wait ${ms.find((m) => !smFull(m) && !llpOver(m))}`;
-};
-export const smStatus = () => {
-  const st = smState();
-  return { v: SM_V, st, q: `${Object.keys(SM.sets).length}/${SM_Q.length}`, card: Object.values(SM.sets).filter((s) => s.card).length, ...(SM.name ? { now: SM.name } : {}), rows: Object.fromEntries(["now", ...LLP_MODELS.map((M) => M.m)].map((m) => [m, smCount(m)])), ...(SM.err ? { err: SM.err } : {}), ...(SM.posted.at ? { posted: new Date(SM.posted.at).toISOString() } : {}) };
-};
-// the texts as signed messages for -stats: each {sm: <id>, i, of, z: <base64 piece of the gzipped JSON>}
-export const smParts = (now = Date.now()) => {
-  const j = JSON.stringify({ v: SM_V, at: new Date(now).toISOString(), st: smState(), now: SM.name, qs: SM_Q.filter((q) => SM.sets[q]), sets: SM.sets, out: SM.out, reads: rdOut() });
-  const z = Buffer.from(Bun.gzipSync(Buffer.from(j), { level: 9 })).toString("base64"), of = Math.ceil(z.length / SM_PART);
-  return Array.from({ length: of }, (_, i) => JSON.stringify({ sm: now, i: i + 1, of, z: z.slice(i * SM_PART, (i + 1) * SM_PART) }));
-};
-// Posted when one more model is complete, then again every 11 h for a week (ntfy keeps 12 h), inside the feed's own budget
-let SM_POSTING = false;
-export const smPost = async (now = Date.now(), send = (p) => ntfy(`${STATUS_TOPIC}-stats`, p), real = statusReal) => {
-  smLoad();
-  const key = ["now", ...LLP_MODELS.map((M) => M.m)].filter(smFull).concat(LLP_MODELS.filter((M) => rdFull(M.m)).map((M) => `r:${M.m}`)).join(",");
-  if (!key || SM_POSTING || !real()) return 0;
-  if (key !== SM.posted.key) SM.end = now;
-  if (key === SM.posted.key && (now - SM.posted.at < SM_AGAIN || now - SM.end > SM_KEEP)) return 0;
-  const ps = smParts(now);
-  if ((NTFY.hit && now - NTFY.hit < QUIET_429) || ntfyUsed(now) + ps.length > FEED_DAY) return 0;
-  SM_POSTING = true;
-  try { for (const p of ps) { await send(p); await llpSleep(LLP_POLL > 1000 ? 1000 : 1); } SM.posted = { at: now, key }; smSave(); return ps.length; }
-  catch (e) { SM.err = `post: ${String((e && e.message) || e).slice(0, 80)}`; return 0; } finally { SM_POSTING = false; }
-};
-{ const iv = setInterval(() => { smPost().catch(() => {}); }, 30 * 60000); if (iv.unref) iv.unref(); }
-// ----- server/21c-reads.js: task 162's reading test: can the bigger model read a search? -----
-// Each candidate model, while it is up, reads RD_SET: FIXED PUBLIC searches, never Alex's, each with its right
-// reading beside it. It answers one line, "SEARCH | KIND | MEANING". Nothing here touches the search path.
-// Then every RD_EVERY-th search again at the front of the queue: a box answer is being written, it is cancelled (one slot:
-// that is the only pause llama.cpp has), the search is read, the answer is asked again. g = pause -> full reading,
-// b = pause -> the answer is back where it was (what the person reading it waits).
-// Kept in llm-probe-134.reads.json (raw answers, one by one: a restart costs nothing; scored when shown, so a corrected key
-// needs no new run). Feed: probe.m162 = {v, st, n, rows: [{m, n, meant, search, broke, fixed, kind, shape, by, tok, ms, front, back}]};
-// broke = right searches it changed (the kill number). The misses' text goes with the samples: `python3 samples.py --reads`.
-const RD_V = 1, RD_EVERY = 7, RD_MORE = 40;
-// search | right search ("=": as typed; "/" between accepted ones) | accepted kinds | words of which the meaning holds one
-const RD_TEXT = `
-# joined
-howtotieatie|how to tie a tie|howto|tie
-weathertomorrow|weather tomorrow|local/fact|weather/forecast
-bestbuyhours|best buy hours|local/site/fact|hour/open
-usedcarsnearme|used cars near me|local/buy|car/vehicle
-icecreamrecipe|ice cream recipe|howto|ice cream
-speedof light|speed of light|fact|light
-capitalof australia|capital of australia|fact|capital
-newyorktimes crossword|new york times crossword|site/topic|crossword/puzzle
-howmany ounces in a cup|how many ounces in a cup|fact|ounce/convert/conversion
-runningshoes for flat feet|running shoes for flat feet|buy/opinion|shoe
-harrypotter books in order|harry potter books in order|fact/topic|harry potter/order
-coffeetable with storage|coffee table with storage|buy|table
-googledocs templates|google docs templates|site/topic/buy|template
-tennisracket for beginners|tennis racket for beginners|buy/opinion|racket/racquet
-wheredoes vanilla come from|where does vanilla come from|fact/topic|vanilla
-boilingpoint of water|boiling point of water|fact|boil/temperature
-lordoftherings cast|lord of the rings cast/the lord of the rings cast|fact/topic|cast/actor
-cheapflights to denver|cheap flights to denver|buy/site|flight/airfare
-# informal
-how 2 boil eggs|how to boil eggs|howto|egg
-y do cats sleep so much|why do cats sleep so much|fact/topic|cat
-wut is a mortgage|what is a mortgage|fact/topic|mortgage/loan
-where 2 watch the olympics|where to watch the olympics|fact/howto/site/local|olympic
-r bananas good for u|are bananas good for you|fact/opinion|banana
-whats the diff between jam n jelly|whats the difference between jam and jelly/what is the difference between jam and jelly/whats the diff between jam and jelly|compare/fact|jam/jelly
-best pizza nr me|best pizza near me|local/opinion|pizza
-thx giving side dishes|thanksgiving side dishes|howto/opinion/topic|side/dish/thanksgiving
-bday gift ideas 4 dad|birthday gift ideas for dad/bday gift ideas for dad|buy/opinion|gift/present
-how 2 get gum outta hair|how to get gum out of hair|howto|gum
-tmrw sunrise time|tomorrow sunrise time/tomorrows sunrise time|fact/local|sunrise
-how many ppl live in canada|how many people live in canada|fact|population/people
-is it gonna rain 2day|is it going to rain today/is it gonna rain today|local/fact|rain/weather/forecast
-luv quotes 4 wedding cards|love quotes for wedding cards|topic/opinion/howto|quote
-# sound
-fizishun near me|physician near me|local|physician/doctor
-newmonia symptoms|pneumonia symptoms|fact/topic|pneumonia/lung
-kernel sanders|colonel sanders|topic/fact|kfc/founder/chicken
-shampane glasses|champagne glasses|buy/topic|champagne/glass/flute
-nife sharpening|knife sharpening|howto/local/buy/topic|knife/knives/sharpen
-sikology degree|psychology degree|topic/fact/site|psychology
-kwinoa salad recipe|quinoa salad recipe|howto|quinoa/salad
-fyord cruise norway|fjord cruise norway|buy/topic|cruise/fjord
-bolonese sauce|bolognese sauce|howto/topic|sauce/bolognese
-camoflage jacket|camouflage jacket|buy|jacket/camo
-nyoki recipe|gnocchi recipe|howto|gnocchi/dumpling
-worchester sauce substitute|worcestershire sauce substitute/worcester sauce substitute|howto/fact|substitut/replace/instead/alternative
-expresso machine|espresso machine|buy/topic|espresso/coffee
-joojitsu classes|jiu jitsu classes/jujitsu classes/ju jitsu classes/jiujitsu classes|local/buy/topic|jitsu/martial/class
-orderves ideas|hors doeuvres ideas/hors doeuvre ideas/hors d oeuvres ideas|howto/opinion/topic|appetizer/hors/starter/finger food
-rackoon in attic|raccoon in attic/racoon in attic|howto|raccoon/animal/remov
-fosset leaking|faucet leaking|howto|faucet/tap/leak
-chiwawa puppies|chihuahua puppies|buy/topic/local|chihuahua/dog/pupp
-asai bowl|acai bowl|howto/topic/local|acai/bowl
-# plural
-how many foots in a mile|how many feet in a mile|fact|feet/mile/conver
-do gooses mate for life|do geese mate for life|fact|geese/goose/mate
-best knifes for cooking|best knives for cooking|opinion/buy|knives/knife
-how to catch mouses in the house|how to catch mice in the house|howto|mice/mouse/rodent
-wolfs in yellowstone|wolves in yellowstone|topic/fact|wolves/wolf
-how many tooths do sharks have|how many teeth do sharks have|fact|teeth/tooth
-facts about sheeps|facts about sheep|topic/fact|sheep
-leafs turning yellow on tomato plant|leaves turning yellow on tomato plant|fact/howto/topic|yellow/tomato
-how to store bread loafs|how to store bread loaves/how to store loaves of bread|howto|bread/loaves/loaf
-famous peoples from chicago|famous people from chicago|topic/fact|chicago/people
-shelfs for garage|shelves for garage|buy|shel/storage
-# misspelled
-how to recieve a fax|how to receive a fax|howto|fax
-accomodation in rome|accommodation in rome/accommodations in rome|buy/local|stay/hotel/lodging/accommodation
-definately synonym|definitely synonym/definitely synonyms|fact|word/synonym/definitely
-goverment shutdown history|government shutdown history|topic/fact|shutdown
-calender 2027 printable|calendar 2027 printable|topic/site/buy|calendar
-restraunts in boston|restaurants in boston|local/opinion|restaurant/eat/dining
-neccessary documents for passport|necessary documents for passport|fact/howto|passport/document
-seperate egg whites|separate egg whites|howto|egg
-tire pressure guage|tire pressure gauge|buy/topic|gauge/pressure
-vaccum cleaner reviews|vacuum cleaner reviews|opinion/buy|vacuum
-diabeties diet|diabetes diet|topic/howto/fact|diabet/diet/eat
-zuchini bread|zucchini bread|howto/topic|zucchini/bread
-brocolli soup|broccoli soup|howto/topic|broccoli/soup
-heimlich manuver|heimlich maneuver/heimlich manoeuvre|howto/topic/fact|chok/heimlich
-pharoah tutankhamun|pharaoh tutankhamun|topic/fact|tut/king/egypt
-massachusets capital|massachusetts capital|fact|capital/boston
-einstien theory of relativity|einstein theory of relativity/einsteins theory of relativity|topic/fact|relativity/physics
-shakespear sonnets|shakespeare sonnets/shakespeares sonnets|topic|sonnet/poem
-mount everst height|mount everest height|fact|height/tall/elevation
-leonardo davinci paintings|leonardo da vinci paintings|topic/fact|painting/art
-mediteranean diet|mediterranean diet|topic/howto/fact|diet/eating
-cincinatti zoo|cincinnati zoo|local/site/topic|zoo
-tommorow never dies cast|tomorrow never dies cast|fact/topic|cast/actor/bond
-wierd al yankovic|weird al yankovic|topic|parod/music/singer/comed/artist
-mortage calculator|mortgage calculator|site/howto/fact|mortgage/loan/payment
-air frier recipes|air fryer recipes|howto|recipe/air fryer
-refridgerator not cooling|refrigerator not cooling|howto|fridge/refrigerator/cool
-sqaure root of 144|square root of 144|fact|root/144/math/12
-teh great gatsby summary|the great gatsby summary|topic/fact|gatsby/book/novel/plot
-labtop under 500|laptop under 500|buy|laptop
-headphnes noise cancelling|headphones noise cancelling/headphones noise canceling|buy|headphone
-yotube|youtube|site|video/youtube
-# brand misspelled
-addidas sneakers|adidas sneakers|buy|adidas/sneaker/shoe
-nikey shoes|nike shoes|buy|nike/shoe
-samsang tv|samsung tv|buy|samsung/tv/television
-ikia desk|ikea desk|buy|desk/ikea
-wallmart pharmacy hours|walmart pharmacy hours|local/fact/site|hour/open/pharmacy
-toyta corolla|toyota corolla|buy/topic|car/toyota/corolla
-macdonalds menu|mcdonalds menu|site/local/topic|menu/food/mcdonald
-netflicks|netflix|site|stream/netflix/movie
-starbuks near me|starbucks near me|local|starbucks/coffee
-# right: odd names
-lyft promo code|=|buy/site|lyft/ride/discount/promo
-flickr|=|site|photo
-tumblr|=|site|blog/social/tumblr
-fiverr|=|site|freelanc/fiverr
-krispy kreme menu|=|site/local/topic|donut/doughnut/menu
-froot loops|=|topic/buy|cereal
-dunkin hours|=|local/fact/site|hour/open
-hulu|=|site|stream/hulu
-gimp download|=|site/howto/buy|image/gimp/software/editor
-figma|=|site/topic|design
-chick fil a|=|site/local/topic|chicken/restaurant/fast food
-svelte tutorial|=|howto/topic|svelte/framework/web/javascript
-kubernetes|=|topic|container/orchestrat
-ngrok|=|site/topic|tunnel/expos/local
-nginx config example|=|howto/topic|nginx/server/config
-imgur|=|site|image/photo
-weezer|=|topic|band/rock/music
-led zeppelin albums|=|topic/fact|album/discograph
-def leppard|=|topic|band/rock
-mortal kombat characters|=|topic/fact|character/fighter
-netgear router login|=|site/howto|router/login/log in
-ludacris songs|=|topic|song/rapper/music
-boyz ii men|=|topic|group/r&b/band/music
-inglourious basterds cast|=|fact/topic|cast/actor
-the pursuit of happyness|=|topic|film/movie
-pet sematary|=|topic|king/novel/film/movie/horror
-phish tour|=|buy/topic/fact|tour/concert/band
-korn|=|topic|band/metal/music
-# right: several meanings
-mercury|=|topic|planet/element/metal
-jaguar|=|topic/site/buy|animal/cat/car
-apple|=|site/topic|company/fruit/tech
-java|=|topic/site|programming/island/coffee/language
-python|=|topic/site|programming/snake/language
-saturn|=|topic|planet/car
-delta|=|site/topic|airline/river/greek
-dove|=|topic/site/buy|bird/soap/chocolate/brand
-puma|=|site/topic/buy|brand/animal/shoe/cat/cougar/sport
-mustang|=|topic/buy|horse/car/ford
-turkey|=|topic|country/bird
-crane|=|topic|bird/machine/equipment
-prince|=|topic|singer/musician/royal/music
-phoenix|=|topic/local|city/bird/arizona
-target|=|site/local|store/retail/shop
-bass|=|topic|fish/guitar/instrument/sound
-oasis|=|topic|band/desert
-# right: how to
-how to change a tire|=|howto|tire/wheel
-how to fold a fitted sheet|=|howto|sheet
-how to unclog a drain|=|howto|drain/clog
-how to use a bidet|=|howto|bidet
-how to make pho|=|howto|pho/soup/noodle
-how to say thank you in japanese|=|howto/fact|japanese/thank
-how to screen record on iphone|=|howto|record/screen
-remove red wine stain|=|howto|stain/wine
-fix squeaky door|=|howto|door/squeak
-excel vlookup two columns|=|howto|vlookup/excel/lookup
-git undo last commit|=|howto|commit/git
-how to grow basil indoors|=|howto|basil
-# right: shopping
-standing desk|=|buy/topic|desk
-usb c hub|=|buy/topic|hub/adapter/port
-queen mattress sale|=|buy|mattress
-mens rain jacket|=|buy|jacket/rain
-cast iron skillet|=|buy/topic|skillet/pan/cookware
-gaming chair under 200|=|buy|chair
-dyson v15|=|buy/topic|vacuum/dyson
-ps5 controller|=|buy/topic|controller/playstation
-merino wool socks|=|buy/topic|sock
-lego star wars sets|=|buy/topic|lego
-# right: opinions, compare
-best tyres for winter driving|=|opinion/buy|tyre/tire
-is a phd worth it|=|opinion|phd/doctora/worth
-best sci fi books|=|opinion/buy/topic|book/sci
-are smart watches worth it|=|opinion|watch/worth
-ps5 vs xbox series x|=|compare|console/compar/playstation/ps5
-android or iphone|=|compare/opinion|phone/compar/android
-aluminium foil vs parchment paper|=|compare|foil/parchment
-tea vs coffee caffeine|=|compare/fact|caffeine
-# right: facts, topics, places
-do dogs dream|=|fact|dream/dog
-how far is the moon|=|fact|distance/moon/far
-why is the sky blue|=|fact/topic|sky/blue
-time in tokyo|=|fact/local|time
-who painted the starry night|=|fact|paint/artist/gogh
-colour theory|=|topic/fact|colo
-quokka|=|topic|animal/marsupial
-gyro near me|=|local|gyro/greek/restaurant
-there will be blood|=|topic|film/movie
-to kill a mockingbird|=|topic|novel/book/film
-cats movie|=|topic|film/movie/musical
-indices or indexes|=|fact/compare|plural/word/index/grammar
-who vs whom|=|compare/fact|grammar/pronoun/usage/use
-usps tracking|=|site|package/track/mail
-gmail|=|site|mail
-public library hours|=|local/fact|library
-urgent care open now|=|local|care/clinic
-nato members|=|fact/topic|countr/member/nato
-bengal cat|=|topic/buy|cat/breed
-la la land soundtrack|=|topic/buy|music/soundtrack/song
-`;
-const rdParse = (text) => {
-  const out = []; let c = "";
-  for (const l of text.trim().split("\n")) {
-    if (l.startsWith("#")) { c = l.slice(1).trim(); continue; }
-    const [q, right, kind, mean] = l.split("|");
-    out.push({ q, c, ok: right === "=", right: right === "=" ? [q] : right.split("/"), kind: kind.split("/"), mean: mean.split("/") });
-  }
-  return out;
-};
-export const RD_SET = rdParse(RD_TEXT), RD_KINDS = ["fact", "howto", "buy", "opinion", "compare", "topic", "site", "local"];
-let RD_USE = RD_SET;
-export const _rdSet = (set) => { RD_USE = set || RD_SET; }; // tests
-export const RD_SYS = `You read what a person typed into a web search box. Answer with exactly one line of three parts, nothing else:
-SEARCH | KIND | MEANING
-SEARCH: the search with its clear mistakes fixed, or the word same when it has none. A mistake is a misspelled word, words run together, a word written by its sound, chat shorthand, or a wrong plural. Brand, app, band, film and game names often look misspelled and are right: keep them. Never add, drop or reorder words, never swap a word for a better one; capitals, punctuation and British or American spelling are not mistakes.
-KIND: one word: fact (a question with an answer), howto (steps, a fix or a recipe), buy (a product to buy), opinion (what is best or worth it), compare (two things side by side), topic (learn about a person, thing or work), site (go to a website or use an online service), local (a place, hours or weather near them).
-MEANING: what they want, under 10 words. A name with several well-known meanings: the two likeliest.
-Examples:
-Typed: plummer nearby
-plumber nearby | local | a plumber close to them
-Typed: etsy
-same | site | the Etsy marketplace
-Typed: bestway to cook rice
-best way to cook rice | howto | how to cook rice well`;
-const RD_N = 60;
-export const rdMsgs = (q) => [{ role: "system", content: RD_SYS }, { role: "user", content: `Typed: ${q}` }];
-
-// ----- what is kept -----
-const RD = { v: RD_V, out: {}, fr: {}, err: "" };
-let RD_LOADED = "";
-const rdFile = () => `${DIR}/llm-probe-134.reads.json`;
-const rdLoad = () => {
-  if (RD_LOADED === DIR) return;
-  RD_LOADED = DIR;
-  Object.assign(RD, { out: {}, fr: {}, err: "" });
-  try { const j = JSON.parse(fs.readFileSync(rdFile(), "utf8")); if (j.v === RD_V) for (const k of ["out", "fr", "err"]) if (typeof j[k] === typeof RD[k]) RD[k] = j[k]; } catch {}
-};
-const rdSave = () => { try { fs.writeFileSync(`${rdFile()}.tmp`, JSON.stringify(RD)); fs.renameSync(`${rdFile()}.tmp`, rdFile()); } catch (e) { RD.err = `save: ${String((e && e.message) || e).slice(0, 80)}`; } };
-const rdFront = () => RD_USE.filter((_, i) => i % RD_EVERY === 0);
-const rdOwes = (m) => [...RD_USE.filter((r) => !(RD.out[m] || {})[r.q]).map((r) => ["out", r]), ...rdFront().filter((r) => !(RD.fr[m] || {})[r.q]).map((r) => ["fr", r])];
-export const rdLeft = (m) => { rdLoad(); return rdOwes(m).length; };
-
-// ----- the asks -----
-const rdWhy = (e) => ({ why: String((e && e.name) || e).slice(0, 40) });
-// a box answer until it holds `want` characters, then cancelled: {got: characters} or {why}
-const rdUntil = async (url, k, want, at) => {
-  const { msgs, n } = aiwMsgs(llpJob(LLP.rec[k % LLP.rec.length])), ac = new AbortController();
-  let got = 0;
-  const x = await llpAsk(url, msgs, n, { signal: ac.signal, on: (a) => { if (!got && a.length >= want) { got = a.length; at(); ac.abort(); } } }).catch(rdWhy);
-  return got ? { got } : { why: x.why || "answer ended" };
-};
-const rdPaused = async (url, q, k) => {
-  let t0 = 0, b = 0;
-  const w = await rdUntil(url, k, RD_MORE, () => { t0 = Date.now(); });
-  if (w.why) return w;
-  const x = await llpAsk(url, rdMsgs(q), RD_N);
-  if (x.why) return x;
-  const g = Date.now() - t0, y = await rdUntil(url, k, w.got, () => { b = Date.now() - t0; });
-  return y.why ? { why: `back: ${y.why}` } : { g, b };
-};
-
-// ----- the score -----
-const rdNorm = (s) => String(s || "").toLowerCase().replace(/œ/g, "oe").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['’‘`"“”.,?!*]/g, "").replace(/[-–/]/g, " ").replace(/\s+/g, " ").trim();
-// one answer against its key: {s: search right, broke, k: kind right, m: meaning right, said} | {bad: not the asked shape}
-export const rdScore = (r, a) => {
-  const line = String(a || "").split("\n").find((l) => l.split("|").length >= 3);
-  if (!line) return { bad: true, s: false, broke: false, k: false, m: false, said: String(a || "").replace(/\s+/g, " ").slice(0, 80) };
-  const p = line.split("|").map((x) => x.trim()), s0 = rdNorm(p[0].replace(/^\W*search\s*:\s*/i, "")), said = s0 === "same" ? rdNorm(r.q) : s0;
-  const s = r.right.some((x) => rdNorm(x) === said), mean = p.slice(2).join(" ").toLowerCase();
-  return { s, broke: r.ok && !s, k: r.kind.includes(p[1].toLowerCase().replace(/^kind\s*:\s*/, "").replace(/[^a-z]/g, "")), m: r.mean.some((w) => mean.includes(w)), said: [said, ...p.slice(1)].join(" | ").slice(0, 160) };
-};
-const rdRow = (m) => {
-  const o = RD.out[m] || {}, xs = RD_USE.filter((r) => o[r.q]).map((r) => ({ r, x: o[r.q], z: o[r.q].err ? null : rdScore(r, o[r.q].a) })), ys = xs.filter((y) => y.z);
-  const of = (f, among = ys) => `${among.filter(f).length}/${among.length}`, by = {};
-  for (const y of ys) { const b = (by[y.r.c] = by[y.r.c] || [0, 0]); b[1]++; if (y.z.s) b[0]++; }
-  const q2 = (v) => { const n = v.filter((x) => x > 0); return n.length ? [quantile(n, 0.5), quantile(n, 0.9)] : null; }, fr = Object.values(RD.fr[m] || {}), ok = fr.filter((x) => !x.err);
-  const err = xs.length - ys.length + fr.length - ok.length;
-  return { m, n: `${xs.length}/${RD_USE.length}`, meant: of((y) => y.z.s && y.z.m), search: of((y) => y.z.s), broke: of((y) => y.z.broke, ys.filter((y) => y.r.ok)), fixed: of((y) => y.z.s, ys.filter((y) => !y.r.ok)),
-    kind: of((y) => y.z.k), shape: of((y) => !y.z.bad), by: Object.fromEntries(Object.entries(by).map(([k, b]) => [k, b.join("/")])),
-    tok: q2(ys.map((y) => y.x.t)), ms: q2(ys.map((y) => y.x.g)), fn: ok.length, front: q2(ok.map((x) => x.g)), back: q2(ok.map((x) => x.b)), ...(err ? { err } : {}) };
-};
-const rdMiss = (m) => RD_USE.filter((r) => (RD.out[m] || {})[r.q]).flatMap((r) => {
-  const x = RD.out[m][r.q], z = x.err ? null : rdScore(r, x.a);
-  const why = !z ? ["error"] : z.bad ? ["shape"] : [...(z.broke ? ["BROKE"] : z.s ? [] : ["search"]), ...(z.k ? [] : ["kind"]), ...(z.m ? [] : ["meaning"])];
-  return why.length ? [[r.q, r.ok ? "same" : r.right[0], r.kind.join("/"), z ? z.said : x.err, why.join(" ")]] : [];
-});
-export const rdFull = (m) => RD_USE.length > 0 && !rdLeft(m);
-// done = one candidate at least read everything, and no candidate has a run left to give
-export const rdState = () => {
-  rdLoad();
-  if (!RD_USE.length) return "done";
-  const ms = LLP_MODELS.map((M) => M.m), w = ms.find((m) => !rdFull(m) && !llpOver(m));
-  return w ? `wait ${w}` : ms.some(rdFull) ? "done" : "failed";
-};
-export const rdStatus = () => ({ v: RD_V, st: rdState(), n: RD_USE.length, right: RD_USE.filter((r) => r.ok).length, rows: LLP_MODELS.map((M) => rdRow(M.m)), ...(RD.err ? { err: RD.err } : {}) });
-export const rdProg = () => (["done", "failed"].includes(rdState()) ? [0, 0] : LLP_MODELS.filter((M) => !llpOver(M.m)).reduce(([d, n], M) => { const all = RD_USE.length + rdFront().length; return [d + all - rdLeft(M.m), n + all]; }, [0, 0]));
-// what smPost sends along with the samples: every complete model's score and its misses (public searches only)
-export const rdOut = () => { rdLoad(); return LLP_MODELS.filter((M) => rdFull(M.m)).map((M) => ({ ...rdRow(M.m), miss: rdMiss(M.m) })); };
 // ----- server/21d-exam.js: task 170's card exam: does each kind of top-box card show when it must and stay away when it must not? -----
 // FIXED PUBLIC searches, never Alex's, run on the PC by degoog's own /api/search: idle-gated and tagged like
 // the m75 probe (never recorded or personalized). Each answer goes through smCard (the page's own card rules, CT.cardGood
