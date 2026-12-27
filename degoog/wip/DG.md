@@ -8,7 +8,7 @@ his PC and only change code. GitHub tests, numbers and merges. Everything a chat
   same reply goes into the queue in that reply: work = a task, a half-decided idea or design = a `talk: ` task with what was already
   said, shown and decided. Nothing lives only in a chat.
 - No clone yet: `git clone --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts && git -C scripts sparse-checkout set degoog`.
-- Status: `bun degoog/runner.js status` (`--peek` = don't count it as told, `--all` = every result in full).
+- Status: `bun degoog/runner.js status` (`--peek` = don't count it as told, `--all` = every result in full). If its top line says ANOTHER DG CHAT IS ACTIVE (a different chat wrote to the queue in the last 30 min), say that line to Alex in **bold** first; it only warns. Results the other chat already told him in those 30 min are listed again: show them too.
 
 ## `?` (also the first message of a chat)
 Alex reads little and only wants to decide. `?` means: is anything off, is anything mine, did anything change? In this order:

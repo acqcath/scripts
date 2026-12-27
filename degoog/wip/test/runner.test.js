@@ -601,3 +601,16 @@ test("runner: a second chat adding under a taken number is refused; a new text u
   expect((await cmd(["add", `${T}/n1.md`, "--replace"], { CTR_QUEUE: `${T}/dg-two` })).code).toBe(0); expect(queued()).toContain("third");
   await cmd(["drop", "n1"]);
 }, 60000);
+
+test("runner: status tells a chat when another dg chat wrote to the queue in the last 30 min, and a lone chat hears nothing", async () => {
+  reset(); sh(`rm -rf ${T}/r284.git ${T}/dgA ${T}/dgB ${T}/dgA-chat ${T}/dgB-chat && git init -q --bare ${T}/r284.git`);
+  const one = { CTR_REPO: `${T}/r284.git`, CTR_QUEUE: `${T}/dgA` }, two = { CTR_REPO: `${T}/r284.git`, CTR_QUEUE: `${T}/dgB` }, line = /ANOTHER DG CHAT IS ACTIVE: chat (\w+) last wrote/;
+  expect((await cmd(["init"], one)).code).toBe(0);
+  fs.writeFileSync(`${T}/w1.md`, "title: fix: from the first chat\narea: w1\nmin: 20\n---\nACT hold\nDone when: x.\n");
+  expect((await cmd(["add", `${T}/w1.md`], one)).code).toBe(0);
+  const lone = await cmd(["status", "--peek"], one); expect(lone.t).not.toMatch(line); // only its own writes
+  const s2 = await cmd(["status", "--peek"], two); expect(s2.t).toMatch(line); expect(s2.t).toContain("w1");
+  const id1 = fs.readFileSync(`${T}/dgA-chat`, "utf8").trim(); expect(s2.t.match(line)[1]).toBe(id1);
+  await cmd(["drop", "w1"], two); // the second chat writes: now the first hears of it, with another id
+  const s1 = await cmd(["status", "--peek"], one); expect(s1.t.match(line)[1]).toBe(fs.readFileSync(`${T}/dgB-chat`, "utf8").trim()); expect(s1.t).toContain("drop w1");
+}, 60000);
