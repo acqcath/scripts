@@ -6372,7 +6372,9 @@ export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firs
   if (pri === 0) for (const o of RUN) if (o.pri > 0 || (o.pri === 0 && o.t < me.t)) { o.pre = true; o.ac.abort(); }
   RUN.add(me);
   const t0 = Date.now();
-  let t = setTimeout(() => ac.abort(), st === "ok" ? firstMs : Math.max(firstMs, 30000)), got = false, first = null, toks = 0;
+  let t = setTimeout(() => ac.abort(), st === "ok" ? firstMs : Math.max(firstMs, 30000)), got = false, first = null, toks = 0, fin = "";
+  // cut: the answer stopped at the token cap, so its last sentence is a half one
+  const ok = () => ({ ok: true, meta: { model: BMODEL, first, gen: Date.now() - t0, toks, ...(fin === "length" ? { cut: 1 } : {}) } });
   try {
     const r = await fetch(BAS + "/v1/chat/completions", { method: "POST", headers: bHead(), body: bBody(messages, maxTokens, true), signal: ac.signal });
     if (r.status === 503) { BSTATE.t = 0; if ((await basState()) === "game") return { ok: false, why: "game", got }; }
@@ -6387,15 +6389,16 @@ export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firs
         const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1);
         if (!line.startsWith("data:")) continue;
         const d = line.slice(5).trim();
-        if (d === "[DONE]") return { ok: true, meta: { model: BMODEL, first, gen: Date.now() - t0, toks } };
+        if (d === "[DONE]") return ok();
         let j = null; try { j = JSON.parse(d); } catch { continue; }
         if (j.error) return { ok: false, why: String(j.error.message || j.error).slice(0, 40), got };
         if (j.usage && j.usage.completion_tokens) toks = j.usage.completion_tokens;
-        const c = j.choices && j.choices[0] && j.choices[0].delta && j.choices[0].delta.content;
+        const c0 = j.choices && j.choices[0]; if (c0 && c0.finish_reason) fin = c0.finish_reason;
+        const c = c0 && c0.delta && c0.delta.content;
         if (typeof c === "string" && c) { if (first == null) first = Date.now() - t0; got = true; clearTimeout(t); t = setTimeout(() => ac.abort(), ms); onText(c); }
       }
     }
-    return got ? { ok: true, meta: { model: BMODEL, first, gen: Date.now() - t0, toks } } : { ok: false, why: "cut", got };
+    return got && fin ? ok() : { ok: false, why: "cut", got }; // the line dropped midway (the model restarted): not an answer, asked again
   } catch (e) {
     if (me.pre) return { ok: false, why: "Preempted", got };
     if (!(e && (e.name === "AbortError" || e.name === "TimeoutError"))) BSTATE.t = 0;
@@ -8297,6 +8300,8 @@ const aiwRun = async (job) => {
     }
   }
   // task 278: no last route to another model (ai-summary's): only the 35B answers, else the box says it isn't available
+  // an answer that broke off (every ask failed) or hit the cap: a half sentence at its end is never shown
+  if ((!meta || meta.cut) && !/[^\d\s][.!?]["')\]]?\s*$/.test(job.raw)) job.raw = job.raw.slice(0, job.pos);
   aiwFeed(job, true);
   job.done = true; job.ms = Date.now() - job.t0;
   if (!job.shown.trim()) { job.fail = true; AIW.delete(job.key); } // nothing passed the check counts as no answer

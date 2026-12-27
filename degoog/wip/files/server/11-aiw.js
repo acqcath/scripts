@@ -347,6 +347,8 @@ const aiwRun = async (job) => {
     }
   }
   // task 278: no last route to another model (ai-summary's): only the 35B answers, else the box says it isn't available
+  // an answer that broke off (every ask failed) or hit the cap: a half sentence at its end is never shown
+  if ((!meta || meta.cut) && !/[^\d\s][.!?]["')\]]?\s*$/.test(job.raw)) job.raw = job.raw.slice(0, job.pos);
   aiwFeed(job, true);
   job.done = true; job.ms = Date.now() - job.t0;
   if (!job.shown.trim()) { job.fail = true; AIW.delete(job.key); } // nothing passed the check counts as no answer
