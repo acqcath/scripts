@@ -358,3 +358,4 @@
 {"t":1798393083744,"k":"start","id":"280","h":"b512d8e7e6","m":"opus","auto":1,"rep":1}
 {"t":1798393090980,"k":"end","id":"280","h":"b512d8e7e6","out":"failed","why":"the runner could not finish it: EBUSY: resource busy or locked, rm 'C:\\Users\\Alex\\AppData\\Local\\clean-titles\\runner\\w\\280'","cost":0,"turns":0,"auto":1,"rep":1,"min":0.1,"est":45}
 {"t":1798393094205,"k":"start","id":"285","h":"6472349b48","m":"sonnet"}
+{"t":1798393099498,"k":"end","id":"279","h":"a3358d81cf","out":"failed","why":"the chat ended with no result (exit 1): No conversation found with session ID: 2b335dd9-00cf-4060-a2ce-a58dea16bf1c","cost":null,"turns":0,"min":0.3,"est":35}
