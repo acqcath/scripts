@@ -84,10 +84,14 @@ const AIW_OPPW = new Map(AIW_OPP.flatMap(([a, b], i) => [...a.split(" ").map((w)
 const aiwOpp = (ws) => ws.flatMap((w, i) => { const k = AIW_OPPW.get(w); if (k === undefined) return []; const n = aiwNegAt(ws, i); return [[n ? k ^ 1 : k, n]]; });
 const AIW_TW = String.raw`[\p{Lu}][\p{L}\p{N}'’-]*`;
 const aiwTitles = (s) => [
-  ...[...s.matchAll(/["“„«]([^"”“»]{3,80})["”»]/gu)].map((m) => m[1]),
+  // task 280: quotes are paired in order ("a" ... "finite": the text BETWEEN two quoted words is no title)
+  ...[...s.matchAll(/"([^"]*)"|“([^”"]*)[”"]|„([^“”"]*)[“”"]|«([^»]*)»/gu)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4]).filter((x) => x.length >= 3 && x.length <= 80),
   ...[...s.matchAll(new RegExp(String.raw`\b(?:article|page|site|website|entry|post|title|titled|called|named|entitled)\s+(?:(?:titled|called|named|entitled)\s+)?(${AIW_TW}(?:\s+(?:(?:of|the|and|in|for|on|to|a)\s+)*${AIW_TW})+)`, "gu"))].map((m) => m[1]),
 ];
-const AIW_JOIN = /,?\s+(?:and|while|but|plus|with|then|followed by)\s+(?=.*\d)|,\s+(?:then|followed by)\s+|;\s+/;
+// task 280: also a list of names (", " before a capital) and joins without numbers: the 35B lists picks from different results
+// in one sentence ("Action News 4 and WPXI provide forecasts, while the National Weather Service ..."); each part still
+// has to stand alone, its own names and numbers together in ONE result
+const AIW_JOIN = /,?\s+(?:and|while|but|plus|whereas|though|although)\s+|,?\s+(?:with|then|followed by)\s+(?=.*\d)|,\s+(?:then|followed by)\s+|;\s+|,\s+(?=\p{Lu})/u;
 // a result's sentences as word lists; "May 28, 1937: the bridge opens" and "May 27, 1937. The fiesta began" keep their
 // date with what it dates. Past "..." it is another piece of the page (often the page's own date): never joined.
 const AIW_DATE = /^\W*(?:on\s+)?(?:[a-z]+\.?\s+\d{1,2}(?:,?\s*\d{4})?|\d{1,2}\s+[a-z]+(?:,?\s*\d{4})?|\d{4})\W*$/;
@@ -96,8 +100,25 @@ const aiwSents = (f) => f.split(/\s*(?:\.\.\.|…)\s*/).flatMap((piece) => {
   for (const x of piece.split(/[.;!?]\s+/)) { if (out.length && AIW_DATE.test(out[out.length - 1])) out[out.length - 1] += `, ${x}`; else out.push(x); }
   return out;
 }).map((x) => aiwWs(x.replace(/(\d),(\d{3})(?!\d)/g, "$1$2")));
+// task 286: a round number the sentence hedges ("around 308,000", "about 2.42 million") stands for the result's exact one
+// it rounds to (308,597; 2,421,992): it is checked as that number, so the 35B's rounding is no made-up number. Only within
+// its last digit's step, rounded or cut (308,000 = 307,500 to 308,999; 2.42 million = 2,415,000 to 2,429,999), never a plain year
+// ("around 2000"), and never unhedged: "308,000 people" alone must be there as written.
+const AIW_HEDGE = /((?:\b(?:around|about|approximately|roughly|nearly|almost|some|an estimated|estimated)\s+|~\s*)\$?)(\d[\d,]*(?:\.\d+)?)(\s+(?:thousand|million|billion))?(?![\d,.]*\d)/giu;
+const AIW_SCALE = { thousand: 1e3, million: 1e6, billion: 1e9 };
+const aiwNear = (s, hay) => s.replace(AIW_HEDGE, (all, h, n0, sc) => {
+  const n = n0.replace(/,/g, ""), k = sc ? AIW_SCALE[sc.trim().toLowerCase()] : 1;
+  if (!sc && /^\d{4}$/.test(n0)) return all; // a year
+  const d = n.split(".")[1] || "", z = sc ? 0 : (n.match(/0+$/) || [""])[0].length;
+  if (!sc && z < 2) return all; // "about 34": no rounding to undo
+  const v = Number(n) * k, step = (sc ? 10 ** -d.length : 10 ** z) * k;
+  if (!sc && (hay.nums.has(n) || numIn(hay.raw, n))) return all;
+  let best = null;
+  for (const x of hay.nums) { const r = Number(x); if (Number.isFinite(r) && r !== v && (Math.abs(r - v) <= step / 2 || (r > v && r < v + step)) && (best === null || Math.abs(r - v) < Math.abs(Number(best) - v))) best = x; }
+  return best === null ? all : `${h}${best}`;
+});
 export const aiwWhy = (sent, hay, joined = false) => {
-  const s = String(sent || "").replace(/^\s*(?:\d+[.)]|[-•*])\s+/, "");
+  const s = aiwNear(String(sent || "").replace(/^\s*(?:\d+[.)]|[-•*])\s+/, ""), hay);
   const nums = [], names = [];
   for (const n of (s.match(/\d[\d,.]*\d|\d/g) || []).map((x) => x.replace(/[,]/g, "").replace(/\.$/, ""))) {
     if (n.length < 2 && !n.includes(".")) continue;
@@ -112,11 +133,14 @@ export const aiwWhy = (sent, hay, joined = false) => {
   }
   const words = s.split(/\s+/).slice(1);
   for (const w0 of words) {
-    const w = w0.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
-    if (w.length < 3 || !/^\p{Lu}/u.test(w) || AIW_COMMON.has(w.toLowerCase())) continue;
-    const f = aiwFold(w), stem = f.slice(0, Math.max(3, f.length - 2));
-    if (!hay.text.includes(stem)) return `w:${w.slice(0, 30)}`;
-    names.push(stem);
+    // task 280: a joined word is checked by its capitalized pieces ("HTML-to-PDF", "GPS-free", "USPS.com/move")
+    for (const p of w0.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").split(/[-–/.]+(?=\p{L})/u)) {
+      const w = p.replace(/[^\p{L}\p{N}]+$/u, "");
+      if (w.length < 3 || !/^\p{Lu}/u.test(w) || AIW_COMMON.has(w.toLowerCase())) continue;
+      const f = aiwFold(w), stem = f.slice(0, Math.max(3, f.length - 2));
+      if (!hay.text.includes(stem)) return `w:${w.slice(0, 30)}`;
+      names.push(stem);
+    }
   }
   if (!hay.per || !hay.per.length) return "";
   // what must be in one result: numbers and names the search doesn't hold
@@ -166,14 +190,18 @@ export const aiwWhy = (sent, hay, joined = false) => {
       if (c.opp.some(([k]) => ro.has(k ^ 1) && !ro.has(k))) return { v: -1, o: Math.max(best, 1) };
       if (c.opp.some(([k, n]) => n && ro.has(k))) return { v: 1, o: Math.max(best, 1) };
     }
-    return { v: !best ? 0 : m.some((x) => x.o === best && x.neg !== c.neg) ? -1 : 1, o: best };
+    // task 280: a clause says the opposite only when it shares at least half the sentence clause's words ("PostgreSQL 13
+    // does not support MERGE" vs a result's "MERGE came in PostgreSQL 15" shares one of five): else it is silent
+    const opp = m.some((x) => x.o === best && x.neg !== c.neg);
+    return { v: !best ? 0 : opp ? (best * 2 >= c.st.length ? -1 : 0) : 1, o: best };
   };
-  // a clause passes in a result that says the same at least as closely as any result says the opposite; a plain (not
-  // negated) one also where it is silent, if no result says the opposite. A negated one always needs its result to say so.
+  // a clause passes in a result that says the same at least as closely as any result says the opposite, and also where
+  // it is silent, if no result says the opposite. Task 280: a negated one too (it needed its result to say so: 35 of the
+  // 35B's 40 negated sentences dropped on 122 exam searches were right, "Membership is not required", "npm cannot find")
   const no = cls.map((c) => Math.max(0, ...hay.per.map((r) => { const x = say(r, c); return x.v < 0 ? x.o : 0; })));
   let bad = "";
   for (const r of held) {
-    const k = cls.findIndex((c, j) => { const x = say(r, c); return !((x.v > 0 && x.o >= no[j]) || (x.v === 0 && !c.neg && !no[j])); });
+    const k = cls.findIndex((c, j) => { const x = say(r, c); return !((x.v > 0 && x.o >= no[j]) || (x.v === 0 && !no[j])); });
     if (k < 0) return "";
     bad = cls[k].st[0] || "no";
   }
@@ -260,7 +288,7 @@ export const aiwHay = (q, rs0, extra = "") => {
 };
 // The next whole sentence or line in t from i: ends at . ! ? followed by a space or a line break, or at a line break.
 // Not yet complete (the model is still writing it) -> -1, unless last (the answer ended).
-const aiwCut = (t, i, last) => {
+export const aiwCut = (t, i, last) => {
   const re = /[.!?](?=\s)|\n/g;
   re.lastIndex = i;
   for (let m; (m = re.exec(t));) {
@@ -351,7 +379,9 @@ const aiwRun = async (job) => {
   if ((!meta || meta.cut) && !/[^\d\s][.!?]["')\]]?\s*$/.test(job.raw)) job.raw = job.raw.slice(0, job.pos);
   aiwFeed(job, true);
   job.done = true; job.ms = Date.now() - job.t0;
-  if (!job.shown.trim()) { job.fail = true; AIW.delete(job.key); } // nothing passed the check counts as no answer
+  // nothing passed the check counts as no answer. Task 280: when the model did write and the check dropped every sentence,
+  // the job stays (the same words get the same line, never a Load again that asks for the same dropped text): g 3
+  if (!job.shown.trim()) { job.fail = true; if (job.drop && !job.kept && !job.game && !job.off) job.nb = true; else AIW.delete(job.key); }
   if (!job.seen) aiwTally("bg", job);
   if (!job.mine) return aiwWake(job);
   const S = aiwS();
@@ -411,6 +441,6 @@ export const aiwPoll = async (b, ms = 8000) => {
   const n = Math.max(0, Number((b && b.n) || 0));
   if (!job.done && job.shown.length <= n) await new Promise((res) => { const t = setTimeout(res, ms); job.wait.add(() => { clearTimeout(t); res(); }); });
   if (job.done && !job.told) { job.told = true; aiwTally(job.f ? "fu" : "box", job); try { ctrSave(); } catch {} }
-  return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size, ...((job.game || job.off) && job.fail ? { g: job.game ? 1 : 2 } : {}) };
+  return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size, ...((job.game || job.off || job.nb) && job.fail ? { g: job.game ? 1 : job.off ? 2 : 3 } : {}) };
 };
 export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, d1: S.d1, retry: S.retry, box: { ...S.box }, fu: { ...S.fu }, bg: { ...S.bg }, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };

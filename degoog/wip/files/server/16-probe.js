@@ -134,9 +134,6 @@ const PROG = {};
 export const progStatus = (now = Date.now(), st = probeStatus()) => {
   const out = {};
   const all = { m75: [MEAS_R.m75.n, MEAS.m75.q.length] };
-  const sm = Object.values(st.m154.rows).map((x) => parseInt(x, 10)); // "a/b" = a of b texts
-  all.m154 = ["done", "failed"].includes(st.m154.st) ? [0, 0] : [sm.reduce((a, x) => a + x, 0), Object.values(st.m154.rows).reduce((a, x) => a + Number(String(x).split("/")[1]), 0)];
-  all.m162 = rdProg();
   all.m158 = mnProg();
   all.m165 = cxProg();
   all.m174 = exProg();
@@ -150,4 +147,4 @@ export const progStatus = (now = Date.now(), st = probeStatus()) => {
   }
   return out;
 };
-export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m154: smStatus(), m162: rdStatus(), m158: mnStatus(), m165: cxStatus(), m174: exStatus(), m175: pcStatus(), m178: egStatus(), m179: esStatus() });
+export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m158: mnStatus(), m165: cxStatus(), m174: exStatus(), m175: pcStatus(), m178: egStatus(), m179: esStatus() });

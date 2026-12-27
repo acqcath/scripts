@@ -1,0 +1,336 @@
+{
+ "right": [
+  {
+   "q": "ERESOLVE unable to resolve dependency tree npm",
+   "s": "The ERESOLVE error means npm cannot find a set of package versions that satisfy all peer dependency requirements in your project.",
+   "why": "neg:eresol",
+   "rs": [
+    {
+     "t": "Unable to resolve dependency tree error when installing npm ...",
+     "s": "Oct 28, 2020 ... The problem is related to a dependency conflict or broken dependency . You can proceed by accepting the incorrection of dependency by forcing an ...",
+     "u": "https://stackoverflow.com/questions/64573177/unable-to-resolve-dependency-tree-error-when-installing-npm-packages"
+    },
+    {
+     "t": "Fix ' npm ERR! ERESOLVE unable to resolve dependency tree '",
+     "s": "Oct 9, 2025 ... How to Fix the npm Dependency Tree Error · Solution 1: Update or Align Package Versions (Recommended) · Solution 2: Clean Install · Solution 3: ...",
+     "u": "https://blog.openreplay.com/fix-npm-err-eresolve-dependency"
+    },
+    {
+     "t": "ERESOLVE unable to resolve dependency tree - Medium",
+     "s": "Jun 5, 2023 ... In this post I wanted to walk through a recent experience I had trying to resolve an NPM dependency conflict. Really, I want to show you how ...",
+     "u": "https://medium.com/@seanhaddock_60973/eresolve-unable-to-resolve-dependency-tree-2df48e1345c4"
+    },
+    {
+     "t": "npm install fails with ERESOLVE unable to resolve dependency tree",
+     "s": "Dec 10, 2025 ... Try updating the library to a React 18 compatible version. Check for a newer version: text npm view react-library versions. If available, update ...",
+     "u": "https://github.com/orgs/community/discussions/181599"
+    },
+    {
+     "t": "npm ERR! ERESOLVE unable to resolve dependency tree SOLVED ...",
+     "s": "Jan 13, 2025 ... In this tutorial we will be seeing how to fix the error npm ERR! ERESOLVE unable to resolve dependency tree , Fix the upstream dependency ...",
+     "u": "https://www.youtube.com/watch?v=sOQHUpXmbmo"
+    },
+    {
+     "t": "\" Unable to resolve dependency tree \" error during NPM install of ...",
+     "s": "Jan 5, 2021 ... Delete node_module folder and the package-lock.json file. Run npm cache verify to verify and clean up your npm . Run npm install again. (Do NOT ...",
+     "u": "https://github.com/DeborahK/Angular-GettingStarted/issues/143"
+    }
+   ]
+  },
+  {
+   "q": "definately vs definitely",
+   "s": "The word contains no \"a\" at all; it shares the root \"finite\" with \"definite,\" so a helpful trick is to remember there is no word \"finate.\" The misspelling happens because the pronunciation sounds like it has an \"a\" in the middle.",
+   "why": "t: at all; it shares the root ",
+   "rs": [
+    {
+     "t": "Definately > Definitely : r/MandelaEffect - Reddit",
+     "s": "Jan 14, 2019 ... Definitely spelled definitely . The pronunciation leads to this word being misspelled a lot. Work backwards - definitely > definite > finite It ...",
+     "u": "https://www.reddit.com/r/MandelaEffect/comments/aftny2/definately_definitely"
+    },
+    {
+     "t": "Definitely or Definately | How to spell it? - Word Finder",
+     "s": "Is it definately or definitely ? The correct word is definitely. How to pronounce definitely? The correct pronunciation is ˈdɛf(ɪ)nɪtli. What does definitely ...",
+     "u": "https://word.tips/spelling/definitely-vs-definately"
+    },
+    {
+     "t": "Spell Definitely and Defiantly, vs . Definately ? - Drawings Of...",
+     "s": "Mar 11, 2024 ... Note also that \"defiantly\" features an \"A\" in the middle, while \" definitely \" has zero \"As\" in its spelling. This should help reinforce the \" ...",
+     "u": "https://drawingsof.com/spell-definitely-vs-defiantly"
+    },
+    {
+     "t": "Spelling Tips: Definitely or Definately ? | Proofed's Writing Tips",
+     "s": "Mar 6, 2022 ... “ Definitely ” is an adverb that means without any doubt or certainly : He will definitely arrive by 8:30 am. Cheetahs are definitely faster than ...",
+     "u": "https://proofed.com/writing-tips/spelling-tips-definitely-or-definately"
+    },
+    {
+     "t": "Definitely or Definately ? - Spelling Trouble - Blogger",
+     "s": "Oct 23, 2014 ... Not definately . Not definatly. Not definantly. Not definetly. Not definently. And certainly not defiantly. The correct spelling is definitely .' ...",
+     "u": "http://spellingtrouble.blogspot.com/2014/10/definitely-or-definately.html"
+    },
+    {
+     "t": "Autocorrect When You Spell ' Definitely ': Keep the A's Away - Facebook",
+     "s": "Jun 25, 2026 ... 'Definite' and ' definitely ' both have the word 'finite' in them. There is no word 'finate,' so definitely keep all A's away.",
+     "u": "https://www.facebook.com/merriamwebster/posts/definite-and-definitely-both-have-the-word-finite-in-them-there-is-no-word-finat/1435099991997381"
+    }
+   ]
+  },
+  {
+   "q": "weather tomorrow pittsburgh",
+   "s": "Overnight temperatures will dip into the low-to-mid 30s, with partly cloudy skies and no significant precipitation expected.",
+   "why": "neg:overnig",
+   "rs": [
+    {
+     "t": "Pittsburgh , PA Weather Forecast | AccuWeather",
+     "s": "Pittsburgh , PA Weather Forecast , with current conditions, wind, air quality, and what to expect for the next 3 days.",
+     "u": "https://www.accuweather.com/en/us/pittsburgh/15219/weather-forecast/1310"
+    },
+    {
+     "t": "Pittsburgh Weather News and Updates – Pittsburgh's Action News 4",
+     "s": "Hourly Forecast · 1 AM. Mostly Clear. 35°F Feels like. 35°F Chance of precip · 2 AM. Partly Cloudy. 34°F Feels like. 34°F · 3 AM. Partly Cloudy. 33°F Feels ...",
+     "u": "https://www.wtae.com/weather"
+    },
+    {
+     "t": "Pittsburgh , PA - National Weather Service",
+     "s": "Click a location below for detailed forecast . Last Map Update: Sun, Dec 20, 2026 at 10:38:43 am EST.",
+     "u": "https://www.weather.gov/pbz"
+    },
+    {
+     "t": "10-Day Weather Forecast for Pittsburgh, Pennsylvania - The Weather ...",
+     "s": "Be prepared with the most accurate 10-day forecast for Pittsburgh , Pennsylvania with highs, lows, chance of precipitation from The Weather Channel and ...",
+     "u": "https://weather.com/us/pennsylvania/city/pittsburgh/tenday"
+    },
+    {
+     "t": "Pittsburgh Weather - WPXI",
+     "s": "Mainly cloudy. High 38F. Winds WNW at 10 to 15 mph. Latest Forecast ...",
+     "u": "https://www.wpxi.com/weather"
+    },
+    {
+     "t": "Pittsburgh , PA 10-Day Weather Forecast",
+     "s": "Change station · Length of Visible Light 10h 18m · Length of Day 9h 17m · Tomorrow will be 10 seconds longer. Moon 4:24 PM 7:30 AM; Full99 ...",
+     "u": "https://www.wunderground.com/forecast/us/pa/pittsburgh"
+    }
+   ]
+  },
+  {
+   "q": "headphones without bluetooth",
+   "s": "- For wired, the Audio-Technica ATH-M50x is a highly regarded studio-grade option known for durability and replaceable ear pads.",
+   "why": "w:Audio-Technica",
+   "rs": [
+    {
+     "t": "Non Bluetooth Wireless Headphones - Amazon.com",
+     "s": "Shop wireless TV headphones using 2.4GHz transmission for reliable, lag-free audio. Features charging docks, multiple audio inputs, and extended playtime.",
+     "u": "https://www.amazon.com/non-bluetooth-wireless-headphones/s?k=non+bluetooth+wireless+headphones"
+    },
+    {
+     "t": "Looking to buy NO bluetooth / hard wired noise cancelling ... - Reddit",
+     "s": "Jan 9, 2026 ... Audio Technica ATH-M50x. Studio grade hard wired headphones . I've head mine for years and they are awesome (just replace the ear cups every once ...",
+     "u": "https://www.reddit.com/r/BuyItForLife/comments/1q8m3tm/looking_to_buy_no_bluetooth_hard_wired_noise"
+    },
+    {
+     "t": "Recommendations on budget non - Bluetooth wireless headphones",
+     "s": "Feb 26, 2026 ... I use the Sennheiser RS175. They have good sound quality and solid range, and they run on their own transmitter rather than Bluetooth . Eyoldaith ...",
+     "u": "https://forum.level1techs.com/t/recommendations-on-budget-non-bluetooth-wireless-headphones/246724"
+    },
+    {
+     "t": "Wired Not Bluetooth Compatible Headphones - Staples.com",
+     "s": "Buy Wired Not Bluetooth Compatible Headphones at Staples and get Free next-day delivery when you spend $35+.",
+     "u": "https://www.staples.com/Wired-Not-Bluetooth-Compatible-Headphones/cat_CL210844/7jspc-64fmh"
+    },
+    {
+     "t": "Wireless headphones without Bluetooth for WFH - Facebook",
+     "s": "Nov 1, 2023 ... The best wireless headphones that don't use Bluetooth are often those using radio frequency (RF) or infrared (IR) technology, with the Mark ...",
+     "u": "https://www.facebook.com/groups/captainsoftech/posts/1012255920068679"
+    },
+    {
+     "t": "Shop Wired, Wireless & Bluetooth Headphones - Skullcandy",
+     "s": "Skullcandy's wired and wireless headphones guarantee you an immersive audio experience like no other. Browse the collection today and start listening.",
+     "u": "https://www.skullcandy.com/collections/wireless-wired-bluetooth-headphones"
+    }
+   ]
+  },
+  {
+   "q": "AR05CA-LF datasheet",
+   "s": "Datasheet PDFs for this part are available through electronic component distributors such as DiGi-Electronics and IC-Components, where you can also check inventory, pricing, and request quotes.",
+   "why": "1:pdf+digi-electroni+ic-componen",
+   "rs": [
+    {
+     "t": "L-Series Low Frequency Sounder Strobes Datasheet",
+     "s": "Advance devices (Direct replacement for HW/R- LF and. P2R/WH- LF ). • Compatible with MDL3 sync module. • Sounders listed for ceiling and wall. • Round Sounder ...",
+     "u": "https://prod-edam.honeywell.com/content/dam/honeywell-edam/hbt/en-us/documents/literature-and-specs/datasheets/L-Series_Lw-Frqncy-Sndrs-Sndr-Strbs_Data-Sheet_AVDS910.pdf"
+    },
+    {
+     "t": "AR05CA - LF MSTAR | IC-Components",
+     "s": "To order MSTAR AR05CA-LF, view AR05CA-LF inventory and request a quote ... AR05CA - LF Datasheet PDF. We provide the most authoritative and up-to-date ...",
+     "u": "https://www.ic-components.com/products/Particle/AR05CA-LF.jsp"
+    },
+    {
+     "t": "AR05CA - LF MSTAR | Datasheet PDF | DiGi-Electronics",
+     "s": "In stock, fast delivery. AR05CA - LF Datasheet PDF - MSTAR LQFP100 from MSTAR. Discover pricing of electronic components at DiGi-Electronics.",
+     "u": "https://www.digi-electronics.com/en/products/detail/mstar/AR05CALF/16494214.html"
+    },
+    {
+     "t": "L-SERIES LOW FREQUENCY",
+     "s": "• Wall-mount sounders: HRL- LF , HWL- LF , HRLA- LF , HWLA- LF . • Ceiling-mount ... All specifications are subject to change without notice. Country of origin ...",
+     "u": "https://objects.eanixter.com/PD677311.PDF"
+    },
+    {
+     "t": "Data Sheet - TE Connectivity",
+     "s": "",
+     "u": "https://www.te.com/usa-en/product-1879334-5.datasheet.pdf"
+    },
+    {
+     "t": "Asserta mini sounder beacon - Datasheet - Eaton",
+     "s": "The most compact sounder in the Asserta Range, the Mini is a rugged unit with high IP rating. Suitable for use in harsh environments.",
+     "u": "https://www.eaton.com/content/dam/eaton/products/safety-security-emergency-communications/fire/fulleon/asserta/en/datasheets/eaton-fire-devices-industrial-asserta-mini-sounder-beacon-datasheet-en.pdf"
+    }
+   ]
+  },
+  {
+   "q": "population of pittsburgh",
+   "s": "The broader Pittsburgh metropolitan area has about 2.42 million residents.",
+   "why": "n:2.42",
+   "rs": [
+    {
+     "t": "U.S. Census Bureau QuickFacts: Pittsburgh city, Pennsylvania",
+     "s": "Table ; Population , Census, April 1, 2020 · Population , Census, April 1, 2010 · Persons under 5 years, percent ; 302,971 · 305,704 ·. 4.6%.",
+     "u": "https://www.census.gov/quickfacts/pittsburghcitypennsylvania"
+    },
+    {
+     "t": "Municipal Population Trends in the Pittsburgh MSA – May 2026",
+     "s": "As of July 1, 2025, the Pittsburgh MSA had a total population of 2,421,992, ranking it the 28th largest MSA in the nation. Over the five years since the 2020 ...",
+     "u": "https://ucsurlib.pitt.edu/files/census/Pittsburgh_MSA_Municipal_Population_Brief_May2026.html"
+    },
+    {
+     "t": "Pittsburgh , PA - Data USA",
+     "s": "Population & Diversity ... Pittsburgh , PA is home to a population of 305k people, from which 94.5% are citizens. As of 2024, 9.22% of Pittsburgh , PA residents ...",
+     "u": "https://datausa.io/profile/geo/pittsburgh-pa"
+    },
+    {
+     "t": "Resident Population in Pittsburgh , PA (MSA) (PITPOP) - FRED",
+     "s": "Resident Population in Pittsburgh , PA (MSA) (PITPOP). Observations. 2025: 2,421.992 | Thousands of Persons, Not Seasonally Adjusted | Annual. Updated: Mar 27 ...",
+     "u": "https://fred.stlouisfed.org/series/PITPOP"
+    },
+    {
+     "t": "Pittsburgh , PA",
+     "s": "May 4, 2026 ... Pittsburgh is the second largest city in Pennsylvania and has an estimated of 310,000 people. The population consists of 51.9% females and 48.9% ...",
+     "u": "https://www.pittsburghpa.gov/Safety/Police/Police-Officer-Recruitment/Pittsburgh"
+    },
+    {
+     "t": "Pittsburgh, Pennsylvania Population 2026",
+     "s": "Pittsburgh ... 308,597 people live in Pittsburgh . The typical household earns $65,742, and the median resident is 33.6 years old. Pittsburgh within Allegheny ...",
+     "u": "https://worldpopulationreview.com/us-cities/pennsylvania/pittsburgh"
+    }
+   ]
+  }
+ ],
+ "wrong": [
+  {
+   "q": "short story house runs itself after nuclear war",
+   "s": "It is set on August 11, 2026, in Allendale, California, where an automated house continues performing its daily routines—cooking breakfast, cleaning, reading the news—long after a nuclear war has wiped out humanity.",
+   "rs": [
+    {
+     "t": "There Will Come Soft Rains",
+     "s": "Ten o'clock. The sun came out from behind the rain. The house stood alone in a city of rubble and ashes. This was the one house left standing ...",
+     "u": "https://www.btboces.org/Downloads/7_There%20Will%20Come%20Soft%20Rains%20by%20Ray%20Bradbury.pdf"
+    },
+    {
+     "t": "“There Will Come Soft Rains” by Ray Bradbury : r/scifi - Reddit",
+     "s": "Aug 3, 2026 ... The great Ray Bradbury short story of the same name came from a famous post-WWI (1920) poem (although she started writing it earlier). The poet ...",
+     "u": "https://www.reddit.com/r/scifi/comments/1vegvpl/there_will_come_soft_rains_by_ray_bradbury"
+    },
+    {
+     "t": "\"August 2026: There Will Come Soft Rains\" (1950)¹ Ray Bradbury",
+     "s": "Ten o'clock. The sun came out from behind the rain. The house stood alone in a city of rubble and ashes. This was the one house left standing ...",
+     "u": "https://users.wpi.edu/~zrbutzke/Docs/BradburyStories(1).pdf"
+    },
+    {
+     "t": "There Will Come Soft Rains - YouTube",
+     "s": "Sep 9, 2025 ... Ray Bradbury's There Will Come Soft Rains tells the story of an automated house continuing its routines long after humanity has been ...",
+     "u": "https://www.youtube.com/watch?v=At6wUdh1iJE&vl=en"
+    },
+    {
+     "t": "NPR article on Ray Bradbury's \"There Will Come Soft Rains",
+     "s": "Aug 5, 2026 ... \"There Will Come Soft Rains\" is considered a classic science fiction story because it's a powerful apocalyptic tale by Ray Bradbury. •. For the ...",
+     "u": "https://www.facebook.com/groups/FantasyFaction/posts/4044689315840232"
+    },
+    {
+     "t": "Silhouettes and Warnings: On Reading Ray Bradbury's \"There Will ...",
+     "s": "Aug 4, 2026 ... This morning, I re-read the story , which is sent in Allendale, California, in the last house left standing after a nuclear war . ... But the story ...",
+     "u": "https://www.rogerebert.com/mzs/silhouettes-and-warnings-on-reading-ray-bradburys-there-will-come-soft-rains-on-the-exact-day-when-its-set"
+    }
+   ]
+  },
+  {
+   "q": "restraunt depot membership",
+   "s": "Membership is not required to shop — you can shop without one — but members get access to online ordering, purchase history, shoppable flyers, and the mobile app for pickup or delivery.",
+   "rs": [
+    {
+     "t": "Signup | Restaurant Depot",
+     "s": "On the day after your first in-store shop, you will also gain access to the free, members -only benefits on this website: check your purchase history, search for ...",
+     "u": "https://www.restaurantdepot.com/membership/signup"
+    },
+    {
+     "t": "Restaurant Depot Member Benefits",
+     "s": "Memberships Available: Free membership cards are issued at our warehouse stores to those who own or manage a restaurant , coffee shop, bar, pizzeria, night club, ...",
+     "u": "https://www.restaurantdepot.com/membership/member-benefits"
+    },
+    {
+     "t": "Getting membership at restaurant supply stores? - Facebook",
+     "s": "Feb 26, 2026 ... At least that is what i went for. Restaurant Depot . You do not need a membership . You can get one and it is free if you have business reciept of ...",
+     "u": "https://www.facebook.com/groups/CottageFoodBusiness/posts/1919851305292246"
+    },
+    {
+     "t": "Restaurant Depot Membership : r/KitchenConfidential - Reddit",
+     "s": "Oct 4, 2023 ... Does anyone know if there's a way to get a Restaurant Depot membership without being a business owner?",
+     "u": "https://www.reddit.com/r/KitchenConfidential/comments/16z8f2s/restaurant_depot_membership"
+    },
+    {
+     "t": "Restaurant Depot | A Wholesale Cash & Carry Foodservice Supplier",
+     "s": "Sign up for free to shop at any Restaurant Depot location across the USA and gain access to the members -only benefits on this website: check your purchase ...",
+     "u": "https://www.restaurantdepot.com"
+    },
+    {
+     "t": "Restaurant Depot Mobile - App Store",
+     "s": "Make shopping easier with the new Restaurant Depot app, exclusively for active members . Place an order for pickup or delivery, access a shoppable flyer ...",
+     "u": "https://apps.apple.com/us/app/restaurant-depot-mobile/id1532791954"
+    }
+   ]
+  },
+  {
+   "q": "java island volcano",
+   "s": "Java Island in Indonesia has 34 volcanoes, 20 of which are classified as the most active.",
+   "rs": [
+    {
+     "t": "Characterization of Java Island's volcanoes based on volcano ...",
+     "s": "Java Island has 34 volcanoes that the twenty of them are the most active termed as type-A. The process of volcano generation and the characteristics of Java ...",
+     "u": "https://www.sciencedirect.com/science/article/pii/S2772883825000482"
+    },
+    {
+     "t": "Java residents report on the eruption of Indonesia's Mount Semeru",
+     "s": "Nov 21, 2025 ... People on the Indonesian island of Java are returning to the villages they evacuated after Mount Semeru repeatedly erupted ... Volcano Odyssey: ...",
+     "u": "https://www.youtube.com/watch?v=Kyy_K90nX9c"
+    },
+    {
+     "t": "THE 15 BEST Java Volcanos (2026) - Tripadvisor",
+     "s": "Volcanos in Java · 1. Mount Bromo · 2. Merapi Volcano .",
+     "u": "https://www.tripadvisor.com/Attractions-g294228-Activities-c57-t94-Java.html"
+    },
+    {
+     "t": "Semeru volcano on Indonesia's Java island spews hot clouds - WNWO",
+     "s": "Jan 18, 2021 ... JAKARTA, Indonesia (AP) — Mount Semeru, the highest volcano on Indonesia's most densely populated island of Java , spewed hot clouds as far ...",
+     "u": "https://nbc24.com/news/nation-world/semeru-volcano-on-indonesias-java-island-spews-hot-clouds"
+    },
+    {
+     "t": "Took this video of Bromo Volcano in Java (Indonesia) just ... - Reddit",
+     "s": "Mar 23, 2019 ... Took this video of Bromo Volcano in Java (Indonesia) just after a 2hours walk in the dark to see the sunrise. It was mind blowing. Who's been ...",
+     "u": "https://www.reddit.com/r/travel/comments/b4gwoh/took_this_video_of_bromo_volcano_in_java"
+    },
+    {
+     "t": "Indonesia's Semeru volcano erupts, alert level raised to highest | News",
+     "s": "Nov 19, 2025 ... Mount Semeru, located in a densely populated region of Java , is Indonesia's highest peak at 3,676 metres (12,060 feet) and sits on the Pacific “ ...",
+     "u": "https://www.aljazeera.com/news/2025/11/19/indonesias-semeru-volcano-erupts-alert-level-raised-to-highest"
+    }
+   ]
+  }
+ ]
+}
