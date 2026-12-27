@@ -211,25 +211,25 @@ test("watcher knows every registered browser and video player, not only the defa
 });
 
 // task 291: ShareX's capture overlay (full screen for a moment, no card use) kept the AI off for hours. The rule is run for real
-// (PowerShell compiles the C#); game.txt on the PC had 2 "game:" lines, both ShareX = 0 right, 2 wrong before; 0 called after.
-const rule = (args) => {
+// game.txt on the PC had 2 "game:" lines, both ShareX = 0 right, 2 wrong before; 0 called after.
+// the C# rule has no Windows calls, so its lines run as JavaScript here (same operators), on any machine
+const rule = (call) => {
   const cs = watcher.slice(watcher.indexOf("public static class GameRule"), watcher.indexOf("public static class Game {"));
-  const ps = `Add-Type -TypeDefinition 'namespace Ct { ${cs.replace(/'/g, "''")} }'; ${args}`;
-  const r = spawnSync("powershell", ["-NoProfile", "-Command", ps], { encoding: "utf8" });
-  return r.stdout.trim().split(/\r?\n/);
+  const js = cs.replace(/public const double/, "const").replace(/public static bool (\w+)\(([^)]*)\)/g, (m, n, a) => `function ${n}(${a.replace(/\b(int|bool|double) /g, "")})`)
+    .replace(/^public static class GameRule \{/, "").replace(/\}\s*$/, "").replace(/\/\/.*$/gm, "");
+  return new Function(`${js}; return [${call}];`)();
 };
-const win = process.platform === "win32";
-test.skipIf(!win)("task 291: a program full screen for a few seconds, or not using the card, is never a game", () => {
+test("task 291: a program full screen for a few seconds, or not using the card, is never a game", () => {
   // ShareX: state 2, 2 s full screen, no card; and one full screen long but idle on the card
-  expect(rule("[Ct.GameRule]::Is(2,$false,$false,2,0); [Ct.GameRule]::Is(2,$false,$false,60,0); [Ct.GameRule]::Is(2,$false,$false,60,1.5); [Ct.GameRule]::Is(2,$true,$false,60,50); [Ct.GameRule]::Is(2,$false,$true,60,50)"))
-    .toEqual(["False", "False", "False", "False", "False"]);
+  expect(rule("Is(2,false,false,2,0), Is(2,false,false,60,0), Is(2,false,false,60,1.5), Is(2,true,false,60,50), Is(2,false,true,60,50)"))
+    .toEqual([false, false, false, false, false]);
 });
-test.skipIf(!win)("task 291: a real game still gets the whole card, also after a moment in another window", () => {
-  expect(rule("[Ct.GameRule]::Is(3,$false,$false,0,0); [Ct.GameRule]::Is(2,$false,$false,12,40); [Ct.GameRule]::Is(2,$false,$false,12,-1)"))
-    .toEqual(["True", "True", "True"]); // exclusive Direct3D at once; borderless after 10 s on the card; card use unknown = still a game
+test("task 291: a real game still gets the whole card, also after a moment in another window", () => {
+  expect(rule("Is(3,false,false,0,0), Is(2,false,false,12,40), Is(2,false,false,12,-1)"))
+    .toEqual([true, true, true]); // exclusive Direct3D at once; borderless after 10 s on the card; card use unknown = still a game
   // behind another window but still drawing, or idle for one check only: kept; idle twice in the background: card back
-  expect(rule("[Ct.GameRule]::Release($false,30,5); [Ct.GameRule]::Release($false,0,1); [Ct.GameRule]::Release($true,0,9); [Ct.GameRule]::Release($false,-1,9); [Ct.GameRule]::Release($false,0,2)"))
-    .toEqual(["False", "False", "False", "False", "True"]);
+  expect(rule("Release(false,30,5), Release(false,0,1), Release(true,0,9), Release(false,-1,9), Release(false,0,2)"))
+    .toEqual([false, false, false, false, true]);
 });
 
 // 2026-12-27: a dead GitHub sign-in came first in the list and was picked every time; no task ran for an hour, and the fix asked
