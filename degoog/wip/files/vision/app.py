@@ -57,7 +57,15 @@ CHAT_SMALL = os.environ.get("CT_CHAT_SMALL", "Qwen/Qwen3-1.7B")
 CH = {"name": "", "tok": None, "model": None, "state": "loading"}
 # task 242: a GPU too full at start (a game, another model) used to leave the chat at "none" until the next restart, so
 # every box ask answered 503 for hours: now it says "full" (asks wait for it) and tries again every 30 s until a model fits
+# task 257 (Alex 2026-12-26: "i want best ai possible, if the big one not available then just say on degoog it aint
+# avialble"): while a game runs the chat model leaves the GPU (/chat/park {game: 1}, sent by the PC watcher when Windows
+# reports a full-screen game) and comes back when the game closes ({game: 0}). Meanwhile /chat says 503 "chat game" at
+# once (a box ask doesn't wait or end it; the page shows one plain line). Kept in a file, so a restart of this service
+# mid-game doesn't load the model onto the game's GPU; never ended by a timer (the watcher ends it).
+GAME_F = os.environ.get("CT_GAME_FILE", "/tmp/ct-game")
+GAME = {"on": os.path.exists(GAME_F)}
 def load_chat(tries=10**6):
+    if GAME["on"]: CH["state"] = "game"; return
     # No GPU: none (on the CPU it would not fit the container's 6 GB with the other models, and would be too slow)
     if dev != "cuda" and not os.environ.get("CT_CHAT_CPU"): CH["state"] = "none (no GPU)"; return
     for k in range(tries):
@@ -73,6 +81,7 @@ def load_chat1(names=(CHAT, CHAT_SMALL)):
             tok = load(AutoTokenizer.from_pretrained, name)
             m = load(AutoModelForCausalLM.from_pretrained, name, torch_dtype=torch.float16 if dev == "cuda" else torch.bfloat16, low_cpu_mem_usage=True, device_map=dev).eval()
             CH.update(name=name, tok=tok, model=m, state="ok")
+            if GAME["on"]: chat_drop(); CH["state"] = "game"  # a game began while it loaded
             return True
         except Exception:
             if dev == "cuda": torch.cuda.empty_cache()
@@ -357,8 +366,8 @@ async def health():
 # for the model it had (the probe's llama.cpp container may still be stopping). A park left on 20 min ends by itself
 # (the caller died mid-probe), so the AI can never stay off.
 PARK = {"at": 0.0}
-def reload_chat():
-    want = NEED.get(CH["name"], 4.5e9)
+def reload_chat(want=None):
+    want = want or NEED.get(CH["name"], 4.5e9)
     for _ in range(90):
         if dev != "cuda" or torch.cuda.mem_get_info()[0] >= want: break
         time.sleep(1)
@@ -384,6 +393,26 @@ async def chat_park(body: dict):
         CH["state"] = "loading"
         loop.run_in_executor(None, reload_chat)
     return {"ok": True, "chat": CH["name"], "chat_state": CH["state"], "vram": vram()}
+
+@app.post("/chat/game")
+async def chat_game(body: dict):
+    on = bool(body.get("on"))
+    if on and not GAME["on"]:
+        GAME["on"] = True
+        try: open(GAME_F, "w").close()
+        except Exception: pass
+        await clock.acquire(0, None, 0)  # waits for a running answer (seconds), then the model goes
+        try:
+            chat_drop(); CH["state"] = "game"
+        finally: clock.release()
+    elif not on and GAME["on"]:
+        GAME["on"] = False
+        try: os.remove(GAME_F)
+        except Exception: pass
+        if CH["model"] is None and not CH["state"].startswith("none"):
+            CH["state"] = "loading"
+            asyncio.get_running_loop().run_in_executor(None, reload_chat, NEED.get(CHAT, 10e9))  # the big one: the game's memory may take a moment to go
+    return {"ok": True, "game": GAME["on"], "chat": CH["name"], "chat_state": CH["state"], "vram": vram()}
 
 @app.post("/score")
 async def score(body: dict):
@@ -487,7 +516,7 @@ async def held_run(pri, fn, tj=None):
 # the GPU full. A box ask (pri 0: someone is looking) waits for the model instead, and ends a park at once; others still
 # hear 503 at once (they never hold a person up). True = the model is there.
 async def chat_wait(pri, ms=8000):  # under the caller's 10 s for first words; longer loads: 503, the caller waits on /health
-    if pri != 0 or CH["state"].startswith("none"): return False
+    if pri != 0 or CH["state"].startswith("none") or GAME["on"]: return False
     if CH["state"] == "parked":
         CH["state"] = "loading"
         asyncio.get_running_loop().run_in_executor(None, reload_chat)

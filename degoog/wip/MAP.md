@@ -338,40 +338,40 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `usedBy` :1055
   - `meantSwap` :1062
 
-## server/08-vision.js (293 lines)
+## server/08-vision.js (296 lines)
   - `_setVis` :6
   - `vis` :7
   - `visDown` :17
   - `visChatName` :29
   - `visChat` :37
   - `visChatReady` :53
-  - `visChatStream` :65
-  - `embFor` :98
-  - `f16` :115
-  - `dot` :123
-  - `ctxWalk` :129
-  - `ctxFor` :137
-  - `meanTexts` :164
-  - `meanPlace` :167
-  - `meanShares` :177
-  - `meanDef` :184
-  - `meanRows` :190
-  - `meanScores` :199
-  - `meanOtherLead` :215
-  - `meanNear` :226
-  - `bodyOf` :233
-  - `selfUrl` :237
-  - `qOf` :239
-  - `jsonOut` :240
-  - `stripT` :247
-  - `sentences` :248
-  - `doiPrefixOf` :252
-  - `doihLoad` :258
-  - `doihSave` :259
-  - `doiLanding` :260
-  - `doiHostAsk` :266
-  - `favFor` :280
-  - `doiNames` :284
+  - `visChatStream` :66
+  - `embFor` :101
+  - `f16` :118
+  - `dot` :126
+  - `ctxWalk` :132
+  - `ctxFor` :140
+  - `meanTexts` :167
+  - `meanPlace` :170
+  - `meanShares` :180
+  - `meanDef` :187
+  - `meanRows` :193
+  - `meanScores` :202
+  - `meanOtherLead` :218
+  - `meanNear` :229
+  - `bodyOf` :236
+  - `selfUrl` :240
+  - `qOf` :242
+  - `jsonOut` :243
+  - `stripT` :250
+  - `sentences` :251
+  - `doiPrefixOf` :255
+  - `doihLoad` :261
+  - `doihSave` :262
+  - `doiLanding` :263
+  - `doiHostAsk` :269
+  - `favFor` :283
+  - `doiNames` :287
 
 ## server/08a-ai.js (40 lines)
 - **AI ask: English-only rule, own client (AICL), ct-vision fallback** :2
@@ -550,7 +550,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (379 lines)
+## server/11-aiw.js (381 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwS` :28
   - `aiwTally` :33
@@ -573,10 +573,10 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwOwn` :254
   - `aiwMsgs` :264
   - `aiwRun` :282
-  - `aiwCard` :344
-  - `aiwJob` :350
-  - `aiwPoll` :369
-  - `aiwStatus` :378
+  - `aiwCard` :346
+  - `aiwJob` :352
+  - `aiwPoll` :371
+  - `aiwStatus` :380
 
 ## server/11-rank.js (954 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
@@ -1427,7 +1427,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `litUp` :221
   - `aiOpen` :261
 
-## page/09m-ai-answer.js (291 lines)
+## page/09m-ai-answer.js (296 lines)
 - **The AI answer box (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwRun` :21
   - `aiwBlocks` :37
@@ -1438,12 +1438,12 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `askForm` :95
   - `aiwBox` :104
   - `aiwAsk` :126
-  - `aiwFail` :144
-  - `aiwOn` :156
-  - `aiwFollow` :204
-- **Task 220: the facts box's "Ask a follow-up" (SPEC.md The card, The AI answer)** :217
-  - `factsAsk` :223
-  - `factsFollow` :234
+  - `aiwFail` :148
+  - `aiwOn` :160
+  - `aiwFollow` :209
+- **Task 220: the facts box's "Ask a follow-up" (SPEC.md The card, The AI answer)** :222
+  - `factsAsk` :228
+  - `factsFollow` :239
 
 ## page/09n-place.js (104 lines)
   - `endOf` :7
@@ -2030,45 +2030,46 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1511
 - task 221 (SPEC :1527
 
-## vision/app.py (526 lines)
+## vision/app.py (555 lines)
   - `load` :23
-  - `load_chat` :60
-  - `load_chat1` :67
-  - `chat` :107
-  - `rerank` :139
-  - `embed` :162
-  - `public_only` :224
-  - `fetch` :240
-  - `embed_images` :252
-  - `embed_text` :261
-  - `ensure` :269
-  - `warm` :287
-  - `gpu_busy` :313
-  - `model_bytes` :316
-  - `up_due` :319
-  - `chat_drop` :325
-  - `chat_up1` :329
-  - `chat_up` :340
-  - `vram` :346
-  - route GET `/health` :350
-  - `health` :351
-  - `reload_chat` :360
-  - `unpark_after` :366
-  - `chat_park` :371
-  - route POST `/score` :388
-  - `score` :389
-  - route POST `/near` :406
-  - `near` :407
-  - route POST `/rank` :418
-  - `rank` :419
-  - route POST `/embed` :435
-  - `embed_route` :436
-  - route POST `/chat` :451
-  - `chat_route` :452
-  - `held_run` :476
-  - `chat_wait` :489
-  - `chat_stream` :497
-  - `err` :524
+  - `load_chat` :67
+  - `load_chat1` :75
+  - `chat` :116
+  - `rerank` :148
+  - `embed` :171
+  - `public_only` :233
+  - `fetch` :249
+  - `embed_images` :261
+  - `embed_text` :270
+  - `ensure` :278
+  - `warm` :296
+  - `gpu_busy` :322
+  - `model_bytes` :325
+  - `up_due` :328
+  - `chat_drop` :334
+  - `chat_up1` :338
+  - `chat_up` :349
+  - `vram` :355
+  - route GET `/health` :359
+  - `health` :360
+  - `reload_chat` :369
+  - `unpark_after` :375
+  - `chat_park` :380
+  - `chat_game` :398
+  - route POST `/score` :417
+  - `score` :418
+  - route POST `/near` :435
+  - `near` :436
+  - route POST `/rank` :447
+  - `rank` :448
+  - route POST `/embed` :464
+  - `embed_route` :465
+  - route POST `/chat` :480
+  - `chat_route` :481
+  - `held_run` :505
+  - `chat_wait` :518
+  - `chat_stream` :526
+  - `err` :553
 
 ## other
 - ../autoupdate-job.ps1: the PC's update job, run by its $watcher (one hidden process from the Startup folder; no scheduled task): wakes on a release, new tasks, a saved ⚑ or next-run.txt; installs after degoog is unused for 10 min and no game runs; sends reports (Issue() puts update problems on the server)

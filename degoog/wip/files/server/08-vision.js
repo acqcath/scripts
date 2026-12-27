@@ -56,6 +56,7 @@ export const visChatReady = async (ms = 22000) => {
     let st = "";
     try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(2000) }); if (r.ok) st = String((await r.json()).chat_state || ""); } catch {}
     if (st === "ok") { visDownUntil = 0; return true; }
+    if (st === "game") return false; // task 257: away for a game until it closes
     if (st === "parked" && !unparked) { unparked = true; try { await fetch(VIS + "/chat/park", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ on: 0 }), signal: AbortSignal.timeout(5000) }); } catch {} }
     if (st.startsWith("none")) return false; // no chat model at all: waiting won't help
     await new Promise((r) => setTimeout(r, 1000));
@@ -68,6 +69,8 @@ export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firs
   let t = setTimeout(() => ac.abort(), firstMs), got = false;
   try {
     const r = await fetch(VIS + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages, max_tokens: maxTokens, pri, stream: true, ...(since != null ? { t: since } : {}) }), signal: ac.signal });
+    // task 257: "chat game" = the model left the GPU for a game: why "game" (no waiting, no retry, no other model)
+    if (r.status === 503) { let e = ""; try { e = String((await r.json()).error || ""); } catch {} if (e === "chat game") return { ok: false, why: "game", got }; }
     if (!r.ok || !r.body) return { ok: false, why: `http ${r.status}`, got };
     const rd = r.body.getReader(), dec = new TextDecoder();
     let buf = "";
