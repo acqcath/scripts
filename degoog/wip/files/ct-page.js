@@ -1,5 +1,5 @@
-// clean-titles v525
-const CT_VER = "v525";
+// clean-titles v526
+const CT_VER = "v526";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -8057,7 +8057,10 @@ const aiwAsk = (w, el, b, then, fail) => {
 const AIW_GAME = "AI is off while a game is running. It comes back when you close it.";
 // task 278: the 35B not running at all (/aiw g: 2): one plain line too, no smaller model in its place
 const AIW_OFF = "The AI isn't available right now.";
-const aiwOffT = (g) => (g === 2 ? AIW_OFF : AIW_GAME);
+// task 280: the model wrote an answer but the check dropped every sentence (/aiw g: 3): one plain line, no Load again (the
+// same words would get the same dropped text)
+const AIW_NB = "The results don't back an answer.";
+const aiwOffT = (g) => (g === 3 ? AIW_NB : g === 2 ? AIW_OFF : AIW_GAME);
 const aiwFail = (w, tx, retry) => {
   const why = AI_ON.model === false ? "Couldn't write an answer yet: the AI model is still loading." : "Couldn't write an answer yet.";
   const again = mk("button", "ct-aiw-again", "Load again");

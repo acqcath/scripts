@@ -555,7 +555,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (417 lines)
+## server/11-aiw.js (447 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwS` :28
   - `aiwTally` :33
@@ -567,23 +567,24 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwStem` :55
   - `aiwOpp` :84
   - `aiwTitles` :86
-  - `aiwSents` :94
-  - `aiwWhy` :99
-  - `aiwCheck` :182
-  - `aiwWho` :204
-  - `aiwClash` :218
-  - `aiwSplit` :227
-  - `aiwHay` :253
-  - `aiwCut` :263
-  - `aiwFeed` :273
-  - `aiwWake` :286
-  - `aiwOwn` :290
-  - `aiwMsgs` :300
-  - `aiwRun` :318
-  - `aiwCard` :382
-  - `aiwJob` :388
-  - `aiwPoll` :407
-  - `aiwStatus` :416
+  - `aiwSents` :98
+  - `aiwNear` :109
+  - `aiwWhy` :120
+  - `aiwCheck` :210
+  - `aiwWho` :232
+  - `aiwClash` :246
+  - `aiwSplit` :255
+  - `aiwHay` :281
+  - `aiwCut` :291
+  - `aiwFeed` :301
+  - `aiwWake` :314
+  - `aiwOwn` :318
+  - `aiwMsgs` :328
+  - `aiwRun` :346
+  - `aiwCard` :412
+  - `aiwJob` :418
+  - `aiwPoll` :437
+  - `aiwStatus` :446
 
 ## server/11-rank.js (1006 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
@@ -816,7 +817,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rkSum` :117
   - `rkStatus` :118
 
-## server/16-probe.js (154 lines)
+## server/16-probe.js (151 lines)
   - `prNorm` :13
   - `_probeSet` :16
   - `probeKind` :19
@@ -840,7 +841,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `measStatus` :120
   - `probeKick` :126
   - `progStatus` :134
-  - `probeStatus` :153
+  - `probeStatus` :150
 
 ## server/17-thumbs.js (124 lines)
   - `thDir` :15
@@ -910,68 +911,17 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `globalThis.__ctHedge` :49
   - `hedgeStatus` :50
 
-## server/20-llmp.js (78 lines)
-  - `llpOver` :8
-  - `llpBase` :11
-  - `llpLoad` :12
-  - `llpSave` :18
-  - `llpRec` :20
-  - `llpJob` :28
-  - `llpCheck` :30
-  - `llpAsk` :38
-  - `llpLl` :63
-  - `llpSleep` :67
-  - `llpIdle` :68
-  - `llpHealth` :69
-  - `llpSum` :70
+## server/20-llmp.js (31 lines)
+  - `llpBase` :8
+  - `llpLoad` :9
+  - `llpSave` :15
+  - `llpRec` :17
+  - `llpCheck` :26
 
-## server/21b-samples.js (195 lines)
-  - `_smSet` :25
-  - `smFile` :26
-  - `smLoad` :27
-  - `smSave` :33
-  - `smReady` :35
-  - `smAsks` :36
-  - `smHas` :37
-  - `smLeft` :39
-  - `smCard` :45
-  - `smLook` :82
-  - `smOne` :95
-  - `smCapture` :104
-  - `smFacts` :122
-  - `smMsgs` :123
-  - `smDrops` :130
-  - `smPut` :135
-  - `smBase` :141
-  - `smCount` :161
-  - `smFull` :162
-  - `smState` :164
-  - `smStatus` :170
-  - `smParts` :175
-  - `smPost` :182
-
-## server/21c-reads.js (322 lines)
-  - `rdParse` :224
-  - `_rdSet` :235
-  - `rdMsgs` :249
-  - `rdFile` :254
-  - `rdLoad` :255
-  - `rdSave` :261
-  - `rdFront` :262
-  - `rdOwes` :263
-  - `rdLeft` :264
-  - `rdWhy` :267
-  - `rdUntil` :269
-  - `rdPaused` :275
-  - `rdNorm` :286
-  - `rdScore` :288
-  - `rdRow` :295
-  - `rdMiss` :305
-  - `rdFull` :310
-  - `rdState` :312
-  - `rdStatus` :318
-  - `rdProg` :319
-  - `rdOut` :321
+## server/21b-card.js (60 lines)
+  - `_smSet` :5
+  - `smCard` :10
+  - `smLook` :47
 
 ## server/21d-exam.js (764 lines)
   - `cxParse` :630
@@ -1439,7 +1389,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `litUp` :221
   - `aiOpen` :261
 
-## page/09m-ai-answer.js (299 lines)
+## page/09m-ai-answer.js (302 lines)
 - **The AI answer box (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwRun` :21
   - `aiwBlocks` :37
@@ -1450,13 +1400,13 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `askForm` :95
   - `aiwBox` :104
   - `aiwAsk` :126
-  - `aiwOffT` :150
-  - `aiwFail` :151
-  - `aiwOn` :163
-  - `aiwFollow` :212
-- **Task 220: the facts box's "Ask a follow-up" (SPEC.md The card, The AI answer)** :225
-  - `factsAsk` :231
-  - `factsFollow` :242
+  - `aiwOffT` :153
+  - `aiwFail` :154
+  - `aiwOn` :166
+  - `aiwFollow` :215
+- **Task 220: the facts box's "Ask a follow-up" (SPEC.md The card, The AI answer)** :228
+  - `factsAsk` :234
+  - `factsFollow` :245
 
 ## page/09n-place.js (104 lines)
   - `endOf` :7
