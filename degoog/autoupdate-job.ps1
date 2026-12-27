@@ -680,6 +680,9 @@ function Judge($sha, $out) {
 }
 # degoog is in use or a full-screen app is open: everything but the install, which the watcher brings later
 if ($env:CT_BUSY) { Finish-Wake; return }
+# task 260: a pause guards a long task on this PC (`pause --for`): the runner holds runner\guard until that task ends; no install restarts degoog under it
+$guardF = Join-Path $dir 'runner\guard'
+if (Test-Path $guardF) { Stop-Log 'install' "waits: a pause guards task $(Short (Get-Content $guardF -Raw)) until it ends"; Finish-Wake; return }
 try {
   # Version = a hash of the installer itself (raw files carry no commit id); unchanged file = 304, nothing to do
   $inst = Join-Path $dir 'installer.ps1'

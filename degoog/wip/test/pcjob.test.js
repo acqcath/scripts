@@ -78,6 +78,14 @@ test("install path: every early return and the failure path write a feed line", 
 
 // NEXT task 10 (v250): a signed-out PC CLI is signed back in from Alex's phone through the control chat, never at the PC
 const helper = src.slice(src.indexOf("$signinHelper = @'"), src.indexOf("\n'@", src.indexOf("$signinHelper = @'")));
+// task 260: while the runner holds runner\guard (`pause --for <id>`), no install restarts degoog under the guarded task
+test("no install while a pause guards a task: the job reads the runner's guard file before anything of the install", () => {
+  const i = src.indexOf("if ($env:CT_BUSY) { Finish-Wake; return }"), g = src.indexOf("if (Test-Path $guardF) { Stop-Log 'install'"), inst = src.indexOf("$inst = Join-Path $dir 'installer.ps1'");
+  expect(src).toContain("$guardF = Join-Path $dir 'runner\\guard'");
+  expect(i).toBeGreaterThan(0); expect(g).toBeGreaterThan(i); expect(inst).toBeGreaterThan(g);
+  expect(src.slice(g, src.indexOf("\n", g))).toContain("Finish-Wake; return }");
+});
+
 test("sign-in helper: claude auth login hidden, no browser, URL out, code in", () => {
   expect(helper).toMatch(/\$psi\.Arguments = 'auth login'/);
   expect(helper).toMatch(/CreateNoWindow = \$true/);

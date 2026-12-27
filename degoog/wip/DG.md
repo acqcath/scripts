@@ -30,6 +30,8 @@ Nothing changed = one line. Never fill it up. "details" = the long version.
 - Writing (queue, releases) needs `add_repo acqcath/scripts` with push access, once per chat.
 - Work he asks for = a task file, `bun degoog/runner.js add <file>`, then `bun degoog/runner.js wake`. The file format is in the header of
   degoog/runner.js. Also: `drop <id>`, `pause <why>`, `go`. Found texts and whole results: branch `queue` (`log.jsonl`, `found/<id>.md`).
+- A long test on the PC = `pause --for <id> "<why>"`, never a hand-made pause: only that task runs, nothing installs, it lifts when the
+  task ends. `go` refuses it; `go --anyway` only when Alex said yes to exactly that.
 - Before queueing anything, first check nothing already does it (code, queue, results); if something does or it isn't needed, say so
   in one line and queue nothing.
 - A good task says: what Alex wants in his words, where it goes wrong, how we will know it worked (`Done when:`), what would prove it
