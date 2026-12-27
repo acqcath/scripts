@@ -353,7 +353,7 @@ function Busy { try { $qs = 0; return ([Ct.Quns]::SHQueryUserNotificationState([
 # back: alt-tabbing out of a running game doesn't. In this watcher (it runs in Alex's signed-in session, so it gets the
 # events); its loop calls Again() on every wake, so a restarted ct-vision hears the state again. Log: game.txt
 $gameCs = @"
-using System; using System.Collections.Concurrent; using System.Diagnostics; using System.IO; using System.Runtime.InteropServices; using System.Text; using System.Threading;
+using System; using System.Collections.Concurrent; using System.Diagnostics; using System.IO; using System.Runtime.InteropServices; using System.Text; using System.Threading; using Microsoft.Win32;
 namespace Ct {
 public static class Game {
   delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time);
@@ -408,7 +408,32 @@ public static class Game {
   public static bool Viewer(string name) {
     name = (name ?? "").ToLowerInvariant();
     foreach (var a in new[] { "http", "https", ".html", ".mp4", ".mkv", ".webm", ".avi", ".mov" }) if (Exe(a) == name) return true;
-    return false;
+    return Registered(name);
+  }
+  // every browser and video player installed, as Windows lists them (Clients\StartMenuInternet, Clients\Media), read once
+  static System.Collections.Generic.HashSet<string> reg;
+  static bool Registered(string name) {
+    if (reg == null) {
+      var h = new System.Collections.Generic.HashSet<string>();
+      foreach (var kind in new[] { "StartMenuInternet", "Media" })
+        foreach (var root in new[] { Registry.LocalMachine, Registry.CurrentUser }) {
+          try {
+            using (var k = root.OpenSubKey(@"SOFTWARE\Clients\" + kind))
+              if (k != null) foreach (var n in k.GetSubKeyNames()) {
+                try {
+                  using (var c = k.OpenSubKey(n + @"\shell\open\command")) {
+                    var v = c == null ? null : c.GetValue("") as string;
+                    if (string.IsNullOrEmpty(v)) continue;
+                    v = v.Trim(); v = v.StartsWith("\"") ? v.Substring(1).Split('"')[0] : v.Split(' ')[0];
+                    h.Add(Path.GetFileNameWithoutExtension(v).ToLowerInvariant());
+                  }
+                } catch {}
+              }
+          } catch {}
+        }
+      reg = h;
+    }
+    return reg.Contains(name);
   }
   static string NameOf(int pid) { try { return Process.GetProcessById(pid).ProcessName; } catch { return ""; } }
   // state 3 = a full-screen Direct3D game; 2 = a full-screen window: a game unless it is the browser or video player

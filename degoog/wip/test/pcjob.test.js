@@ -200,3 +200,11 @@ test("an update sets the files' owner before the restart, so degoog's start scri
     sh([`${d}/entry.sh`]); expect(calls()).toEqual(["chown", "su-exec"]); // any other restart
   }
 });
+
+// task 273: a full-screen video in any installed browser or player (not only the default) is not a game
+test("watcher knows every registered browser and video player, not only the default", () => {
+  expect(watcher).toMatch(/Clients\+StartMenuInternet|StartMenuInternet/);
+  expect(watcher).toMatch(/"Media"/);
+  expect(watcher).toMatch(/return Registered\(name\)/);
+  expect(watcher).toMatch(/state == 3 \|\| \(state == 2 && name != "" && !Viewer\(name\)/);
+});
