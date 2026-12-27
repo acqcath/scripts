@@ -8001,6 +8001,11 @@ const AIW_OPP = [
 const AIW_OPPW = new Map(AIW_OPP.flatMap(([a, b], i) => [...a.split(" ").map((w) => [w, i * 2]), ...b.split(" ").map((w) => [w, i * 2 + 1])]));
 // the opposite words of a clause: [pair*2 + side, negated], a negated word on its other side
 const aiwOpp = (ws) => ws.flatMap((w, i) => { const k = AIW_OPPW.get(w); if (k === undefined) return []; const n = aiwNegAt(ws, i); return [[n ? k ^ 1 : k, n]]; });
+const AIW_TW = String.raw`[\p{Lu}][\p{L}\p{N}'’-]*`;
+const aiwTitles = (s) => [
+  ...[...s.matchAll(/["“„«]([^"”“»]{3,80})["”»]/gu)].map((m) => m[1]),
+  ...[...s.matchAll(new RegExp(String.raw`\b(?:article|page|site|website|entry|post|title|titled|called|named|entitled)\s+(?:(?:titled|called|named|entitled)\s+)?(${AIW_TW}(?:\s+(?:(?:of|the|and|in|for|on|to|a)\s+)*${AIW_TW})+)`, "gu"))].map((m) => m[1]),
+];
 export const aiwWhy = (sent, hay) => {
   const s = String(sent || "").replace(/^\s*(?:\d+[.)]|[-•*])\s+/, "");
   const nums = [], names = [];
@@ -8008,6 +8013,12 @@ export const aiwWhy = (sent, hay) => {
     if (n.length < 2 && !n.includes(".")) continue;
     if (!hay.nums.has(n) && !numIn(hay.raw, n)) return `n:${n.slice(0, 20)}`;
     nums.push(n);
+  }
+  // task 275: a title the sentence names (in quotes, or after article/page/site called ...) must be a phrase of the results
+  const tp = aiwTitles(s);
+  if (tp.length) {
+    const flat = ` ${hay.text.replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+    for (const t of tp) { const ws = aiwFold(t).replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" "); if (ws.length > 1 && !flat.includes(` ${ws.slice(0, -1).join(" ")} ${ws[ws.length - 1].slice(0, Math.max(3, ws[ws.length - 1].length - 2))}`)) return `t:${t.slice(0, 30)}`; }
   }
   const words = s.split(/\s+/).slice(1);
   for (const w0 of words) {

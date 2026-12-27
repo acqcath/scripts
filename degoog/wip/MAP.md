@@ -550,7 +550,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (381 lines)
+## server/11-aiw.js (392 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwS` :28
   - `aiwTally` :33
@@ -561,22 +561,23 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwClauses` :54
   - `aiwStem` :55
   - `aiwOpp` :84
-  - `aiwWhy` :85
-  - `aiwCheck` :146
-  - `aiwWho` :168
-  - `aiwClash` :182
-  - `aiwSplit` :191
-  - `aiwHay` :217
-  - `aiwCut` :227
-  - `aiwFeed` :237
-  - `aiwWake` :250
-  - `aiwOwn` :254
-  - `aiwMsgs` :264
-  - `aiwRun` :282
-  - `aiwCard` :346
-  - `aiwJob` :352
-  - `aiwPoll` :371
-  - `aiwStatus` :380
+  - `aiwTitles` :86
+  - `aiwWhy` :90
+  - `aiwCheck` :157
+  - `aiwWho` :179
+  - `aiwClash` :193
+  - `aiwSplit` :202
+  - `aiwHay` :228
+  - `aiwCut` :238
+  - `aiwFeed` :248
+  - `aiwWake` :261
+  - `aiwOwn` :265
+  - `aiwMsgs` :275
+  - `aiwRun` :293
+  - `aiwCard` :357
+  - `aiwJob` :363
+  - `aiwPoll` :382
+  - `aiwStatus` :391
 
 ## server/11-rank.js (985 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
