@@ -95,7 +95,7 @@ const dayEnd = (d) => Date.parse(`${d}T23:59:00-05:00`);
 export const stateOf = (t, log) => {
   const rows = log.filter((r) => r.id === t.id && r.h === t.h), last = rows.at(-1);
   if (!last) return { st: "new" };
-  if (last.k === "start") return { st: "running", at: last.t, model: last.m };
+  if (last.k === "start") return { st: "running", at: last.t, model: last.m, ...(last.rep ? { rep: 1 } : {}) };
   return { ...last, st: last.out };
 };
 // a task it comes after is behind it when it is done, or gone from the queue (the dg chat finished it by hand or dropped it)
@@ -110,23 +110,67 @@ export const guardOf = (paused, tasks, log) => {
   const t = tasks.find((x) => x.id === m[1]);
   return { id: m[1], why: m[2], t, over: !t || /^(?:done|failed|needs)$/.test(stateOf(t, log).st) };
 };
+// ---------- what starts by itself (task 272: on 2026-12-26 a failed and a stopped task and nine follow-ups waited all night for a chat
+// to read "Yours"). Both are bounded, so nothing can run away:
+// - a repair: a task that ended failed (stopped = cut off, ran too long: also "failed") gets ONE new chat on the same task, with its
+//   log, found text and kept branch (rows rep: 1). One per task id, ever: a row with rep for the id ends it; after that it stays under Yours.
+//   Not for "needs" (a person's part), "not started:" (the PC lacks something), talk or drill.
+// - a follow-up: each `more` of a finished task that names a place (a path, a file, `code`, a function()) is its own task <id>.<n>
+//   (fix, sonnet, area follow-up: one at a time), unless it repeats a queued task, a finished one's did or an earlier follow-up. A
+//   follow-up's own follow-ups are never queued (they stay listed): depth one, at most two per finished task.
+// - the weekly guard: what these spent in 7 days, plus a reserve for each running or new one (its cap, or the most one of them cost in
+//   those 7 days if more), must fit in what the other tasks cost in the same 7 days (the log's own costs). So no night of them can
+//   cost more than the week's tasks did, and with no week behind them nothing starts by itself.
+const DAY = 24 * 60 * MIN;
+export const repairable = (t, s, log) => s.st === "failed" && !t.rep && t.kind !== "talk" && t.kind !== "drill" && !/^not started:/.test(s.why || "") && !log.some((r) => r.id === t.id && r.rep);
+export const autoGuard = (log, now) => {
+  // a held row's cost comes back in its resumed chat's total: only outcomes count
+  const wk = log.filter((r) => r.k === "end" && r.out !== "held" && r.t > now - 7 * DAY), cost = (a) => a.reduce((x, r) => x + (r.cost || 0), 0), last = new Map();
+  for (const r of log) if (r.k === "start" || r.k === "end") last.set(r.id, r);
+  const most = Math.max(0, ...wk.filter((r) => r.auto).map((r) => r.cost || 0)), running = [...last.values()].filter((r) => r.k === "start" && r.auto).length;
+  const budget = cost(wk.filter((r) => !r.auto)), spent = cost(wk.filter((r) => r.auto));
+  return { budget, spent, most, room: budget - spent - running * Math.max(6, most) };
+};
+export const reserve = (t, g) => Math.max(Number(t.cap) || 6, g.most);
+const WHERE = /[\w.-]+\/[\w./-]+|\b[\w-]+\.(?:js|cjs|mjs|ts|tsx|ps1|py|md|css|json|sh|yml|html)\b|`[^`]+`|\b\w+\(\)/;
+const words = (s) => new Set(String(s).toLowerCase().match(/[a-z0-9]{4,}/g) || []);
+// most of a's words are in b: the dg chat copies a follow-up's sentence into the task it makes of it
+const within = (a, b) => { const A = words(a), B = words(b); if (A.size < 3) return false; let n = 0; for (const w of A) if (B.has(w)) n++; return n / A.size >= 0.7; };
+export const followUps = (tasks, log, now, dropped = []) => {
+  const out = [], have = new Set(tasks.map((t) => t.id)), seen = [...tasks.map((t) => t.raw), ...log.filter((r) => r.k === "end" && r.out === "done").map((r) => r.did || "")];
+  for (const r of log) {
+    if (r.k !== "end" || r.out !== "done" || r.fu) continue;
+    (r.more || []).forEach((x, i) => {
+      const id = `${r.id}.${i + 1}`, rows = log.filter((l) => l.id === id);
+      if (have.has(id) || dropped.includes(id) || !WHERE.test(x)) return;
+      if (!rows.length && (!(r.t > now - 7 * DAY) || seen.some((s) => within(x, s)))) return; // started once = queued for good
+      if (rows.length && !(r.t > now - 7 * DAY) && stateOf({ id, h: rows.at(-1).h }, log).st === "done") return;
+      have.add(id); seen.push(x);
+      out.push(parseTask(id, `title: fix: ${short(x, 70)}\narea: follow-up\nmin: ${r.est || 20}\nfu: ${r.id}\n---\n${x}\n\nThis is a follow-up that task ${r.id} named when it finished (it did: ${short(r.did, 300)}). Check first that the problem is real: if it is not, or nothing needs building, end with done=true and say why in did.\nDone when: the problem above is fixed with a test that shows it, or the chat ended done saying why nothing needs building.`));
+    });
+  }
+  return out;
+};
 export const plan = ({ tasks, all = tasks, log, feed, now, paused, hold, busy = [], slots = cfg.slots }) => {
   const g = guardOf(paused, all, log); if (g?.over) paused = "";
-  const start = [], why = {}, expire = [], done = doneIds(all, log), areas = new Set(busy.map((t) => t.area));
+  const start = [], why = {}, expire = [], done = doneIds(all, log), areas = new Set(busy.map((t) => t.area)), ag = autoGuard(log, now);
   let free = slots - busy.length;
-  for (const t of tasks) {
+  for (let t of tasks) {
     const s = stateOf(t, log);
     if (t.kind === "talk" || s.st === "done" || busy.some((b) => b.id === t.id)) continue;
-    if (s.st === "failed" || s.st === "needs") { why[t.id] = s.st; continue; }
+    if (s.st === "needs" || (s.st === "failed" && !repairable(t, s, log))) { why[t.id] = s.st; continue; }
+    if (s.st === "failed") t = { ...t, rep: 1, ...(s.kept ? { from: s.kept } : {}) };
     const bad = lint(t); if (bad) { expire.push({ t, why: `not started: ${bad}` }); continue; }
     if (t.by && now > dayEnd(t.by)) { expire.push({ t, why: `it waited until ${t.by}${t.when ? ` for ${t.when}` : ""}, which never came` }); continue; }
     const dep = t.after.filter((a) => !done.has(a));
     if (dep.length) { why[t.id] = `after ${dep.join(", ")}`; continue; }
     if (t.when && !met(feed, t)) { why[t.id] = `waits for ${t.when}`; continue; }
     if (paused && t.id !== g?.id) { why[t.id] = g ? `paused for ${g.id}` : "paused"; continue; }
+    if ((t.rep || t.fu) && reserve(t, ag) > ag.room) { why[t.id] = `weekly guard: what started by itself cost $${ag.spent.toFixed(2)} in 7 days, the other tasks $${ag.budget.toFixed(2)}`; continue; }
     if (hold > now && t.kind !== "run") { why[t.id] = "on hold"; continue; } // a script uses no Claude: a usage limit never stops it
     if (areas.has(t.area) || areas.has("all") || (t.area === "all" && areas.size)) { why[t.id] = `${t.area} is busy`; continue; }
     if (free <= 0) { why[t.id] = "next in line"; continue; }
+    if (t.rep || t.fu) ag.room -= reserve(t, ag);
     start.push(t); areas.add(t.area); free--;
   }
   return { start, why, expire };
@@ -255,6 +299,25 @@ no code words; options = 2-4, the one you recommend first. A choice that numbers
 
 Task ${t.id}: ${t.title}
 ${t.text}`;
+
+// the one repair's words: what went wrong, what it found, the end of its log; and the limits of what it may do
+export const repairText = (s, found, tail, run) => `
+
+REPAIR: this task already ran once and ended ${s.out}: ${s.why}. This is its one repair, started by itself while nobody is awake: find the
+cause and finish the task. If on a closer look nothing needs building, end with done=true and say in did why.${s.kept ? ` Its earlier work is in your copy (from ${s.kept}).` : ""}${run ? `
+Its script is ./task.sh in your copy: change it there so it works. The runner runs it again after you finish (try only quick parts yourself).` : ""}
+Stay inside what the task text above allows: no new kind of access, no download from a source the task does not name (only official helper
+files its own programs name), nothing Alex declined. If finishing needs any of that, end with done=false and the exact thing in needs.${found ? `
+What it found:
+${found.slice(-6000)}` : ""}${tail ? `
+The end of its log:
+${tail}` : ""}`;
+// a repaired script may download only from where the task already did (or that site's own other hosts: its helper files)
+export const newHosts = (before, after) => {
+  const hosts = (x) => [...String(x).matchAll(/\bhttps?:\/\/([^\/\s"'`)$]+)/gi)].map((m) => m[1].toLowerCase().replace(/:\d+$/, "")), site = (h) => h.split(".").slice(-2).join(".");
+  const old = new Set(hosts(before).map(site)), add = [...new Set(hosts(after))].filter((h) => !old.has(site(h)));
+  return add.length ? `its repair would download from ${add.join(", ")}, which the task never named: allow ${add.length > 1 ? "them" : "it"} in the task text, or fix it by hand` : "";
+};
 
 // ---------- git, the queue branch, the feed
 const git = (dir, args, o = {}) => {
@@ -504,6 +567,15 @@ const runTask = async (t, log) => {
     const w = work(t.id);
     const CUT = "You were cut off. Look at what is already done in your copy, finish only what is missing, check it, then fill in the result form.";
     if (again && run.tries >= 3) return end({ out: "failed", why: "it was cut off 3 times" });
+    if (t.kind === "run" && t.rep) { // its one repair: a chat may change the script, then it runs again
+      const sf = path.join(w, "task.sh"), old = script(t); if (!again || !fs.existsSync(sf)) fs.writeFileSync(sf, `${old}\n`);
+      const r = await go(again ? CUT : brief(t), !!again);
+      if (r.out !== "claims") return end(r.out === "crash" ? { out: "failed", why: r.why } : r);
+      const now = read(sf).replace(/\r\n/g, "\n").trimEnd(), far = newHosts(t.raw, now), wp = winPaths(now);
+      if (far) return end({ ...r, out: "needs", why: far });
+      if (wp) return end({ ...r, out: "failed", why: `its repaired script: ${wp}` });
+      const i = t.text.indexOf(old); t = { ...t, text: t.text.slice(0, i) + now + t.text.slice(i + old.length) };
+    }
     if (t.kind === "run") { run.tries++; run.began = true; save(run); 
       if (t.min > TRY_OVER) { const q = await runScript(t, w, (pid) => { run.pid = pid; save(run); }, true); if (q.out !== "done") return end(q); }
       return end(await runScript(t, w, (pid) => { run.pid = pid; save(run); })); }
@@ -536,7 +608,8 @@ The kept work you go on from clashes with main: ${held.join(", ")} hold${held.le
         }
         const files = git(w, ["diff", "--name-only", "refs/remotes/origin/main...HEAD"]).split("\n").filter(Boolean);
         const lock = t.system ? [] : files.filter((f) => LOCKED.test(f));
-        if (bad) {} else if (!files.length) bad = "it said done, but changed nothing";
+        if (bad) {} else if (!files.length && t.rep) return end({ ...r, out: "done" }); // its repair found nothing to build, and said why
+        else if (!files.length) bad = "it said done, but changed nothing";
         else if (lock.length) bad = `it changed ${lock.join(", ")}, which a task may not`;
         else {
           const rel = await release(t, w, r.did);
@@ -588,6 +661,7 @@ const grab = () => { try { return Bun.listen({ hostname: "127.0.0.1", port: cfg.
 // true = the running one heard it
 const pokeIt = () => new Promise((done) => { const t = setTimeout(() => done(false), 3000), end = (v) => { clearTimeout(t); done(v); }; try { Bun.connect({ hostname: "127.0.0.1", port: cfg.port, socket: { data() { end(true); }, close() {}, error() { end(false); }, connectError() { end(false); } } }).catch(() => end(false)); } catch { end(false); } });
 const SELF = import.meta.path, BORN = read(SELF);
+const auto = (t) => ({ ...(t.rep || t.fu ? { auto: 1 } : {}), ...(t.rep ? { rep: 1 } : {}), ...(t.fu ? { fu: t.fu } : {}) });
 const loop = async () => {
   let lock = null;
   for (let i = 0; !lock; i++) { lock = grab(); if (lock) break; if (await pokeIt()) return "already running"; if (i >= 20) return "the port is taken, and nobody answers on it"; await sleep(500); }
@@ -599,7 +673,7 @@ const loop = async () => {
     for (;;) {
       if (Date.now() - beat > 30 * MIN) { beat = Date.now(); wakeAt(beat + 35 * MIN); } // if this process dies, the job starts it again and the cut-off task goes on
       await takeReports(say);
-      const s = (last = q.pull()), now = Date.now(); s.tasks.push(...localTasks(s));
+      const s = (last = q.pull()), now = Date.now(); s.tasks.push(...localTasks(s)); s.tasks.push(...followUps(s.tasks, s.log, now, s.dropped));
       const g = guardOf(s.paused, s.tasks, s.log);
       if (g?.over) { q.push(`pause for ${g.id} lifted: it ended`, (d) => { if (read(path.join(d, "pause")).trim() === s.paused) fs.rmSync(path.join(d, "pause"), { force: true }); }); say(`pause for ${g.id} lifted`); s.paused = ""; }
       if (g && !g.over) fs.writeFileSync(guardF(), `${g.id}: ${g.why}`);
@@ -615,8 +689,15 @@ const loop = async () => {
       if (busy !== !!pc.busy || ver !== pc.ver) q.log({ t: now, k: "pc", id: "pc", busy, ver }); // so `?` can say why nothing starts, and what is on the PC
       const newer = read(SELF) !== BORN, start = busy || newer ? [] : [...orphan.filter((t) => (hold <= now || t.kind === "run") && (!s.paused || !g || t.id === g.id)), ...p.start];
       const fresh = start.filter((t) => !orphan.includes(t));
-      if (fresh.length) q.log(...fresh.map((t) => ({ t: now, k: "start", id: t.id, h: t.h, m: t.model || "sonnet", ...(t.local ? { title: t.title, min: t.min } : {}) })));
-      for (const t of start) {
+      if (fresh.length) q.log(...fresh.map((t) => ({ t: now, k: "start", id: t.id, h: t.h, m: t.model || "sonnet", ...(t.local ? { title: t.title, min: t.min } : {}), ...auto(t) })));
+      for (let t of start) {
+        if (orphan.includes(t) && stateOf(t, s.log).rep) t = { ...t, rep: 1 }; // a repair cut off: it goes on as the repair
+        if (t.rep) { // its words: the failed end row, what it found, the end of its last log
+          const f = s.log.filter((r) => r.id === t.id && r.h === t.h && r.k === "end" && r.out === "failed").at(-1) || { out: "failed", why: "unknown" };
+          if (f.kept && !t.from) t = { ...t, from: f.kept };
+          const ld = path.join(cfg.home, "logs"), lf = (fs.existsSync(ld) ? fs.readdirSync(ld) : []).filter((x) => x.startsWith(`${t.id}-`)).map((x) => path.join(ld, x)).sort((a, b) => fs.statSync(a).mtimeMs - fs.statSync(b).mtimeMs).at(-1);
+          t = { ...t, text: t.text + repairText(f, read(path.join(q.dir, "found", `${t.id}.md`)), lf ? hide(read(lf).trim().slice(-3000)) : "", t.kind === "run") };
+        }
         say(`start ${t.id}`);
         const at = stateOf(t, s.log).at || now;
         t.end = runTask(t).then((o) => ({ t, o, at })); live.set(t.id, t);
@@ -633,7 +714,7 @@ const loop = async () => {
       const e = await Promise.race([...[...live.values()].map((t) => t.end), nap(Date.now() + 5 * MIN).then(() => null)]); // a new task pokes; 5 min: a pause shows up too
       if (!e) continue;
       live.delete(e.t.id);
-      const { found, ...o } = e.o, row = { t: Date.now(), k: "end", id: e.t.id, h: e.t.h, ...o, ...(e.t.raw?.match(/\d{10,}/g) ? { reps: [...new Set(e.t.raw.match(/\d{10,}/g))] } : {}), min: Math.round((Date.now() - e.at) / 6000) / 10, est: e.t.min };
+      const { found, ...o } = e.o, row = { t: Date.now(), k: "end", id: e.t.id, h: e.t.h, ...o, ...auto(e.t), ...(e.t.raw?.match(/\d{10,}/g) ? { reps: [...new Set(e.t.raw.match(/\d{10,}/g))] } : {}), min: Math.round((Date.now() - e.at) / 6000) / 10, est: e.t.min };
       if (o.out === "usage") Object.assign(row, claudeSide(last.log, e.t, o.why, Date.now()));
       if (o.out === "away") { row.out = "held"; row.until = Date.now() + 10 * MIN; row.why = `GitHub can't be reached: ${o.why}`; }
       if (o.out === "signin") { row.out = "held"; row.why = "the PC's Claude is signed out"; row.until = Date.now() + 60 * MIN; fs.writeFileSync(path.join(cfg.home, "signed-out"), row.why); }
@@ -675,7 +756,8 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
   // a report's task file stays on the PC: what the log says about it is all the status needs
   const mine = new Set(tasks.map((t) => t.id)), last = new Map(); for (const r of log) if (r.k === "start" && r.title && !mine.has(r.id)) last.set(r.id, r);
   tasks = [...tasks, ...[...last.values()].filter((r) => !dropped.includes(r.id)).map((r) => ({ id: r.id, h: r.h, title: r.title, kind: "fix", min: r.min, area: "report", after: [], raw: r.title, text: "Done when: x" }))].filter((t) => mine.has(t.id) || stateOf(t, log).st !== "done");
-  const at = (x) => clock(x, now), tm = times({ tasks, log, now, hold, feed: f.st }), p = plan({ tasks, log, feed: f.st, now, paused: "", hold, slots: 0 });
+  const fus = followUps(tasks, log, now, dropped); tasks.push(...fus);
+  const at = (x) => clock(x, now), tm = times({ tasks, log, now, hold, feed: f.st }), p = plan({ tasks, log, feed: f.st, now, paused: "", hold, slots: 0 }), pw = plan({ tasks, log, feed: f.st, now, paused: "", hold, slots: 1e3 }).why;
   const S = { need: [], fail: [], see: [], now: [], next: [], talk: [], pc: [] }, waits = [], name = (t) => `${t.id} ${t.title.replace(/^\w+: /, "")}`;
   const usd = (r) => (r.cost == null ? "cost unknown" : `$${r.cost.toFixed(2)}`);
   const pcRow = log.filter((r) => r.k === "pc").at(-1), busy = pcRow?.busy ? pcRow.t : 0;
@@ -695,13 +777,14 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
     const s = stateOf(t, log), e = tm[t.id];
     if (t.kind === "talk") S.talk.push(name(t));
     else if (s.st === "needs") s.ask ? S.need.push(`${name(t)}: ${s.ask.q} [${s.ask.options.join(" | ")}]`) : S.fail.push(`${name(t)} stopped: ${s.why}${s.kept ? ` (work kept: from: ${s.kept})` : ""}`);
-    else if (s.st === "failed") S.fail.push(`${name(t)} failed: ${s.why} (${at(s.t)}, ${usd(s)}${s.kept ? `, work kept: from: ${s.kept}` : ""})`);
-    else if (s.st === "running") S.now.push(`${name(t)}: since ${at(s.at)}, done ~${at(e.end)}${e.late ? ` (was due ${at(e.late)})` : ""}${now - s.at > Math.max(10, t.min * 3) * 2 * MIN ? ": NO OUTCOME, far past its limit: is the PC's script running?" : ""}`);
+    else if (s.st === "failed" && repairable(t, s, log) && !/^weekly guard/.test(pw[t.id] || "")) S.now.push(`${name(t)}: repairing itself, starts ${pw[t.id] ? `when free (${pw[t.id]})` : "next"} (it failed: ${short(s.why, 160)})`);
+    else if (s.st === "failed") S.fail.push(`${name(t)} failed: ${s.why} (${at(s.t)}, ${usd(s)}${s.kept ? `, work kept: from: ${s.kept}` : ""})${repairable(t, s, log) ? ` (no repair yet: ${pw[t.id]})` : s.rep ? " (after its one repair)" : ""}`);
+    else if (s.st === "running") S.now.push(`${name(t)}: ${s.rep ? "repairing itself " : ""}since ${at(s.at)}, done ~${at(e.end)}${e.late ? ` (was due ${at(e.late)})` : ""}${now - s.at > Math.max(10, t.min * 3) * 2 * MIN ? ": NO OUTCOME, far past its limit: is the PC's script running?" : ""}`);
     else if (s.st !== "done") {
       const bad = lint(t); if (bad) { S.fail.push(`${name(t)}: can't start, ${bad}`); continue; }
       if (!e) waits.push(`${t.id} ${waitsFor(t)}`);
       else if ((gate && t.id !== g?.id) || stuck) S.next.push(`${name(t)}: ~${Math.round((e.end - now) / MIN)} min after ${gate || "the PC starts again"}`);
-      else S.next.push(`${name(t)}: starts ~${at(e.start)}, done ~${at(e.end)}${/^after|hold/.test(p.why[t.id] || "") ? ` (${p.why[t.id]})` : ""}`);
+      else S.next.push(`${name(t)}: starts ~${at(e.start)}, done ~${at(e.end)}${/^after|hold/.test(p.why[t.id] || "") ? ` (${p.why[t.id]})` : /^weekly guard/.test(pw[t.id] || "") ? ` (${pw[t.id]})` : ""}${t.fu ? ` (follow-up from ${t.fu}, queued by itself)` : ""}`);
     }
   }
   if (waits.length) S.next.push(`${waits.length} wait for their number and start by themselves${all ? `: ${waits.join("; ")}` : ` (${waits.map((x) => x.split(" ")[0]).join(", ")})`}`);
@@ -713,7 +796,8 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
     if (r.see) S.see.push(`${r.see}${v}`); else quiet.push(r.id);
     if (all) S.see.push(`  ${r.id}: ${r.did || "done"}${r.see ? "" : v}`);
     if (all) for (const x of r.say || []) S.see.push(`  ${r.id} notes: ${x}`);
-    for (const x of r.more || []) S.fail.push(`follow-up from ${r.id}: ${x}`);
+    // queued by itself (it shows under Next) or a duplicate (dropped): not his; one with no place, or a follow-up's own, stays listed
+    (r.more || []).forEach((x, i) => { if (!r.fu && (fus.some((t) => t.id === `${r.id}.${i + 1}`) || WHERE.test(x))) return; S.fail.push(`follow-up from ${r.id}: ${x}`); });
   }
   if (quiet.length) S.see.push(`+${quiet.length} he won't notice (${quiet.join(", ")})`);
   // a report nobody queued is Alex's to act on now (never cut); one a task named, queued or ended (its end row keeps the numbers), is not
@@ -746,7 +830,9 @@ export const selftest = () => {
   ok(P([mk("5", { more: "when: a.b>=3\nby: 2026-12-01" })]).expire.length === 1, "a wait ends");
   ok(P([mk("6", { more: "when: a.b>=3\nby: 2027-01-01" })], { feed: { a: { b: 3 } } }).start.length === 1, "a met wait starts");
   const end = (t, out) => [{ t: 1, k: "start", id: t.id, h: t.h }, { t: 2, k: "end", id: t.id, h: t.h, out }];
-  ok(P([a], { log: end(a, "failed") }).start.length === 0, "a failed task never repeats by itself");
+  ok(P([a], { log: end(a, "failed") }).start.length === 0, "with no week behind it, a failed task never repeats by itself");
+  const paid = [{ t: now - MIN, k: "end", id: "p", h: "p", out: "done", cost: 20 }], fixd = [{ t: 3, k: "start", id: "1", h: a.h, rep: 1, auto: 1 }, { t: 4, k: "end", id: "1", h: a.h, out: "failed", rep: 1, auto: 1 }];
+  ok(P([a], { log: [...paid, ...end(a, "failed")] }).start[0]?.rep === 1 && P([a], { log: [...paid, ...end(a, "failed"), ...fixd] }).start.length === 0, "one repair, then never again");
   ok(P([mk("1", { text: "Changed.\nDone when: x" })], { log: end(a, "failed") }).start.length === 1, "a changed task may run again");
   ok(P([a, mk("2", { more: "after: 1" })], { log: end(a, "done") }).start.length === 1 && P([a, mk("2", { more: "after: 1" })]).start.length === 1 && P([mk("2", { more: "after: 1" })]).start.length === 1, "after: waits for one that is still there");
   ok(hide("A_PASSWORDS=hunter22 x") === "A_PASSWORDS=(hidden) x" && hide("token: 5") === "token: 5", "no password leaves the PC");
@@ -800,7 +886,7 @@ const main = async ([cmd, ...a]) => {
     q.push(`tasks: ${a.map((f) => path.basename(f, ".md")).join(" ")}`, (d) => { fs.mkdirSync(path.join(d, "tasks"), { recursive: true }); for (const t of s.tasks) if (stateOf(t, s.log).st === "done") fs.rmSync(path.join(d, "tasks", `${t.id}.md`), { force: true }); for (const f of a) fs.copyFileSync(f, path.join(d, "tasks", path.basename(f))); });
     return "added";
   }
-  if (cmd === "drop") { q.push(`drop ${a[0]}`, (d) => { fs.rmSync(path.join(d, "tasks", `${a[0]}.md`), { force: true }); if (/^r\d+$/.test(a[0])) fs.appendFileSync(path.join(d, "dropped"), `${a[0]}\n`); }); return "dropped"; }
+  if (cmd === "drop") { q.push(`drop ${a[0]}`, (d) => { fs.rmSync(path.join(d, "tasks", `${a[0]}.md`), { force: true }); if (/^r\d+$|\.\d+$/.test(a[0])) fs.appendFileSync(path.join(d, "dropped"), `${a[0]}\n`); }); return "dropped"; }
   // a pause that guards a task is lifted only by its end, or by `--anyway` when Alex said yes to exactly that
   const guarded = (s) => { const g = guardOf(s.paused, s.tasks, s.log); if (!g || g.over || a.includes("--anyway")) return; const e = times({ tasks: s.tasks, log: s.log, now: Date.now(), hold: 0, feed: {} })[g.id]?.end; throw new Error(`refused: the pause protects ${g.id} (${g.why}) and ends by itself when ${g.id} ends${e ? `, ~${clock(e, Date.now())} ET` : ""}; lift it only if Alex said yes to exactly that: go --anyway`); };
   if (cmd === "pause" && a[0] === "--for") {

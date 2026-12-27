@@ -16,6 +16,9 @@ Alex reads little and only wants to decide. `?` means: is anything off, is anyth
    finish it there (push to its branch, start the check again); any other stopped one names the branch its work is on: put it in the
    new try as `from: kept/…`, never start over. Longer than ~2 min of work = a task. A "stopped" one that says Alex
    must decide or approve something is still yours, unless it is his taste, privacy, money or goal.
+   What the PC settles itself (task 272): a failed or stopped task gets one repair (listed as "repairing itself", not yours), and each
+   follow-up of a finished task that names a place is queued as `<id>.<n>` (a follow-up's own follow-ups stay listed, yours). Both stop
+   at the weekly guard: what they cost in 7 days stays under what the other tasks cost. `drop <id>.<n>` removes a queued follow-up.
 2. Answer in at most 6 short lines, no headings, no task numbers, no machinery:
    - bold first line: "all good, nothing needs you" or "N quick decisions". Something broken that he can feel comes first. Any reply with work still going (not only `?`) puts when all of it is done in this bold line too, e.g. "all good, all done ~11:59 PM ET".
    - what he will notice since the last `?`, at most 3 lines, each with something to try; the rest is one count ("+9 behind the scenes").
