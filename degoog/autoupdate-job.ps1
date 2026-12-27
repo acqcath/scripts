@@ -821,6 +821,98 @@ function Get-Tool($name, $exeRel, $repo, $assetRe) {
   } catch { Log "$(Get-Date -Format s) tools: $name download failed: $(Short $_.Exception.Message)" }
   $null
 }
+# Does this GitHub token still work, for writing to the repo? $true / $false, $null = GitHub didn't answer (2026-12-27: a dead one was
+# picked every time because it came first, and no task ran for hours)
+function Token-Ok($t) {
+  try {
+    $q = [Net.HttpWebRequest]::Create('https://api.github.com/repos/acqcath/scripts'); $q.UserAgent = 'degoog-clean-titles-updater'; $q.Accept = 'application/vnd.github+json'; $q.Timeout = 20000
+    $q.Headers.Add('Authorization', "Bearer $t")
+    $a = $q.GetResponse(); $sr = New-Object IO.StreamReader($a.GetResponseStream()); $j = $sr.ReadToEnd() | ConvertFrom-Json; $sc = $a.Headers['X-OAuth-Scopes']; $a.Close()
+    if ($null -ne $sc -and $sc -notmatch '\b(repo|public_repo)\b') { return $false }
+    return [bool]($j.permissions -and $j.permissions.push)
+  } catch {
+    $x = $_.Exception; while ($x.InnerException -and -not ($x -is [Net.WebException])) { $x = $x.InnerException }
+    if ($x -is [Net.WebException] -and $x.Response -and [int]$x.Response.StatusCode -in 401, 404) { return $false }
+    return $null
+  }
+}
+# every place a sign-in can be; the first that works wins; GitHub not answering = the first there is
+function Pick-Token($gh, $g) {
+  $all = @(); $was = $env:GH_TOKEN, $env:GITHUB_TOKEN
+  try {
+    if ($was[0]) { $all += $was[0].Trim() }
+    $tf = Join-Path $dir 'gh-token.txt'; if (Test-Path $tf) { $x = Get-Content $tf -Raw; if ($x) { $all += $x.Trim() } }
+    $env:GH_TOKEN = $null; $env:GITHUB_TOKEN = $null   # else gh hands back the variable, not its own sign-in
+    if ($gh) { $o = Run-Quiet $gh 'auth token' $null 20; if ($o) { $all += $o.Trim() } }
+    if ($g) { $o = Run-Quiet $g 'credential fill' "protocol=https`nhost=github.com`n`n" 20; if ($o -match '(?m)^password=(.+)$') { $all += $Matches[1].Trim() } }
+  } finally { $env:GH_TOKEN = $was[0]; $env:GITHUB_TOKEN = $was[1] }
+  $maybe = $null
+  foreach ($t in @($all | Where-Object { $_ } | Select-Object -Unique)) { $k = Token-Ok $t; if ($k) { return $t }; if ($null -eq $k -and -not $maybe) { $maybe = $t } }
+  $maybe
+}
+# No sign-in works: one small window on the PC (Alex 2026-12-27: "make this hella easier"): a button, GitHub's own page, its code
+# shown in the window. gh keeps the sign-in itself; no key is copied or saved by hand. It waits as long as it takes (the code is asked for
+# only at the click, so it can't run out first); closed with the X = not shown again for 12 h. Its state: gh-signin.txt.
+$ghHelper = @'
+param($gh)
+$d = Join-Path $env:LOCALAPPDATA 'clean-titles'; $st = Join-Path $d 'gh-signin.txt'
+$mx = New-Object Threading.Mutex($false, 'Local\degoog-gh-signin')
+try { if (-not $mx.WaitOne(0)) { exit } } catch [Threading.AbandonedMutexException] {}
+function Say($t) { try { Set-Content -Path $st -Value $t } catch {} }
+try {
+  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  $env:GH_TOKEN = $null; $env:GITHUB_TOKEN = $null; $env:GH_PROMPT_DISABLED = '1'
+  $script:p = $null; $script:code = ''; $script:ok = $false; $eF = Join-Path $d 'gh-login-err.txt'; $oF = Join-Path $d 'gh-login-out.txt'
+  $f = New-Object Windows.Forms.Form; $f.Text = 'degoog'; $f.ClientSize = New-Object Drawing.Size(420, 190); $f.StartPosition = 'CenterScreen'; $f.TopMost = $true
+  $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false; $f.Font = New-Object Drawing.Font('Segoe UI', 11)
+  $l = New-Object Windows.Forms.Label; $l.SetBounds(20, 15, 380, 50); $l.TextAlign = 'MiddleCenter'; $l.Text = 'degoog needs you to sign in to GitHub again.'
+  $c = New-Object Windows.Forms.Label; $c.SetBounds(20, 65, 380, 50); $c.TextAlign = 'MiddleCenter'; $c.Font = New-Object Drawing.Font('Consolas', 24, [Drawing.FontStyle]::Bold)
+  $b = New-Object Windows.Forms.Button; $b.SetBounds(120, 130, 180, 40); $b.Text = 'Sign in'
+  $f.Controls.AddRange(@($l, $c, $b)); $f.AcceptButton = $b
+  $b.Add_Click({
+    $b.Enabled = $false; $b.Text = 'Waiting...'; $c.Text = ''; $script:code = ''; $l.Text = 'Getting a code...'
+    Remove-Item $eF, $oF -ErrorAction SilentlyContinue
+    $script:p = Start-Process $gh -ArgumentList 'auth', 'login', '-h', 'github.com', '-p', 'https', '-w', '--skip-ssh-key' -WindowStyle Hidden -PassThru -RedirectStandardError $eF -RedirectStandardOutput $oF
+    [void]$script:p.Handle; $t.Start()
+  })
+  $t = New-Object Windows.Forms.Timer; $t.Interval = 500
+  $t.Add_Tick({
+    if (-not $script:code) {
+      $x = ''; try { $x = "$(Get-Content $eF -Raw -ErrorAction Stop) $(Get-Content $oF -Raw -ErrorAction SilentlyContinue)" } catch {}
+      if ($x -cmatch '\b([A-Z0-9]{4}-[A-Z0-9]{4})\b') {
+        $script:code = $Matches[1]; $c.Text = $script:code; $l.Text = "Type this code on the GitHub page, then press Authorize."
+        try { [Windows.Forms.Clipboard]::SetText($script:code) } catch {}
+        Start-Process 'https://github.com/login/device'
+      }
+    }
+    if ($script:p.HasExited) {
+      $t.Stop()
+      if ($script:p.ExitCode -eq 0) { $script:ok = $true; $f.Close() }
+      else { $c.Text = ''; $l.Text = "That didn't go through. Try once more."; $b.Text = 'Sign in'; $b.Enabled = $true; Say "waiting (last try failed: exit $($script:p.ExitCode))" }
+    }
+  })
+  $f.Add_Shown({ $f.Activate(); Say 'waiting' })
+  [void]$f.ShowDialog()
+  if ($script:p -and -not $script:p.HasExited) { try { $script:p.Kill() } catch {} }
+  Remove-Item $eF, $oF -ErrorAction SilentlyContinue
+  if ($script:ok) { Say 'signed in'; Set-Content -Path (Join-Path $d 'next-run.txt') -Value (Get-Date -Format o) } else { Say 'closed' }
+} catch { Say "failed: $($_.Exception.Message)" }
+'@
+function Ask-GitHub($gh) {
+  try {
+    if (-not $gh) { return 'gh is missing on the PC' }
+    try { Add-Type -Namespace Ct -Name Quns2 -MemberDefinition '[DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int s);' -ErrorAction Stop } catch {}
+    $qs = 0; try { if ([Ct.Quns2]::SHQueryUserNotificationState([ref]$qs) -eq 0 -and $qs -in 2, 3, 4) { return 'a full-screen program is open: the sign-in window comes after it' } } catch {}
+    $sf = Join-Path $dir 'gh-signin.txt'; $m = $null
+    if ([Threading.Mutex]::TryOpenExisting('Local\degoog-gh-signin', [ref]$m)) { $m.Dispose(); return "a sign-in window is on the PC: $(Get-Content $sf -Raw -ErrorAction SilentlyContinue)" }
+    if ((Test-Path $sf) -and (Get-Content $sf -Raw) -match '^closed' -and ((Get-Date) - (Get-Item $sf).LastWriteTime).TotalHours -lt 12) { return 'the sign-in window was closed on the PC: it comes back 12 h after that' }
+    $hf = Join-Path $dir 'gh-signin.ps1'; [IO.File]::WriteAllText($hf, $ghHelper); Remove-Item $sf -ErrorAction SilentlyContinue
+    Start-Process powershell.exe -ArgumentList '-STA', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$hf`"", '-gh', "`"$gh`"" -WindowStyle Hidden
+    for ($i = 0; $i -lt 20 -and -not (Test-Path $sf); $i++) { Start-Sleep -Seconds 1 }
+    if (Test-Path $sf) { return "a sign-in window is on the PC: $((Get-Content $sf -Raw).Trim())" }
+    return 'the sign-in window did not open in 20 s'
+  } catch { return "the sign-in window did not open: $($_.Exception.Message)" }
+}
 # what the task runner needs, or why it can't run: @{ why; env (name -> value); claude }
 function Task-Env {
   $e = @{}
@@ -840,11 +932,8 @@ function Task-Env {
   $bin = Join-Path $toolsD 'bin'; New-Item -ItemType Directory -Force -Path $bin | Out-Null
   [IO.File]::WriteAllText((Join-Path $bin 'python3'), "#!/bin/sh`nexec `"$($py -replace '\\', '/')`" `"`$@`"`n")
   # GitHub write access, never a prompt
-  $tok = $env:GH_TOKEN; $tf = Join-Path $dir 'gh-token.txt'
-  if (-not $tok -and (Test-Path $tf)) { $tok = (Get-Content $tf -Raw).Trim() }
-  if (-not $tok) { $o = Run-Quiet $gh 'auth token' $null 20; if ($o) { $tok = $o.Trim() } }
-  if (-not $tok -and $g) { $o = Run-Quiet $g 'credential fill' "protocol=https`nhost=github.com`n`n" 20; if ($o -match '(?m)^password=(.+)$') { $tok = $Matches[1].Trim() } }
-  if (-not $tok) { return @{ why = 'no GitHub token'; token = $true } }
+  $tok = Pick-Token $gh $g
+  if (-not $tok) { return @{ why = 'no GitHub sign-in on the PC works'; token = $true; gh = $gh } }
   $e.GH_TOKEN = $tok; $e.GIT_TERMINAL_PROMPT = '0'; $e.GCM_INTERACTIVE = 'never'; $e.GH_PROMPT_DISABLED = '1'
   $e.CLAUDE_CODE_GIT_BASH_PATH = $bash
   # git asks gh (which reads GH_TOKEN) for github.com, never the credential manager's window
@@ -862,7 +951,7 @@ function Start-Runner {
   try {
     $home2 = Join-Path $dir 'runner'; New-Item -ItemType Directory -Force -Path $home2 | Out-Null
     $v = Task-Env
-    if ($v.why) { Stop-Log 'runner' "not started: $($v.why)"; if ($v.token) { Notify "the PC can't run degoog tasks: GitHub isn't signed in there. Put a GitHub token with write access to acqcath/scripts in %LOCALAPPDATA%\clean-titles\gh-token.txt on the PC (Remote Desktop, or a dg chat attached to the PC)." 'runner' } else { Wake-At (Get-Date).AddMinutes(31) }; return }
+    if ($v.why) { Stop-Log 'runner' "not started: $($v.why)"; if ($v.token) { $w = Ask-GitHub $v.gh; Job-Line "github: $w"; Notify "degoog's task runner can't start on the PC: no GitHub sign-in there works any more; $w" 'runner-start'; Wake-At (Get-Date).AddMinutes(10) } else { Wake-At (Get-Date).AddMinutes(31) }; return }
     if (-not $v.claude) { try { Invoke-RestMethod https://claude.ai/install.ps1 | Invoke-Expression 2>&1 | Out-Null } catch {}; $v = Task-Env }
     if (-not $v.claude) { Stop-Log 'runner' 'not started: no Claude CLI on the PC'; return }
     # bun from the portable tools, the CLI's real program (a .cmd can't take the result form's quotes)

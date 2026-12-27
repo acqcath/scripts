@@ -208,3 +208,15 @@ test("watcher knows every registered browser and video player, not only the defa
   expect(watcher).toMatch(/return Registered\(name\)/);
   expect(watcher).toMatch(/state == 3 \|\| \(state == 2 && name != "" && !Viewer\(name\)/);
 });
+
+// 2026-12-27: a dead GitHub sign-in came first in the list and was picked every time; no task ran for an hour, and the fix asked
+// of Alex was a key copied and saved by hand
+test("the PC's GitHub sign-in: every place is tried until one works; none = a one-button window, never a file to make", () => {
+  const p = body(src, "Pick-Token"), a = body(src, "Ask-GitHub"), h = src.slice(src.indexOf("$ghHelper = @'"), src.indexOf("\n'@", src.indexOf("$ghHelper = @'")));
+  expect(p).toMatch(/\$env:GH_TOKEN = \$null[^]*auth token[^]*credential fill/); expect(p).toMatch(/Token-Ok \$t/);
+  expect(body(src, "Token-Ok")).toMatch(/permissions\.push/);
+  expect(body(src, "Task-Env")).toMatch(/Pick-Token \$gh \$g/);
+  expect(h).toMatch(/github\.com\/login\/device/); expect(h).toMatch(/'auth', 'login'/);
+  expect(a).not.toMatch(/\(Busy\)/); // that function only exists in the watcher
+  expect(body(src, "Start-Runner")).toMatch(/Ask-GitHub \$v\.gh/); expect(src).not.toMatch(/Put a GitHub token/);
+});
