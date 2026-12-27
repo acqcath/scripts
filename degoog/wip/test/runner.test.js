@@ -394,9 +394,23 @@ test("runner: its check names what is missing before any task starts; a stop lea
 test("runner: status says why nothing starts", () => {
   const t = R.parseTask("1", "title: fix: t1\narea: a\nmin: 20\n---\nDone when: x"), now = Date.parse("2026-12-23T04:30:00Z"), feed = { at: now, st: { bs: [{ id: 77, note: "always show the x" }], ver: "v1", issue: "1 FAIL", job: { lanes: ["x runner: not started: no gh"] } } }, q = { tasks: [t], paused: "", seen: 0, now, feed, moved: now - 20 * 60000 };
   const a = R.status({ ...q, log: [] });
-  expect(a).toContain("the PC has started nothing since 11:10 PM: x runner: not started: no gh"); expect(a).toContain("1 t1: ~20 min after the PC starts again"); expect(a).toContain("self-check: 1 FAIL"); expect(a).toContain("⚑ always show the x (77)");
+  expect(a).toContain("the PC has started nothing since 11:10 PM: x runner: not started: no gh"); expect(a).toContain("1 t1: ~20 min after the PC starts again"); expect(a).toContain("self-check: 1 FAIL"); expect(a).toContain("⚑ not queued yet: always show the x (77)");
   const b = R.status({ ...q, log: [{ t: now - 20 * 60000, k: "pc", id: "pc", busy: true }] });
   expect(b).toContain("a full-screen app is open since 11:10 PM"); expect(b).toContain("~20 min after the full-screen app on the PC closes"); expect(b).not.toContain("started nothing");
+});
+
+test("runner: an unqueued report is under Yours, uncut; a queued or just-ended one is not", () => {
+  const now = Date.parse("2026-12-23T04:30:00Z"), mk = (id, x) => R.parseTask(id, `title: fix: t${id}
+area: a${id}
+min: 20
+---
+${x}
+Done when: x`);
+  const bs = [1, 2, 3, 4].map((i) => ({ id: 1798000000000 + i, note: `note ${i}` })), many = Array.from({ length: 9 }, (_, i) => ({ id: 1799000000000 + i, note: `more ${i}` }));
+  const q = { tasks: [mk("1", "report 1798000000002")], log: [{ t: now - 1, k: "end", id: "9", h: "z", out: "done", reps: ["1798000000003"] }], paused: "", seen: 0, now, feed: { at: now, st: { ver: "v1", bs: [...bs, ...many] } } };
+  const s = R.status(q), yours = s.split("## He will notice")[0].split("## Yours, before you answer")[1];
+  expect(yours).toContain("⚑ not queued yet: note 1 (1798000000001)"); expect(yours).toContain("note 4 (1798000000004)"); expect(yours).toContain("more 8");
+  expect(s).not.toContain("note 2"); expect(s).not.toContain("note 3"); expect(s).not.toContain("--all");
 });
 
 test("runner: short drills and scripts never shrink the times; released tasks set them", () => {
