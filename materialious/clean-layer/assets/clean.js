@@ -165,6 +165,14 @@
     show(v, Math.max(0, Math.min(base + early, +b?.getAttribute('aria-valuemax') || Infinity)));
   }, true);
   addEventListener('mousemove', e => { if (e.isTrusted) moved = performance.now(); }, { capture: true, passive: true });
+  // The app hides its controls the instant the mouse crosses the player's edge, right next to the buttons. Wait 1 s; coming back keeps them.
+  addEventListener('mouseleave', e => {
+    const box = e.target;
+    if (!e.isTrusted || box.id !== 'player-container') return;
+    e.stopImmediatePropagation(); clearTimeout(hide);
+    const left = performance.now();
+    hide = setTimeout(() => { if (moved <= left) box.dispatchEvent(new MouseEvent('mouseleave')); }, 1000);
+  }, true);
   // While a jump is on its way the video still reports older places; they would pull the dot back.
   addEventListener('timeupdate', e => { if (e.isTrusted && (want !== null || early) && e.target === get()) e.stopImmediatePropagation(); }, true);
   let bar = null;
