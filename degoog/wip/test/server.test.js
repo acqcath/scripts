@@ -1750,6 +1750,9 @@ test("server: intent from the words; task 88: forum threads keep Google's place 
   expect(srv.queryIntent("how to graph a parabola")).toBe("howto");
   expect(srv.queryIntent("buy ti-84 cheap")).toBe("product");
   expect(srv.queryIntent("photosynthesis")).toBe("other");
+  expect(srv.queryIntent("word vs wrod")).not.toBe("opinion"); // task 279: "vs" alone is a spelling question
+  expect(srv.queryIntent("iphone 15 vs pixel 8")).toBe("opinion");
+  expect(srv.queryIntent("cats vs dogs better pet")).toBe("opinion");
   expect(srv.queryIntent("desmos", true)).toBe("nav");
   const R = (url, g) => ({ url, score: 1, ctBase: 1, ctPos: { Startpage: g } });
   const mk = () => ({ results: [R("https://www.reddit.com/r/math/comments/1", 0), R("https://forum.example.org/t/x/12", 1), R("https://en.wikipedia.org/wiki/Parabola", 2), R("https://mathsite.org/parabola", 3), R("https://b.org/", 4), R("https://c.org/", 5), R("https://d.org/", 6), R("https://e.org/", 7)] });

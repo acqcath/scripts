@@ -348,20 +348,35 @@ export const scopeHits = (rs, q) => {
     const topic = ws.filter((w) => w !== site && w.length >= 4 && !labels.includes(w));
     if (!topic.length) return;
     let path = ""; try { path = decodeURIComponent(new URL(r.url).pathname); } catch {}
-    const have = new Set([...toks(r.title), ...toks(path)]);
-    if (topic.every((w) => have.has(w) || have.has(`${w}s`) || (w.endsWith("s") && have.has(w.slice(0, -1))))) out.push(i);
+    // spacing and case inside a term never matter ("SPF 50" is "spf50"): adjacent tokens also count joined
+    const withJoined = (t) => { const a = [...toks(t)], l = String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean); for (let k = 0; k + 1 < l.length; k++) a.push(l[k] + l[k + 1]); return new Set(a); };
+    const has = (set, w) => set.has(w) || set.has(`${w}s`) || (w.endsWith("s") && set.has(w.slice(0, -1)));
+    const have = new Set([...withJoined(r.title), ...withJoined(path)]);
+    const inTitle = topic.filter((w) => has(have, w));
+    if (inTitle.length === topic.length) { out.push(i); return; }
+    // the snippet may supply what the title lacks when the title already has half the topic words
+    if (inTitle.length * 2 >= topic.length) { const sn = withJoined(r.snippet || r.description); if (topic.every((w) => has(have, w) || has(sn, w))) out.push(i); }
   });
   return out;
 };
 // Search intent from the words alone (rk per intent reads result.ctIntent; it moves nothing)
-const I_OPIN = /\b(best|top \d+|worst|better|review|reviews|vs|versus|alternatives?|recommend(ed|ations?)?|compare|comparison|reddit|forums?|discussion|opinions?|worth it|any good|should i|anyone|experiences?|thoughts on|tips|ideas|advice)\b/;
+const I_OPIN = /\b(best|top \d+|worst|better|review|reviews|versus|alternatives?|recommend(ed|ations?)?|compare|comparison|reddit|forums?|discussion|opinions?|worth it|any good|should i|anyone|experiences?|thoughts on|tips|ideas|advice)\b/;
+// "vs" alone is not an opinion search ("word vs wrod" is a spelling question): it needs an opinion word, or two things of
+// a kind people compare (both sides carry a digit/model number, or both are a known product kind)
+const I_VS = /\s(vs\.?|v)\s/;
+const vsOpinion = (s) => {
+  const [a, b] = s.split(/\s+(?:vs\.?|v)\s+/);
+  if (b == null) return false;
+  const kind = /\d|\b(phones?|laptops?|cameras?|cars?|consoles?|xbox|iphone|android|macs?|pcs?|windows|linux|gpus?|cpus?|tvs?|headphones|keyboards?|monitors?|frameworks?|languages?|react|vue|python|java|javascript|rust|golang|node|bun|deno)\b/;
+  return kind.test(a) && kind.test(b);
+};
 const I_HOW = /^(how (to|do|can|should|does)|ways to|steps to)\b|\b(fix|error|install|set ?up|tutorial|not working|troubleshoot|configure|command|crash(es|ing)?)\b/;
 const I_BUY = /\b(buy|price|prices|cheap|cheapest|deals?|discount|coupon|for sale|shop|order online)\b/;
 const I_FACT = /^(what|who|whom|when|where|which|why|is|are|was|were|does|did|do|can|define|meaning of|definition of|how (many|much|old|tall|long|far|big))\b|\b(meaning|definition|population|capital of|born|age of|height of|net worth)\b/;
 export const queryIntent = (q, nav = false) => {
   const s = String(q || "").toLowerCase().trim();
   if (nav) return "nav";
-  if (I_OPIN.test(s)) return "opinion";
+  if (I_OPIN.test(s) || (I_VS.test(s) && vsOpinion(s))) return "opinion";
   if (I_HOW.test(s)) return "howto";
   if (I_BUY.test(s)) return "product";
   if (I_FACT.test(s)) return "fact";

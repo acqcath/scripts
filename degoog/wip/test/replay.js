@@ -48,6 +48,10 @@ export const REPLAY = [
       R("https://guides.otheruni.example/zotero", sp(3), { title: "Zotero - Other University Library" }), R("https://medium.example/uvm-cs-notes", sp(4), { title: "UVM CS 2240 notes" }), R("https://libguides.uvm.edu/zotero", { bing: 6 }, { title: "Zotero - Research Guides at UVM Libraries" })] },
   { id: "task 232: a word naming a site whose page lacks the topic moves nothing (site scope)", q: "standing desk ikea", want: "rtings.com", top: 1,
     rs: [R("https://www.rtings.com/desk/reviews/best/standing", sp(0), { title: "The best standing desks" }), R("https://www.ikea.com/", { bing: 0 }, { title: "IKEA - affordable furniture" }), R("https://www.wirecutter.example/standing-desks", sp(1), { title: "Standing desks we like" })] },
+  { id: "task 279: the shop the search names leads with its product page: 'SPF 50' is 'spf50', the snippet supplies a topic word the title lacks (site scope)", q: "supergoop spf50 mineral sunscreen", want: "supergoop.com", top: 1,
+    rs: [R("https://www.reddit.com/r/SkincareAddiction/comments/e1/sunscreen/", sp(0)), R("https://supergoop.com/products/mineral-shield", { startpage: 1, bing: 0 }, { title: "Mineral Shield SPF 50 Sunscreen", snippet: "Mineral sunscreen with zinc." }), R("https://www.allure.com/best-sunscreens", sp(2))] },
+  { id: "task 279: the snippet supplies a topic word when the title has half (site scope)", q: "supergoop spf50 mineral sunscreen", want: "supergoop.com", top: 1,
+    rs: [R("https://www.reddit.com/r/SkincareAddiction/comments/e2/sunscreen/", sp(0)), R("https://supergoop.com/products/shield", { startpage: 1, bing: 0 }, { title: "Mineral Shield Sunscreen", snippet: "Broad spectrum SPF 50 every day." }), R("https://www.allure.com/best-sunscreens", sp(2))] },
 ];
 const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
 export const hits = (row, ordered) => ordered.slice(0, row.top).some((r) => { const h = hostOf(r.url); return h === row.want || h.endsWith(`.${row.want}`); });

@@ -585,7 +585,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwPoll` :407
   - `aiwStatus` :416
 
-## server/11-rank.js (991 lines)
+## server/11-rank.js (1006 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
   - `cell` :5
   - `resText` :6
@@ -618,63 +618,64 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `widen` :276
 - **Google's order leads (v153)** :306
   - `scopeHits` :337
-  - `queryIntent` :361
-  - `leadHost` :370
-  - `engPos` :371
-  - `siteName` :373
-  - `leadScore` :374
-  - `googleLead` :419
-  - `leadStatus` :433
-- **Engine health from your own searches (v152)** :435
-  - `engFailing` :441
-  - `engAdd` :442
-  - `engSnap` :458
-  - `engPut` :459
-  - `engStatus` :463
-  - `ctResults` :471
-  - `siteOf` :483
-  - `onSite` :484
-  - `wikiSearch` :485
-  - `siteOnly` :491
-  - `wikiHit` :518
-  - `wikiKey` :519
-  - `wikiNamed` :520
-  - `minusToks` :542
-  - `minusIn` :544
-  - `minusDrop` :548
-  - `notTok` :569
-  - `notState` :571
-  - `notOf` :572
-  - `notHit` :588
-  - `notFold` :602
-  - `exN` :629
-  - `exactOf` :630
-  - `exactMiss` :648
-  - `exactFold` :668
-  - `ctResults0` :677
-  - `meanPillOf` :757
-  - `meanDrop` :769
-  - `meanCut` :790
-  - `kpMake` :799
-  - `kpbPut` :809
-  - `kpbPend` :814
-  - `kpbOpen` :819
-  - `kpBundle` :822
-  - `_meanHs` :843
-  - `meanSeed` :844
-  - `meanTab` :846
-  - `meanSide` :860
-  - `meanKey` :861
-  - `meanFor` :862
-  - `meanQual` :880
-  - `globalThis.__ctQ` :896
-  - `globalThis.__ctPre` :899
-  - `fixWith` :920
-  - `prbPut` :932
-  - `prodBundle` :933
-  - `prodWith` :938
-  - `relBundle` :952
-  - `rankPart` :958
+  - `vsOpinion` :367
+  - `queryIntent` :376
+  - `leadHost` :385
+  - `engPos` :386
+  - `siteName` :388
+  - `leadScore` :389
+  - `googleLead` :434
+  - `leadStatus` :448
+- **Engine health from your own searches (v152)** :450
+  - `engFailing` :456
+  - `engAdd` :457
+  - `engSnap` :473
+  - `engPut` :474
+  - `engStatus` :478
+  - `ctResults` :486
+  - `siteOf` :498
+  - `onSite` :499
+  - `wikiSearch` :500
+  - `siteOnly` :506
+  - `wikiHit` :533
+  - `wikiKey` :534
+  - `wikiNamed` :535
+  - `minusToks` :557
+  - `minusIn` :559
+  - `minusDrop` :563
+  - `notTok` :584
+  - `notState` :586
+  - `notOf` :587
+  - `notHit` :603
+  - `notFold` :617
+  - `exN` :644
+  - `exactOf` :645
+  - `exactMiss` :663
+  - `exactFold` :683
+  - `ctResults0` :692
+  - `meanPillOf` :772
+  - `meanDrop` :784
+  - `meanCut` :805
+  - `kpMake` :814
+  - `kpbPut` :824
+  - `kpbPend` :829
+  - `kpbOpen` :834
+  - `kpBundle` :837
+  - `_meanHs` :858
+  - `meanSeed` :859
+  - `meanTab` :861
+  - `meanSide` :875
+  - `meanKey` :876
+  - `meanFor` :877
+  - `meanQual` :895
+  - `globalThis.__ctQ` :911
+  - `globalThis.__ctPre` :914
+  - `fixWith` :935
+  - `prbPut` :947
+  - `prodBundle` :948
+  - `prodWith` :953
+  - `relBundle` :967
+  - `rankPart` :973
 
 ## server/12-feed.js (170 lines)
 - **Status feed (v106)** :2
