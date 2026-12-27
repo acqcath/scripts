@@ -245,7 +245,7 @@ test("runner: out on main but GitHub's answer never came: the release still coun
 }, 60000);
 
 test("runner: during a usage limit scripts still run and the times say so; chats wait", () => {
-  const mk = (id, k, x = "") => R.parseTask(id, `title: ${k}: t${id}\narea: a${id}\nmin: 20\n${x}\n---\n\`\`\`sh\necho 1\n\`\`\`\nDone when: x`), now = Date.parse("2026-12-23T17:30:00Z"), hold = now + 60 * 60000, tasks = [mk("1", "fix"), mk("2", "run")];
+  const mk = (id, k, x = "") => R.parseTask(id, `title: ${k}: t${id}\narea: a${id}\nmin: 15\n${x}\n---\n\`\`\`sh\necho 1\n\`\`\`\nDone when: x`), now = Date.parse("2026-12-23T17:30:00Z"), hold = now + 60 * 60000, tasks = [mk("1", "fix"), mk("2", "run")];
   expect(R.plan({ tasks, log: [], feed: {}, now, paused: "", hold }).start.map((t) => t.id)).toEqual(["2"]);
   const T = R.times({ tasks, log: [], now, hold, feed: {} }); expect(T["2"].start).toBe(now); expect(T["1"].start).toBe(hold);
 });
@@ -274,7 +274,7 @@ test("runner: every limit and sign-in message Anthropic documents is read right 
 });
 
 test("runner: a script task needs no chat; a missing tool, too little memory or a crash is named, with its last lines", async () => {
-  reset(); const run = async (id, x, body) => { fs.writeFileSync(`${T}/${id}.md`, `title: run: measure\narea: ${id}\nmin: 20\n${x}\n---\n\`\`\`sh\n${body}\n\`\`\`\nDone when: a number\n`); const r = await cmd(["add", `${T}/${id}.md`]); if (r.code) throw new Error(r.t); };
+  reset(); const run = async (id, x, body) => { fs.writeFileSync(`${T}/${id}.md`, `title: run: measure\narea: ${id}\nmin: 15\n${x}\n---\n\`\`\`sh\n${body}\n\`\`\`\nDone when: a number\n`); const r = await cmd(["add", `${T}/${id}.md`]); if (r.code) throw new Error(r.t); };
   await run("r1", "needs: bash", "echo step; echo speed 42"); await run("r2", "needs: bash nosuchtool mem>=99999", "echo no"); await run("r3", "", "echo loading; echo cannot load the model >&2; exit 3");
   await cmd(["run"]);
   expect(fs.existsSync(`${T}/calls`)).toBe(false);
@@ -282,6 +282,30 @@ test("runner: a script task needs no chat; a missing tool, too little memory or 
   expect(ends("r2")[0].why).toMatch(/not started: nosuchtool is not installed; free memory is [\d.]+ GB, it needs 99999/);
   expect(ends("r3")[0].why).toBe("ended with code 3. Last lines: loading | cannot load the model");
   await run("r4", "", "sleep 30"); await cmd(["run"], { CTR_LATE_MS: "300" }); expect(ends("r4")[0].why).toContain("ran past its");
+}, 60000);
+
+// task 261: a long PC test proves itself in a minute (CT_TRY=1, at once) before it waits or downloads
+test("runner: a run task over 15 min needs a quick try: lint refuses one without, a failing try stops the real run, a passing one goes on, a slow try is stopped, short ones are as before", async () => {
+  reset(); const run = async (id, min, body) => { fs.writeFileSync(`${T}/${id}.md`, `title: run: long
+area: ${id}
+min: ${min}
+---
+\`\`\`sh
+${body}
+\`\`\`
+Done when: a number
+`); return cmd(["add", `${T}/${id}.md`]); };
+  const bad = await run("q0", 30, "echo real"); expect(bad.code).not.toBe(0); expect(bad.t).toContain("never reads CT_TRY");
+  expect((await run("q00", 15, "echo real")).code).toBe(0);
+  const log = `${T}/tries`; fs.rmSync(log, { force: true });
+  const body = (x) => `echo "$CT_TRY" >> ${log}; if [ -n "$CT_TRY" ]; then ${x}; else echo real-ran; fi`;
+  await run("q1", 30, body("echo fetching; echo 'curl: (6) bad path' >&2; exit 6")); await run("q2", 30, body("echo tried ok")); await run("q3", 30, body("sleep 60"));
+  await cmd(["run"], { CTR_TRY_MS: "5000" });
+  expect(ends("q1")[0].out).toBe("failed"); expect(ends("q1")[0].why).toMatch(/^the quick try failed: ended with code 6\. Last lines: .*curl: \(6\) bad path/);
+  expect(ends("q2")[0]).toMatchObject({ out: "done", did: "real-ran" });
+  expect(ends("q3")[0].out).toBe("failed"); expect(ends("q3")[0].why).toContain("the quick try failed: it ran past");
+  expect(fs.readFileSync(log, "utf8").split(String.fromCharCode(10)).filter((x) => x === "1").length).toBe(3); // each long task tried once; only q2 went on to a real run (an empty line)
+  expect(ends("q00")[0]).toMatchObject({ out: "done", did: "real" });
 }, 60000);
 
 test("runner: a report becomes a task by itself; its text never leaves the PC; a second try and a drop work from the dg chat", async () => {
@@ -315,7 +339,7 @@ test("runner: pause stops new tasks and says how long each needs; go starts them
 // task 260: a chat paused everything by hand for 259's long test; 259 died, the pause stayed, and nothing stopped another chat's `go`
 test("runner: a pause for one task lets only it run, holds installs, can't be lifted by a plain go, and ends with the task however it ends", async () => {
   reset(); const Q = () => sh(`git -C ${T}/remote.git ls-tree --name-only queue`).split("\n");
-  const run = async (id, body) => { fs.writeFileSync(`${T}/${id}.md`, `title: run: long test\narea: ${id}\nmin: 20\n---\n\`\`\`sh\n${body}\n\`\`\`\nDone when: a number\n`); const r = await cmd(["add", `${T}/${id}.md`]); if (r.code) throw new Error(r.t); };
+  const run = async (id, body) => { fs.writeFileSync(`${T}/${id}.md`, `title: run: long test\narea: ${id}\nmin: 15\n---\n\`\`\`sh\n${body}\n\`\`\`\nDone when: a number\n`); const r = await cmd(["add", `${T}/${id}.md`]); if (r.code) throw new Error(r.t); };
   await run("pg1", `sleep 1; cat "$CTR_HOME/guard"; echo; [ -f "${T}/calls" ] && echo other-chat-ran || echo alone`); await add("pg2", "work");
   expect((await cmd(["pause", "--for", "pg1", "long test on the PC"])).t).toContain("lifts by itself when pg1 ends");
   expect((await cmd(["status", "--peek"])).t).toMatch(/PAUSED for pg1 \(long test on the PC\): only it runs, no release or install, until it ends ~/);

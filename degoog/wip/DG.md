@@ -37,7 +37,7 @@ Nothing changed = one line. Never fill it up. "details" = the long version.
 - A good task says: what Alex wants in his words, where it goes wrong, how we will know it worked (`Done when:`), what would prove it
   wrong, and his decisions that apply. One area per task; tasks in one area never run together. Sonnet by default; `model: opus` for
   ranking, the top box, or a second try after Sonnet failed.
-- Something only the PC can measure (engines, the graphics card, the real recordings) is a `run: ` task: a script, no chat, no tokens.
+- Something only the PC can measure (engines, the graphics card, the real recordings) is a `run: ` task: a script, no chat, no tokens. Over 15 min it must read `CT_TRY`: the runner first runs it with CT_TRY=1 at once (max 2 min; tiny real steps: 1 MB of each download, `--version` of each program, no stopping, no settings, no graphics card) and starts the real run only if that exits 0.
 - A number that has to come in first: `when: <feed key>>=<n>` with `by: <date>`. degoog's own server watches it and wakes the PC.
 - A ⚑ report marked Fix becomes task `r<id>` by itself; a brainstorm one shows under "To bring up" and is queued in the same reply
   (a `find:` task when he only wants to think it over), never asked whether to; only taste or goal choices go back to him. To work on
@@ -59,6 +59,7 @@ Nothing changed = one line. Never fill it up. "details" = the long version.
 ## On the PC
 `autoupdate-job.ps1` runs on a wake (a release or `wake`: seen on GitHub within a minute; a ⚑, a met wait, a known time): installs (when: CODE.md "The PC and
 the installer"), checks itself, keeps the runner current (a new one must pass its own self-test first), starts it, posts the
-status. The runner's own files: `%LOCALAPPDATA%\clean-titlesunner`. Feed (URL and fields: CODE.md) is signed (FEED-PUB.md).
+status. The runner's own files: `%LOCALAPPDATA%\clean-titles
+unner`. Feed (URL and fields: CODE.md) is signed (FEED-PUB.md).
 
 The system before this one is at commit ad2f7acf.

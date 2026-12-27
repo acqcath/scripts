@@ -5,6 +5,7 @@ needs: podman nvidia-smi powershell curl disk>=80
 ---
 Alex, 2026-12-26: "use the optimized and best version of the 35b ... research it and try to figure out the fastest for the 35b, no thinking for the degoog", to use on his iPhone and PC. Task 254 used llama.cpp without its expert cache (41 to 57 tokens a second). Reports for the same card with 32 GB of memory: llama.cpp about 80, Basalt 240 to 300. Basalt (github.com/jesdga95/basalt, MIT) runs on Windows itself, so the Linux memory limit is not touched. Newer versions have open Windows reports on 16 GB cards (its issues 4175, 2477), so v0.11.0 and v0.7.3 are both timed, with both of its word-ahead helpers (dflash2, mtp), and the smaller STQ 3-bit pack its docs list for 16 GB cards (all of it on the card, far less normal memory, slightly less accurate). Alex approved the downloads (about 63 GB) and this run in the dg chat, 2026-12-26. First try (5:39 PM): every download failed, the Windows curl was given a /c/... path; it gets C:/... now. It listens on this PC only and is stopped at the end; every download is checked against its published sha256. The files stay in clean-titles\basalt for the next step.
 ```sh
+TRY=${CT_TRY:-0}
 export MSYS_NO_PATHCONV=1 MSYS2_ARG_CONV_EXCL='*'
 W="$(cygpath -u "$LOCALAPPDATA")/clean-titles/basalt"; mkdir -p "$W/models"; WM=$(cygpath -m "$W"); PORT=18095
 BUN=$(command -v bun || echo "$(cygpath -u "$USERPROFILE")/.bun/bin/bun.exe")
