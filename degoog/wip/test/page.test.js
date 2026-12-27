@@ -1446,6 +1446,7 @@ test("task 164: the AI box draws each list shape as a list (lone markers, cut, r
     ["It depends.\n1. Open Settings.\n2. Tap About.\nIf that fails, call support.\n3. Restart.", (b) => { const ol = b.querySelectorAll(".ct-aiw-ol"); expect(ol.length).toBe(2); expect(ol[1].querySelector("li").value).toBe(3); }],
     ["Steps:\n1. Hold the button\nfor ten seconds.\n2. Let go.", (b) => { expect([...b.querySelectorAll(".ct-aiw-ol > li")].map((l) => l.textContent)).toEqual(["Hold the button for ten seconds.", "Let go."]); }],
     ["Step 1. Unplug it. Step 2. Wait.", (b) => { expect(b.querySelector(".ct-aiw-ol")).toBe(null); }],
+    ["The *Acme* show is a **fun** series. - It has real people. - It airs weekly. - It is free.", (b) => { expect([...b.querySelectorAll(".ct-aiw-ul > li")].map((l) => l.textContent)).toEqual(["It has real people.", "It airs weekly.", "It is free."]); expect(b.textContent).not.toMatch(/\*/); }],
   ];
   for (const [t, check] of shapes) {
     const a = await run("how to reset a router", { res, engines: 40, bridge: { needs: { data: needs, delay: 5 }, aiw: { data: { t, d: 1, x: 0, s: "steps" }, delay: 5 } } });
