@@ -310,3 +310,4 @@
 {"t":1798376001822,"k":"end","id":"264","h":"846a8d4da6","cost":0.0656,"turns":7,"refused":[],"did":"Started fresh from main and added report 1798308007531 to fixed.json, with no test and no FEATURES.md note.","more":[],"say":[],"out":"done","v":"v505","pr":1238,"worked":true,"min":7,"est":15}
 {"t":1798376006190,"k":"pc","id":"pc","busy":false,"ver":"v505"}
 {"t":1798376006190,"k":"start","id":"266","h":"e06d30991b","m":"opus"}
+{"t":1798376016170,"k":"end","id":"266","h":"e06d30991b","out":"held","why":"GitHub can't be reached: degoog said: http 0: ECONNREFUSED: Unable to connect. Is the computer able to access the url?","cost":0,"turns":0,"min":0.2,"est":40,"until":1798376616170}
