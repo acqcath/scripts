@@ -363,3 +363,4 @@
 {"t":1798393412958,"k":"pc","id":"pc","busy":false,"ver":"v520"}
 {"t":1798406258524,"k":"pc","id":"pc","busy":false,"ver":"v525"}
 {"t":1798406268065,"k":"end","id":"279","h":"a3358d81cf","cost":0,"turns":0,"refused":[],"did":"A shop's product page now leads when the search names the shop (\"SPF 50\" counts as \"spf50\", and the snippet can fill in a topic word when the title has half). A bare \"vs\" no longer makes a search an opinion search.","more":[],"say":[],"see":"Search \"supergoop spf50 mineral sunscreen\": supergoop.com's product page now comes before reddit threads. \"word vs wrod\" no longer wants forums.","out":"done","auto":1,"rep":1,"min":219.4,"est":35}
+{"t":1798406272243,"k":"start","id":"286","h":"86ed903f63","m":"opus"}
