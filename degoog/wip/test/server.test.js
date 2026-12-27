@@ -1982,3 +1982,15 @@ test("task 270: a search naming Wikipedia gets the article under its other name"
   expect(await wikiNamed({ results: rows() }, "fizzle gadgets wiki", { page: 2 }, cnt)).toBe(false);
   expect(n).toBe(0);
 });
+
+test("task 276: the feed's spd.bg has one time per background fetch kind (News, Forums, Science), no search text", async () => {
+  const srv = await import("../files/index.js");
+  const n0 = (k) => (srv.spdStatus().bg[k] || { n: 0 }).n;
+  const b = { news: n0("news"), forums: n0("forums"), science: n0("science") };
+  srv.spdPage({ bg: "news", ms: 10300, q: "secret words" }); srv.spdPage({ bg: "forums", ms: 900 }); srv.spdPage({ bg: "science", ms: 450 });
+  srv.spdPage({ bg: "", ms: 5 }); srv.spdPage({ bg: "news", ms: "x" }); // unusable: ignored
+  const g = srv.spdStatus().bg;
+  expect([g.news.n - b.news, g.forums.n - b.forums, g.science.n - b.science]).toEqual([1, 1, 1]);
+  expect(g.news.ms[1]).toBeGreaterThanOrEqual(10300);
+  expect(JSON.stringify(g)).not.toContain("secret");
+});

@@ -734,3 +734,13 @@ test("⚑ note limit: generous, and Enter never sends a note sitting at the limi
   expect(src).toContain("t.value.length < FLAG_NOTE_MAX) box.requestSubmit()");
   expect(fs.readFileSync(new URL("../files/index.js", import.meta.url), "utf8")).toContain(`trim().slice(0, ${max}), ctx: flagCtxClean`);
 });
+
+test("status feed (task 282): a burst of -stats parts never leaves the signed check-in without a post", async () => {
+  const srv = await import("../files/index.js");
+  expect(srv.statusStatsFit(0, 50)).toBe(true);
+  expect(srv.statusStatsFit(50, 50)).toBe(false); // 104 posts a day (50 parts at once) held the check-in back for a day
+  expect(srv.FEED_HARD).toBeGreaterThan(srv.FEED_DAY);
+  const src = await Bun.file(new URL("../files/server/12-feed.js", import.meta.url)).text();
+  expect(src).toContain("ntfyUsed(now) >= FEED_HARD");
+  expect(src).not.toContain("ntfyUsed(now) >= FEED_DAY");
+});
