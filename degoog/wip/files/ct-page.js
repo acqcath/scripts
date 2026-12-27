@@ -1,5 +1,5 @@
-// clean-titles v512
-const CT_VER = "v512";
+// clean-titles v50-preview
+const CT_VER = "v50-preview";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -8042,7 +8042,7 @@ const aiwAsk = (w, el, b, then, fail) => {
       if (!n) { el.classList.remove("ct-aiw-wait"); if (el.classList.contains("ct-aiw-text")) spdMark("box"); }
       const was = words; words = aiwDraw(el, j.t, was); n = j.t.length; aiwFit(w);
     }
-    if (j.x && !n) return fail(!!j.g);
+    if (j.x && !n) return fail(j.g || 0);
     if (j.d) return then(j.t || "");
     if (!n && Date.now() - t0 > SLOT_MS) return fail();
     step();
@@ -8053,6 +8053,9 @@ const aiwAsk = (w, el, b, then, fail) => {
 // runs the model is off the GPU (/aiw g: 1). One plain line in the box's own place and size: no Load again, no retries,
 // no smaller model; the next search after the game closes asks again
 const AIW_GAME = "AI is off while a game is running. It comes back when you close it.";
+// task 278: the 35B not running at all (/aiw g: 2): one plain line too, no smaller model in its place
+const AIW_OFF = "The AI isn't available right now.";
+const aiwOffT = (g) => (g === 2 ? AIW_OFF : AIW_GAME);
 const aiwFail = (w, tx, retry) => {
   const why = AI_ON.model === false ? "Couldn't write an answer yet: the AI model is still loading." : "Couldn't write an answer yet.";
   const again = mk("button", "ct-aiw-again", "Load again");
@@ -8103,7 +8106,7 @@ const aiwOn = (box, go = true) => {
     w.classList.remove("ct-aiw-failed");
     tx.replaceChildren(...waitLines(sz.lines)); tx.classList.add("ct-aiw-wait");
     aiwAsk(w, tx, { q, r: topRes(6) }, done, (g) => {
-      if (g) { tx.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err ct-aiw-game", AIW_GAME)); spdMark("box"); w._go = () => { w._go = null; run(); }; return; }
+      if (g) { tx.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err ct-aiw-game", aiwOffT(g))); spdMark("box"); w._go = () => { w._go = null; run(); }; return; }
       aiwFail(w, tx, () => { tries = 0; run(); });
       // v404 (⚑ 1797711609111): switching to the AI again after a failure asks again (it used to show the old failure)
       w._go = () => { w._go = null; tries = 0; run(); };
@@ -8125,7 +8128,7 @@ const aiwFollow = (w, f) => {
   turn.append(mk("div", "ct-aiw-q", f), a);
   fu.append(turn);
   w.classList.add("ct-aiw-open"); aiwFit(w);
-  aiwAsk(w, a, { q, r: topRes(6), f, h, base: AWC.get(w._k) || (tx ? tx.textContent : "") }, (t) => { turn._a = t; }, (g) => { a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", g ? AIW_GAME : "Couldn't answer that yet. Ask again in a moment.")); });
+  aiwAsk(w, a, { q, r: topRes(6), f, h, base: AWC.get(w._k) || (tx ? tx.textContent : "") }, (t) => { turn._a = t; }, (g) => { a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", g ? aiwOffT(g) : "Couldn't answer that yet. Ask again in a moment.")); });
 };
 // ===== Task 220: the facts box's "Ask a follow-up" (SPEC.md The card, The AI answer) =====
 // Alex 2026-12-23 ("yes i love d"): every facts box (text card, picture card, glance card) ends in the same field as the
@@ -8152,7 +8155,7 @@ const factsFollow = (w, f) => {
   a.append(...waitLines(2));
   turn.append(mk("div", "ct-aiw-q", f), a);
   log.append(turn);
-  const fail = (g) => { a.classList.remove("ct-aiw-wait"); a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", g === true ? AIW_GAME : "Couldn't answer that yet. Ask again in a moment.")); };
+  const fail = (g) => { a.classList.remove("ct-aiw-wait"); a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", g ? aiwOffT(g) : "Couldn't answer that yet. Ask again in a moment.")); };
   aiwAsk(w, a, { q: curQ(), r: topRes(6), f, h: w._h.slice(-4), c: w._c }, (t) => { if (t.trim()) w._h.push([f, t.trim()]); else fail(); }, fail);
 };
 document.addEventListener("submit", (e) => {

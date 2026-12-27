@@ -472,7 +472,7 @@ public static class Game {
 // (its Exited event: no timer; 3 quick ends in 10 min = left off, logged). API on 127.0.0.1:18095, its chat page on
 // 127.0.0.1:18096, both behind a key (basalt\key.txt, made once); Tailscale serves both ports on the tailnet only
 // (https://<this PC's name>:18096 is the page, never the open internet). Two asks at once, so a long chat never holds up
-// a degoog answer. Idle 30 min = it unloads (the card back); the next ask loads it again (~16 s). A game: pause + unload
+// a degoog answer. Idle 12 h = it unloads (the card back); the next ask loads it again (~16 s), so not sooner: Alex wants the AI box instant. A game: pause + unload
 // (Game.Sender -> Pause), wake when it closes. It starts after ct-vision answers (the text models must be on the card first:
 // Basalt takes whatever is free). Log: basalt.txt; Basalt's own log: basalt\serve.log (nothing leaves the PC).
 public static class Basalt {
@@ -486,7 +486,7 @@ public static class Basalt {
   static string Bin { get { return B(@"" + Ver + @"\basalt-" + Ver + @"-windows-x64\bin\basalt.exe"); } }
   // the config Basalt reads (task 271's winner: dflash2, int8 cache; 277: 2 GB RAM kept free); written each start
   public static string Config(string model) {
-    return "{ \"version\": 2, \"models\": [{ \"model\": \"" + model.Replace("\\", "/") + "\", \"alias\": \"qwen4\", \"gpu\": 0, \"kv\": \"int8\", \"max-context\": 32768, \"drafter\": \"dflash2\", \"max-running\": 2, \"ram-reserve-mib\": 2048, \"checkpoint-pool-mib\": 1024, \"idle-unload\": 1800 }], \"server\": { \"host\": \"127.0.0.1\", \"port\": 18095 } }";
+    return "{ \"version\": 2, \"models\": [{ \"model\": \"" + model.Replace("\\", "/") + "\", \"alias\": \"qwen4\", \"gpu\": 0, \"kv\": \"int8\", \"max-context\": 32768, \"drafter\": \"dflash2\", \"max-running\": 2, \"ram-reserve-mib\": 2048, \"checkpoint-pool-mib\": 1024, \"idle-unload\": 43200 }], \"server\": { \"host\": \"127.0.0.1\", \"port\": 18095 } }";
   }
   public static void Start(string d, string engine) {
     dir = d; eng = engine; log = Path.Combine(d, "basalt.txt");
