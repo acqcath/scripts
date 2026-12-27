@@ -614,3 +614,36 @@ test("runner: status tells a chat when another dg chat wrote to the queue in the
   await cmd(["drop", "w1"], two); // the second chat writes: now the first hears of it, with another id
   const s1 = await cmd(["status", "--peek"], one); expect(s1.t.match(line)[1]).toBe(fs.readFileSync(`${T}/dgB-chat`, "utf8").trim()); expect(s1.t).toContain("drop w1");
 }, 60000);
+
+// task 285: one slow task (276 ran over 2 h on an estimate of 25 min) held 280, 279, 282 and 284 back after a runner update
+test("runner: a runner update never waits for a long task, only for short ones", () => {
+  const now = Date.parse("2026-12-27T15:00:00Z"), min = 60000;
+  expect(R.holdsForUpdate(true, [now - 5 * min], now)).toBe(true);
+  expect(R.holdsForUpdate(true, [now - 5 * min, now - 120 * min], now)).toBe(false);
+  expect(R.holdsForUpdate(true, [now - 120 * min], now)).toBe(false);
+  expect(R.holdsForUpdate(false, [now - 5 * min], now)).toBe(false);
+  expect(R.holdsForUpdate(true, [], now)).toBe(false);
+});
+
+test("runner: a dropped or changed task is found among the live ones", () => {
+  const mk = (id, x) => R.parseTask(id, `title: fix: t${id}\narea: a${id}\nmin: 20\n---\n${x}\nDone when: x`);
+  const a = mk("1", "one"), b = mk("2", "two"), c = mk("3", "three");
+  expect(R.gone([a, b, c], [a, b, c]).length).toBe(0);
+  expect(R.gone([a, b, c], [a, c]).map((t) => t.id)).toEqual(["2"]); // dropped
+  expect(R.gone([a, b, c], [a, mk("2", "two, changed"), c]).map((t) => t.id)).toEqual(["2"]); // text changed
+});
+
+test("runner: all tries of a task together stop at 3 times its min", () => {
+  const t = R.parseTask("1", "title: fix: t\narea: a\nmin: 25\n---\nDone when: x");
+  expect(R.limitMs(t)).toBe(75 * 60000);
+  expect(R.budget({}, t)).toBe(75 * 60000);
+  expect(R.budget({ spent: 50 * 60000 }, t)).toBe(25 * 60000); // a resume gets only what the first try left
+  expect(R.budget({ spent: 80 * 60000 }, t)).toBeLessThan(0);
+});
+
+test("runner: status says why a task that could start waits for a runner update, never a time", () => {
+  const t = R.parseTask("280", "title: fix: t280\narea: a\nmin: 20\n---\nDone when: x"), now = Date.parse("2026-12-27T15:00:00Z"), feed = { at: now, st: { ver: "v1" } };
+  const s = R.status({ tasks: [t], paused: "", seen: 0, now, feed, moved: now, log: [{ t: now - 1000, k: "pc", id: "pc", busy: false, upd: "276" }] });
+  expect(s).toContain("280 t280: waits for 276 to end, then the runner updates");
+  expect(s).not.toContain("starts ~");
+});
