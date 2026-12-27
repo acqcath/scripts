@@ -33,9 +33,9 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 
 ### 4. Result order (Google's order leads)
 - Does: Google's (Startpage's) order leads; Prefer/Lower and a few leads (named site) move results in tiers. A search word that names a result's own site ("cmu" -> cmu.edu) scopes the search: that site's pages whose title or address carry the rest of the topic words lead (up to 3, task 232). A search that names Wikipedia by a word ("<thing> wiki", "<thing> wikipedia") gets the article first, found by Wikipedia's own search even when the article's title is another name for the same thing (the searched name only a redirect to it): its title or that redirect carries every topic word (task 270).
-- Always true: Prefer is bounded by leadScore; a nav site beats a Prefer; forum threads keep Google's order; the same input gives the same page.
+- Always true: Prefer is bounded by leadScore; a nav site beats a Prefer; forum threads keep Google's order; the same input gives the same page; no date boost: a newer page only another engine ranked fills in after Google's order and stays shown (task 264).
 - Where: `files/server/11-rank.js :: googleLead` `files/server/19-same.js :: `
-- Guard: `test/server.test.js :: leadScore bounds Prefer` `test/server.test.js :: task 270: a search naming Wikipedia gets the article under its other name` `test/replay.test.js :: every row's wanted result leads in the server's order` `test/determinism.test.js :: 30 synthetic searches x 5 runs give the same page every run`
+- Guard: `test/server.test.js :: leadScore bounds Prefer` `test/server.test.js :: task 270: a search naming Wikipedia gets the article under its other name` `test/replay.test.js :: every row's wanted result leads in the server's order` `test/determinism.test.js :: 30 synthetic searches x 5 runs give the same page every run` `test/fresh264.test.js :: a newer page only another engine led with fills in after Google's order`
 - Gap: none
 
 ### 5. Typo fixing, People also ask (no related searches: cut v229, its fetch task 250)
