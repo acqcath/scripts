@@ -31,6 +31,8 @@ if (act === "work") { put(); form({ more: ["also do Y"], say: ["look at X"] }); 
 if (act === "clash") { require("child_process").execSync("rm -rf ${T}/oth && git clone -q ${T}/remote.git ${T}/oth && cd ${T}/oth && echo theirs > degoog/wip/files/core.js && git -c user.name=o -c user.email=o@o commit -qam other && git push -q origin main"); put(); form({ did: "Mine." }); }
 if (act === "join") { const t = fs.readFileSync("degoog/wip/files/core.js", "utf8"); if (!/<<<<<<< [\\s\\S]*theirs/.test(t)) process.exit(3); fs.writeFileSync("degoog/wip/files/core.js", "theirs and mine\\n"); form({ did: "Mine." }); }
 if (act === "lie") form({});
+if (act === "nul") { put(); fs.writeFileSync("degoog/wip/NUL", "x"); form({}); }
+if (act === "nulstop") { put(); fs.writeFileSync("degoog/wip/NUL", "x"); form({ done: false, did: "half", needs: "Something." }); }
 // main moves on, then the release script's version check fetches it with --depth=1 inside a task: main has no history in common any more
 if (act === "cut") { put(); require("child_process").execSync("(rm -rf ${T}/oth2 && git clone -q ${T}/remote.git ${T}/oth2 && cd ${T}/oth2 && echo n > degoog/wip/new.txt && git add -A && git -c user.name=o -c user.email=o@o commit -qm other2 && git push -q origin main) && git fetch -q --depth=1 origin +main:refs/remotes/origin/main"); if (require("child_process").execSync("git rev-parse --is-shallow-repository") + "" !== "true\\n") process.exit(4); form({ did: "Cut." }); }
 if (act === "half") { put(); form({ done: false, did: "half", needs: "Something." }); }
@@ -105,6 +107,15 @@ test("runner: a finished task is released, logged with cost and time, and shown 
   const s = (await cmd(["status", "--all"])).t;
   for (const x of ["a1: Rows show it. (v900", "a1 notes: look at X", "follow-up from a1: also do Y"]) expect(s).toContain(x);
   expect(fs.existsSync(`${T}/home/w/a1`)).toBe(false);
+}, 60000);
+
+// 280 lost 33 minutes of finished work to a stray file named NUL, which git on Windows can't add (2026-12-27)
+test("runner: a stray file named NUL never reaches a save, and never stops one", async () => {
+  reset(); await add("n1", "nul"); await add("n2", "nulstop"); await cmd(["run"]);
+  expect(ends("n1")[0]).toMatchObject({ out: "done" }); expect(ends("n2")[0]).toMatchObject({ out: "needs" });
+  const pr = prs.at(-1); expect(sh(`git -C ${T}/remote.git ls-tree -r --name-only ${pr.head}`)).not.toContain("NUL");
+  const k = ends("n2")[0].kept; expect(k).toStartWith("kept/n2-"); expect(sh(`git -C ${T}/remote.git ls-tree -r --name-only ${k}`)).not.toContain("NUL");
+  expect(fs.existsSync(`${T}/home/w/n1`)).toBe(false);
 }, 60000);
 
 test("runner: every bad ending has a visible outcome and never repeats by itself", async () => {
