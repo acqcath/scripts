@@ -87,7 +87,8 @@ const aiwTitles = (s) => [
   ...[...s.matchAll(/["“„«]([^"”“»]{3,80})["”»]/gu)].map((m) => m[1]),
   ...[...s.matchAll(new RegExp(String.raw`\b(?:article|page|site|website|entry|post|title|titled|called|named|entitled)\s+(?:(?:titled|called|named|entitled)\s+)?(${AIW_TW}(?:\s+(?:(?:of|the|and|in|for|on|to|a)\s+)*${AIW_TW})+)`, "gu"))].map((m) => m[1]),
 ];
-export const aiwWhy = (sent, hay) => {
+const AIW_JOIN = /,?\s+(?:and|while|but|plus)\s+(?=.*\d)|;\s+/;
+export const aiwWhy = (sent, hay, joined = false) => {
   const s = String(sent || "").replace(/^\s*(?:\d+[.)]|[-•*])\s+/, "");
   const nums = [], names = [];
   for (const n of (s.match(/\d[\d,.]*\d|\d/g) || []).map((x) => x.replace(/[,]/g, "").replace(/\.$/, ""))) {
@@ -122,7 +123,20 @@ export const aiwWhy = (sent, hay) => {
   }).filter((c) => c.st.length || c.neg);
   const has = (r, [k, v]) => (k === "n" ? r.nums.has(v) || numIn(r.raw, v) : r.text.includes(v));
   const held = hay.per.filter((r) => need.every((x) => has(r, x)));
-  if (!held.length) return `1:${need.map((y) => y[1]).join("+").slice(0, 40)}`;
+  if (!held.length) {
+    // two facts joined in one sentence ("to walkers on May 27, 1937, and to cars on May 28, 1937"; the 35B writes these
+    // often): no result has to hold both. Each part must stand by itself: its numbers together in ONE clause of one
+    // result, with a content word of the sentence, and the part passes every check here alone.
+    const one = `1:${need.map((y) => y[1]).join("+").slice(0, 40)}`, parts = joined ? [] : s.split(AIW_JOIN);
+    if (parts.length < 2) return one;
+    const nm = new Set((s.match(/\p{Lu}[\p{L}'’-]*/gu) || []).map((w) => aiwStem(aiwFold(w)))), all = cls.flatMap((c) => c.st).filter((t) => !nm.has(t)); // a name alone ties nothing: a namesake has it too
+    const ok = parts.every((x) => {
+      const ns = (x.match(/\d[\d,.]*\d|\d/g) || []).map((n) => n.replace(/,/g, "").replace(/\.$/, "")).filter((n) => n.length > 1 && !numIn(hay.qraw, n));
+      if (aiwWhy(`- . ${x}`, hay, true)) return false; // "." = its first word is checked as a name too
+      return !ns.length || hay.per.some((r) => r.cl.some((ws) => ns.every((n) => ws.join(" ").replace(/(\d) \| (\d{3})(?!\d)/g, "$1$2").split(" ").includes(n)) && all.some((t) => ws.some((w) => w.startsWith(t)))));
+    });
+    return ok ? "" : one;
+  }
   // how result r reads clause c: v 1 = says the same (every best-matching clause has the same yes/no), -1 = a best-matching
   // clause says the opposite, 0 = silent; o = how many of the clause's words that best match holds
   const say = (r, c) => {
