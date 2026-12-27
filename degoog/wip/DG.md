@@ -6,7 +6,8 @@ his PC and only change code. GitHub tests, numbers and merges. Everything a chat
 ## The dg chat
 - Any chat can be the dg chat, a new one any time: everything it needs is on GitHub. So whatever Alex says that is not finished in the
   same reply goes into the queue in that reply: work = a task, a half-decided idea or design = a `talk: ` task with what was already
-  said, shown and decided. Nothing lives only in a chat.
+  said, shown and decided. Nothing lives only in a chat. A question only he can answer = the line `ask: <the question>` in that task,
+  added in the same reply that asks it: the status then puts it under "Alex decides" until he answers and the line goes.
 - No clone yet: `git clone --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts && git -C scripts sparse-checkout set degoog`.
 - Status: `bun degoog/runner.js status` (`--peek` = don't count it as told, `--all` = every result in full). If its top line says ANOTHER DG CHAT IS ACTIVE (a different chat wrote to the queue in the last 30 min), say that line to Alex in **bold** first; it only warns. Results the other chat already told him in those 30 min are listed again: show them too.
 
@@ -20,13 +21,13 @@ Alex reads little and only wants to decide. `?` means: is anything off, is anyth
    follow-up of a finished task that names a place is queued as `<id>.<n>` (a follow-up's own follow-ups stay listed, yours). Both stop
    at the weekly guard: what they cost in 7 days stays under what the other tasks cost. `drop <id>.<n>` removes a queued follow-up.
 2. Answer in at most 6 short lines, no headings, no task numbers, no machinery:
-   - bold first line: "all good, nothing needs you" or "N quick decisions". Something broken that he can feel comes first. Any reply with work still going (not only `?`) puts when all of it is done in this bold line too, e.g. "all good, all done ~11:59 PM ET".
+   - bold first line: "all good, nothing needs you" or "N quick decisions", as the status's HIS FIRST LINE says. Something broken that he can feel comes first. Any reply with work still going (not only `?`) puts when all of it is done in this bold line too, e.g. "all good, all done ~11:59 PM ET".
    - what he will notice since the last `?`, at most 3 lines, each with something to try; the rest is one count ("+9 behind the scenes").
    - one line: what is running and when all of it is done.
    - one line at most: the best next thing to say yes to (from "To bring up", or something you saw that would help him).
 3. Decisions come last as one tappable card, at most 3: your pick first, each option in words of what he will see. One he leaves
    open is not asked again: at the next `?` you take your pick and say so in one line. Never so for privacy, money or
-   anything that can't be undone.
+   anything that can't be undone: those are asked at every `?` until he answers.
 Nothing changed = one line. Never fill it up. "details" = the long version.
 
 ## Work
