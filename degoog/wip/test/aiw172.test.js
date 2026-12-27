@@ -161,3 +161,24 @@ test("task 172: namesakes are told apart; the model gets only the searched one's
   srv.stop(true);
   S._setVis("http://ct-vision:8077"); S._setBas("http://ct-vision:8077");
 });
+
+// 2026-12-27: the 35B joins two facts in one sentence; the box threw the right answer away because no single result held
+// all its numbers. Each part now stands by itself; parts of two different people or things still never mix.
+test("two facts joined in one sentence pass when each part has its own result; a wrong part still drops it all", () => {
+  const h = S.aiwHay("when did the golden gate bridge open", [
+    R("Today in History - May 27", "On May 27, 1937, San Francisco's Golden Gate Bridge was opened to the public for the first time for Pedestrian Day."),
+    R("Golden Gate Bridge history", "The bridge opened to vehicular traffic on May 28, 1937, at noon."),
+    R("Bridge facts", "Construction began on January 5, 1933. The main span is 4,200 feet long."),
+  ]);
+  for (const s of ["The Golden Gate Bridge opened to pedestrians on May 27, 1937, and to vehicles on May 28, 1937.",
+    "It opened on May 27, 1937, and its main span is 4,200 feet long."]) expect(`${s} ${S.aiwWhy(s, h)}`).toBe(`${s} `);
+  for (const s of ["The Golden Gate Bridge opened to pedestrians on May 28, 1933, and to vehicles on May 27, 1937.",
+    "It opened on January 27, 1937, and to vehicles on May 28, 1933.",
+    "It opened on May 27, 1937, and its main span is 1,933 feet long.",
+    "Construction began on May 27, 1933, and it opened on May 28, 1937."]) expect(`${s} ${S.aiwWhy(s, h)}`).not.toBe(`${s} `);
+  for (const [k, s] of [["quillon", "Dave Quillon was born in 1947 and died in 2016."], ["venstrop", "Maria Venstrop was born in 1905 and won silver in 1996."],
+    ["heron", "Blue Heron Cafe opened in 2009 and closed in 2021."]]) {
+    const sp = S.aiwSplit(SETS[k].q, SETS[k].rs); // as the box does it: the other one's results are gone
+    expect(`${s} ${S.aiwCheck(s, S.aiwHay(SETS[k].q, sp.rs))}`).toBe(`${s} false`);
+  }
+});
