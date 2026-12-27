@@ -1047,17 +1047,17 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `galleryPage` :14
   - `set` :36
 
-## server/23-cc.js (111 lines)
-  - `ccKey` :21
-  - `ccMk` :39
-  - `ccNum` :40
-  - `ccJson` :41
-  - `ccSe` :44
-  - `ccOne` :50
-  - `ccCached` :66
-  - `ccFor` :70
-  - `ccProbe` :98
-  - `ccStatus` :110
+## server/23-cc.js (120 lines)
+  - `ccKey` :23
+  - `ccMk` :41
+  - `ccNum` :42
+  - `ccJson` :43
+  - `ccSe` :46
+  - `ccOne` :52
+  - `ccCached` :73
+  - `ccFor` :77
+  - `ccProbe` :105
+  - `ccStatus` :119
 
 ## server/24-pics.js (183 lines)
   - `pcParse` :82
