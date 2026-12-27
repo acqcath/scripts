@@ -245,6 +245,12 @@ searches; without one it is the same look without the left part.
   input is trimmed to fit; no first words in time = retry at once; cut off mid-answer = continue from the words shown; every route
   failed = "Couldn't write an answer yet." with Load again in the same slot, and it fills itself when the model is back. No
   result-passage fallback.
+- Games (Alex 2026-12-26, task 257; replaces the older small CPU model while gaming): "why would i play a smaller slower ai. i
+  want best ai possible, if the big one not available then just say on degoog it aint avialble". While a game runs the chat model
+  leaves the graphics card and the box shows one plain line in its own place and size: "AI is off while a game is running. It
+  comes back when you close it." No spinner, no error, no Load again, no retries, no smaller model in its place; the one
+  exception to Never fails. An answer already saved still shows; search works as always. The model loads again when the game
+  closes (alt-tabbing out of a running game doesn't bring it back).
 - Speed is the gate: "3.7 seconds is ufcking atrocious its gotta be faster than that man this is so bad we gotta step it up"; "d3 is great as long as its ufcking fast";
   "its gotta be at least soemi reliable and trustworthy and lightning fast"; "ok overall everything looks great as long as ui can make it fast as fuckl. if not tell me what compromises u gotta make". Measure first words and box-on-screen
   before and after any change; a compromise (model size, fewer checked sentences, a cut) is never shipped silently: it goes to

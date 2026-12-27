@@ -25,7 +25,7 @@ def chat(messages, max_new, emit=None, stop=None):
     log.append(who)
     return f"{who} whole"
 g = {"asyncio": asyncio, "heapq": heapq, "threading": threading, "time": time, "JSONResponse": Resp, "StreamingResponse": None,
-     "chat": chat, "CH": {"model": object(), "tok": None, "name": "m", "state": "ok"}, "CH_STAT": {"toks": 0, "used": False}, "reload_chat": lambda: None, "ACT": {"t": 0}}
+     "chat": chat, "CH": {"model": object(), "tok": None, "name": "m", "state": "ok"}, "CH_STAT": {"toks": 0, "used": False}, "reload_chat": lambda: None, "ACT": {"t": 0}, "GAME": {"on": False}}
 exec(grab("PLock", "class"), g)
 exec("clock = PLock()", g)
 for f in ("held_run", "chat_wait", "chat_stream", "chat_route"):
