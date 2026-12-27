@@ -401,6 +401,8 @@ export const leadScore = (rs, q = "", tab = "web") => {
   // Only the named site's best-placed result moves up; the rest of the order is unchanged
   const nx = navSite ? ks.filter((x) => !x.r.visual && !x.listed && leadHost(x.r) === navSite).sort((a, b) => a.e - b.e || a.i - b.i)[0] : null;
   if (nx) { nx.e -= LEADW.nav; nx.nav = true; nx.why.push("nav"); }
+  // Task 270: the article a search names Wikipedia for (wikiNamed: checked by its title or the redirect it matched) leads
+  for (const x of ks) if (x.r.ctNamed && !x.listed) { x.e -= LEADW.scope; x.why.push("named"); }
   // Task 232: a site the search is scoped to by one of its words leads with its on-topic pages (never on a site search)
   if (!navSite) {
     const sc = new Set(scopeHits(rs, q));
@@ -471,14 +473,14 @@ const ctResults = async (result, query, params, judge = query) => {
 // stay. For Wikipedia (its own engine reads "site:" as words and finds nothing) the article search is asked
 // directly (the API the knowledge panel already uses), so a Wikipedia site search always has Wikipedia's articles.
 // Nothing on the site from anywhere: the results stay as they were (an empty page helps no one). Status `site`.
-export const SITEQ = { s: 0, kept: 0, wiki: 0, none: 0 };
+export const SITEQ = { s: 0, kept: 0, wiki: 0, none: 0, named: 0 };
 export const siteOf = (q) => { const m = /(?:^|\s)site:(\S+)/i.exec(String(q || "")); return m ? m[1].toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "").replace(/^\*\./, "") : ""; };
 export const onSite = (url, d) => { try { const h = new URL(url).hostname.toLowerCase().replace(/^www\./, ""); return h === d || h.endsWith(`.${d}`); } catch { return false; } };
-export const wikiSearch = async (words, page = 1, ask = net) => {
-  const r = await ask(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(words)}&format=json&srlimit=15&sroffset=${(Math.max(1, page) - 1) * 15}&utf8=1`, { timeout: 4000, max: 400000, accept: "application/json", headers: WD_UA });
+export const wikiSearch = async (words, page = 1, ask = net, timeout = 4000) => {
+  const r = await ask(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(words)}&format=json&srlimit=15&sroffset=${(Math.max(1, page) - 1) * 15}&srprop=snippet%7Credirecttitle&utf8=1`, { timeout, max: 400000, accept: "application/json", headers: WD_UA });
   let j = null; try { j = JSON.parse(r.text || "null"); } catch {}
   const it = j && j.query && Array.isArray(j.query.search) ? j.query.search : [];
-  return it.map((x) => ({ title: String(x.title || ""), url: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(x.title || "").replace(/ /g, "_"))}`, snippet: String(x.snippet || "").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&#0?39;/g, "'").trim(), source: "Wikipedia" })).filter((x) => x.title);
+  return it.map((x) => ({ title: String(x.title || ""), url: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(x.title || "").replace(/ /g, "_"))}`, snippet: String(x.snippet || "").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&#0?39;/g, "'").trim(), source: "Wikipedia", ...(x.redirecttitle ? { also: String(x.redirecttitle) } : {}) })).filter((x) => x.title);
 };
 export const siteOnly = async (result, q, params, ask = net) => {
   const d = siteOf(q);
@@ -496,6 +498,34 @@ export const siteOnly = async (result, q, params, ask = net) => {
   if (!keep.length) { SITEQ.none++; return false; }
   SITEQ.kept++;
   result.results = keep;
+  return true;
+};
+// Task 270 (⚑ 1798337340498, "wiki should show up when i say wiki"): a search that names Wikipedia by a word ("<thing>
+// wiki", "<thing> wikipedia": core filterSite) wants the article, whose title may be another name for the same thing
+// (the article under its main name, the searched name only a redirect to it: the engines' titles and the reranker
+// never see that the two are one). Wikipedia's own search follows its redirects and says which one it matched
+// (redirecttitle), so its article is the one whose title OR matched redirect carries every topic word of the search
+// (the site word left out; a plural matches its singular). That article leads (ctNamed -> leadScore); it is added when
+// the engines didn't bring it, or the engines' copy of it is moved up. Web, page 1; a slow Wikipedia never holds the
+// results past WIKI_WAIT. Status `site.named`.
+const WIKI_WAIT = 1500;
+const wikiHit = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a)));
+const wikiKey = (u) => { try { const x = new URL(u); if (!/^en\.(?:m\.)?wikipedia\.org$/.test(x.hostname.replace(/^www\./, ""))) return ""; const m = /^\/wiki\/([^/?#]+)$/.exec(decodeURIComponent(x.pathname)); return m ? m[1].replace(/_/g, " ").toLowerCase() : ""; } catch { return ""; } };
+export const wikiNamed = async (result, q, params, ask = net) => {
+  if (!result || !Array.isArray(result.results) || filterSite(q) !== "wikipedia.org" || Number((params && params.page) || 1) > 1) return false;
+  const site = new Set(["wiki", "wikipedia"]);
+  const words = String(q).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w && !site.has(w)).join(" ");
+  const topic = relWords(words).filter((w) => /\p{L}/u.test(w));
+  if (!topic.length) return false;
+  const named = (t) => { const ws = String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean); return topic.every((w) => ws.some((x) => wikiHit(w, x))); };
+  const hits = await wikiSearch(words, 1, ask, WIKI_WAIT).catch(() => []);
+  const art = hits.slice(0, 3).find((x) => named(x.title) || named(x.also));
+  if (!art) return false;
+  const k = art.title.toLowerCase();
+  const own = result.results.find((r) => r && wikiKey(r.url) === k);
+  if (own) own.ctNamed = 1;
+  else { const { also, ...a } = art; result.results.unshift({ ...a, ctNamed: 1, score: Math.max(1, ...result.results.map((r) => +(r && r.score) || 0)) + 1 }); }
+  SITEQ.named++;
   return true;
 };
 // Task 171 (RESEARCH.md exam 'left out words': "headphones -bluetooth" showed "Best Bluetooth headphones" first):
@@ -643,6 +673,7 @@ const ctResults0 = async (result, query, params, judge = query) => {
   if (!result || !Array.isArray(result.results) || !query) return; // v199: Videos ranked too (relevance on every tab)
   const typed = String(query).trim().slice(0, 300), q = String(judge).trim().slice(0, 300), same = q === typed, tn = (kpQuery(typed) || typed).toLowerCase();
   if (type === "web") await siteOnly(result, q, params).catch(() => false);
+  if (type === "web") await wikiNamed(result, q, params).catch(() => false);
   const rs = result.results.slice(0, 60);
   if (!rs.length || q.startsWith("!")) return;
   // Publisher names and the reranker run side by side (they used to add up)
