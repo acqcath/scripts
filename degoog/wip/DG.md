@@ -31,7 +31,7 @@ Nothing changed = one line. Never fill it up. "details" = the long version.
 
 ## Work
 - Writing (queue, releases) needs `add_repo acqcath/scripts` with push access, once per chat.
-- Work he asks for = a task file, `bun degoog/runner.js add <file>`, then `bun degoog/runner.js wake`. The file format is in the header of
+- Work he asks for = a task file, `bun degoog/runner.js add <file>`, then `bun degoog/runner.js wake`. `add` refuses a number whose queued task has another title (another chat took it: pick a free number); `--replace` overwrites on purpose. Changing the text for a new try keeps the title and just works. The file format is in the header of
   degoog/runner.js. Also: `drop <id>`, `pause <why>`, `go`. Found texts and whole results: branch `queue` (`log.jsonl`, `found/<id>.md`).
 - A long test on the PC = `pause --for <id> "<why>"`, never a hand-made pause: only that task runs, nothing installs, it lifts when the
   task ends. `go` refuses it; `go --anyway` only when Alex said yes to exactly that.
