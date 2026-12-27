@@ -14,6 +14,8 @@ const CCM = new Lru(6000); // "kind|site|id" -> {t, v: count | null}
 const CCH = new Lru(500); // host -> {t, v: 1 Discourse / Lemmy answered, null not one}: a host that isn't one is asked once a day
 const CCR = {}; // kind -> [rows, with a count]
 const CCE = {}; // engine -> [reddit threads, count anywhere, count at the start]
+const CCX = {}; // kind -> last failing answers [{s: status, h: first 200 letters, n}] (hn / discourse / lemmy), no address, no search text
+const CCF = {}; // engine -> { result field name: Reddit threads whose count sat in it }
 const CC_SE = { "stackoverflow.com": "stackoverflow", "superuser.com": "superuser", "serverfault.com": "serverfault", "askubuntu.com": "askubuntu", "mathoverflow.net": "mathoverflow.net", "stackapps.com": "stackapps" };
 const CC_LEMMY = /^(?:lemmy\.[\w.-]+|[\w.-]+\.lemmy\.[\w.-]+|sh\.itjust\.works|programming\.dev|lemm\.ee|beehaw\.org|feddit\.[\w.]+|lemmy\.world|lemmy\.ml|lemmy\.ca|lemmy\.dbzer0\.com|discuss\.tchncs\.de|slrpnk\.net|sopuli\.xyz|infosec\.pub|startrek\.website|midwest\.social|hexbear\.net|lemmygrad\.ml)$/;
 
@@ -60,6 +62,11 @@ const ccOne = async (k) => {
   }
   const r = await net(url, { accept: "application/json", timeout: CC_WAIT, max: 400_000, redirect: "manual" });
   const j = r.status === 200 ? ccJson(r.text) : null, n = j ? pick(j) : null;
+  if (n == null) { // the reason a count is missing, for the feed (task 262)
+    const a = CCX[k.kind] || (CCX[k.kind] = []);
+    a.push({ s: r.status, h: String(r.text || "").replace(/https?:\/\/\S+/g, "<url>").replace(/\s+/g, " ").slice(0, 200), j: !!j });
+    if (a.length > 3) a.shift();
+  }
   if (k.kind !== "hn" && r.status) memoPut(CCH, k.site, j && n != null ? 1 : null, 864e5); // HTML or no such field: not one
   memoPut(CCM, ccMk(k), n != null ? { n } : null, CC_TTL);
 };
@@ -100,11 +107,13 @@ export const ccProbe = (result) => {
     try {
       if (!r || !r.url || !/^https?:\/\/(?:[\w-]+\.)?reddit\.com\/r\/[^/]+\/comments\//i.test(r.url)) continue;
       const eng = String(r.source || (Array.isArray(r.sources) && r.sources[0]) || "?").slice(0, 24).toLowerCase();
-      const texts = Object.entries(r).filter(([k, v]) => typeof v === "string" && k !== "url" && k !== "thumbnail" && v.length < 4000).map(([, v]) => v);
-      const any = texts.some((t) => CC_COUNT.test(t)), start = !!commentCut(String(r.snippet || ""));
+      const ents = Object.entries(r).filter(([k, v]) => typeof v === "string" && k !== "url" && k !== "thumbnail" && v.length < 4000);
+      const hit = ents.filter(([, v]) => CC_COUNT.test(v)).map(([k]) => k.slice(0, 20));
+      const any = hit.length > 0, start = !!commentCut(String(r.snippet || ""));
       const o = CCE[eng] || (CCE[eng] = [0, 0, 0]);
+      if (any) { const f = CCF[eng] || (CCF[eng] = {}); for (const k of hit) f[k] = (f[k] || 0) + 1; }
       o[0]++; if (any) o[1]++; if (start) o[2]++;
     } catch {}
   }
 };
-export const ccStatus = () => ({ rows: { ...CCR }, eng: { ...CCE } });
+export const ccStatus = () => ({ rows: { ...CCR }, eng: { ...CCE }, fld: { ...CCF }, err: { ...CCX } });
