@@ -136,10 +136,12 @@ const WHERE = /[\w.-]+\/[\w./-]+|\b[\w-]+\.(?:js|cjs|mjs|ts|tsx|ps1|py|md|css|js
 const words = (s) => new Set(String(s).toLowerCase().match(/[a-z0-9]{4,}/g) || []);
 // most of a's words are in b: the dg chat copies a follow-up's sentence into the task it makes of it
 const within = (a, b) => { const A = words(a), B = words(b); if (A.size < 3) return false; let n = 0; for (const w of A) if (B.has(w)) n++; return n / A.size >= 0.7; };
+// what finished before this rule existed was already told to the dg chat, which queued or dropped it: 29 of those came back on 2026-12-27
+const FU_SINCE = 1798381295114;
 export const followUps = (tasks, log, now, dropped = []) => {
   const out = [], have = new Set(tasks.map((t) => t.id)), seen = [...tasks.map((t) => t.raw), ...log.filter((r) => r.k === "end" && r.out === "done").map((r) => r.did || "")];
   for (const r of log) {
-    if (r.k !== "end" || r.out !== "done" || r.fu) continue;
+    if (r.k !== "end" || r.out !== "done" || r.fu || r.t < FU_SINCE) continue;
     (r.more || []).forEach((x, i) => {
       const id = `${r.id}.${i + 1}`, rows = log.filter((l) => l.id === id);
       if (have.has(id) || dropped.includes(id) || !WHERE.test(x)) return;
@@ -886,7 +888,7 @@ const main = async ([cmd, ...a]) => {
     q.push(`tasks: ${a.map((f) => path.basename(f, ".md")).join(" ")}`, (d) => { fs.mkdirSync(path.join(d, "tasks"), { recursive: true }); for (const t of s.tasks) if (stateOf(t, s.log).st === "done") fs.rmSync(path.join(d, "tasks", `${t.id}.md`), { force: true }); for (const f of a) fs.copyFileSync(f, path.join(d, "tasks", path.basename(f))); });
     return "added";
   }
-  if (cmd === "drop") { q.push(`drop ${a[0]}`, (d) => { fs.rmSync(path.join(d, "tasks", `${a[0]}.md`), { force: true }); if (/^r\d+$|\.\d+$/.test(a[0])) fs.appendFileSync(path.join(d, "dropped"), `${a[0]}\n`); }); return "dropped"; }
+  if (cmd === "drop") { q.push(`drop ${a.join(" ")}`, (d) => { for (const x of a) { fs.rmSync(path.join(d, "tasks", `${x}.md`), { force: true }); if (/^r\d+$|\.\d+$/.test(x)) fs.appendFileSync(path.join(d, "dropped"), `${x}\n`); } }); return "dropped"; }
   // a pause that guards a task is lifted only by its end, or by `--anyway` when Alex said yes to exactly that
   const guarded = (s) => { const g = guardOf(s.paused, s.tasks, s.log); if (!g || g.over || a.includes("--anyway")) return; const e = times({ tasks: s.tasks, log: s.log, now: Date.now(), hold: 0, feed: {} })[g.id]?.end; throw new Error(`refused: the pause protects ${g.id} (${g.why}) and ends by itself when ${g.id} ends${e ? `, ~${clock(e, Date.now())} ET` : ""}; lift it only if Alex said yes to exactly that: go --anyway`); };
   if (cmd === "pause" && a[0] === "--for") {
