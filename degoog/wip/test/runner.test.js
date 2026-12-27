@@ -567,6 +567,8 @@ test("runner: a finished task's follow-ups that say where are queued once, a dup
   const done = (id, more, x = {}) => ({ t: Date.now(), k: "end", id, h: "h", out: "done", did: "d", more, ...x });
   expect(R.followUps([], [done("q", ["fix `a()` in files/a.js twice", "no place named here"])], Date.now()).map((t) => [t.id, t.kind, t.area, R.lint(t)])).toEqual([["q.1", "fix", "follow-up", ""]]);
   expect(R.followUps([], [done("q.1", ["fix `a()` in files/a.js twice"], { fu: "q" })], Date.now())).toEqual([]);
+  // finished before follow-ups queued themselves: already handled, never dug up again (even inside the 7 days)
+  const old = Date.UTC(2026, 11, 26); expect(R.followUps([], [done("q", ["fix `a()` in files/a.js twice"], { t: old })], old + 3600000)).toEqual([]);
 }, 90000);
 
 test("runner: the weekly guard stops new starts by itself; no night of them can cost more than the week's other tasks, and none loops", () => {
