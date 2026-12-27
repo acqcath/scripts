@@ -357,7 +357,7 @@ const siteBox = (f, els) => {
   while (below && !(below.classList.contains("result-item") && below.style.display !== "none" && !below.classList.contains("ct-grouped"))) below = below.nextElementSibling;
   const bs = below ? sc(below) : undefined;
   if (typeof bs !== "number") return null;
-  const pick = CT.blockPick(els.map((el) => ({ el, ai: sc(el) })), fmt.text, fmt.text * bs, 4, 2);
+  const pick = CT.blockPick(els.map((el) => ({ el, ai: sc(el) })), fmt.text, fmt.text * bs, LIST_MAX, 2);
   if (pick.length < 2) return null;
   const t0 = f.after.querySelector("a.result-title")?.textContent || "";
   if (pick.every((p) => CT.vidSimilar(t0, p.el.querySelector("a.result-title")?.textContent || ""))) return null;

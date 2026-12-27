@@ -1303,7 +1303,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `thumbLoad` :407
   - `noUsage` :419
 
-## page/08-blocks.js (514 lines)
+## page/08-blocks.js (519 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
   - `slSearch` :5
   - `ytId` :21
@@ -1321,21 +1321,21 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `moreBtn` :110
   - `scroller` :119
   - `imFrame` :133
-  - `section` :137
-  - `forumRow` :140
-  - `siteName` :159
-  - `videoCard` :160
-  - `storyCard` :185
-  - `vidBoxStack` :197
-  - `used` :224
-  - `shown` :225
-  - `fmtNow` :229
-  - `isBox` :230
-  - `placeAt` :231
-  - `rkBox` :250
-  - `rkSlots` :251
-  - `rkReport` :261
-  - `groups` :274
+  - `section` :142
+  - `forumRow` :145
+  - `siteName` :164
+  - `videoCard` :165
+  - `storyCard` :190
+  - `vidBoxStack` :202
+  - `used` :229
+  - `shown` :230
+  - `fmtNow` :234
+  - `isBox` :235
+  - `placeAt` :236
+  - `rkBox` :255
+  - `rkSlots` :256
+  - `rkReport` :266
+  - `groups` :279
 
 ## page/09a-ai-spot.js (47 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
