@@ -1116,7 +1116,7 @@ test("header never moves between tabs; Images start at the shared left edge; 2 c
   expect(css).toMatch(/#results-page #results-layout#results-layout\.media-mode \{ padding-inline: var\(--ct-gut\) 1rem !important; \}/);
   const inl = fs.readFileSync(new URL("../files/inline.js", import.meta.url), "utf8");
   expect(inl).toContain("{upTo:520,columns:2},{upTo:800,columns:3}");
-  expect(fs.readFileSync(new URL("../files/page/07-layout.js", import.meta.url), "utf8")).toContain("dw <= 520 ? 2");
+  expect(css).toMatch(/@container ct-img \(width <= 520px\) \{ :is\(\.image-grid, \.skeleton-image-grid\) \{ --ct-cols: 2; \}/); // task 304: the grid's CSS
 });
 
 // Task 39 (v267; Alex: "the behavior is consistent that way it doesnt even need to cache"): the top box never depends on

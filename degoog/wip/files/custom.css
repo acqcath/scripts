@@ -87,6 +87,17 @@ html:root { --ct-desc-lh-phone: 22px; --ct-desc-lines: 2; } /* U12: one body siz
    tabs when nothing is above). Same on phones (8 px there). */
 #results-layout.media-mode :is(.image-grid, .skeleton-image-grid) { padding-top: 0 !important; }
 .image-column { gap: 16px !important; }
+/* Task 304 (Alex 2026-12-27: "sometimes images load in as four column rather than 2 on phone initially"): the number of
+   Images columns has one source, these rules, read at the width the list really has at that moment. degoog's grid
+   takes --ct-cols (inline.js patches its column count to read it); the loading tiles always carry 6 columns and these
+   rules hide the rest, so no script reads a width (an early ~980 px iPhone layout, a hidden tab, a page that narrows)
+   and the tiles can never show another count than the pictures. Steps = degoog's, on the list's width (= the grid's). */
+#results-list:has(> :is(.image-grid, .skeleton-image-grid)) { container: ct-img / inline-size; }
+@container ct-img (width > 1400px) { :is(.image-grid, .skeleton-image-grid) { --ct-cols: 6; } }
+@container ct-img (width <= 1400px) { :is(.image-grid, .skeleton-image-grid) { --ct-cols: 5; } .skeleton-image-grid > .image-column:nth-child(n + 6) { display: none !important; } }
+@container ct-img (width <= 1100px) { :is(.image-grid, .skeleton-image-grid) { --ct-cols: 4; } .skeleton-image-grid > .image-column:nth-child(n + 5) { display: none !important; } }
+@container ct-img (width <= 800px) { :is(.image-grid, .skeleton-image-grid) { --ct-cols: 3; } .skeleton-image-grid > .image-column:nth-child(n + 4) { display: none !important; } }
+@container ct-img (width <= 520px) { :is(.image-grid, .skeleton-image-grid) { --ct-cols: 2; } .skeleton-image-grid > .image-column:nth-child(n + 3) { display: none !important; } }
 :is(.image-card, .ct-skimg) { overflow: visible !important; border-radius: 0 !important; }
 .image-card:hover { opacity: 1 !important; }
 .image-thumb-wrap { border-radius: 14px; background: var(--bg-light); }
