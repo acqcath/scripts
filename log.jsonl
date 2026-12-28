@@ -404,3 +404,4 @@
 {"t":1798419069549,"k":"start","id":"294","h":"6a1546db38","m":"opus"}
 {"t":1798419332431,"k":"pc","id":"pc","busy":false,"ver":"v535"}
 {"t":1798419424531,"k":"pc","id":"pc","busy":false,"ver":"v535","upd":"281, 294"}
+{"t":1798419803211,"k":"end","id":"281","h":"cb62ace13b","cost":0.327,"turns":34,"refused":[],"did":"A Reddit reply count that sits mid-snippet and is followed by a full stop or comma, like \"· 45 comments. text\", is now read and moved to the source line.","more":["Only 2 of 132 Reddit threads carry a count in their snippet, so most Reddit rows will still show none. Check whether any engine returns the count in a field degoog drops before it reaches us."],"say":[],"see":"Forum tab, a Reddit row whose snippet has \"· 45 comments.\" in it now ends its source line with \"45 replies\"; try \"reddit best budget mechanical keyboard\".","out":"done","v":"v537","pr":1277,"worked":true,"min":22,"est":30}
