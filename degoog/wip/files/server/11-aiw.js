@@ -598,7 +598,7 @@ const aiwAsk = async (job, tool) => {
     // audit SB26: it only has to agree with the part already passed to the page (raw up to pos); a retry that wrote
     // other words after that point used to be ignored, leaving the half answer final. One that changed shown words
     // can't be used (the page only appends) and is counted as rw.div
-    const r = await visChatStream(msgs, tool ? Math.max(n, 90) : n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; last = a; if (tool) { const t = a.trimStart(), tl = t.toLowerCase(); if (/^(?:search|open):/i.test(t)) { job.calls = t; return; } if (t.length < 7 && ("search:".startsWith(tl) || "open:".startsWith(tl))) return; } if (job.tbl) { job.raw = a; return; } if (a.length > job.raw.length && a.startsWith(job.raw.slice(0, job.pos))) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0, ...(p ? { firstMs: 60000 } : {}) }); // v321: probe searches never queue ahead of a person's answer
+    const r = await visChatStream(msgs, tool ? Math.max(n, 90) : n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; last = a; if (tool) { const t = a.trimStart(), tl = t.toLowerCase(); if (/^(?:search|open):/i.test(t)) { job.calls = t; return; } if (t.length < 7 && ("search:".startsWith(tl) || "open:".startsWith(tl))) return; } if (job.tbl) { job.raw = a; return; } if (a.length > job.raw.length && a.startsWith(job.raw.slice(0, job.pos))) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0, job, ...(p ? { firstMs: 60000 } : {}) }); // v321: probe searches never queue ahead of a person's answer
     if (r.ok) { meta = r.meta; if (k && job.mine && !a.startsWith(job.raw.slice(0, job.pos))) { const rw = aiwS().rw; rw.div = (rw.div || 0) + 1; } }
     else {
       job.why = r.why;
@@ -606,7 +606,7 @@ const aiwAsk = async (job, tool) => {
       if (r.why === "game") { job.game = true; break; }
       // task 278: Basalt not running (or not reachable): the box says the AI isn't available at once (g: 2)
       if (r.why === "down") { job.off = true; break; }
-      if (r.why === "Preempted" && p++ < 4) { job.pre = (job.pre || 0) + 1; k--; job.retry = false; }
+      if (r.why === "Preempted" && p++ < 4) { if (job.hold) { await job.hold; job.hold = null; } job.pre = (job.pre || 0) + 1; k--; job.retry = false; }
       // v404: model loading or parked = wait for it (a person's answer only; at most once), then ask again without using a try
       else if (r.why === "http 503" && job.mine && !job.w503 && !a) { job.w503 = true; const rw = aiwS().rw; rw.wait503 = (rw.wait503 || 0) + 1; if (await visChatReady()) { k--; job.retry = false; } else rw[r.why] = (rw[r.why] || 0) + 1; }
       else if (job.mine) { // v332 (task 87): why asks fail (v331 feed: retry on 31 of 70 answers, reasons unknown)
@@ -629,6 +629,22 @@ const aiwFresh = (job) => { job.raw = ""; job.pos = 0; job.kept = 0; job.drop = 
 // writes that search's answer, 255/395 with a runner task too): an answer started by the results hook (job.after = its
 // ranking done) asks only once that ranking is done or AIW_GATE_MS passed, so the two never share the card
 export const AIW_GATE_MS = 400;
+// Task 315 (PC: ranking p50 255 ms while the PREVIOUS search's answer was still being written, 117 ms otherwise): a new
+// search's ranking stops the older answers' asks (and background asks) before it starts; each asks again once `gate` (that
+// ranking done, at most AIW_GATE_MS) opens, writing the same words (greedy), so nothing shown is cut. Never: a follow-up (job.f), an
+// ask of no job (the chat), an answer a page polled in the last AIW_WATCH_MS (another tab or device still looking at it).
+export const AIW_WATCH_MS = 2500;
+export const aiwYield = (gate) => {
+  const hold = Promise.race([gate, new Promise((r) => setTimeout(r, AIW_GATE_MS))]);
+  const now = Date.now();
+  return visYield((o) => {
+    const j = o.job;
+    if (j && (j.f || j.card)) return false;
+    if (o.pri > 0) { if (j) j.hold = hold; return true; }
+    if (!j || (j.pt && now - j.pt < AIW_WATCH_MS)) return false;
+    j.hold = hold; return true;
+  });
+};
 const aiwRun = async (job) => {
   if (job.after) { let t; await Promise.race([job.after, new Promise((r) => { t = setTimeout(r, AIW_GATE_MS); })]); clearTimeout(t); job.after = null; }
   let meta;
@@ -748,9 +764,10 @@ export const aiwJob = (b) => {
 export const aiwPoll = async (b, ms = 8000) => {
   const job = aiwJob(b);
   if (!job) return { t: "", d: 1, x: 1 };
-  job.seen = true;
+  job.seen = true; job.pt = Date.now();
   const n = Math.max(0, Number((b && b.n) || 0));
   if (!job.done && job.shown.length <= n) await new Promise((res) => { const t = setTimeout(res, ms); job.wait.add(() => { clearTimeout(t); res(); }); });
+  job.pt = Date.now();
   if (job.done && !job.told) { job.told = true; aiwTally(job.f ? "fu" : "box", job); try { ctrSave(); } catch {} }
   return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size, ...(job.done && job.tb ? { tb: job.tb } : {}), ...((job.game || job.off || job.nb) && job.fail ? { g: job.game ? 1 : job.off ? 2 : 3 } : {}) };
 };
