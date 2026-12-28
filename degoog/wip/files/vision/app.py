@@ -91,15 +91,37 @@ class LRU(OrderedDict):
 
 EMB = LRU(20000)   # (task, text) -> meaning vector (fp16 bytes, base64)
 elock = asyncio.Lock()  # embedding model
-rlock = asyncio.Lock()  # reranker
+class PrioLock:
+    # reranker lock: the waiting call with the lowest p goes first (ties: arrival order), so Web's /rank (p 0)
+    # does not queue behind Images/News/Forums ranks (p 1) that arrived earlier
+    def __init__(self): self.busy = False; self.q = []; self.n = 0
+    async def acquire(self, p=1):
+        if not self.busy and not self.q: self.busy = True; return
+        import heapq
+        f = asyncio.get_running_loop().create_future(); self.n += 1
+        e = (p, self.n, f); heapq.heappush(self.q, e)
+        try: await f
+        except BaseException:
+            if f.done() and not f.cancelled(): self.release()
+            elif e in self.q: self.q.remove(e); heapq.heapify(self.q)
+            raise
+    def release(self):
+        import heapq
+        while self.q:
+            _, _, f = heapq.heappop(self.q)
+            if not f.done(): f.set_result(True); return
+        self.busy = False
+rlock = PrioLock()  # reranker
 app = FastAPI()
 
 @app.on_event("startup")
 async def warm():
     # First GPU calls compile kernels and take seconds; do that now, not on the first search
     try:
-        async with rlock:
+        await rlock.acquire()
+        try:
             await asyncio.to_thread(rerank, "warm up", ["warm up passage about a warm up query " * (3 + k) for k in range(48)])
+        finally: rlock.release()
         if emodel is not None:
             async with elock:
                 await asyncio.to_thread(embed, ["warm up"] * 8)
@@ -123,9 +145,13 @@ async def rank(body: dict):
     tasks = [str(t or "")[:300] for t in tasks][:len(docs)] if isinstance(tasks, list) else None
     if tasks is not None: tasks += [""] * (len(docs) - len(tasks))
     if not q or not docs: return {"s": [], "ms": 0}
-    async with rlock:
+    try: prio = 0 if int(body.get("p") or 1) <= 0 else 1
+    except Exception: prio = 1
+    await rlock.acquire(prio)
+    try:
         t1 = time.perf_counter()
         s = await asyncio.to_thread(rerank, q, docs, tasks)
+    finally: rlock.release()
     t2 = time.perf_counter()
     # ms = whole call; wait = time queued behind other reranker calls; gpu = the model's own time
     return {"s": [round(x, 4) for x in s], "ms": round((t2 - t0) * 1000), "wait": round((t1 - t0) * 1000), "gpu": round((t2 - t1) * 1000)}

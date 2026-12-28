@@ -2038,19 +2038,19 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1535
 - task 221 (SPEC :1551
 
-## vision/app.py (151 lines)
+## vision/app.py (177 lines)
   - `load` :20
   - `rerank` :50
   - `embed` :73
-  - `warm` :98
-  - `vram` :109
-  - route GET `/health` :113
-  - `health` :114
-  - route POST `/rank` :117
-  - `rank` :118
-  - route POST `/embed` :133
-  - `embed_route` :134
-  - `err` :149
+  - `warm` :118
+  - `vram` :131
+  - route GET `/health` :135
+  - `health` :136
+  - route POST `/rank` :139
+  - `rank` :140
+  - route POST `/embed` :159
+  - `embed_route` :160
+  - `err` :175
 
 ## other
 - ../autoupdate-job.ps1: the PC's update job, run by its $watcher (one hidden process from the Startup folder; no scheduled task): wakes on a release, new tasks, a saved ⚑ or next-run.txt; installs after degoog is unused for 10 min and no game runs; sends reports (Issue() puts update problems on the server)

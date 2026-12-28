@@ -1061,7 +1061,7 @@ const rankPart = async (result, q, rs, type, pub = "") => {
       if (type === "web" && (QLIKE.test(q) || q.split(/\s+/).length >= 2)) rs.slice(0, 6).forEach((r, i) => sentences(r.snippet).slice(0, 4).forEach((x) => sents.push([i, x])));
       run = (async () => {
         const r0 = Date.now();
-        const j = await vis("/rank", { q, docs: docs.concat(sents.map(([, x]) => x)) }, RANK_RUN_MS);
+        const j = await vis("/rank", { q, docs: docs.concat(sents.map(([, x]) => x)), p: type === "web" ? 0 : 1 }, RANK_RUN_MS);
         const ms = rankSample(!!j, Date.now() - r0);
         if (ms != null) speedAdd(SPEED.rank, ms);
         if (j) { if (typeof j.gpu === "number") { speedAdd(SPEED.gpu, j.gpu); speedAdd(SPEED.queue, j.wait); } }
