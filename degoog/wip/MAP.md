@@ -557,55 +557,66 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (642 lines)
+## server/11-aiw.js (758 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer)** :2
-  - `aiwS` :28
-  - `aiwTally` :33
-  - `numIn` :40
-  - `aiwWs` :51
-  - `aiwNegAt` :52
-  - `aiwHasNeg` :53
-  - `aiwClauses` :54
-  - `aiwStem` :55
-  - `aiwOpp` :84
-  - `aiwTitles` :86
-  - `aiwSents` :98
-  - `aiwNear` :109
-  - `aiwWhy` :120
-  - `aiwCheck` :210
-  - `aiwWho` :232
-  - `aiwClash` :246
-  - `aiwSplit` :255
-  - `aiwHay` :282
-  - `aiwCut` :292
-  - `aiwFeed` :302
-  - `aiwWake` :315
-  - `aiwOwn` :319
-- **Task 307: a follow-up may search the web (Gemini's way: the model calls search as a tool)** :328
-  - `aiwTool` :343
-  - `aiwMust` :344
-  - `aiwPageSay` :347
-  - `aiwToolSay` :357
-  - `aiwToolQ` :362
-  - `aiwSearchSelf` :363
-  - `_setAiwSearch` :372
-  - `aiwOpens` :374
-  - `aiwPageText` :377
-  - `_setAiwRead` :385
-  - `aiwReadAll` :388
-  - `aiwCalls` :398
-  - `aiwTok` :399
-  - `aiwIsName` :402
-  - `aiwSq` :414
-  - `aiwSearchAll` :443
-  - `aiwMsgs` :456
-  - `aiwAsk` :475
-  - `aiwFresh` :514
-  - `aiwRun` :519
-  - `aiwCard` :607
-  - `aiwJob` :613
-  - `aiwPoll` :632
-  - `aiwStatus` :641
+  - `aiwS` :29
+  - `aiwTally` :34
+  - `numIn` :41
+  - `aiwWs` :52
+  - `aiwNegAt` :53
+  - `aiwHasNeg` :54
+  - `aiwClauses` :55
+  - `aiwStem` :56
+  - `aiwOpp` :85
+  - `aiwTitles` :87
+  - `aiwSents` :99
+  - `aiwNear` :110
+  - `aiwWhy` :121
+  - `aiwCheck` :211
+  - `aiwWho` :233
+  - `aiwClash` :247
+  - `aiwSplit` :256
+  - `aiwHay` :283
+  - `aiwCut` :293
+  - `aiwFeed` :303
+  - `aiwWake` :316
+  - `aiwOwn` :320
+- **Task 307: a follow-up may search the web (Gemini's way: the model calls search as a tool)** :329
+  - `aiwTool` :344
+  - `aiwMust` :345
+  - `aiwPageSay` :348
+  - `aiwToolSay` :358
+  - `aiwToolSay0` :359
+  - `aiwToolQ` :364
+  - `aiwSearchSelf` :365
+  - `_setAiwSearch` :374
+  - `aiwOpens` :376
+  - `aiwPageText` :379
+  - `_setAiwRead` :387
+  - `aiwReadAll` :390
+  - `aiwCalls` :400
+  - `aiwTok` :401
+  - `aiwIsName` :404
+  - `aiwSq` :416
+  - `aiwSearchAll` :445
+- **Task 309: a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups)** :457
+  - `aiwList` :470
+  - `aiwNamed` :473
+  - `aiwShape` :475
+  - `aiwTblSay` :500
+  - `aiwTblParse` :507
+  - `aiwCw` :515
+  - `aiwCell` :518
+  - `aiwTblMake` :531
+  - `aiwTblEnd` :552
+  - `aiwMsgs` :568
+  - `aiwAsk` :587
+  - `aiwFresh` :627
+  - `aiwRun` :632
+  - `aiwCard` :722
+  - `aiwJob` :728
+  - `aiwPoll` :748
+  - `aiwStatus` :757
 
 ## server/11-rank.js (1081 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
@@ -1414,24 +1425,25 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `litUp` :221
   - `aiOpen` :261
 
-## page/09m-ai-answer.js (302 lines)
+## page/09m-ai-answer.js (321 lines)
 - **The AI answer box (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwRun` :21
   - `aiwBlocks` :37
   - `aiwDraw` :52
-  - `aiwWords` :73
-  - `aiwFit` :74
-  - `aiwHead` :94
-  - `askForm` :95
-  - `aiwBox` :104
-  - `aiwAsk` :126
-  - `aiwOffT` :153
-  - `aiwFail` :154
-  - `aiwOn` :166
-  - `aiwFollow` :215
-- **Task 220: the facts box's "Ask a follow-up" (SPEC.md The card, The AI answer)** :228
-  - `factsAsk` :234
-  - `factsFollow` :245
+  - `aiwTable` :77
+  - `aiwWords` :91
+  - `aiwFit` :92
+  - `aiwHead` :112
+  - `askForm` :113
+  - `aiwBox` :122
+  - `aiwAsk` :144
+  - `aiwOffT` :172
+  - `aiwFail` :173
+  - `aiwOn` :185
+  - `aiwFollow` :234
+- **Task 220: the facts box's "Ask a follow-up" (SPEC.md The card, The AI answer)** :247
+  - `factsAsk` :253
+  - `factsFollow` :264
 
 ## page/09n-place.js (104 lines)
   - `endOf` :7
@@ -1867,7 +1879,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 
 ## demo.js (217 lines)
 
-## custom.css (1551 lines)
+## custom.css (1562 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :23
 - Lines a description may use (every tab, results and answer blocks) :24
@@ -2011,17 +2023,18 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - meta :1361
 - ===== The AI answer box (v282, NEXT task 42; SPEC :1364
 - a card that is not the AI answer never shows an AI box (task 220 :1371
-- task 306 :1408
-- v282 (task 42, SPEC :1414
-- Round 5 package card (task 85) :1417
-- Round 5 flight card (task 85) :1434
-- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1455
-- Task 139 (e) ⚑ "AI request failed" on a site :1470
-- (task 139 a) the quiet Show more has no fill :1474
-- task 179 :1477
-- task 175 :1483
-- ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1524
-- task 221 (SPEC :1540
+- task 309 :1383
+- task 306 :1419
+- v282 (task 42, SPEC :1425
+- Round 5 package card (task 85) :1428
+- Round 5 flight card (task 85) :1445
+- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1466
+- Task 139 (e) ⚑ "AI request failed" on a site :1481
+- (task 139 a) the quiet Show more has no fill :1485
+- task 179 :1488
+- task 175 :1494
+- ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1535
+- task 221 (SPEC :1551
 
 ## vision/app.py (151 lines)
   - `load` :20

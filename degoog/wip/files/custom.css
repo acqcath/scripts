@@ -1380,6 +1380,17 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 .ct-aiw-text.ct-aiw-wait > .ct-ai-line:last-child { width: 62%; }
 .ct-aiw-p { margin: 0 0 10px; }
 .ct-aiw-p:last-child { margin-bottom: 0; }
+/* task 309: a follow-up's checked table, in the compare rows' look; columns share the box's width, words wrap (no sideways scroll) */
+.ct-aiw-tb { display: grid; grid-template-columns: fit-content(34%) repeat(var(--ct-tb-n, 3), minmax(0, 1fr)); column-gap: 12px; font-size: 15px; line-height: 22px; margin: 2px 0 4px; }
+.ct-aiw-tb.ct-aiw-tb2 { grid-template-columns: minmax(0, 1fr) fit-content(34%) minmax(0, 1fr); column-gap: 16px; }
+.ct-aiw-tb > .ct-cmp-r { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--border-light); }
+.ct-aiw-tb > .ct-cmp-r.ct-aiw-tbh { border-top: 0; padding-top: 0; }
+.ct-aiw-tb .ct-cmp-a, .ct-aiw-tb .ct-cmp-b, .ct-aiw-tb .ct-cmp-k { min-width: 0; white-space: normal; overflow-wrap: anywhere; color: var(--text-primary); }
+.ct-aiw-tb .ct-cmp-a { text-align: right; }
+.ct-aiw-tb .ct-cmp-k { color: var(--text-secondary); font-size: 14px; text-align: left; }
+.ct-aiw-tb.ct-aiw-tb2 .ct-cmp-k { text-align: center; }
+.ct-aiw-tbh > div { font-weight: 600; }
+.ct-aiw-tb .ct-aiw-nf { color: var(--text-secondary); font-style: italic; font-weight: 400; }
 .ct-aiw-ol, .ct-aiw-ul { margin: 0 0 10px; padding-left: 24px; }
 .ct-aiw-ol { list-style: decimal outside; }
 .ct-aiw-ul { list-style: disc outside; }

@@ -1,5 +1,5 @@
-// clean-titles v554
-const CT_VER = "v554";
+// clean-titles v555
+const CT_VER = "v555";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -7999,6 +7999,24 @@ const aiwDraw = (el, t, old = 0) => {
   el.replaceChildren(...nodes);
   return c;
 };
+// Task 309: a follow-up's checked table (/aiw tb = {c: column names, r: [[row name, [cell or null]]]}), in the compare
+// rows' look (SPEC.md The AI answer): 2 things = "a | fact | b" like the compare card, 3-4 = the fact first, then one
+// column each. Columns share the width (never wider than the box: no sideways scroll on a phone), words wrap; a cell the
+// check didn't back says "not found"
+const aiwTable = (tb) => {
+  const c = (tb && tb.c) || [], two = c.length === 2, g = mk("div", `ct-aiw-tb ct-cmp${two ? " ct-aiw-tb2" : ""}`);
+  g.setAttribute("role", "table");
+  g.style.setProperty("--ct-tb-n", String(c.length));
+  const row = (k, vs, head) => {
+    const r = mk("div", `ct-cmp-r${head ? " ct-aiw-tbh" : ""}`); r.setAttribute("role", "row");
+    const cell = (x, cls) => { const d = mk("div", `${cls}${x == null ? " ct-aiw-nf" : ""}`, x == null ? "not found" : String(x)); d.setAttribute("role", head ? "columnheader" : cls === "ct-cmp-k" ? "rowheader" : "cell"); return d; };
+    if (two) r.append(cell(vs[0], "ct-cmp-a"), cell(k, "ct-cmp-k"), cell(vs[1], "ct-cmp-b"));
+    else r.append(cell(k, "ct-cmp-k"), ...vs.map((v) => cell(v, "ct-cmp-b")));
+    return r;
+  };
+  g.append(row("", c, true), ...((tb && tb.r) || []).map(([k, vs]) => row(k, vs, false)));
+  return g;
+};
 const aiwWords = (t) => (String(t || "").match(/\S+/g) || []).length;
 const aiwFit = (w) => {
   const tx = w.querySelector(".ct-aiw-text"), more = w.querySelector(".ct-aiw-more");
@@ -8059,6 +8077,7 @@ const aiwAsk = (w, el, b, then, fail) => {
   const step = () => bridge("aiw", {}, JSON.stringify({ ...b, n })).then((j) => {
     if (!live()) return;
     if (!j) return Date.now() - t0 < SLOT_MS ? setTimeout(step, 700) : fail();
+    if (j.tb && j.d) { el.classList.remove("ct-aiw-wait"); el.replaceChildren(aiwTable(j.tb)); aiwFit(w); return then(j.t || ""); }
     if (typeof j.t === "string" && j.t.length > n) {
       if (!n) { el.classList.remove("ct-aiw-wait"); if (el.classList.contains("ct-aiw-text")) spdMark("box"); }
       const was = words; words = aiwDraw(el, j.t, was); n = j.t.length; aiwFit(w);
