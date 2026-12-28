@@ -480,3 +480,4 @@
 {"t":1798491156386,"k":"pc","id":"pc","busy":false,"ver":"v557"}
 {"t":1798491156386,"k":"start","id":"308.1","h":"82f8330550","m":"sonnet","auto":1,"fu":"308"}
 {"t":1798492346029,"k":"end","id":"308.1","h":"82f8330550","cost":0.1837,"turns":21,"refused":[],"did":"The live-run tool now keeps a separate search-wait counter for each build and takes off only the wait that had passed when the first word appeared, so first-word times can't go negative; the helper and its guard test are now in the repo.","more":[],"say":[],"out":"done","v":"v558","pr":1307,"worked":true,"auto":1,"fu":"308","min":19.8,"est":45}
+{"t":1798492408959,"k":"pc","id":"pc","busy":false,"ver":"v558"}
