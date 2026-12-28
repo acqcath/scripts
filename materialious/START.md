@@ -8,13 +8,13 @@ Lighter than degoog on purpose: no runner, no task chats, no release check. A ch
 2. Order of tools: a built-in Materialious setting, then clean.css, then clean.js, then nginx. Check upstream first (github.com/Materialious/Materialious): it may already have it.
 3. Edit and test here (NOTES.md "Testing without the PC"), PR, merge. The PC installs `clean-layer/` from main by itself within a few minutes: degoog's job does it (Sync-Materialious in degoog/autoupdate-job.ps1, no tokens, nothing for him to run). Check: the status feed's job.lanes says `materialious: installed` or why not.
    PC reachable: edit there with device tools: C:\Users\Alex\Materialious\clean-layer\assets\ (clean.css, clean.js) is served uncached, so it is live on reload. nginx\default.conf needs his reload command: `podman exec materialious-clean-layer nginx -s reload`.
-4. Test in the PC app's browser pane on http://127.0.0.1:3011 with test-page.js (plays real videos locally). Look at the result at 1280, 375 and as a 560x315 embed.
+4. Test in the PC app's browser pane on http://127.0.0.1:3011, video pages only through test-page.js (muted; he hears his PC), tab closed when done. Look at the result at 1280, 375 and as a 560x315 embed.
 5. Same turn: PR, merge. Didn't help = undone before the next try.
 6. Small undoable look changes: just do them and show one before/after picture. Big ones: picture first.
 7. His complaints and ideas go into Tasks below the same turn, in his words; done = removed here, decision in SPEC.md.
 
 ## State (2026-12-27)
-His PC runs 1.19.21 (seen 2026-12-27; it was already there, what updated it is not known) + clean layer. Newest on main: long channel names no longer push a video card's menu button off the edge. On trial: that fix on real pages; that the floating button is gone in his Zen.
+His PC runs 1.19.21 (seen 2026-12-27; it was already there, what updated it is not known) + clean layer. Newest on main: long channel names no longer push a video card's menu button off the edge. The card fix is seen working on his PC (20 cards). On trial: that the floating button is gone in his Zen.
 
 ## Tasks (best first)
 1. DESIGN, moved to its own chat 2026-12-27 (he asked for a handoff; "/mt design" starts it): the watch page under the video.
@@ -23,7 +23,7 @@ His PC runs 1.19.21 (seen 2026-12-27; it was already there, what updated it is n
    - Leftover ideas and what is out: SPEC.md "Old layout ideas". His words on the description box: SPEC.md "Description".
    - Draft code: branch `materialious-layout` (clean.css and clean.js only). First merge main into it: it lacks the player fixes of 2026-12-26 and 27. Picture: load test-page.js in the PC pane, open a real video at 1280 wide, screenshot, add the draft's css, screenshot again.
    - Left before it can go live: 7 px of sideways overflow at 1280 (not compared with today's page); the comments' loading placeholder still has its box; "more" on long comments and the title copy not clicked yet. The Transcript tab is drawn, not built (the app's own transcript button works).
-2. Finish the recheck on 1.19.21. Good at 1280 on 78uR65ljtUU: plays, arrow keys, comments (total, more on scroll), video tab name, player row, no page errors. Left (his PC dropped off mid-test): 375 wide, a 560x315 embed, dragging the seek bar, the other pages' tab names, and the card fix on a real page.
+2. (Recheck on 1.19.21 done 2026-12-27: comments, tab names, arrow keys, player row, cards at 1280 and 375, embed at 560x315. A seek bar drag moved to the right spot; that the picture follows was not seen, the target was past the first minute, see 4.)
 3. UI: go through home, subscriptions, search, playlists, history and settings at 1280 and 375. List what is noisy or oversized (heavy cards and borders), then one before/after picture of the whole set.
 4. (Next: fix the server-side token mint; reload retries are dropped, NOTES.md "Hang recovery".) Videos stop after about a minute, he now sees it often ("any time i start a new video"). Cause known, 1.19.21 does not fix it (NOTES.md "Same hang"). With each new Materialious version: check whether its token or stream code changed, and retest. No workaround past YouTube's bot check, no YouTube player.
 5. TikTok boxes on other sites say "Player error" in his Zen. That is TikTok's player, not ours. Only look if he brings it up.
