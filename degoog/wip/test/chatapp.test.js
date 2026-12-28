@@ -1,6 +1,6 @@
 // Task 313 (Alex 2026-12-28): his own chat app (Open WebUI) on the PC's model, with web search through degoog and memory.
-// Its search is degoog's /owui route (SearXNG's JSON shape, a probe search with no AI answer of its own); the PC job sets
-// the container up (static checks on ../autoupdate-job.ps1: PowerShell can't run here). Searches here are made up.
+// Its search is degoog's /owui route (SearXNG's JSON shape, a probe search with no AI answer of its own); the installer
+// (run by the PC job at each release) sets the container up (static checks on ../install.ps1: PowerShell can't run here). Searches here are made up.
 import { test, expect, afterAll } from "bun:test";
 import { readFileSync } from "fs";
 import { join } from "path";
@@ -30,12 +30,12 @@ test("task 313: the chat app's search gets degoog's results in SearXNG's shape, 
   expect((await (await r.handler(new Request("http://l/owui?q=zorblax"))).json()).results).toEqual([]);
 });
 
-const ps = readFileSync(process.env.CT_PCJOB || join(import.meta.dir, "..", "..", "autoupdate-job.ps1"), "utf8");
+const ps = readFileSync(process.env.CT_INSTALLER || join(import.meta.dir, "..", "..", "install.ps1"), "utf8").replace(/\r\n/g, "\n");
 const fn = (ps.match(/\nfunction Sync-ChatApp \{[\s\S]*?\n\}\n/) || [""])[0];
 const env = (ps.match(/\n\$chatEnv = \[ordered\]@\{([\s\S]*?)\n\}\n/) || ["", ""])[1];
 const val = (k) => (env.match(new RegExp("(?:^|[ ;])" + k + " = '([^']*)'", "m")) || [])[1];
 
-test("task 313: the PC job sets up Open WebUI pinned, on 127.0.0.1 and the tailnet only, on our model and search", () => {
+test("task 313: the installer sets up Open WebUI pinned, on 127.0.0.1 and the tailnet only, on our model and search", () => {
   expect(fn).toBeTruthy();
   const img = (ps.match(/\n\$chatImg = '([^']+)'/) || [])[1];
   expect(img).toMatch(/^ghcr\.io\/open-webui\/open-webui:v\d+\.\d+\.\d+$/); // a pinned release, never latest/main
@@ -45,8 +45,8 @@ test("task 313: the PC job sets up Open WebUI pinned, on 127.0.0.1 and the tailn
   expect(fn).toMatch(/--network ct-net /);
   expect(fn).toMatch(/tailscale\.exe serve --bg --https=8445 http:\/\/127\.0\.0\.1:3020/);
   expect(ps).not.toMatch(/tailscale(\.exe)? funnel/);
-  // installs only when degoog is idle and no full-screen app is up, like the installer
-  expect(ps.indexOf("\nSync-ChatApp\n")).toBeGreaterThan(ps.indexOf("if ($env:CT_BUSY) { Finish-Wake; return }"));
+  // run once ct-net exists (Open WebUI finds degoog by name there)
+  expect(ps.indexOf("\nSync-ChatApp\n")).toBeGreaterThan(Math.max(0, ps.indexOf("docker network create ct-net")));
   expect(val("OPENAI_API_BASE_URL")).toBe("http://192.168.127.254:18095/v1");
   expect(val("ENABLE_OLLAMA_API")).toBe("false");
   expect(val("ENABLE_WEB_SEARCH")).toBe("true");
@@ -64,6 +64,6 @@ test("task 313: nothing phones home, sign-in stays his, the key never shows", ()
   // the key goes in by a file removed in `finally`, never on a command line or into a log line
   expect(fn).toMatch(/--env-file \$ef /);
   expect(fn).toMatch(/finally \{ Remove-Item \$ef/);
-  expect(fn).not.toMatch(/-e OPENAI_API_KEY|Log[^\n]*\$kf|Job-Line[^\n]*OPENAI_API_KEY/);
+  expect(fn).not.toMatch(/-e OPENAI_API_KEY|Write-Host|\$r = [^\n]*(\$kf|\$lines|OPENAI_API_KEY)/);
   expect(env).not.toMatch(/OPENAI_API_KEY/);
 });
