@@ -441,3 +441,4 @@
 {"t":1798429815743,"k":"pc","id":"pc","busy":false,"ver":"v547"}
 {"t":1798430114613,"k":"end","id":"310","h":"92dfd7aa34","cost":1.8727,"turns":57,"refused":[],"did":"`runner.js add` now refuses an \"add: \" task whose title matches an entry in FEATURES.md or CUTS.md: it shows up to 3 matching entries and asks for a `fits:` line that names the entry and says what is new, or that Alex brought a cut feature back. DG.md's sentence now points at this check.","more":[],"say":["When add refuses a task, write `fits: feature N: <what is new>`, or for a cut one `fits: cut vNNN: Alex brought it back: <his words, date>`. A fits line that names no shown entry, says fewer than 3 new words, or (for a cut one) leaves out Alex is refused again."],"out":"done","v":"v548","pr":1292,"worked":true,"min":32.4,"est":35}
 {"t":1798430118787,"k":"start","id":"303.1","h":"263350ad26","m":"sonnet","auto":1,"fu":"303"}
+{"t":1798430439729,"k":"pc","id":"pc","busy":false,"ver":"v548"}
