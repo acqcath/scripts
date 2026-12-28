@@ -214,26 +214,3 @@
     if (t >= 0) { at = performance.now(); sent = 0; jump(v, t); }
   }, true);
 })();
-
-/* The minute-one hang: YouTube leaves some loads' playback token "pending" and sends nothing past about a minute. A new load gets
-   a new token, so when a pending video has stood still for 6 s, load it again at the same spot (3 tries per video per tab). */
-(() => {
-  let pending = false, last = -1, still = 0;
-  for (const k of ['warn', 'info']) {
-    const log = console[k];
-    console[k] = function (m) { if (/^\[SABR\] Attestation/.test(m)) pending = !/accepted/.test(m); return log.apply(console, arguments); };
-  }
-  setInterval(() => {
-    const v = document.querySelector('#player-container video'), t = v?.currentTime;
-    still = pending && v && !v.paused && !v.ended && v.readyState < 3 && t === last ? still + 1 : 0;
-    last = t;
-    if (still < 6) return;
-    still = 0;
-    const key = 'clean-again:' + location.pathname, n = +sessionStorage.getItem(key) || 0;
-    if (n >= 3) return;
-    sessionStorage.setItem(key, n + 1);
-    const u = new URL(location.href);
-    u.searchParams.set('time', Math.floor(t));
-    location.replace(u);
-  }, 1000);
-})();
