@@ -1,5 +1,5 @@
-// clean-titles v543
-const CT_VER = "v543";
+// clean-titles v544
+const CT_VER = "v544";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -9128,16 +9128,23 @@ else init();
   try { if (localStorage.getItem("ct-ddg-on")) return; } catch { return; }
   try {
     const open = indexedDB.open("degoog");
+    // A browser with no "degoog" database yet: opening without a version would create an empty one at version 1
+    // and, kept open, block degoog's own open (which upgrades it) for 30 s. Abort so nothing is created.
+    open.onupgradeneeded = () => { try { open.transaction.abort(); } catch {} };
     open.onsuccess = () => {
       const db = open.result;
-      if (!db.objectStoreNames.contains("settings")) return;
-      const tx = db.transaction("settings", "readwrite"), st = tx.objectStore("settings"), get = st.get("engines");
-      get.onsuccess = () => {
-        const m = get.result && typeof get.result === "object" ? { ...get.result } : null;
-        const id = m && Object.keys(m).find((k) => /(?:^|-)duckduckgo(?:-engine)?$/i.test(k));
-        if (id && m[id] !== true) { m[id] = true; st.put(m, "engines"); }
-        try { localStorage.setItem("ct-ddg-on", "1"); } catch {}
-      };
+      const done = () => { try { db.close(); } catch {} };
+      try {
+        if (!db.objectStoreNames.contains("settings")) return done();
+        const tx = db.transaction("settings", "readwrite"), st = tx.objectStore("settings"), get = st.get("engines");
+        tx.oncomplete = tx.onabort = tx.onerror = done;
+        get.onsuccess = () => {
+          const m = get.result && typeof get.result === "object" ? { ...get.result } : null;
+          const id = m && Object.keys(m).find((k) => /(?:^|-)duckduckgo(?:-engine)?$/i.test(k));
+          if (id && m[id] !== true) { m[id] = true; st.put(m, "engines"); }
+          try { localStorage.setItem("ct-ddg-on", "1"); } catch {}
+        };
+      } catch { done(); }
     };
   } catch {}
 })();

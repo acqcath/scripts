@@ -234,3 +234,10 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Where: `files/custom.css :: --search-bar-bg`
 - Guard: `test/colors.test.js :: no control, fill or border keeps an odd gray` `test/colors.test.js :: the search bar and pills use the palette's tokens`
 - Gap: none
+
+### 28. A fresh browser shows results at once (task 290.1)
+- Does: the one-time "DuckDuckGo on" step closes degoog's saved settings after use and creates none in a browser that has none, so degoog's own open is never blocked for 30 s.
+- Always true: that step leaves no IndexedDB connection open.
+- Where: `files/page/11-init.js :: DuckDuckGo on, once`
+- Guard: `test/ddgidb.test.js :: task 290.1: DuckDuckGo-once closes degoog's database after use` `test/ddgidb.test.js :: task 290.1: DuckDuckGo-once creates no empty database in a fresh browser`
+- Gap: none

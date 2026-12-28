@@ -1466,7 +1466,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `productPass` :350
   - `sideRow` :398
 
-## page/11-init.js (212 lines)
+## page/11-init.js (219 lines)
   - `tabKind` :2
   - `tabKeep` :7
   - `passReset` :35
