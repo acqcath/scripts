@@ -1,5 +1,5 @@
-// clean-titles v544
-const CT_VER = "v544";
+// clean-titles v545
+const CT_VER = "v545";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6236,14 +6236,6 @@ const skelHeld = (g) => {
   if (!g.ctHeld) { g.ctHeld = 1; setTimeout(() => { if (g.isConnected && !g.dataset.ctSkel) { g.ctOut = 1; skel(g); } }, 400); }
   return true;
 };
-// The width the screen really has: on a touch screen never more than the screen itself (the layout can be ~980 wide
-// while an iPhone page is still loading); elsewhere the window's
-const COARSE = matchMedia("(pointer: coarse)"); // not TOUCH: that one also asks for a narrow layout
-const devW = () => {
-  let s = Infinity;
-  try { if (COARSE.matches && screen.width > 0) s = matchMedia("(orientation: landscape)").matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); } catch {}
-  return Math.min(innerWidth || s, s, document.documentElement.clientWidth || Infinity);
-};
 // degoog just drew a placeholder: redraw it in the shape of what comes, before the screen updates
 const skel = (root) => {
   for (const g of root.matches?.(".skeleton-results, .skeleton-image-grid") ? [root] : root.querySelectorAll?.(".skeleton-results, .skeleton-image-grid") || []) {
@@ -6255,16 +6247,14 @@ const skel = (root) => {
     const w = g.clientWidth || document.getElementById("results-list")?.clientWidth || innerWidth;
     const t = skelGet()[skelKey(w)];
     if (g.classList.contains("skeleton-image-grid")) {
-      // degoog's own column count for this width (render-media.tsx COLUMN_STEPS), the real grid's gaps (custom.css)
-      // v237 ⚑ ("why is four columns loading on my phone"): a phone is always the 3 columns its real grid has (custom.css),
-      // whatever width the placeholder measured before the page settled
-      // ⚑ 1797708068601 (iPhone, v383: "still starts as 4 columns instead of 2 while loading"): while an iPhone page is
-      // still loading, the page can be laid out wider than the screen (innerWidth and the placeholder's own width read
-      // ~980), so every width read here said desktop. The screen's real width (devW) decides, never the early layout.
-      const dw = devW(), cw = Math.min(w, dw);
-      const cols = dw <= 520 ? 2 : PHONE.matches || dw <= 800 || cw <= 800 ? 3 : cw <= 1100 ? 4 : cw <= 1400 ? 5 : 6; // v249: 2 up to 520 px (inline.js patches degoog's steps)
+      // Task 304 (Alex 2026-12-27: "sometimes images load in as four column rather than 2 on phone initially"; before:
+      // v237, ⚑ 1797708068601): the count of columns is never picked here. The tiles carry degoog's most (6) and the
+      // grid's own CSS (custom.css, ct-img) shows as many as the pictures will have at the width the list has right
+      // now; degoog's grid reads the same rules (inline.js). A width read here could be an early ~980 px iPhone layout,
+      // a hidden tab or a page that narrows later, and nothing would put it right afterwards.
+      const cols = 6;
       const ar = (t && t.ar) || [140, 100, 175, 115, 155, 90, 135, 105].map((h) => h / 200); // degoog's tiles at a 200px column
-      const per = Math.max(3, Math.ceil(((innerHeight * 1.2) / (w / cols)) / (ar.reduce((a, b) => a + b, 0) / ar.length)));
+      const per = Math.max(3, Math.ceil(((innerHeight * 1.2) / (Math.min(w, innerWidth || w) / cols)) / (ar.reduce((a, b) => a + b, 0) / ar.length)));
       const line = (cls, pct) => { const s = document.createElement("span"); s.className = cls; const i = document.createElement("i"); i.className = "ct-skt"; i.style.width = `${pct}%`; s.append(i); return s; };
       const colsEl = [];
       for (let c = 0; c < cols; c++) {
@@ -6285,7 +6275,10 @@ const skel = (root) => {
         colsEl.push(col);
       }
       g.replaceChildren(...colsEl);
-      predNote({ cols });
+      // the count the screen shows (for the report's predicted vs final columns), read after the frame is drawn
+      predNote({ cols: 0 });
+      const sk = SKP;
+      requestAnimationFrame(() => { if (sk && g.isConnected) sk.cols = colsEl.filter((c) => getComputedStyle(c).display !== "none").length; });
       continue;
     }
     // List tabs: the measured rows, repeated until the screen is full (the "more results" placeholder keeps its count).
@@ -6337,7 +6330,7 @@ const predFinal = (q) => {
   SKP = null;
   const T = (globalThis.__ctT && globalThis.__ctT.q === s.q) ? globalThis.__ctT.t0 : null;
   const out = { pcl: s.cls, skt: T != null ? Math.max(0, Math.round(s.t - T)) : null };
-  if (s.cols) { out.pcol = s.cols; out.fcol = list.querySelectorAll(".image-column").length || null; return out; }
+  if (s.cols != null) { out.pcol = s.cols || null; out.fcol = list.querySelectorAll(".image-column").length || null; return out; }
   const r = [...list.children].find((e) => e.classList.contains("result-item") && e.style.display !== "none");
   if (!r) return out;
   const top = Math.round(restRect(r).top - list.getBoundingClientRect().top), fm = document.querySelector(".ct-mean") ? 1 : 0;

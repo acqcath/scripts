@@ -1,5 +1,5 @@
 // ⚑ 1797708068601 (iPhone): Images' loading tiles drew 4 columns while the page was still loading, because the early
-// layout reads ~980 wide; the screen's real width decides (2 columns up to 520 px, like the real grid)
+// layout reads ~980 wide; since task 304 the grid's CSS decides at the width the list has, not a width read once
 import { test, expect } from "bun:test";
 import fs from "node:fs";
 import { Window } from "happy-dom";
@@ -24,7 +24,9 @@ const run = async (coarse, screenW) => {
   await win.happyDOM.close();
   return n;
 };
-test("skeleton: Images loading on a phone mid-load (layout 980 wide) draws the phone's 2 columns", async () => {
-  expect(await run(true, 393)).toBe(2);
-  expect(await run(false, 1920)).toBe(4); // a 980 px desktop window keeps degoog's 4
+// Task 304: no width read picks the count any more; the tiles carry degoog's most (6) columns on every device and the
+// grid's own CSS shows as many as the pictures get (test/imgcols.test.js checks that in a real browser)
+test("skeleton: Images loading tiles never take their column count from an early width (980 px layout)", async () => {
+  expect(await run(true, 393)).toBe(6);
+  expect(await run(false, 1920)).toBe(6);
 });

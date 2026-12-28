@@ -127,6 +127,7 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Always true: the AI list is downloaded again only when changed; a failed thumbnail download is not kept; tiles show a loading frame.
 - Where: `files/page/03-images.js :: ` `files/server/17-thumbs.js :: ` `files/server/03-data.js :: aiRefresh`
 - Guard: `test/thumbs.test.js :: a failed download is not kept` `test/server.test.js :: AI-image list`
+- Columns (task 304): one source for how many columns, the grid's own CSS (`files/custom.css :: container: ct-img / inline-size`, --ct-cols by the list's width: 2 up to 520 px, then 3/4/5/6); degoog's grid reads it (`files/inline.js :: colsFromCss`) and the loading tiles carry 6 columns that the same rules hide, so tiles and pictures never differ, also after a wide or hidden start. Guard: `test/imgcols.test.js :: Images: the loading tiles have the pictures' columns`
 - Gap: the Images tab hiding AI-image sites on the page (recorded-search test removed)
 
 ### 15. Videos, News, Science, Forums

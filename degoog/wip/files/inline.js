@@ -314,4 +314,14 @@ try {
   if (s.includes(b)) console.log("image columns: in place");
   else if (s.split(a).length === 2) { fs.writeFileSync(bf, s.replace(a, b)); console.log("image columns: patched (2 up to 520 px)"); }
   else console.log("image columns: degoog's code changed, not patched");
+  // Task 304: the count itself comes from the grid's own CSS (custom.css --ct-cols, the rules the loading tiles show
+  // their columns by), so pictures and tiles can't differ; the steps above stay degoog's fallback outside the list
+  s = fs.readFileSync(bf, "utf8");
+  const cnt = /(=e=>\{let t=e\.clientWidth\|\|window\.innerWidth;)(return [\w$]+\.find\(n=>t<=n\.upTo\)\?\.columns\?\?[\w$]+\})/;
+  const colsFromCss = (src) => src.replace(cnt, (m, a, b) => `${a}let __ctCols=parseInt(getComputedStyle(e).getPropertyValue("--ct-cols"),10);if(__ctCols>0)return __ctCols;${b}`);
+  if (s.includes("__ctCols")) console.log("image column source: in place");
+  else if ((s.match(new RegExp(cnt.source, "g")) || []).length === 1) {
+    fs.writeFileSync(bf, colsFromCss(s));
+    console.log("image column source: patched (the grid's CSS)");
+  } else console.log("image column source: degoog's code changed, not patched");
 } catch (e) { console.log(`image columns: not patched (${e.message})`); }
