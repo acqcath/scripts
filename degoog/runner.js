@@ -12,6 +12,7 @@
 //   end of any wait), files (must exist at the end), turns, cap (USD), system (yes = may change this machinery),
 //   from (a branch kept/... : the unfinished work of an earlier try, which a stopped or failed task leaves there; it goes on from it).
 //   ask (one question only Alex can answer: under "Alex decides" at every status until the line or the task is gone).
+//   talked (what Alex decided: needed with `report:`).
 //   The text must hold a line "Done when: ...".  title kinds: fix/add/tidy ship code; find returns findings; talk = for Alex, never run.
 import fs from "node:fs";
 import path from "node:path";
@@ -64,6 +65,7 @@ const script = (t) => (t.text.match(/```sh\n([\s\S]*?)\n```/) || [])[1] || "";
 // why a task may not start, however long it waits ("" = complete)
 export const lint = (t) => !t.kind ? 'its title must start with "fix: ", "add: ", "tidy: ", "find: ", "run: " or "talk: "'
   : t.kind === "talk" ? ""
+  : t.report && !t.talked ? "it takes up a report of Alex's that isn't marked Fix now: those are talked over with him first (brainstorm is the default), then queued with `talked: <what he decided>`"
   : !t.area ? "it names no area"
   : !(t.min > 0) ? "it has no time estimate (min)"
   : !/^done when: \S/im.test(t.text) ? 'it has no "Done when:" line'
@@ -154,11 +156,14 @@ export const followUps = (tasks, log, now, dropped = []) => {
   }
   return out;
 };
+// a report sent with Fix now on (r<number>, made on the PC) goes before everything queued and gets a place of its own beside the usual ones
+const urgent = (t) => /^r\d{4,}$/.test(t.id);
+const first = (a) => [...a.filter(urgent), ...a.filter((t) => !urgent(t))];
 export const plan = ({ tasks, all = tasks, log, feed, now, paused, hold, busy = [], slots = cfg.slots }) => {
   const g = guardOf(paused, all, log); if (g?.over) paused = "";
   const start = [], why = {}, expire = [], done = doneIds(all, log), areas = new Set(busy.map((t) => t.area)), ag = autoGuard(log, now);
-  let free = slots - busy.length;
-  for (let t of tasks) {
+  let free = slots - busy.filter((t) => !urgent(t)).length;
+  for (let t of first(tasks)) {
     const s = stateOf(t, log);
     if (t.kind === "talk" || s.st === "done" || busy.some((b) => b.id === t.id)) continue;
     if (s.st === "needs" || (s.st === "failed" && !repairable(t, s, log))) { why[t.id] = s.st; continue; }
@@ -172,9 +177,9 @@ export const plan = ({ tasks, all = tasks, log, feed, now, paused, hold, busy = 
     if ((t.rep || t.fu) && reserve(t, ag) > ag.room) { why[t.id] = `weekly guard: what started by itself cost $${ag.spent.toFixed(2)} in 7 days, the other tasks $${ag.budget.toFixed(2)}`; continue; }
     if (hold > now && t.kind !== "run") { why[t.id] = "on hold"; continue; } // a script uses no Claude: a usage limit never stops it
     if (areas.has(t.area) || areas.has("all") || (t.area === "all" && areas.size)) { why[t.id] = `${t.area} is busy`; continue; }
-    if (free <= 0) { why[t.id] = "next in line"; continue; }
+    if (free <= 0 && !(urgent(t) && !busy.some(urgent) && !start.some(urgent))) { why[t.id] = "next in line"; continue; }
     if (t.rep || t.fu) ag.room -= reserve(t, ag);
-    start.push(t); areas.add(t.area); free--;
+    start.push(t); areas.add(t.area); if (!urgent(t)) free--;
   }
   return { start, why, expire };
 };
@@ -196,7 +201,7 @@ export const times = ({ tasks, log, now, hold, feed, slots = cfg.slots }) => {
     for (const w of [...wait]) {
       if (clock < (hold || 0) && w.t.kind !== "run") continue;
       const areas = run.map((r) => r.t.area);
-      if (run.length >= slots || areas.includes(w.t.area) || areas.includes("all") || (w.t.area === "all" && areas.length) || w.t.after.some((a) => !done.has(a))) continue;
+      if ((!urgent(w.t) && run.filter((r) => !urgent(r.t || r)).length >= slots) || areas.includes(w.t.area) || areas.includes("all") || (w.t.area === "all" && areas.length) || w.t.after.some((a) => !done.has(a))) continue;
       out[w.t.id] = { start: clock, end: clock + w.len }; run.push({ t: w.t, end: clock + w.len }); wait.splice(wait.indexOf(w), 1);
     }
     if (!run.length && !(hold > clock)) break;
@@ -838,8 +843,8 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
     (r.more || []).forEach((x, i) => { if (!r.fu && (fus.some((t) => t.id === `${r.id}.${i + 1}`) || WHERE.test(x))) return; S.fail.push(`follow-up from ${r.id}: ${x}`); });
   }
   if (quiet.length) S.see.push(`+${quiet.length} he won't notice (${quiet.join(", ")})`);
-  // a report nobody queued is Alex's to act on now (never cut); one a task named, queued or ended (its end row keeps the numbers), is not
-  for (const b of f.st.bs || []) if (!tasks.some((t) => t.raw.includes(String(b.id))) && !log.some((r) => r.k === "end" && r.out === "done" && (r.reps || []).includes(String(b.id)))) S.fail.push(`⚑ not queued yet: ${short(b.note, 200)} (${b.id})`);
+  // a report with Fix now off waits for a talk with Alex (never cut); one a task named, queued or ended (its end row keeps the numbers), is not
+  for (const b of f.st.bs || []) if (!tasks.some((t) => t.raw.includes(String(b.id))) && !log.some((r) => r.k === "end" && r.out === "done" && (r.reps || []).includes(String(b.id)))) S.need.push(`⚑ to talk over with him (Fix now was off, so nothing is queued or built before he agrees): ${short(b.note, 200)} (${b.id})`);
   const wk = log.filter((r) => r.k === "end" && r.t > now - 7 * 24 * 60 * MIN), sum = (a) => a.reduce((x, r) => x + (r.cost || 0), 0), good = wk.filter((r) => r.out === "done"), bad = wk.filter((r) => r.out === "failed" || r.out === "needs");
   S.pc.push(f.at ? `last check-in ${at(Math.max(f.at, ...log.filter((r) => r.t <= now).slice(-1).map((r) => r.t)))}${now - f.at > 6 * 60 * MIN ? " (that is long ago: the PC may be off)" : ""}, ${f.st.ver || "version unknown"}`.replace(/v\d+$/, have ? `v${have}` : "$&") : "no signed check-in in 12 h: the PC is off or its job stopped");
   if (hold > now) S.pc.push(holdKnown ? `on hold until ${at(hold)}, then goes on by itself: ${short(holdWhy, 120)}` : `on hold, end not known, tries again at ${at(hold)}: ${short(holdWhy, 120)}`);

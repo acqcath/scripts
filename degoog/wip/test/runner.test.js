@@ -138,6 +138,17 @@ test("status: a PC note that is still there is shown, however old, and says when
   expect(s).toContain("no task starts or gets recorded until that is fixed");
 });
 
+// 2026-12-27: two brainstorm reports were queued without a word to Alex; five before them the same day
+test("reports: one without Fix now can't be queued before he was asked; one with Fix now starts at once, full or not", async () => {
+  reset(); const put = (x) => fs.writeFileSync(`${T}/brs.md`, `title: fix: weak results\narea: ranking\nmin: 10\nreport: 1802\n${x}---\nLook.\nDone when: better.\n`);
+  put(""); const r = await cmd(["add", `${T}/brs.md`]); expect(r.code).not.toBe(0); expect(r.t).toContain("talked over with him first");
+  put("talked: he picked the short form\n"); expect((await cmd(["add", `${T}/brs.md`])).code).toBe(0);
+  await cmd(["drop", "brs"]);
+  const t = (id, area) => R.parseTask(id, `title: fix: ${id}\narea: ${area}\nmin: 5\n---\nDone when: x`), now = Date.now(), base = { log: [], feed: {}, now, paused: "", hold: 0, slots: 2 };
+  expect(R.plan({ ...base, tasks: [t("1", "a"), t("2", "b"), t("r1798000000001", "report")] }).start.map((x) => x.id)).toEqual(["r1798000000001", "1", "2"]);
+  expect(R.plan({ ...base, tasks: [t("3", "c"), t("r1798000000001", "report")], busy: [t("1", "a"), t("2", "b")] }).start.map((x) => x.id)).toEqual(["r1798000000001"]);
+}, 60000);
+
 test("runner: every bad ending has a visible outcome and never repeats by itself", async () => {
   reset(); const np = prs.length;
   await add("b1", "lie\nACT2 lie"); await add("b2", "needs"); await add("b3", "budget"); await add("b4", "lock\nACT2 lock"); await add("b5", "chatty\nACT2 chatty", "", "find: a number");
@@ -367,7 +378,7 @@ test("runner: a report becomes a task by itself; its text never leaves the PC; a
   reset(); rep({ ids: "1801", prompt: "ACT lie\\nACT2 lie\\nprivate zebra" }); await cmd(["run"], E);
   expect(ends("r1801")[0].out).toBe("failed"); expect((await cmd(["status", "--peek"])).t).toMatch(/## Yours, before you answer\n(?:- .*\n)*- r1801 report 1801 failed: it said done, but changed nothing/);
   await cmd(["drop", "r1801"]); await cmd(["run"], E); expect((await cmd(["status", "--peek"])).t).not.toContain("r1801 report"); expect(fs.readdirSync(`${T}/home/reports`)).toEqual([]);
-  reset(); fs.writeFileSync(`${T}/k1.md`, "title: fix: the box stays put\narea: k\nmin: 10\nreport: 1801\n---\nTry again.\nDone when: it stays.\n"); await cmd(["add", `${T}/k1.md`]); await cmd(["run"], E);
+  reset(); fs.writeFileSync(`${T}/k1.md`, "title: fix: the box stays put\narea: k\nmin: 10\nreport: 1801\ntalked: keep the box still\n---\nTry again.\nDone when: it stays.\n"); await cmd(["add", `${T}/k1.md`]); await cmd(["run"], E);
   expect(ends("k1")[0].out).toBe("done"); expect(calls()[0].text).toContain("private zebra 1801"); expect(calls()[0].text).toContain("Done when: it stays.");
   expect(sh(`git -C ${T}/remote.git log -p --all`)).not.toContain("private zebra");
 }, 90000);
@@ -430,12 +441,12 @@ test("runner: its check names what is missing before any task starts; a stop lea
 test("runner: status says why nothing starts", () => {
   const t = R.parseTask("1", "title: fix: t1\narea: a\nmin: 20\n---\nDone when: x"), now = Date.parse("2026-12-23T04:30:00Z"), feed = { at: now, st: { bs: [{ id: 77, note: "always show the x" }], ver: "v1", issue: "1 FAIL", job: { lanes: ["x runner: not started: no gh"] } } }, q = { tasks: [t], paused: "", seen: 0, now, feed, moved: now - 20 * 60000 };
   const a = R.status({ ...q, log: [] });
-  expect(a).toContain("the PC has started nothing since 11:10 PM: x runner: not started: no gh"); expect(a).toContain("1 t1: ~20 min after the PC starts again"); expect(a).toContain("self-check: 1 FAIL"); expect(a).toContain("⚑ not queued yet: always show the x (77)");
+  expect(a).toContain("the PC has started nothing since 11:10 PM: x runner: not started: no gh"); expect(a).toContain("1 t1: ~20 min after the PC starts again"); expect(a).toContain("self-check: 1 FAIL"); expect(a).toContain("⚑ to talk over with him (Fix now was off, so nothing is queued or built before he agrees): always show the x (77)");
   const b = R.status({ ...q, log: [{ t: now - 20 * 60000, k: "pc", id: "pc", busy: true }] });
   expect(b).toContain("a full-screen app is open since 11:10 PM"); expect(b).toContain("~20 min after the full-screen app on the PC closes"); expect(b).not.toContain("started nothing");
 });
 
-test("runner: an unqueued report is under Yours, uncut; a queued or just-ended one is not", () => {
+test("runner: a report to talk over is under Alex decides, uncut; a queued or just-ended one is not", () => {
   const now = Date.parse("2026-12-23T04:30:00Z"), mk = (id, x) => R.parseTask(id, `title: fix: t${id}
 area: a${id}
 min: 20
@@ -444,8 +455,8 @@ ${x}
 Done when: x`);
   const bs = [1, 2, 3, 4].map((i) => ({ id: 1798000000000 + i, note: `note ${i}` })), many = Array.from({ length: 9 }, (_, i) => ({ id: 1799000000000 + i, note: `more ${i}` }));
   const q = { tasks: [mk("1", "report 1798000000002")], log: [{ t: now - 1, k: "end", id: "9", h: "z", out: "done", reps: ["1798000000003"] }], paused: "", seen: 0, now, feed: { at: now, st: { ver: "v1", bs: [...bs, ...many] } } };
-  const s = R.status(q), yours = s.split("## He will notice")[0].split("## Yours, before you answer")[1];
-  expect(yours).toContain("⚑ not queued yet: note 1 (1798000000001)"); expect(yours).toContain("note 4 (1798000000004)"); expect(yours).toContain("more 8");
+  const s = R.status(q), yours = s.split("## Yours, before you answer")[0].split("## Alex decides")[1];
+  expect(yours).toContain("⚑ to talk over with him (Fix now was off, so nothing is queued or built before he agrees): note 1 (1798000000001)"); expect(yours).toContain("note 4 (1798000000004)"); expect(yours).toContain("more 8");
   expect(s).not.toContain("note 2"); expect(s).not.toContain("note 3"); expect(s).not.toContain("--all");
 });
 
