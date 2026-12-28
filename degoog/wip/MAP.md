@@ -103,7 +103,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `islandOf` :656
   - `kpRun` :662
 
-## server/04-pages.js (522 lines)
+## server/04-pages.js (523 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
   - `archSave` :8
   - `archFind` :10
@@ -118,46 +118,46 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ldSteps` :63
   - `ldObjects` :82
   - `qvFrom` :95
-  - `mainText` :156
-  - `privateIp` :166
-  - `publicUrl` :167
-  - `_setLookup` :183
-- **Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead** :186
-  - `pgWords` :201
-  - `pageBlocked` :202
-  - `pbNew` :213
-  - `hostBlocked` :215
-  - `hostSkip` :216
-  - `hostMark` :217
-  - `blkStatus` :228
-  - `_blkReset` :229
-  - `qvFor` :230
-  - `ldNum` :255
-  - `metaTag` :256
-  - `ldImg` :257
-  - `ldOffers` :259
-  - `productFrom` :271
-  - `nameKey` :289
-  - `pgUrl` :296
-  - `listPrice` :297
-  - `shopPrice` :301
-  - `productMerge` :315
-  - `pageHtml` :341
-  - `productFor` :363
-  - `ldFor` :376
-  - `recipeRow` :380
-  - `recipeList` :391
-  - `filmRating` :397
-  - `filmRatings` :407
-  - `productRun` :409
-  - `starLine` :461
-  - `starsFor` :467
-- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :479
-  - `srcKind` :482
-  - `ago` :493
-  - `num` :494
-  - `srcCard` :495
-  - `srcFor` :505
+  - `mainText` :157
+  - `privateIp` :167
+  - `publicUrl` :168
+  - `_setLookup` :184
+- **Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead** :187
+  - `pgWords` :202
+  - `pageBlocked` :203
+  - `pbNew` :214
+  - `hostBlocked` :216
+  - `hostSkip` :217
+  - `hostMark` :218
+  - `blkStatus` :229
+  - `_blkReset` :230
+  - `qvFor` :231
+  - `ldNum` :256
+  - `metaTag` :257
+  - `ldImg` :258
+  - `ldOffers` :260
+  - `productFrom` :272
+  - `nameKey` :290
+  - `pgUrl` :297
+  - `listPrice` :298
+  - `shopPrice` :302
+  - `productMerge` :316
+  - `pageHtml` :342
+  - `productFor` :364
+  - `ldFor` :377
+  - `recipeRow` :381
+  - `recipeList` :392
+  - `filmRating` :398
+  - `filmRatings` :408
+  - `productRun` :410
+  - `starLine` :462
+  - `starsFor` :468
+- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :480
+  - `srcKind` :483
+  - `ago` :494
+  - `num` :495
+  - `srcCard` :496
+  - `srcFor` :506
 
 ## server/05-dict.js (125 lines)
   - `dictText` :10
@@ -557,7 +557,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (588 lines)
+## server/11-aiw.js (642 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwS` :28
   - `aiwTally` :33
@@ -582,23 +582,30 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwWake` :315
   - `aiwOwn` :319
 - **Task 307: a follow-up may search the web (Gemini's way: the model calls search as a tool)** :328
-  - `aiwToolSay` :344
-  - `aiwToolQ` :349
-  - `aiwSearchSelf` :350
-  - `_setAiwSearch` :359
-  - `aiwCalls` :361
-  - `aiwTok` :362
-  - `aiwIsName` :365
-  - `aiwSq` :377
-  - `aiwSearchAll` :406
-  - `aiwMsgs` :419
-  - `aiwAsk` :438
-  - `aiwFresh` :477
-  - `aiwRun` :482
-  - `aiwCard` :553
-  - `aiwJob` :559
-  - `aiwPoll` :578
-  - `aiwStatus` :587
+  - `aiwTool` :343
+  - `aiwMust` :344
+  - `aiwPageSay` :347
+  - `aiwToolSay` :357
+  - `aiwToolQ` :362
+  - `aiwSearchSelf` :363
+  - `_setAiwSearch` :372
+  - `aiwOpens` :374
+  - `aiwPageText` :377
+  - `_setAiwRead` :385
+  - `aiwReadAll` :388
+  - `aiwCalls` :398
+  - `aiwTok` :399
+  - `aiwIsName` :402
+  - `aiwSq` :414
+  - `aiwSearchAll` :443
+  - `aiwMsgs` :456
+  - `aiwAsk` :475
+  - `aiwFresh` :514
+  - `aiwRun` :519
+  - `aiwCard` :607
+  - `aiwJob` :613
+  - `aiwPoll` :632
+  - `aiwStatus` :641
 
 ## server/11-rank.js (1081 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2

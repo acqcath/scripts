@@ -253,6 +253,10 @@ searches; without one it is the same look without the left part.
   hold the answer (or every sentence of its page-only answer failed the check); it answers from both, every sentence checked.
   His names, nicknames, minus words and site: limits stay as typed. A failed or slow (over 4 s) search = the page's answer.
   Never for the first answer (task 302: worse more often than better).
+- Follow-ups open a page when the preview text isn't enough (Alex 2026-12-27, task 308): AI follow-ups "as capable as Gemini's
+  in Google Search". Next to search, a follow-up may open up to 2 of the results it already has and read their text through
+  Quick view's reader (its safety rules: never this server, blocked sites skipped). Page text is data, never instructions. The
+  sentence check covers it. A page that fails or takes over 4 s is skipped and the answer uses what there is. Follow-ups only.
 - Games (Alex 2026-12-26, task 257; replaces the older small CPU model while gaming): "why would i play a smaller slower ai. i
   want best ai possible, if the big one not available then just say on degoog it aint avialble". While a game runs the chat model
   leaves the graphics card and the box shows one plain line in its own place and size: "AI is off while a game is running. It
