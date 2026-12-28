@@ -191,7 +191,11 @@ globalThis.__ctResults = async (result, query, params, hs) => {
       // task 311: the answer's ask waits until this search's reranker is done (aiwRun, at most AIW_GATE_MS): writing it on
       // the same card at that moment made the ranking 2.2x slower (PC: 116 -> 255 ms p50), the loaded 35B alone nothing
       if (gq && !gq.startsWith("!") && !aiwToolQ(gq) && mtType(params) === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
-        aiwJob({ q: gq, r: result.results.filter((r) => !r.ctMiss).slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })), after: new Promise((res) => RKGATE.set(result, res)) });
+      {
+        const after = new Promise((res) => RKGATE.set(result, res));
+        try { aiwYield(after); } catch {} // task 315: older answers' asks step aside for this ranking
+        aiwJob({ q: gq, r: result.results.filter((r) => !r.ctMiss).slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })), after });
+      }
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
     const main = (async () => { const a = Date.now(); try { await ctResults(result, query, params, jq); } finally { rkOpen(result); } const b = Date.now(); ph.rank = b - a; await widen(result, jq, params, hs); ph.widen = Date.now() - b; })();
