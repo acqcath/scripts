@@ -702,7 +702,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :167
   - `globalThis.__ctStatusSoon` :168
 
-## server/12-routes.js (697 lines)
+## server/12-routes.js (699 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `relayPathOk` :16
@@ -845,22 +845,22 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `progStatus` :134
   - `probeStatus` :150
 
-## server/17-thumbs.js (124 lines)
+## server/17-thumbs.js (131 lines)
   - `thDir` :15
   - `thHash` :16
   - `thStat` :17
   - `thFail` :22
   - `thSniff` :24
-  - `thIndex` :33
-  - `thTrim` :47
-  - `thOk` :57
-  - `thFetch` :58
-  - `thInner` :86
-  - `thWarm` :88
-  - `thServe` :104
-  - `globalThis.__ctImg` :121
-  - `_thFetch` :122
-  - `_thReset` :123
+  - `thIndexLoad` :38
+  - `thTrim` :51
+  - `thOk` :61
+  - `thFetch` :62
+  - `thInner` :92
+  - `thWarm` :94
+  - `thServe` :110
+  - `globalThis.__ctImg` :127
+  - `_thFetch` :128
+  - `_thReset` :130
 
 ## server/18-meta.js (281 lines)
   - `mtText` :13

@@ -117,3 +117,30 @@ test("thumbnails: each failure is counted by why, and a real picture with a wron
     expect(th.why).toEqual({ h4: 1, h5: 1, type: 2, size: 1, net: 1, pub: 1 });
   } finally { S._setLookup(null); }
 });
+
+// task 290: 7000 kept thumbnails on the PC's Windows-mounted data folder (~2 ms a file) were counted with a sync stat
+// each on the first Images answer after a restart: the whole server stopped 13 s (first paint 11-12 s on the next page)
+test("thumbnails: counting the kept ones on a slow disk never holds the server; a kept one is still served from disk", async () => {
+  const { seen, dir } = setup();
+  fs.mkdirSync(`${dir}/thumbs`, { recursive: true });
+  const urls = Array.from({ length: 40 }, (_, i) => `https://tse${i % 3}.mm.bing.net/th?id=OIP.k${i}`);
+  const { createHash } = await import("crypto");
+  for (const u of urls) fs.writeFileSync(`${dir}/thumbs/${createHash("sha1").update(u).digest("hex")}.jpg`, new Uint8Array([0xff, 0xd8, 0xff, 7]));
+  const stat = fs.promises.stat;
+  let slow = 0;
+  fs.promises.stat = async (p) => { if (/thumbs/.test(String(p))) { slow++; await new Promise((r) => setTimeout(r, 30)); } return stat(p); };
+  try {
+    const ticks = [];
+    const iv = setInterval(() => ticks.push(performance.now()), 5);
+    const t0 = performance.now();
+    S.thWarm({ results: urls.map((u) => ({ url: "https://x.example/p", thumbnail: sign(u) })) }, { type: "images" });
+    const held = performance.now() - t0;
+    const b = await S.thServe(urls[0]); // asked while the index is still being counted: waits for it, then from disk
+    clearInterval(iv);
+    expect(held).toBeLessThan(20); // the answer goes on at once
+    expect(slow).toBe(urls.length); // every kept file counted with the non-blocking call (the sync one froze the server)
+    expect(Math.max(...ticks.slice(1).map((t, i) => t - ticks[i]))).toBeLessThan(200); // the server kept answering throughout
+    expect([...b.data]).toEqual([0xff, 0xd8, 0xff, 7]);
+    expect(seen.length).toBe(0); // all 40 were kept: nothing fetched from outside again
+  } finally { fs.promises.stat = stat; }
+});

@@ -10262,6 +10262,8 @@ export default {
     if (!process.env.CT_NO_TIMERS) { aiSchedule(); fxSchedule(); trendSchedule(); evalSchedule(); seoListSchedule(); const t = setTimeout(() => ensureData(), 90000); if (t.unref) t.unref();
       // First search after a restart: read the typo fixer's word lists now (off the request path) instead of on it
       const p = setTimeout(() => { try { load(); } catch {} }, 500); if (p.unref) p.unref();
+      // task 290: count the kept Images thumbnails now, off the request path and without blocking (server/17)
+      const th = setTimeout(() => { thIndexLoad().catch(() => {}); }, 3000); if (th.unref) th.unref();
       // pc.json at start, so reports waiting from before a restart are sent
       const w = setTimeout(() => { try { pcListen(); pcWrite(); } catch {} }, 1000); if (w.unref) w.unref(); }
   },
@@ -10881,7 +10883,7 @@ export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOStr
 export const TH_MAX = 300 * 1024 * 1024, TH_WARM = 24, TH_ONE = 3 * 1024 * 1024;
 const TH_EXT = { "image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp", "image/avif": "avif" };
 const TH_TYPE = Object.fromEntries(Object.entries(TH_EXT).map(([t, e]) => [e, t]));
-const TH = { idx: null, bytes: 0, fly: new Map(), known: new Map() }; // idx: hash -> {ext, size, at}; known: Images thumbnails seen (url -> at)
+const TH = { idx: null, load: null, bytes: 0, fly: new Map(), known: new Map() }; // idx: hash -> {ext, size, at}; known: Images thumbnails seen (url -> at)
 const thDir = () => `${DIR}/thumbs`;
 const thHash = (u) => createHash("sha1").update(u).digest("hex");
 const thStat = () => SPDS.th || (SPDS.th = { hit: 0, miss: 0, wait: 0, fail: 0 });
@@ -10900,19 +10902,23 @@ const thSniff = (b) => {
   if (at(4, [0x66, 0x74, 0x79, 0x70]) && /^avi[fs]$/.test(String.fromCharCode(...b.slice(8, 12)))) return "image/avif";
   return "";
 };
-const thIndex = () => {
-  if (TH.idx) return TH.idx;
-  TH.idx = new Map(); TH.bytes = 0;
+// Task 290: the kept thumbnails are counted with the non-blocking disk calls, started when the plugin starts. The
+// sync version (statSync per file) held the whole server 13 s on the first search after every restart: 7000 kept
+// thumbnails on the PC's Windows-mounted data folder at ~2 ms a file, and the first page's Images prefetch landed in it
+// (measured: first paint 11-12 s instead of 0.1 s for whichever page came next). Everything that needs the index
+// awaits thIndexLoad(); TH.idx is set only once it is complete.
+const thIndexLoad = () => TH.idx ? Promise.resolve(TH.idx) : TH.load || (TH.load = (async () => {
+  const idx = new Map(); let bytes = 0;
   try {
-    fs.mkdirSync(thDir(), { recursive: true });
-    for (const f of fs.readdirSync(thDir())) {
-      const m = /^([0-9a-f]{40})\.(\w+)$/.exec(f);
-      if (!m || !TH_TYPE[m[2]]) continue;
-      try { const s = fs.statSync(`${thDir()}/${f}`); TH.idx.set(m[1], { ext: m[2], size: s.size, at: s.mtimeMs }); TH.bytes += s.size; } catch {}
-    }
+    await fs.promises.mkdir(thDir(), { recursive: true });
+    const fs_ = (await fs.promises.readdir(thDir())).map((f) => [f, /^([0-9a-f]{40})\.(\w+)$/.exec(f)]).filter(([, m]) => m && TH_TYPE[m[2]]);
+    for (let i = 0; i < fs_.length; i += 64) await Promise.all(fs_.slice(i, i + 64).map(async ([f, m]) => {
+      try { const s = await fs.promises.stat(`${thDir()}/${f}`); idx.set(m[1], { ext: m[2], size: s.size, at: s.mtimeMs }); bytes += s.size; } catch {}
+    }));
   } catch {}
-  return TH.idx;
-};
+  TH.idx = idx; TH.bytes = bytes; TH.load = null;
+  return idx;
+})());
 // oldest out until the folder is under 90% of TH_MAX
 const thTrim = () => {
   if (TH.bytes <= TH_MAX) return;
@@ -10931,6 +10937,8 @@ const thFetch = (u) => {
   const p = (async () => {
     const t0 = Date.now();
     try {
+      const kept = (await thIndexLoad()).get(h); // asked before the index was ready: maybe it is kept already
+      if (kept) try { return { data: await fs.promises.readFile(`${thDir()}/${h}.${kept.ext}`), type: TH_TYPE[kept.ext] }; } catch {}
       // audit SB24: thOk only checks the name's shape; a name that resolves to this machine or the home network is refused
       if (!(await publicUrl(u))) return thFail("pub");
       let o = null; try { o = new URL(u).origin + "/"; } catch {}
@@ -10944,7 +10952,7 @@ const thFetch = (u) => {
       const type = TH_EXT[said] ? said : thSniff(data);
       if (!TH_EXT[type]) return thFail("type");
       spdPush(thStat(), "up", Date.now() - t0);
-      const ext = TH_EXT[type], idx = thIndex();
+      const ext = TH_EXT[type], idx = await thIndexLoad();
       try { fs.writeFileSync(`${thDir()}/${h}.${ext}.tmp`, data); fs.renameSync(`${thDir()}/${h}.${ext}.tmp`, `${thDir()}/${h}.${ext}`); const old = idx.get(h); if (old) TH.bytes -= old.size; idx.set(h, { ext, size: data.length, at: Date.now() }); TH.bytes += data.length; thTrim(); } catch {}
       return { data, type };
     } catch { return thFail("net"); }
@@ -10958,7 +10966,7 @@ const thInner = (t) => { try { const x = new URL(String(t || ""), "http://local"
 export const thWarm = (result, params) => {
   try {
     if (mtType(params) !== "images" || !result || !Array.isArray(result.results)) return 0;
-    const idx = thIndex(), now = Date.now();
+    const idx = TH.idx || new Map(), now = Date.now(); // not counted yet: thFetch checks the disk once it is
     let n = 0;
     for (const [i, r] of result.results.entries()) {
       const u = thInner(r && r.thumbnail);
@@ -10974,7 +10982,7 @@ export const thWarm = (result, params) => {
 export const thServe = async (u) => {
   try {
     if (!thOk(u)) return null;
-    const t0 = Date.now(), h = thHash(u), idx = thIndex(), e = idx.get(h);
+    const t0 = Date.now(), h = thHash(u), idx = await thIndexLoad(), e = idx.get(h);
     if (e) {
       try {
         const data = await fs.promises.readFile(`${thDir()}/${h}.${e.ext}`);
@@ -10990,7 +10998,8 @@ export const thServe = async (u) => {
 };
 globalThis.__ctImg = thServe;
 export const _thFetch = (u) => thFetch(u);
-export const _thReset = () => { TH.idx = null; TH.bytes = 0; TH.fly.clear(); TH.known.clear(); SPDS.th = { hit: 0, miss: 0, wait: 0, fail: 0 }; };
+export { thIndexLoad };
+export const _thReset = () => { TH.idx = null; TH.load = null; TH.bytes = 0; TH.fly.clear(); TH.known.clear(); SPDS.th = { hit: 0, miss: 0, wait: 0, fail: 0 }; };
 // ----- server/18-meta.js: Round 3 (task 44): channel / upload age / journal / citations read from what the video and
 // science engines ALREADY download (no request of our own), the Videos tab's non-videos, and a tab that would be empty -----
 // Each of those engines' executeSearch gets the same context with a `fetch` that also keeps a copy of the answer; after
