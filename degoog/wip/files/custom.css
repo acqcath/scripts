@@ -1405,6 +1405,9 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 .ct-aiw-in { flex: 1 1 auto; min-width: 0; height: 44px; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; }
 .ct-aiw-in::placeholder { color: var(--text-secondary); }
 .ct-aiw-go { flex: none; width: 32px; height: 32px; border: 0; border-radius: 16px; background: var(--bg-light); color: var(--text-primary); font-size: 16px; cursor: pointer; }
+/* task 306: the arrow looks 32 px but its touch area is 44 x 44: out to the field's right and top and bottom edges, and into the 8 px gap before it (never over the text field) */
+.ct-aiw-go { position: relative; }
+.ct-aiw-go::before { content: ""; position: absolute; inset: -6px; }
 .ct-aiw-err { color: var(--text-secondary); }
 .ct-aiw-err::before { content: none !important; }
 .ct-aiw-again { margin-left: 4px; padding: 0; border: 0; background: none; color: var(--text-link); font: inherit; cursor: pointer; }
