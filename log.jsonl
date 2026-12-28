@@ -389,3 +389,4 @@
 {"t":1798414747106,"k":"pc","id":"pc","busy":false,"ver":"v531"}
 {"t":1798416603457,"k":"end","id":"292","h":"5cac96e2e6","cost":2.3397,"turns":16,"refused":[],"did":"The installer's inline.js patches degoog's searx runner bridge (rpc.ts) so its writes to a killed runner ignore EPIPE only. test/epipe.test.js fails without the patch and passes with it; the work is rebased onto the new main.","more":["The self-check's 'Image AI alike' gives no answer in the first minute after a restart (1-2 FAIL lines each run)."],"say":["The live degoog container already carries the rpc.ts patch (applied by hand for the trial)."],"see":"Search stays up after an update instead of dropping out about 44 s later; try \"harbor tide chart videos\".","out":"done","v":"v532","pr":1268,"worked":true,"min":66.6,"est":35}
 {"t":1798416607448,"k":"pc","id":"pc","busy":false,"ver":"v532"}
+{"t":1798416607448,"k":"start","id":"293","h":"2c028b5b63","m":"sonnet"}
