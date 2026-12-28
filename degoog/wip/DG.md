@@ -37,6 +37,8 @@ Nothing changed = one line. Never fill it up. "details" = the long version.
   degoog/runner.js. Also: `drop <id>`, `pause <why>`, `go`. Found texts and whole results: branch `queue` (`log.jsonl`, `found/<id>.md`).
 - A long test on the PC = `pause --for <id> "<why>"`, never a hand-made pause: only that task runs, nothing installs, it lifts when the
   task ends. `go` refuses it; `go --anyway` only when Alex said yes to exactly that.
+- When Alex changes a rule or something is replaced, the same reply changes it everywhere it stands: this page, CODE.md, SPEC.md, the
+  runner's own texts, his memory. The old words go into `GONE` in test/guides.test.js, so no release can pass while a guide still says them.
 - Before queueing anything, first check nothing already does it (code, queue, results); if something does or it isn't needed, say so
   in one line and queue nothing.
 - A good task says: what Alex wants in his words, where it goes wrong, how we will know it worked (`Done when:`), what would prove it
@@ -49,8 +51,8 @@ Nothing changed = one line. Never fill it up. "details" = the long version.
   decides": look into it read-only, then talk it over with him in prose (the real tension, his data, ideas he didn't raise, your pick).
   No task, no code, no `find:` before he agrees; then a task with `report: <id>` (the PC adds its text) and `talked: <what he decided>`.
   Reports hold his private searches (CLAUDE.md): never in the queue or a reply either.
-- The PC is a server: nothing may need Alex at it. A sign-in it needs shows as a note with a link; the code he pastes back goes
-  out with `curl -s -d "signin <code>" https://ntfy.sh/degoog-ct-acqcath-9f4k2x7q`.
+- The PC is a server: nothing may need Alex at it. Its Claude sign-in shows as a note with a link; the code he pastes back goes
+  out with `curl -s -d "signin <code>" https://ntfy.sh/degoog-ct-acqcath-9f4k2x7q`. Its GitHub sign-in is the one step at the PC: a small "degoog" window with one button.
 - Showing Alex a design: ONE picture in the chat, how it is now next to your pick, big, plus one line. Other options only when he asks.
   No canvas or link he has to open. "i need shit to be clear so i dont gotta read shit or look at shit"
 
@@ -66,7 +68,6 @@ Nothing changed = one line. Never fill it up. "details" = the long version.
 ## On the PC
 `autoupdate-job.ps1` runs on a wake (a release or `wake`: seen on GitHub within a minute; a ⚑, a met wait, a known time): installs (when: CODE.md "The PC and
 the installer"), checks itself, keeps the runner current (a new one must pass its own self-test first), starts it, posts the
-status. The runner's own files: `%LOCALAPPDATA%\clean-titles
-unner`. Feed (URL and fields: CODE.md) is signed (FEED-PUB.md).
+status. The runner's own files: `%LOCALAPPDATA%\clean-titles\runner`. Feed (URL and fields: CODE.md) is signed (FEED-PUB.md).
 
 The system before this one is at commit ad2f7acf.
