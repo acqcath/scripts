@@ -107,6 +107,10 @@
   });
   const real = window.fetch;
   window.fetch = async function (u, o) {
+    if (String(u?.url || u).includes('youtubei%2Fv1%2Fsearch')) { // channels in search: "15.8M subscribers" was read as 158
+      const r = await real.apply(window, arguments);
+      return r.ok ? new Response((await r.text()).replace(/("simpleText":")([\d.]+[KMB])(?= subscribers")/g, (_, a, n) => a + whole(n)), { status: r.status, headers: { 'content-type': 'application/json' } }) : r;
+    }
     const b = typeof o?.body === 'string' ? o.body : '';
     if (!watch() || !String(u?.url || u).includes('youtubei%2Fv1%2Fnext') || !b.includes('"continuation"') || b.includes('"videoId"')) return real.apply(window, arguments);
     if (done !== location.pathname) await wanted(location.pathname);
