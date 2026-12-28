@@ -1818,7 +1818,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ufAnswer` :169
   - `cardUseful` :202
 
-## ctcheck.js (303 lines)
+## ctcheck.js (305 lines)
   - `row` :8
   - `parse` :9
   - `B` :11
@@ -1826,6 +1826,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ms` :19
   - `sleep` :20
   - `part` :22
+  - `visionReady` :27
 
 ## names.js (40 lines)
   - `h` :13
