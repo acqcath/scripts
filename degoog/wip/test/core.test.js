@@ -234,6 +234,10 @@ test("site search: the highest-ranked matching site is the one meant (nothing mo
   }
   expect(C.navName("how do i reset my airpods")).toBe("");
   expect(C.navName("what is asura?")).toBe("");
+  // task 289.1: a typed & or + is the word "and" in the site's address
+  expect(C.navName("quill & fern")).toBe("quillandfern");
+  expect(C.navName("quill+fern")).toBe("quillandfern");
+  expect(C.navDist(C.navName("quill & fern"), "quillandfern.com")).toBe(0);
 });
 
 test("one scale: format shares, box worth, box position", () => {

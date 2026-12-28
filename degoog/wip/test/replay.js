@@ -7,6 +7,8 @@
 const R = (url, pos = {}, extra = {}) => ({ url, title: extra.title || url.replace(/^https?:\/\//, ""), snippet: extra.snippet || "", score: 10, ctBase: 10, ctPos: pos, ...extra });
 const sp = (n) => ({ startpage: n });
 export const REPLAY = [
+  { id: "quill & fern: a typed & names the site that spells it and", q: "quill & fern", want: "quillandfern.com", top: 1,
+    rs: [R("https://www.reddit.com/r/crafts/comments/q1/quill/", sp(0)), R("https://www.etsy.example/quill-fern", sp(1)), R("https://blog.example/quill", sp(2)), R("https://quillandfern.com/", { startpage: 3, bing: 0, duckduckgo: 0 })] },
   { id: "v153 explainer: pages other engines agree on stay under Google's first", q: "how does a heat pump work", want: "energy.gov", top: 1,
     rs: [R("https://en.wikipedia.org/wiki/Heat_pump", { startpage: 2, bing: 0, duckduckgo: 0 }), R("https://hvacblog.example/heat-pumps", { startpage: 1, bing: 1, duckduckgo: 1 }), R("https://www.energy.gov/heat-pump-systems", sp(0)), R("https://www.carrier.com/heat-pumps", { startpage: 3, bing: 2 })] },
   { id: "something borrowed blooms: the brand's own site above two reddit threads", q: "something borrowed blooms", want: "somethingborrowedblooms.com", top: 1,

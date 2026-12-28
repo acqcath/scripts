@@ -702,7 +702,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :167
   - `globalThis.__ctStatusSoon` :168
 
-## server/12-routes.js (697 lines)
+## server/12-routes.js (699 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `relayPathOk` :16
@@ -845,22 +845,22 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `progStatus` :134
   - `probeStatus` :150
 
-## server/17-thumbs.js (124 lines)
+## server/17-thumbs.js (131 lines)
   - `thDir` :15
   - `thHash` :16
   - `thStat` :17
   - `thFail` :22
   - `thSniff` :24
-  - `thIndex` :33
-  - `thTrim` :47
-  - `thOk` :57
-  - `thFetch` :58
-  - `thInner` :86
-  - `thWarm` :88
-  - `thServe` :104
-  - `globalThis.__ctImg` :121
-  - `_thFetch` :122
-  - `_thReset` :123
+  - `thIndexLoad` :38
+  - `thTrim` :51
+  - `thOk` :61
+  - `thFetch` :62
+  - `thInner` :92
+  - `thWarm` :94
+  - `thServe` :110
+  - `globalThis.__ctImg` :127
+  - `_thFetch` :128
+  - `_thReset` :130
 
 ## server/18-meta.js (281 lines)
   - `mtText` :13
@@ -1481,7 +1481,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `init` :138
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :168
 
-## core.js (932 lines)
+## core.js (933 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -1503,113 +1503,113 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `listCtx` :189
 - **Site searches ("asura scans", "asurascaxs")** :190
   - `navName` :195
-  - `lev` :203
-  - `navDist` :213
-- **Same-shape results (spec 8)** :220
-  - `shapeOf` :223
-  - `filterSite` :227
-  - `onlyLine` :236
-  - `onlyQuery` :238
-  - `hostOf` :239
-  - `acctOf` :245
-  - `planPage` :249
-  - `txtFold` :318
-  - `txtWords` :319
-  - `plainWords` :320
-  - `copyKey` :321
-  - `within` :322
-  - `sameCopy` :323
-  - `jaccard` :329
-  - `vidWords` :330
-  - `contentAsk` :335
-  - `vidSimilar` :336
-- **Sites: Show / Hide, stored in degoog's own block list (task 88: no Prefer / Lower; old score lines stay)** :338
-  - `unblockText` :340
-- **Anti-SEO: signs on one search's web results (the server adds them up per site)** :345
-  - `staleBest` :350
-  - `snipWords` :358
-  - `overlap` :365
-  - `seoSigns` :369
-  - `seoSure` :394
-  - `seoVerdict` :395
-  - `betaGrid` :397
-  - `betaAbove` :398
-  - `betaGreater` :399
-  - `betaDraw` :400
-  - `median` :402
-  - `quantile` :403
-- **Paywall tag** :405
-  - `paywalled` :410
-- **Snippet cleanup** :412
-  - `cutStamp` :421
-  - `cleanSnippet` :431
-  - `joinBroken` :451
-  - `tidyText` :463
-  - `dateLabel` :491
-- **Round 3 source lines (task 44)** :492
-  - `shortCount` :494
-  - `commentCut` :504
-  - `commentAny` :513
-  - `commentLabel` :521
-  - `sciBits` :523
-- **Dates in words: one section for every card and row (audit U6)** :524
-  - `dayDiff` :526
-  - `relDate` :532
-  - `dayOnly` :544
-  - `localDay` :545
-  - `dayStamp` :546
-  - `pubStamp` :547
-  - `agePart` :559
-  - `ageShort` :579
-  - `ageLong` :580
-- **Patterns ("paste anything")** :582
-  - `cmuCourse` :584
-- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :596
-  - `tabLow` :606
-  - `kindHost` :618
-- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :620
-- **Dictionary pages: dropped unless the search asks about the word** :625
-  - `dictAsk` :640
-  - `dictOff` :642
-  - `relToks` :654
-  - `minusOf` :667
-  - `qPlus` :671
-  - `minusHit` :673
-  - `qToks` :685
-  - `relWords` :687
-  - `relIdent` :692
-  - `relHit` :693
-  - `matchShare` :694
-  - `qOnly` :701
-  - `namesIt` :713
-  - `relJudgeable` :720
-  - `relCore` :724
-  - `related` :731
-  - `mediaWeak` :737
-  - `mediaWeakFold` :742
-  - `topicToks` :748
-  - `topicOf` :749
-  - `mainTopic` :765
-  - `relThin` :776
-  - `pairIn` :787
-  - `relPair` :788
-  - `redditTitle` :799
-  - `fixQuotes` :810
-  - `tidyTitle` :817
-  - `fmtShares` :831
-  - `boxWorth` :832
-  - `blockPick` :841
-  - `boxSpot` :855
-  - `boxAt` :856
-  - `blockGo` :862
-  - `threadKey` :868
-  - `forumsAsked` :880
-  - `blockShare` :887
-  - `prodShow` :889
-  - `resultsSubject` :894
-  - `cardOff` :909
-- **The AI answer's size (v282, NEXT task 42; SPEC.md AI answer: "really be logical here")** :915
-  - `aiSize` :925
+  - `lev` :204
+  - `navDist` :214
+- **Same-shape results (spec 8)** :221
+  - `shapeOf` :224
+  - `filterSite` :228
+  - `onlyLine` :237
+  - `onlyQuery` :239
+  - `hostOf` :240
+  - `acctOf` :246
+  - `planPage` :250
+  - `txtFold` :319
+  - `txtWords` :320
+  - `plainWords` :321
+  - `copyKey` :322
+  - `within` :323
+  - `sameCopy` :324
+  - `jaccard` :330
+  - `vidWords` :331
+  - `contentAsk` :336
+  - `vidSimilar` :337
+- **Sites: Show / Hide, stored in degoog's own block list (task 88: no Prefer / Lower; old score lines stay)** :339
+  - `unblockText` :341
+- **Anti-SEO: signs on one search's web results (the server adds them up per site)** :346
+  - `staleBest` :351
+  - `snipWords` :359
+  - `overlap` :366
+  - `seoSigns` :370
+  - `seoSure` :395
+  - `seoVerdict` :396
+  - `betaGrid` :398
+  - `betaAbove` :399
+  - `betaGreater` :400
+  - `betaDraw` :401
+  - `median` :403
+  - `quantile` :404
+- **Paywall tag** :406
+  - `paywalled` :411
+- **Snippet cleanup** :413
+  - `cutStamp` :422
+  - `cleanSnippet` :432
+  - `joinBroken` :452
+  - `tidyText` :464
+  - `dateLabel` :492
+- **Round 3 source lines (task 44)** :493
+  - `shortCount` :495
+  - `commentCut` :505
+  - `commentAny` :514
+  - `commentLabel` :522
+  - `sciBits` :524
+- **Dates in words: one section for every card and row (audit U6)** :525
+  - `dayDiff` :527
+  - `relDate` :533
+  - `dayOnly` :545
+  - `localDay` :546
+  - `dayStamp` :547
+  - `pubStamp` :548
+  - `agePart` :560
+  - `ageShort` :580
+  - `ageLong` :581
+- **Patterns ("paste anything")** :583
+  - `cmuCourse` :585
+- **News / Science / Forums tabs: each favours its own kind (user, 2026-11-23), from 64 recorded tab searches** :597
+  - `tabLow` :607
+  - `kindHost` :619
+- **Relevance (one rule for every topic; no lists, nothing to train or maintain)** :621
+- **Dictionary pages: dropped unless the search asks about the word** :626
+  - `dictAsk` :641
+  - `dictOff` :643
+  - `relToks` :655
+  - `minusOf` :668
+  - `qPlus` :672
+  - `minusHit` :674
+  - `qToks` :686
+  - `relWords` :688
+  - `relIdent` :693
+  - `relHit` :694
+  - `matchShare` :695
+  - `qOnly` :702
+  - `namesIt` :714
+  - `relJudgeable` :721
+  - `relCore` :725
+  - `related` :732
+  - `mediaWeak` :738
+  - `mediaWeakFold` :743
+  - `topicToks` :749
+  - `topicOf` :750
+  - `mainTopic` :766
+  - `relThin` :777
+  - `pairIn` :788
+  - `relPair` :789
+  - `redditTitle` :800
+  - `fixQuotes` :811
+  - `tidyTitle` :818
+  - `fmtShares` :832
+  - `boxWorth` :833
+  - `blockPick` :842
+  - `boxSpot` :856
+  - `boxAt` :857
+  - `blockGo` :863
+  - `threadKey` :869
+  - `forumsAsked` :881
+  - `blockShare` :888
+  - `prodShow` :890
+  - `resultsSubject` :895
+  - `cardOff` :910
+- **The AI answer's size (v282, NEXT task 42; SPEC.md AI answer: "really be logical here")** :916
+  - `aiSize` :926
 
 ## answers/01-math.js (106 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :3
