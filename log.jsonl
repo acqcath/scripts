@@ -416,3 +416,4 @@
 {"t":1798422697718,"k":"pc","id":"pc","busy":false,"ver":"v539"}
 {"t":1798422697718,"k":"start","id":"302","h":"e1cf288b34","m":"opus"}
 {"t":1798423811256,"k":"end","id":"295","h":"def40930ca","cost":1.3502,"turns":49,"refused":[],"did":"The relevance pass now finds its core words and two-word name pair in a first batch of 2–4 results and checks them again with each new batch until 5 results are in; only rows that arrive later use them, so rows already shown stay put.","more":[],"say":[],"see":"A search returning only three results now folds a low-scored page about someone else sharing one name word; try \"orvin kestrel\".","out":"done","v":"v542","pr":1282,"worked":true,"min":48.8,"est":30}
+{"t":1798423815845,"k":"pc","id":"pc","busy":false,"ver":"v539","upd":"302"}
