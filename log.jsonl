@@ -438,3 +438,4 @@
 {"t":1798427650980,"k":"start","id":"307","h":"e01e13fefd","m":"opus"}
 {"t":1798428165214,"k":"end","id":"303","h":"9a5cc744ac","cost":1.9931,"turns":53,"refused":[],"did":"I merged the new main (its only changes were in Materialious files) with the runner's own identity. I also put back the Windows line endings my earlier edit had stripped from FEATURES.md and 11-rank.js, so the diff now shows only the real change.","more":["test/imgcols.test.js 'the loading tiles have the pictures' columns at 320-1440 px' fails on main (since v545), so the release check will be red until it is fixed."],"say":[],"see":"Try \"what does mayo clinic say about knee bursitis\": Mayo Clinic's page comes first. Try \"reddit stock\": Google's order stays.","out":"done","v":"v547","pr":1289,"worked":true,"min":33.1,"est":50}
 {"t":1798428169589,"k":"start","id":"310","h":"92dfd7aa34","m":"opus"}
+{"t":1798429815743,"k":"pc","id":"pc","busy":false,"ver":"v547"}
