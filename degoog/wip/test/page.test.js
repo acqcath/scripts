@@ -1491,6 +1491,26 @@ test("task 164: a tap on the follow-up field's rim focuses it; the box keeps its
   expect(w.classList.contains("ct-aiw-fit")).toBe(true);
 });
 
+test("task 309: a follow-up's checked table draws in the compare rows, a failed cell says not found", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Zorblax Z5 vs Quibble Q2 ${i + 1}`, url: `https://zq${i}.example.com/vs-${i}`, snippet: "The Zorblax Z5 weighs 187 g and costs $649." }));
+  const needs = { n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums: 0, news: 0, papers: 0, info: 0, answer: 0.1, web: 0.5 }, ms: 5, cut: 9 } };
+  const tb = { c: ["Zorblax Z5", "Quibble Q2"], r: [["price", ["$649", null]], ["weight", ["187 g", "172 g"]]] };
+  const aiw = { data: (b) => (b.f ? { t: "price: Zorblax Z5 $649; Quibble Q2 not found.", d: 1, x: 0, s: "medium", tb } : { t: "They are phones.", d: 1, x: 0, s: "medium" }), delay: 5 };
+  const a = await run("zorblax z5 vs quibble q2", { res, engines: 40, bridge: { needs: { data: needs, delay: 5 }, aiw } });
+  await new Promise((x) => setTimeout(x, 30));
+  const w = a.document.querySelector("#at-a-glance .ct-aiw"), inp = w.querySelector(".ct-aiw-in");
+  inp.value = "compare the price and weight of the Zorblax Z5 and Quibble Q2";
+  w.querySelector(".ct-aiw-ask").dispatchEvent(new a.win.Event("submit", { bubbles: true, cancelable: true }));
+  await new Promise((x) => setTimeout(x, 60));
+  expect(a.errors).toEqual([]);
+  const g = w.querySelector(".ct-aiw-turn .ct-aiw-tb.ct-cmp");
+  expect(g).not.toBe(null);
+  const rows = [...g.children].map((r) => [...r.children].map((c) => c.textContent));
+  expect(rows).toEqual([["Zorblax Z5", "", "Quibble Q2"], ["$649", "price", "not found"], ["187 g", "weight", "172 g"]]);
+  expect(g.querySelectorAll(".ct-aiw-nf").length).toBe(1);
+  expect(w.querySelector(".ct-aiw-turn").textContent).not.toContain("Quibble Q2 not found."); // the table, not its text
+});
+
 // Task 161: when no result holds the search's word the results decide (off their shared topic AND scored low folds);
 // a page on one word of a 3+ word search folds when it also scores low; never on score alone
 {

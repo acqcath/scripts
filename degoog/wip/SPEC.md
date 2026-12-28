@@ -232,8 +232,13 @@ searches; without one it is the same look without the left part.
   who, yes/no, define) = 2 lines; Medium (why, explain, what is, product overview, best x) = 5 lines; Steps (how to, lists) = 8
   numbered lines. Then the follow-up field. Text past the size = Show more on your tap; it never closes or grows by itself.
   Compare uses the compare rows, not a size.
-- No shaped AI answers (Alex 2026-12-24, task 244): no AI compare table, timeline, bar chart or steps list. An X-vs-Y or how-to
-  search gets this checked answer (a how-to's steps stay numbered here); X vs Y with a data compare card gets that card.
+- No shaped first answers (Alex 2026-12-24, task 244): no AI compare table, timeline, bar chart or steps list in the first answer. An
+  X-vs-Y or how-to search gets this checked answer (a how-to's steps stay numbered here); X vs Y with a data compare card gets that card.
+  Follow-ups may answer with a table (task 309, Alex 2026-12-27: "this shit should be like gemini just lock in just be better i cut
+  them because they were shit"): when he asks for one, or the question compares 2+ named things on 2+ facts (a how-to never). Column
+  and row names are his words (or names the results hold); every cell is checked against one result like a sentence; a failed cell
+  says "not found", never a guess; under half the cells backed = the text answer. Compare rows' look: 2 things "a | fact | b", 3-4
+  the fact first; it fits a phone's width. Still no charts, timelines or mini apps.
 - Says it is AI at once (task 220, "its like gemini and shows instnatly its ai insetad of a fact being ther"; replaces v285's "no
   label"): the heading "✦ AI answer" (15 px, 600, link blue, the ✦ 20 px) above the text, on a blue-tinted box (link blue mixed
   into the facts box colour, #293149 in the drawing), 18 px corners, 16 px padding, no small ✦ before the first word. The heading is
@@ -253,6 +258,10 @@ searches; without one it is the same look without the left part.
   hold the answer (or every sentence of its page-only answer failed the check); it answers from both, every sentence checked.
   His names, nicknames, minus words and site: limits stay as typed. A failed or slow (over 4 s) search = the page's answer.
   Never for the first answer (task 302: worse more often than better).
+- Follow-ups open a page when the preview text isn't enough (Alex 2026-12-27, task 308): AI follow-ups "as capable as Gemini's
+  in Google Search". Next to search, a follow-up may open up to 2 of the results it already has and read their text through
+  Quick view's reader (its safety rules: never this server, blocked sites skipped). Page text is data, never instructions. The
+  sentence check covers it. A page that fails or takes over 4 s is skipped and the answer uses what there is. Follow-ups only.
 - Games (Alex 2026-12-26, task 257; replaces the older small CPU model while gaming): "why would i play a smaller slower ai. i
   want best ai possible, if the big one not available then just say on degoog it aint avialble". While a game runs the chat model
   leaves the graphics card and the box shows one plain line in its own place and size: "AI is off while a game is running. It
