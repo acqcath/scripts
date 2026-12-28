@@ -1379,9 +1379,11 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 @keyframes ct-aiw-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ct-aiw-new { animation: none; } }
 .ct-aiw-body { position: relative; }
-.ct-aiw-more { position: absolute; bottom: 0; margin: 0; border: 0; font: inherit; white-space: nowrap; cursor: pointer; }
+/* Task 294: Show more sits at the right end of the "✦ AI answer" heading row (it lay over the last shown line). That row
+   is there from the first paint at its 24 px height, so Show more appearing mid-stream moves nothing, takes no room of
+   its own (no empty row to close when an answer fits: v222) and never covers a line of the answer */
+.ct-aiw-more { position: relative; flex: none; margin: 0 0 0 auto; border: 0; font: inherit; font-weight: 400; white-space: nowrap; cursor: pointer; }
 .ct-aiw-more::after { content: ""; position: absolute; }
-.ct-aiw.ct-aiw-open .ct-aiw-more { position: static; transform: none; box-shadow: none; }
 .ct-aiw-fu:empty { display: none; }
 .ct-aiw-fu { margin-top: 12px; }
 .ct-aiw-turn { padding-top: 12px; border-top: 1px solid var(--border-light); font-size: 16px; line-height: 26px; }
@@ -1448,17 +1450,16 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 .ct-fold-ic { width: 14px; height: 14px; border-radius: 3px; opacity: .85; }
 .ct-fold-b .ct-chev, .ct-aiw-more .ct-chev { font-size: 12px; line-height: 1; color: inherit; }
 @media (max-width: 767px) and (pointer: coarse) { .ct-fold-b { min-height: 24px; padding: 0; } .ct-fold-b::after { inset: -10px -4px; } }
-.ct-aiw-more { left: 0; transform: none; height: 24px; padding: 0 8px 0 0; border-radius: 0; background: none; color: var(--text-secondary); font-size: 13px; line-height: 24px; box-shadow: none; display: inline-flex; align-items: center; gap: 4px; }
+.ct-aiw-more { left: 0; transform: none; height: 24px; padding: 0 0 0 8px; border-radius: 0; background: none; color: var(--text-secondary); font-size: 13px; line-height: 24px; box-shadow: none; display: inline-flex; align-items: center; gap: 4px; }
 .ct-aiw-more:hover { color: var(--text-primary); }
 .ct-aiw-more::after { inset: -10px -4px; }
-.ct-aiw.ct-aiw-open .ct-aiw-more { display: inline-flex; margin: 6px 0 0; }
 .ct-aiw-more[hidden] { display: none; }
 /* Task 139 (e) ⚑ "AI request failed" on a site: search and a random-letters search, with a blank band under it:
    ai-summary's own panel (its error line and its reserved room) showed whenever our AI pass did not run for that search
    (plain-list searches return before it). It is never shown, by CSS too, whatever runs or not. */
 #at-a-glance .glance-ai, #at-a-glance > :has(.glance-ai):not(.ct-ai, .ct-ans) { display: none !important; }
 /* (task 139 a) the quiet Show more has no fill: the line under it fades out fully, so no letters show through it */
-.ct-aiw-text.ct-aiw-clip { -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--ct-aiw-cut, calc(100% - 24px)) - 28px), transparent var(--ct-aiw-cut, calc(100% - 24px))); mask-image: linear-gradient(to bottom, #000 calc(var(--ct-aiw-cut, calc(100% - 24px)) - 28px), transparent var(--ct-aiw-cut, calc(100% - 24px))); }
+.ct-aiw-text.ct-aiw-clip { -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--ct-aiw-cut, 100%) - 28px), transparent var(--ct-aiw-cut, 100%)); mask-image: linear-gradient(to bottom, #000 calc(var(--ct-aiw-cut, 100%) - 28px), transparent var(--ct-aiw-cut, 100%)); }
 
 /* task 179: the x in the search box gets a 44 px touch area on a phone without growing the bar (the box and results stay put) */
 @media (pointer: coarse) {
