@@ -435,3 +435,4 @@
 {"t":1798426431998,"k":"start","id":"306","h":"395cbb4a60","m":"sonnet"}
 {"t":1798427647064,"k":"end","id":"306","h":"395cbb4a60","cost":0.1774,"turns":14,"refused":[],"did":"The send arrow in the AI box and in the facts box's follow-up field now takes taps over a 44 x 44 px area, out to the field's right, top and bottom edges, without touching the text field.","more":[],"say":[],"see":"The arrow looks the same but is easier to hit on a phone. Ask \"red panda\" and tap just beside the arrow.","out":"done","v":"v546","pr":1290,"worked":true,"min":20.3,"est":20}
 {"t":1798427650980,"k":"pc","id":"pc","busy":false,"ver":"v546"}
+{"t":1798427650980,"k":"start","id":"307","h":"e01e13fefd","m":"opus"}
