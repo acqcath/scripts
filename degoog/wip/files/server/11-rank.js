@@ -184,7 +184,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
       const gq = String(query || "").trim();
       // task 311: the answer's ask waits until this search's reranker is done (aiwRun, at most AIW_GATE_MS): writing it on
       // the same card at that moment made the ranking 2.2x slower (PC: 116 -> 255 ms p50), the loaded 35B alone nothing
-      if (gq && !gq.startsWith("!") && mtType(params) === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
+      if (gq && !gq.startsWith("!") && !aiwToolQ(gq) && mtType(params) === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
         aiwJob({ q: gq, r: result.results.filter((r) => !r.ctMiss).slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })), after: new Promise((res) => RKGATE.set(result, res)) });
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest

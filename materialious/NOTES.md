@@ -74,3 +74,4 @@
 - 1.19.21 against 1.19.19: no database change for SQLite, so going back is safe. Token and stream code unchanged.
 - The PC link dropped once in the middle of a pane test (2026-12-27: resize of a loaded watch page from 1280 to 375). Rerun of the same step: no stall over 20 ms, no DOM loop, link stayed up. Not the test as far as one rerun shows; cause unknown, same app version before and after.
 - Tab names with double spaces were set again every 0.1 s, forever (the browser stores single spaces, so they never matched). Fixed 2026-12-27.
+- Counts: extractNumber (src/lib/numbers.ts) is the only place the app turns text into a number, and the only `\D+` in its built code. clean.js corrects it there (2026-12-27, his words: "can we make more general fixes"), instead of one patch per page. After an app update, check that `\D+` is still in the build; upstream fixing it makes our block harmless.

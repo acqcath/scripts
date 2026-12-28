@@ -86,15 +86,23 @@
   };
 })();
 
+/* Numbers. The app turns every count into a number in one place, by dropping all but the digits (replace(/\D+/g, '')): "15.8M subscribers" became 158.
+   Read K, M and B there, which covers comments, likes, replies, channels, views and playlists at once. */
+(() => {
+  const real = String.prototype.replace, short = /^\s*(\d+(?:[.,]\d+)?)\s?([KMB])\b/;
+  String.prototype.replace = function (a, b) {
+    const m = b === '' && a?.source === '\\D+' && short.exec(this);
+    return m ? String(Math.round(parseFloat(m[1].split(',').join('.')) * { K: 1e3, M: 1e6, B: 1e9 }[m[2]])) : real.call(this, a, b);
+  };
+})();
+
 /* Comments and tab names. */
 (() => {
   const $ = s => document.querySelector(s), watch = () => /^\/watch\//.test(location.pathname);
-  // The app reads "78K" as 78. Give it whole numbers, and YouTube's exact comment total, which is in the same answer.
-  const whole = s => { const m = s.match(/^([\d.]+)([KMB])$/); return m ? String(Math.round(m[1] * { K: 1e3, M: 1e6, B: 1e9 }[m[2]])) : s; };
+  // YouTube's exact comment total is in the same answer as the rounded one the app shows.
   const fix = t => {
     const total = t.match(/"commentsHeaderRenderer":\{"countText":\{"runs":\[\{"text":"([\d,]+)"/);
-    if (total) t = t.replace(/("commentsCount":\{"runs":\[\{"text":")[^"]*/, '$1' + total[1]);
-    return t.replace(/("(?:likeCountLiked|likeCountNotliked|replyCount)":")([\d.]+[KMB])"/g, (_, a, n) => a + whole(n) + '"');
+    return total ? t.replace(/("commentsCount":\{"runs":\[\{"text":")[^"]*/, '$1' + total[1]) : t;
   };
   // Like YouTube: comments are fetched at the first scroll, or at once if their place is already on screen.
   let done = '';
@@ -107,10 +115,6 @@
   });
   const real = window.fetch;
   window.fetch = async function (u, o) {
-    if (String(u?.url || u).includes('youtubei%2Fv1%2Fsearch')) { // channels in search: "15.8M subscribers" was read as 158
-      const r = await real.apply(window, arguments);
-      return r.ok ? new Response((await r.text()).replace(/("simpleText":")([\d.]+[KMB])(?= subscribers")/g, (_, a, n) => a + whole(n)), { status: r.status, headers: { 'content-type': 'application/json' } }) : r;
-    }
     const b = typeof o?.body === 'string' ? o.body : '';
     if (!watch() || !String(u?.url || u).includes('youtubei%2Fv1%2Fnext') || !b.includes('"continuation"') || b.includes('"videoId"')) return real.apply(window, arguments);
     if (done !== location.pathname) await wanted(location.pathname);
@@ -137,6 +141,8 @@
   };
   const tick = () => {
     wait = 0; more(); name();
+    // The app never reads a playlist's length in lists and writes 0 on all of them.
+    document.querySelectorAll('.thumbnail-corner').forEach(e => { e.style.display = /^\s*0\s/.test(e.textContent) ? 'none' : ''; });
     // 78000 is YouTube's rounded 78K, so show it that way.
     document.querySelectorAll('.comment-actions > p:not([data-short])').forEach(p => {
       p.dataset.short = 1; const x = p.lastChild, n = +x.data?.replace(/\D/g, '');
