@@ -413,3 +413,4 @@
 {"t":1798422209239,"k":"pc","id":"pc","busy":false,"ver":"v539"}
 {"t":1798422305912,"k":"end","id":"294","h":"6a1546db38","cost":3.0733,"turns":92,"refused":[],"did":"\"Show more\" in the AI box now sits at the right end of the \"✦ AI answer\" heading row, so it never covers a line of the answer and takes no extra room.","more":[],"say":[],"see":"\"Show more ⌄\" now sits top right of the AI box, beside \"AI answer\". Try \"why is the sky blue\".","out":"done","v":"v540","pr":1279,"worked":true,"min":53.9,"est":25}
 {"t":1798422310247,"k":"pc","id":"pc","busy":false,"ver":"v539","upd":"295"}
+{"t":1798422697718,"k":"pc","id":"pc","busy":false,"ver":"v539"}
