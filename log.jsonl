@@ -425,3 +425,4 @@
 {"t":1798424849812,"k":"pc","id":"pc","busy":false,"ver":"v543"}
 {"t":1798425185303,"k":"end","id":"290.1","h":"e99c9ff2e9","cost":0.1197,"turns":12,"refused":[],"did":"The one-time \"DuckDuckGo on\" step now closes degoog's saved settings and no longer creates an empty one in a fresh browser, so degoog's own open isn't blocked for 30 s.","more":[],"say":[],"see":"In a brand-new or cleared browser, a search like \"rust lifetimes\" shows results at once, not after 30 s.","out":"done","v":"v544","pr":1284,"worked":true,"auto":1,"fu":"290","min":17.3,"est":35}
 {"t":1798425502483,"k":"pc","id":"pc","busy":false,"ver":"v544"}
+{"t":1798426168985,"k":"pc","id":"pc","busy":false,"ver":"v545"}
