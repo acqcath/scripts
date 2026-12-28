@@ -1,5 +1,5 @@
-// clean-titles v542
-const CT_VER = "v542";
+// clean-titles v544
+const CT_VER = "v544";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -8013,14 +8013,14 @@ const aiwFit = (w) => {
   const max = Number(w.dataset.lines || 5) * AIW_LH, open = w.classList.contains("ct-aiw-open");
   const over = tx.scrollHeight > max + 2, clip = over && !open;
   if (more.hidden !== (!over && !open)) more.hidden = !over && !open;
-  tx.classList.toggle("ct-aiw-clip", clip); // the last shown line fades out (Show more is in the heading row, task 294)
+  tx.classList.toggle("ct-aiw-clip", clip); // the last line fades out under Show more
   if (!clip) return;
-  // Task 164 (⚑ 1797749022893): paragraph and list spacing puts lines off the 26 px grid, so the text area's edge can cut
-  // a line in two: the fade ends at the top of the first line the edge cuts (no half line drawn)
-  let cut = max;
+  // Task 164 (⚑ 1797749022893): paragraph and list spacing puts lines off the 26 px grid, so a fixed fade left part of a
+  // line under Show more: the fade ends at the top of the first line that reaches its row (no text under the control)
+  let cut = max - 24;
   try {
     const top = tx.getBoundingClientRect().top, rg = document.createRange();
-    for (const n of tx.querySelectorAll(".ct-aiw-p, li")) { rg.selectNodeContents(n); for (const r of rg.getClientRects()) if (r.height && r.bottom - top > max + 1 && r.top - top < cut) cut = r.top - top; }
+    for (const n of tx.querySelectorAll(".ct-aiw-p, li")) { rg.selectNodeContents(n); for (const r of rg.getClientRects()) if (r.height && r.bottom - top > max - 24 && r.top - top < cut) cut = r.top - top; }
   } catch {}
   const v = `${Math.max(0, Math.round(cut))}px`;
   if (tx.style.getPropertyValue("--ct-aiw-cut") !== v) tx.style.setProperty("--ct-aiw-cut", v);
@@ -8049,13 +8049,11 @@ const aiwBox = (lines) => {
   more.type = "button"; more.hidden = true;
   const fu = mk("div", "ct-aiw-fu");
   const ask = askForm("Ask a follow-up");
-  // Show more sits at the right end of the heading row (task 294: it lay over the last shown line): that row is there
-  // from the first paint, so Show more takes no room of its own and text arriving never moves the results
+  // Show more lies over the faded last line (it takes no room: text arriving never moves the results), then sits under
+  // the text once opened
   const body = mk("div", "ct-aiw-body");
-  body.append(tx);
-  const head = aiwHead();
-  head.append(more);
-  w.append(head, body, fu, ask);
+  body.append(tx, more);
+  w.append(aiwHead(), body, fu, ask);
   // a new width (phone turned, page reflowed) or a late font changes what fits: Show more and the fade follow
   if (typeof ResizeObserver === "function") { let lw = 0; new ResizeObserver(() => { if (tx.clientWidth !== lw) { lw = tx.clientWidth; aiwFit(w); } }).observe(tx); }
   return w;
@@ -9130,16 +9128,23 @@ else init();
   try { if (localStorage.getItem("ct-ddg-on")) return; } catch { return; }
   try {
     const open = indexedDB.open("degoog");
+    // A browser with no "degoog" database yet: opening without a version would create an empty one at version 1
+    // and, kept open, block degoog's own open (which upgrades it) for 30 s. Abort so nothing is created.
+    open.onupgradeneeded = () => { try { open.transaction.abort(); } catch {} };
     open.onsuccess = () => {
       const db = open.result;
-      if (!db.objectStoreNames.contains("settings")) return;
-      const tx = db.transaction("settings", "readwrite"), st = tx.objectStore("settings"), get = st.get("engines");
-      get.onsuccess = () => {
-        const m = get.result && typeof get.result === "object" ? { ...get.result } : null;
-        const id = m && Object.keys(m).find((k) => /(?:^|-)duckduckgo(?:-engine)?$/i.test(k));
-        if (id && m[id] !== true) { m[id] = true; st.put(m, "engines"); }
-        try { localStorage.setItem("ct-ddg-on", "1"); } catch {}
-      };
+      const done = () => { try { db.close(); } catch {} };
+      try {
+        if (!db.objectStoreNames.contains("settings")) return done();
+        const tx = db.transaction("settings", "readwrite"), st = tx.objectStore("settings"), get = st.get("engines");
+        tx.oncomplete = tx.onabort = tx.onerror = done;
+        get.onsuccess = () => {
+          const m = get.result && typeof get.result === "object" ? { ...get.result } : null;
+          const id = m && Object.keys(m).find((k) => /(?:^|-)duckduckgo(?:-engine)?$/i.test(k));
+          if (id && m[id] !== true) { m[id] = true; st.put(m, "engines"); }
+          try { localStorage.setItem("ct-ddg-on", "1"); } catch {}
+        };
+      } catch { done(); }
     };
   } catch {}
 })();

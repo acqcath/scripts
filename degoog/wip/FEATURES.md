@@ -69,7 +69,6 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Where: `files/server/11-aiw.js :: AIW_HEAD` `files/page/09m-ai-answer.js :: ` `files/server/08a-ai.js :: ` `files/server/20-llmp.js :: ` `files/server/13-eval.js :: `
 - Guard: `test/aiw.test.js :: a sentence whose number or name is not in the results is never shown` `test/aiw.test.js :: no model at all` `test/basalt.test.js :: the box's answer is the 35B's, thinking off, with the key` `test/basalt.test.js :: paused for a game` `test/pcjob.test.js :: task 291: a program full screen for a few seconds, or not using the card, is never a game` `test/pcjob.test.js :: task 291: a real game still gets the whole card, also after a moment in another window` `test/basalt.test.js :: not running = 'isn't available' at once` `test/basalt.test.js :: a box ask stops a running background ask` `test/basalt.test.js :: the PC watcher runs one Basalt on 127.0.0.1` `test/page.test.js :: the AI box says the AI is off while a game runs` `test/aiw.test.js :: task 242: the facts box's follow-up is checked` `test/aiw.test.js :: task 242: the feed counts box answers apart` `test/aiw188.test.js :: task 188: 0 opposite-word traps shown` `test/aiw188.test.js :: task 188: their right twins all kept` `test/server.test.js :: F1: eval run end to end` `test/aiw275.test.js :: task 275: a made-up article title is dropped, real ones kept` `test/aiw286.test.js :: the 35B's right sentences that v525 dropped now pass` `test/aiw286.test.js :: a hedged round number` `test/aiw286.test.js :: every sentence dropped = one line`
 - Own site first (report 1798134615025): when a top-3 result's domain is the searched name, the AI answer is told not to repeat that site's pitch and to add what other pages say. Guard: `test/aiwown.test.js :: own site first: the model is told not to repeat its pitch` `test/aiwown.test.js :: other searches and follow-ups are unchanged`
-- Show more's own row (task 294): Show more sits at the right end of the "✦ AI answer" heading row (there from the first paint, 24 px), so it never covers a line, takes no room of its own and appearing mid-stream moves nothing; measured in headless Chrome at 390 and 1280, while writing and after. Guard: `test/aiwmore.test.js :: AI box: Show more never covers the answer's text`
 - Gap: none
 
 ### 9. Local answers (math, units, cooking, tip, dates, patterns)
@@ -235,4 +234,11 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Always true: every fill and border colour in custom.css has some blue in it (saturation 0.2 or more); only black shadows and white ink are exempt.
 - Where: `files/custom.css :: --search-bar-bg`
 - Guard: `test/colors.test.js :: no control, fill or border keeps an odd gray` `test/colors.test.js :: the search bar and pills use the palette's tokens`
+- Gap: none
+
+### 28. A fresh browser shows results at once (task 290.1)
+- Does: the one-time "DuckDuckGo on" step closes degoog's saved settings after use and creates none in a browser that has none, so degoog's own open is never blocked for 30 s.
+- Always true: that step leaves no IndexedDB connection open.
+- Where: `files/page/11-init.js :: DuckDuckGo on, once`
+- Guard: `test/ddgidb.test.js :: task 290.1: DuckDuckGo-once closes degoog's database after use` `test/ddgidb.test.js :: task 290.1: DuckDuckGo-once creates no empty database in a fresh browser`
 - Gap: none

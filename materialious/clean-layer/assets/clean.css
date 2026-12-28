@@ -23,3 +23,7 @@ body > div > #player-container #player-controls > nav > nav:last-child > button:
 
 /* Comments flow with the page instead of scrolling inside a 600 px box; clean.js loads more on the way down. */
 .comment-list { max-height: none !important; overflow: visible !important; }
+
+/* Video cards: a long channel name pushed the card's menu button past the edge. The name is cut with "…" instead. */
+.author-details > nav > div { flex: 1 !important; min-width: 0; }
+.author-details > nav > div > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap !important; }
