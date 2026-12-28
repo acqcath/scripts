@@ -1522,15 +1522,22 @@ test("task 164: a tap on the follow-up field's rim focuses it; the box keeps its
   });
   // Task 288 ⚑: a two-word name: a page on someone else who shares only the first name, scored low, folds (fold, never
   // hide); the same page scored as about it stays, and so does a low page naming both words. Made-up names.
+  const own = (i, p) => [`Orvin Kestrel essay ${i}`, `Orvin Kestrel writes about sailing, part ${i}.`, p];
+  const saint = (p) => ["St. Orvin the Elder - Biography", "Orvin the Elder was an early monk of the valley.", p];
   test("page task 288: a page sharing one word of a two-word name the results write together folds when low", async () => {
-    const own = (i, p) => [`Orvin Kestrel essay ${i}`, `Orvin Kestrel writes about sailing, part ${i}.`, p];
-    const saint = (p) => ["St. Orvin the Elder - Biography", "Orvin the Elder was an early monk of the valley.", p];
     const rows = [own(1, 0.95), saint(0.004), own(2, 0.9), own(3, 0.002), own(4, 0.8), own(5, 0.7)];
     expect(await go("orvin kestrel", rows)).toEqual([1]);
     expect(await go("orvin kestrel", rows.map((r, i) => (i === 1 ? saint(0.5) : r)))).toEqual([]); // the AI says it is about it: stays
     // the two words apart in the search ("orvin and kestrel" pages) or rarely together in the results: no name, all stay
     const apart = [own(1, 0.95), saint(0.004), ...[2, 3, 4, 5].map((i) => [`Kestrel nests ${i}`, `Where kestrel birds nest near orvin hills, ${i}.`, 0.8])];
     expect(await go("orvin kestrel", apart)).toEqual([]);
+  });
+  // Task 295: a first batch of only 3 results still knows the name (2 of 3 write it together): the low page on someone
+  // else folds; the same batch with the AI's yes keeps all; the two right rows never move
+  test("page task 295: a first batch of 3 results knows the two-word name and folds the off-topic person", async () => {
+    const rows = [own(1, 0.95), saint(0.004), own(2, 0.9)];
+    expect(await go("orvin kestrel", rows)).toEqual([1]);
+    expect(await go("orvin kestrel", [own(1, 0.95), saint(0.5), own(2, 0.9)])).toEqual([]);
   });
 }
 

@@ -219,7 +219,10 @@ test("relevance: core words most results share; a common shared word isn't enoug
   expect(core).toEqual(["dbr12"]);
   expect(C.matchShare(core, texts[5])).toBe(0);
   expect(C.matchShare(core, texts[3])).toBeGreaterThan(0);
-  expect(C.relCore(words, texts.slice(0, 3))).toEqual([]);
+  expect(C.relCore(words, texts.slice(0, 3))).toEqual(["dbr12"]); // task 295: a small first batch works with what it has
+  expect(C.relCore(words, [texts[0], texts[1], texts[5]])).toEqual([]); // 2 of 3: not enough to fold by
+  expect(C.relCore(words, [...texts.slice(0, 3), texts[5]])).toEqual([]); // 3 of 4: not enough either
+  expect(C.relCore(words, texts.slice(0, 1))).toEqual([]); // one result says nothing
 });
 
 test("site search: the highest-ranked matching site is the one meant (nothing moves), one result shown, its other results and look-alikes folded under it", () => {
@@ -525,6 +528,8 @@ test("task 288: relPair = a two-word name the results write together; relThin wi
   expect(relPair("orvin kestrel", named)).toEqual(["orvin", "kestrel"]);
   expect(relPair("orvin kestrel", ["Orvin hills", "Kestrel birds", "Orvin and the kestrel", "kestrel orvin", "Orvin Kestrel"])).toBe(null); // rarely together
   expect(relPair("population of orvin", named)).toBe(null); // not two side-by-side words
+  expect(relPair("orvin kestrel", named.slice(2))).toEqual(["orvin", "kestrel"]); // task 295: 2 of 3
+  expect(relPair("orvin kestrel", ["Orvin hills", "Kestrel birds", "Orvin Kestrel"])).toBe(null); // 1 of 3
   const p = ["orvin", "kestrel"];
   expect(relThin("orvin kestrel", "St. Orvin the Elder - Biography", p)).toBe(true);
   expect(relThin("orvin kestrel", "Kestrel, Orvin: a life", p)).toBe(false);

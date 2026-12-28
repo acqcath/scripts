@@ -1077,7 +1077,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `readQuery` :287
   - `junk` :300
 
-## page/02-list.js (702 lines)
+## page/02-list.js (706 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -1095,24 +1095,24 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rpNew` :146
   - `relLate` :153
   - `relPass` :167
-  - `forumPass` :269
-  - `forumLab` :298
-  - `listPass` :304
-  - `siteBox` :354
-  - `foldPass` :377
-  - `canHD` :443
-  - `sizeHint` :455
-  - `lowres` :463
-  - `hdImg` :464
-  - `newsPic` :512
-  - `picKey` :531
-  - `hang` :543
-  - `row` :554
-- **Reply counts on forum rows (task 167, server/23-cc)** :657
-  - `comPut` :661
-  - `ccWant` :676
-  - `ccAsk` :681
-  - `aiImg` :701
+  - `forumPass` :273
+  - `forumLab` :302
+  - `listPass` :308
+  - `siteBox` :358
+  - `foldPass` :381
+  - `canHD` :447
+  - `sizeHint` :459
+  - `lowres` :467
+  - `hdImg` :468
+  - `newsPic` :516
+  - `picKey` :535
+  - `hang` :547
+  - `row` :558
+- **Reply counts on forum rows (task 167, server/23-cc)** :661
+  - `comPut` :665
+  - `ccWant` :680
+  - `ccAsk` :685
+  - `aiImg` :705
 
 ## page/03-images.js (502 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
@@ -1481,7 +1481,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `init` :138
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :168
 
-## core.js (933 lines)
+## core.js (938 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -1583,33 +1583,33 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `qOnly` :702
   - `namesIt` :714
   - `relJudgeable` :721
-  - `relCore` :725
-  - `related` :732
-  - `mediaWeak` :738
-  - `mediaWeakFold` :743
-  - `topicToks` :749
-  - `topicOf` :750
-  - `mainTopic` :766
-  - `relThin` :777
-  - `pairIn` :788
-  - `relPair` :789
-  - `redditTitle` :800
-  - `fixQuotes` :811
-  - `tidyTitle` :818
-  - `fmtShares` :832
-  - `boxWorth` :833
-  - `blockPick` :842
-  - `boxSpot` :856
-  - `boxAt` :857
-  - `blockGo` :863
-  - `threadKey` :869
-  - `forumsAsked` :881
-  - `blockShare` :888
-  - `prodShow` :890
-  - `resultsSubject` :895
-  - `cardOff` :910
-- **The AI answer's size (v282, NEXT task 42; SPEC.md AI answer: "really be logical here")** :916
-  - `aiSize` :926
+  - `relCore` :729
+  - `related` :736
+  - `mediaWeak` :742
+  - `mediaWeakFold` :747
+  - `topicToks` :753
+  - `topicOf` :754
+  - `mainTopic` :770
+  - `relThin` :781
+  - `pairIn` :792
+  - `relPair` :793
+  - `redditTitle` :805
+  - `fixQuotes` :816
+  - `tidyTitle` :823
+  - `fmtShares` :837
+  - `boxWorth` :838
+  - `blockPick` :847
+  - `boxSpot` :861
+  - `boxAt` :862
+  - `blockGo` :868
+  - `threadKey` :874
+  - `forumsAsked` :886
+  - `blockShare` :893
+  - `prodShow` :895
+  - `resultsSubject` :900
+  - `cardOff` :915
+- **The AI answer's size (v282, NEXT task 42; SPEC.md AI answer: "really be logical here")** :921
+  - `aiSize` :931
 
 ## answers/01-math.js (106 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :3

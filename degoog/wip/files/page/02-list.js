@@ -201,12 +201,16 @@ const relPass = () => {
   // that was small or mostly off-topic left the core empty for the whole search, so later off-topic results were
   // judged by the answer AI alone, which says yes to nearly anything for a made-up word (v142 ⚑: ten "commercial
   // property insurance" results in the middle of a one-word search, none folded)
-  if (!RP.core || !RP.core.length) {
+  // Task 295: a first batch under 5 is judged by what it has (core relCore: words all 3-4 hold; relPair: most of 2-4),
+  // and both are asked again with each batch until 5 results are in. Only rows arriving now use them: a row already
+  // shown never moves or goes.
+  const grow = RP.txt.length < 5;
+  if (grow || !RP.core || !RP.core.length) {
     for (const el of fresh) RP.txt.push(`${resultUrl(el)} ${el.querySelector("a.result-title")?.textContent || ""} ${el.querySelector(".result-snippet")?.textContent || ""}`);
-    if (RP.txt.length >= 5) RP.core = CT.relCore(words, RP.txt);
+    RP.core = CT.relCore(words, RP.txt);
   }
   // Task 288: a two-word name or term the results write together (core relPair): a page naming one of its words is thin
-  if (RP.pair === undefined && RP.txt.length >= 5) RP.pair = [CT.relPair(q0, RP.txt), fixQ ? CT.relPair(fixQ, RP.txt) : null];
+  if (grow || RP.pair === undefined) RP.pair = [CT.relPair(q0, RP.txt), fixQ ? CT.relPair(fixQ, RP.txt) : null];
   const [pair, pairFix] = RP.pair || [];
   const core = RP.core || [];
   let out = [];

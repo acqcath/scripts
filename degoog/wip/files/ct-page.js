@@ -1,5 +1,5 @@
-// clean-titles v541
-const CT_VER = "v541";
+// clean-titles v542
+const CT_VER = "v542";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -725,11 +725,15 @@ const relJudgeable = (q) => { const t = qToks(q); return t.length > 0 && relWord
 // Core words: the search's words that 40%+ of the first results share (at least 3 of them). Empty = no core (every
 // result is judged as before). Words found in nearly every result but too common to say anything still qualify:
 // they are then simply shared by the related results too.
+// Task 295: a first batch of 3-4 results works with what there is: a word every one of them holds; the page asks again
+// as results come in until it has 5 (page/02 relPass). Not "most of them": a missing core word folds whatever the AI
+// says, and 2 of 3 or 3 of 4 made a word core that a right page puts otherwise (FlyTAP for "tap air portugal", the
+// Bradbury thread for "short story house runs itself...": 2 of 119 recorded searches).
 const relCore = (words, texts) => {
   const n = (texts || []).length;
-  if (n < 5 || !words.length) return [];
+  if (n < 3 || !words.length) return [];
   const toks = texts.map((x) => [...new Set(relToks(x))]);
-  const need = Math.max(3, Math.ceil(n * 0.4));
+  const need = n < 5 ? n : Math.max(3, Math.ceil(n * 0.4));
   return words.filter((w) => toks.filter((ts) => ts.some((t) => relHit(w, t))).length >= need);
 };
 const related = (words, ident, text, engines, pos) => matchShare(words, text) > 0 || engines >= 2 || (ident && pos < 3);
@@ -786,14 +790,15 @@ const relThin = (q, text, two = null) => {
   return words.filter((w) => toks.some((t) => relHit(w, t)) || pair(w)).length * 2 < words.length;
 };
 // Task 288: a two-word search whose words stand side by side ("ada lovelace", "actor model") and that this page's own
-// results mostly write side by side or joined (40%+ of them, at least 3, like relCore) is one name or term: -> its two
+// results mostly write side by side or joined (40%+ of them, at least 3, like relCore; most of a first batch under 5) is one name or term: -> its two
 // words, else null. Read from the results each time ("population of pittsburgh", "swift closures": no pair).
 const pairIn = (p, toks) => toks.includes(p[0] + p[1]) || toks.some((t, i) => t === p[0] && toks[i + 1] === p[1]);
 const relPair = (q, texts) => {
   const all = relToks(qPlus(q)), words = relWords(q).filter((w) => all.includes(w)), n = (texts || []).length;
-  if (words.length !== 2 || n < 5 || all[all.indexOf(words[0]) + 1] !== words[1]) return null;
+  if (words.length !== 2 || n < 2 || all[all.indexOf(words[0]) + 1] !== words[1]) return null;
   const k = texts.filter((x) => pairIn(words, relToks(x))).length;
-  return k >= Math.max(3, Math.ceil(n * 0.4)) ? words : null;
+  // Task 295: a first batch of 2-4 results: most of them (2 of 3, 3 of 4, both of 2); a pair only folds with a weak AI score
+  return k >= (n >= 5 ? Math.max(3, Math.ceil(n * 0.4)) : Math.floor(n / 2) + 1) ? words : null;
 };
 // Task 140 (b) ⚑ "make the image titles look better, especially the reddit r/ ones": a Reddit title's wrappers, read
 // once for every tab -> {title, sub}. "r/x on Reddit: T", "From the x community on Reddit: T", "T : r/x - Reddit",
@@ -3419,12 +3424,16 @@ const relPass = () => {
   // that was small or mostly off-topic left the core empty for the whole search, so later off-topic results were
   // judged by the answer AI alone, which says yes to nearly anything for a made-up word (v142 ⚑: ten "commercial
   // property insurance" results in the middle of a one-word search, none folded)
-  if (!RP.core || !RP.core.length) {
+  // Task 295: a first batch under 5 is judged by what it has (core relCore: words all 3-4 hold; relPair: most of 2-4),
+  // and both are asked again with each batch until 5 results are in. Only rows arriving now use them: a row already
+  // shown never moves or goes.
+  const grow = RP.txt.length < 5;
+  if (grow || !RP.core || !RP.core.length) {
     for (const el of fresh) RP.txt.push(`${resultUrl(el)} ${el.querySelector("a.result-title")?.textContent || ""} ${el.querySelector(".result-snippet")?.textContent || ""}`);
-    if (RP.txt.length >= 5) RP.core = CT.relCore(words, RP.txt);
+    RP.core = CT.relCore(words, RP.txt);
   }
   // Task 288: a two-word name or term the results write together (core relPair): a page naming one of its words is thin
-  if (RP.pair === undefined && RP.txt.length >= 5) RP.pair = [CT.relPair(q0, RP.txt), fixQ ? CT.relPair(fixQ, RP.txt) : null];
+  if (grow || RP.pair === undefined) RP.pair = [CT.relPair(q0, RP.txt), fixQ ? CT.relPair(fixQ, RP.txt) : null];
   const [pair, pairFix] = RP.pair || [];
   const core = RP.core || [];
   let out = [];
