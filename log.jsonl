@@ -450,3 +450,4 @@
 {"t":1798432806989,"k":"pc","id":"pc","busy":false,"ver":"v549"}
 {"t":1798432806989,"k":"start","id":"307","h":"e01e13fefd","m":"opus","auto":1,"rep":1}
 {"t":1798432949143,"k":"end","id":"307","h":"e01e13fefd","cost":0,"turns":0,"refused":[],"out":"stopped","why":"dropped, or its text changed, while it ran","auto":1,"rep":1,"min":2.4,"est":50}
+{"t":1798432953294,"k":"start","id":"303.1","h":"263350ad26","m":"sonnet","auto":1,"rep":1,"fu":"303"}
