@@ -510,10 +510,10 @@ export const commentCut = (text, forum = true) => {
 };
 // task 167: a count set off by separators anywhere else in a forum result's text ("Text ... · 84 comments",
 // "84 comments · 3 yr ago" at the end): the count, where it starts and how many characters to cut (one separator
-// with it). Running text ("We found 5 comments") is not a count. -> null
+// with it; a full stop or comma right after it, as Reddit's snippets end it, task 281). Running text ("We found 5 comments") is not a count. -> null
 export const commentAny = (text) => {
   const s = String(text || "");
-  const m = /(^|\s*[·•|]\s*)(\d[\d,]*(?:\.\d+)?[kKmM]?)\+?\s+(?:comments?|replies|reply|answers?)(?=\s*(?:[·•|]|$))/i.exec(s);
+  const m = /(^|\s*[·•|]\s*)(\d[\d,]*(?:\.\d+)?[kKmM]?)\+?\s+(?:comments?|replies|reply|answers?)(?=\s*(?:[·•|]|$)|[.,;:](?:\s|$))/i.exec(s);
   if (!m) return null;
   const x = m[2].replace(/,/g, ""), n = Math.round(parseFloat(x) * (/k$/i.test(x) ? 1e3 : /m$/i.test(x) ? 1e6 : 1));
   return Number.isFinite(n) ? { n, at: m.index, len: m[0].length } : null;

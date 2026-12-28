@@ -170,3 +170,10 @@ test("reply counts (task 262): a failing Hacker News answer and the Reddit count
   const e = S.ccStatus().err.hn;
   expect(e[e.length - 1]).toEqual({ s: 200, h: "null", j: false });
 });
+
+test("reply counts (task 281): a Reddit count set off by separators and ended with a full stop is read", () => {
+  const a = C.commentAny("Reddit · r/x · 5 yr ago · 45 comments. Some text after");
+  expect(a && a.n).toBe(45);
+  expect(C.commentAny("5 yr ago · 1,204 replies, 3 votes").n).toBe(1204);
+  expect(C.commentAny("We found 5 comments. Then more")).toBe(null);
+});
