@@ -72,3 +72,5 @@
 - Build with `npm run build` itself (vite alone fails: it skips the shared package). 1.19.21 built and started this way 2026-12-27. DATABASE_CONNECTION_URI and COOKIE_SECRET must be set.
 - Video cards alone can be tested there: put a card's HTML in the page with VideoThumbnail.*.css added (a class named `m` is hidden by the app's own css, don't use it as a marker).
 - 1.19.21 against 1.19.19: no database change for SQLite, so going back is safe. Token and stream code unchanged.
+- The PC link dropped once in the middle of a pane test (2026-12-27: resize of a loaded watch page from 1280 to 375). Rerun of the same step: no stall over 20 ms, no DOM loop, link stayed up. Not the test as far as one rerun shows; cause unknown, same app version before and after.
+- Tab names with double spaces were set again every 0.1 s, forever (the browser stores single spaces, so they never matched). Fixed 2026-12-27.
