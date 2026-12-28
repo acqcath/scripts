@@ -88,6 +88,39 @@ test("speed: results go out when the reranker is done, not when the slow card/pr
   } finally { globalThis.fetch = real; }
 }, 10000);
 
+// Task 312 (Alex 2026-12-27, "we now just gotta make everything faster"; feed spd v532: PC hook p90 1607 ms = the old
+// 1.6 s rank cap): a ranking that lands at 1.1 s no longer holds the results; its scores still reach the next request
+// (AIC) and the page's /rel ask. Fails on main (the results waited the 1.1 s). Cards keep their own 1.6 s wait.
+test("speed: a late ranking holds the results at most 600 ms, its scores still kept for the next request", async () => {
+  const real = globalThis.fetch;
+  let rankAt = 0;
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u.includes("/rank")) { await new Promise((r) => setTimeout(r, 1100)); rankAt = Date.now(); return new Response(JSON.stringify({ s: [0.9, 0.8, 0.7, 0.6], gpu: 1100, wait: 0 })); }
+    if (u.includes("ct-vision")) return new Response("", { status: 404 });
+    if (u.includes("wikidata.org")) return new Response(JSON.stringify({ search: [] }), { status: 200 });
+    return new Response("<title>x</title>", { status: 200 });
+  };
+  const S3 = await import("../files/index.js");
+  S3._setVis("http://ct-vision:8077");
+  S3.default.init({ id: "clean-titles", dir: fs.mkdtempSync(path.join(os.tmpdir(), "ct-spd312-")), fetch: globalThis.fetch });
+  try {
+    const mk = () => ({ results: ["https://a312.example/1", "https://b312.example/2", "https://c312.example/3", "https://d312.example/4"].map((url, i) => ({ url, title: `Vellorine kettle ${i}`, snippet: "A kettle." })), engineTimings: [{ name: "Bing", time: 150, resultCount: 4, status: "ok" }] });
+    const r = mk(), t0 = Date.now();
+    await globalThis.__ctResults(r, "vellorine kettle", { type: "web" });
+    expect(Date.now() - t0).toBeLessThan(900); // main: ~1100 ms (waited up to 1.6 s)
+    expect(r.ctAi).toBeUndefined(); // no scores on this answer: Google's order stands
+    expect(S3.rankWait([])).toBe(600);
+    expect(S3.sideWait([])).toBe(1600); // the cards' and meanings' wait is unchanged
+    for (let w = Date.now(); !rankAt && Date.now() - w < 3000;) await new Promise((res) => setTimeout(res, 10));
+    await new Promise((res) => setTimeout(res, 20));
+    const b = mk();
+    await globalThis.__ctResults(b, "vellorine kettle", { type: "web" });
+    expect(b.ctAi).toBe(1); // the late scores landed in the cache
+    expect(b.results[0].ctRel).toBe(0.9);
+  } finally { globalThis.fetch = real; }
+}, 10000);
+
 // v349 (task 113): the /glance and /sumai routes and their two tests (summary joins the glance miss) are gone.
 // v217's prompt lookup check of ct-vision's chat model is gone with that model (task 278: the 35B in Basalt answers).
 
