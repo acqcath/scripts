@@ -41,7 +41,7 @@ var navName = (q) => {
   const s = String(q || "").toLowerCase().trim();
   if (!s || /[?:]|^!|\bsite:/.test(s))
     return "";
-  const w = s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const w = s.replace(/\s*[&+]\s*/g, " and ").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   if (!w.length || w.length > 3)
     return "";
   const j = w.join("");

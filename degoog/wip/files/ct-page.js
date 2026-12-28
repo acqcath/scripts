@@ -1,5 +1,5 @@
-// clean-titles v533
-const CT_VER = "v533";
+// clean-titles v534
+const CT_VER = "v534";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -198,7 +198,8 @@ const listCtx = (q, psl, prefs = {}) => ({ add: deduper(psl), copies: [], named:
 const navName = (q) => {
   const s = String(q || "").toLowerCase().trim();
   if (!s || /[?:]|^!|\bsite:/.test(s)) return "";
-  const w = s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  // "quill & fern" / "quill + fern" name quillandfern.com: the sign is the word "and"
+  const w = s.replace(/\s*[&+]\s*/g, " and ").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   if (!w.length || w.length > 3) return "";
   const j = w.join("");
   return j.length >= 4 && j.length <= 30 && /\p{L}/u.test(j) ? j : "";
