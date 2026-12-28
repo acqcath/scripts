@@ -229,7 +229,7 @@ searches; without one it is the same look without the left part.
 "idk why the AI thing is 4 lines" / "2, 5, 6 or 6 lines what the fuck kinda schizo phrase is this. really be logical here"
 - Three sizes, named by what the question needs, reserved at first paint from the search words: Short (facts: how tall, when,
   who, yes/no, define) = 2 lines; Medium (why, explain, what is, product overview, best x) = 5 lines; Steps (how to, lists) = 8
-  numbered lines. Then the follow-up field. Text past the size = Show more on your tap; it never closes or grows by itself.
+  numbered lines. Then the follow-up field. Text past the size = Show more on your tap, in its own row under the text (never over a line; the row is there from the first paint, task 294); it never closes or grows by itself.
   Compare uses the compare rows, not a size.
 - No shaped AI answers (Alex 2026-12-24, task 244): no AI compare table, timeline, bar chart or steps list. An X-vs-Y or how-to
   search gets this checked answer (a how-to's steps stay numbered here); X vs Y with a data compare card gets that card.
