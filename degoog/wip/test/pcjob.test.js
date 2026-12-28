@@ -232,6 +232,38 @@ test("task 291: a real game still gets the whole card, also after a moment in an
     .toEqual([false, false, false, false, true]);
 });
 
+// task 296 (2026-12-27, v530): the AI box said "AI is off while a game is running" for hours with no game. Basalt had been
+// paused for ShareX; the watcher restarted for a release and took the paused Basalt over as it was; every wake then came back
+// refused (409 = busy loading, or the connection closed: the adopted Basalt's log pipe had died with the old watcher) and was
+// never asked again. Now the wanted state is kept until /health shows it. The C# rule runs here as JavaScript.
+const wake = (call) => {
+  const cs = watcher.slice(watcher.indexOf("public static class WakeRule"), watcher.indexOf("// Task 291 (ShareX"));
+  if (!cs.includes("Next(")) return null; // before task 296 there was no rule: one ask, never again
+  const js = cs.replace(/public const int/, "const").replace(/public static int (\w+)\(([^)]*)\)/g, (m, n, a) => `function ${n}(${a.replace(/\b(int|bool) /g, "")})`)
+    .replace(/^public static class WakeRule \{/, "").replace(/\}\s*$/, "").replace(/\/\/.*$/gm, "");
+  return new Function(`${js}; return [${call}];`)();
+};
+test("task 296: a refused wake is asked again until /health says awake and loaded; still paused after a few = Basalt starts fresh", () => {
+  // no game wanted; health after each ask: paused (the wake was refused), not loaded, not loading
+  const refused = [0, 1, 2, 3, 4].map((t) => `Next(false,true,false,false,${t})`).join(",");
+  expect(wake(refused)).toEqual([1, 1, 1, 1, 3]); // ask, ask again x3, then stop it and start it fresh
+  expect(wake("Next(false,true,false,true,2), Next(false,false,false,true,1), Next(false,false,true,false,1)")).toEqual([2, 2, 0]); // a load running: wait for it; awake + loaded = there
+  expect(wake("Next(false,false,false,false,0), Next(false,false,false,false,1)")).toEqual([0, 1]); // awake but idle-unloaded stays so; a wake asked for ends loaded
+  // a game: paused and off the card; a running ask ("busy") is asked again for a minute before Basalt is restarted
+  expect(wake("Next(true,true,false,false,1), Next(true,true,true,false,1), Next(true,false,true,false,0), Next(true,true,true,false,20)")).toEqual([0, 1, 1, 3]);
+  const b = watcher.slice(watcher.indexOf("public static class Basalt"));
+  expect(watcher).toMatch(/var o = Basalt\.Settle\(on, \(\) => sends\.Count > 0\)/); // only the newest state counts
+  expect(b).toMatch(/WakeRule\.Next\(on, Flag\(h, "paused"\), Flag\(h, "loaded"\), Flag\(h, "loading"\), tries\)/);
+  expect(b).toMatch(/Post\("\/wake", "\{\}"\); if \(!on\) last = Post\("\/v1\/load"/);
+  const launch = b.slice(b.indexOf("static void Launch()"), b.indexOf("static void Ended("));
+  expect(launch).not.toMatch(/RedirectStandardOutput|BeginOutputReadLine/); // Basalt's log never goes through the watcher's pipe
+  expect(launch).toMatch(/>> \\"" \+ sl \+ "\\" 2>&1/);
+  const adopt = b.slice(b.indexOf("static bool Adopt()"), b.indexOf("static void Watch("));
+  expect(adopt).toMatch(/Game\.Again\(\)/); // a server taken over hears the wanted state too
+  const r = b.slice(b.indexOf("static void Restart("));
+  expect(r).toMatch(/ends\.Count >= 3\) \{ off = true/); // the 3-in-10-min stop stays: then the box says the AI isn't available
+});
+
 // 2026-12-27: a dead GitHub sign-in came first in the list and was picked every time; no task ran for an hour, and the fix asked
 // of Alex was a key copied and saved by hand
 test("the PC's GitHub sign-in: every place is tried until one works; none = a one-button window, never a file to make", () => {

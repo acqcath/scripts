@@ -355,6 +355,18 @@ function Busy { try { $qs = 0; return ([Ct.Quns]::SHQueryUserNotificationState([
 $gameCs = @"
 using System; using System.Collections.Concurrent; using System.Diagnostics; using System.IO; using System.Net; using System.Runtime.InteropServices; using System.Text; using System.Threading; using Microsoft.Win32;
 namespace Ct {
+// Task 296: the wanted state (game = paused and off the card; no game = awake and loaded) is kept until /health shows it.
+// The whole rule, no Windows calls: 0 = there, 1 = ask (pause, or wake + load), 2 = a change is running (a load): wait for
+// it and ask again, 3 = still not there after the tries = stop Basalt and start it fresh (a new one starts unpaused)
+public static class WakeRule {
+  public const int WakeTries = 4, PauseTries = 20;
+  public static int Next(bool game, bool paused, bool loaded, bool loading, int tries) {
+    if (game && paused && !loaded && !loading) return 0;
+    if (!game && !paused && (loaded || tries == 0)) return 0; // awake already: an idle unload (12 h) stays; a wake asked for ends loaded
+    if (loading) return 2;
+    return tries >= (game ? PauseTries : WakeTries) ? 3 : 1;
+  }
+}
 // Task 291 (ShareX's capture overlay, full screen for a moment, kept the AI off for hours): the whole rule, no Windows calls
 public static class GameRule {
   public const double MinSecs = 10, MinGpu = 3;
@@ -496,8 +508,9 @@ public static class Game {
       if (sends.Count > 0) continue; // only the newest state matters
       if (DryRun) { Log("send " + (on ? "on" : "off")); said = on; continue; }
       try {
-        // task 278: the 35B in Basalt gives the card back (pause + unload) and takes it again (wake) - Basalt.Game
-        var o = Basalt.Pause(on);
+        // task 278: the 35B in Basalt gives the card back (pause + unload) and takes it again (wake); task 296: until
+        // /health shows it, and a newer state (a game starting meanwhile) takes over at once
+        var o = Basalt.Settle(on, () => sends.Count > 0);
         if (said != on || !o.StartsWith("ok")) Log("sent " + (on ? "on" : "off") + ": " + o);
         said = on;
       } catch (Exception e) { Log("send failed: " + e.Message); }
@@ -556,6 +569,7 @@ public static class Basalt {
     Process first = null;
     foreach (var p in Process.GetProcessesByName("basalt")) try { if (first == null || p.StartTime < first.StartTime) first = p; } catch {}
     if (first != null) { Watch(first); Log("already running (pid " + first.Id + ")"); }
+    Game.Again(); // task 296: a server taken over as it is (maybe paused for a game that has ended) hears the state too
     return true;
   }
   static void Watch(Process p) { lock (gate) { proc = p; started = DateTime.Now; } try { p.EnableRaisingEvents = true; p.Exited += (s, e) => Ended(p); } catch {} }
@@ -563,12 +577,19 @@ public static class Basalt {
     lock (gate) {
       if (off) return;
       var sl = B("serve.log"); try { if (File.Exists(sl) && new FileInfo(sl).Length > 5000000) File.Delete(sl); } catch {}
-      var psi = new ProcessStartInfo(Bin, "serve --config \"" + B("degoog.json") + "\" --web-port 18096 --api-key " + key) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Path.GetDirectoryName(Bin) };
+      // task 296: Basalt writes its log to the file itself (cmd's >>), never through a pipe of this watcher: a watcher
+      // restarted for a release left the adopted Basalt with a dead pipe, and every wake then died on its first print
+      // (game.txt "connection was closed unexpectedly", the AI kept paused for hours)
+      var cmd = "\"\"" + Bin + "\" serve --config \"" + B("degoog.json") + "\" --web-port 18096 --api-key " + key + " >> \"" + sl + "\" 2>&1 <nul\"";
+      var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/d /s /c " + cmd) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(Bin) };
       psi.EnvironmentVariables["PATH"] = B("dll") + ";" + Environment.GetEnvironmentVariable("PATH");
-      var p = Process.Start(psi);
-      DataReceivedEventHandler w = (s, e) => { if (e.Data != null) try { File.AppendAllText(sl, e.Data + Environment.NewLine); } catch {} };
-      p.OutputDataReceived += w; p.ErrorDataReceived += w; p.BeginOutputReadLine(); p.BeginErrorReadLine();
-      try { p.PriorityClass = ProcessPriorityClass.Normal; } catch {} // not this watcher's BelowNormal: it answers a person
+      // not this watcher's BelowNormal (it answers a person): a child of a BelowNormal process starts BelowNormal, so the
+      // watcher is Normal for the moment cmd and Basalt start
+      var me = Process.GetCurrentProcess(); var was = me.PriorityClass;
+      try { me.PriorityClass = ProcessPriorityClass.Normal; } catch {}
+      Process p;
+      try { p = Process.Start(psi); try { p.PriorityClass = ProcessPriorityClass.Normal; } catch {} Thread.Sleep(2000); }
+      finally { try { me.PriorityClass = was; } catch {} }
       Watch(p); Log("started (pid " + p.Id + ")");
     }
     Game.Again(); // a game running now: it pauses at once
@@ -601,13 +622,47 @@ public static class Basalt {
     var b = Encoding.UTF8.GetBytes(body); using (var s = r.GetRequestStream()) s.Write(b, 0, b.Length);
     using (var x = r.GetResponse()) using (var rd = new StreamReader(x.GetResponseStream())) return rd.ReadToEnd();
   }
-  // on = a game: refuse new asks and unload (asks already running finish first: "busy" = try again); off = wake
-  public static string Pause(bool on) {
+  // /health: null = not answering
+  static string Health() { try { var r = (HttpWebRequest)WebRequest.Create(Api + "/health"); r.Timeout = 5000; using (var x = r.GetResponse()) using (var rd = new StreamReader(x.GetResponseStream())) return rd.ReadToEnd(); } catch { return null; } }
+  static bool Flag(string h, string k) { return System.Text.RegularExpressions.Regex.IsMatch(h, "\"" + k + "\":\\s*true"); }
+  // task 296: on = a game (refuse new asks and unload; asks already running finish first: "busy"), off = wake + load.
+  // Kept until /health shows it (WakeRule); newer() = a newer state is waiting: it takes over
+  public static string Settle(bool on, Func<bool> newer) {
     if (key == "") return "ok (not started)";
-    try {
-      if (!on) return "ok " + Post("/wake", "{}");
-      for (int i = 0; ; i++) { var o = Post("/pause", "{\"unload\": true}"); if (!o.Contains("busy") || i >= 20) return "ok " + o; Thread.Sleep(3000); }
-    } catch (Exception e) { return Up() ? "failed: " + e.Message : "ok (not running)"; }
+    var t0 = DateTime.Now; string last = ""; int tries = 0, waits = 0;
+    while (true) {
+      if (newer()) return "ok (a newer state came)";
+      var h = Health();
+      if (h == null) return "ok (not running)"; // a start or a restart hears the state again (Launch, Adopt: Game.Again)
+      int n = WakeRule.Next(on, Flag(h, "paused"), Flag(h, "loaded"), Flag(h, "loading"), tries);
+      if (n == 2 && ++waits > 100) { waits = 0; tries++; n = WakeRule.Next(on, Flag(h, "paused"), Flag(h, "loaded"), false, tries); }
+      if (n == 0) return "ok " + (on ? "paused" : "awake") + " in " + (DateTime.Now - t0).TotalSeconds.ToString("0") + " s" + (tries > 1 ? " (" + tries + " asks; last: " + last + ")" : "");
+      if (n == 2) { Thread.Sleep(3000); continue; }
+      if (n == 3) { Restart("still " + (on ? "not paused" : "paused") + " after " + tries + " asks (" + last + ")"); return "restarted: " + last; }
+      tries++;
+      try { last = on ? Post("/pause", "{\"unload\": true}") : Post("/wake", "{}"); if (!on) last = Post("/v1/load", "{}"); }
+      catch (WebException e) { last = e.Message; try { if (e.Response != null) using (var rd = new StreamReader(e.Response.GetResponseStream())) last += " " + rd.ReadToEnd(); } catch {} }
+      catch (Exception e) { last = e.Message; }
+      if (tries > 1 || last.Contains("busy")) Thread.Sleep(3000);
+    }
+  }
+  // task 296: stop Basalt (its whole tree, and whatever still listens on its port) and start it fresh; counts as an end
+  // (3 in 10 min = left off: the box then says the AI isn't available)
+  static void Restart(string why) {
+    Process p; lock (gate) { p = proc; proc = null; } // its Exited (Ended) sees it is no longer the one watched
+    Log(why + ": starting it fresh");
+    if (p != null) Run("taskkill.exe", "/T /F /PID " + p.Id);
+    for (int i = 0; i < 20 && Up(); i++) Thread.Sleep(1000);
+    foreach (var l in Run("netstat.exe", "-ano -p tcp").Split('\n')) {
+      var f = l.Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+      if (f.Length == 5 && (f[1] == "127.0.0.1:18095" || f[1] == "127.0.0.1:18096") && f[3] == "LISTENING") Run("taskkill.exe", "/T /F /PID " + f[4]);
+    }
+    for (int i = 0; i < 20 && Up(); i++) Thread.Sleep(1000);
+    lock (gate) {
+      var now = DateTime.Now; ends.Add(now); ends.RemoveAll(t => (now - t).TotalMinutes > 10);
+      if (ends.Count >= 3) { off = true; Log("ended " + ends.Count + " times in 10 min: left off until the watcher starts again; see basalt\\serve.log"); return; }
+    }
+    Launch();
   }
 }
 }
