@@ -357,6 +357,15 @@ const aiwSearchSelf = async (q, ms) => {
 };
 let aiwSearch = aiwSearchSelf;
 export const _setAiwSearch = (f, ms) => { aiwSearch = f || aiwSearchSelf; if (ms) AIW_TOOL_MS = ms; else AIW_TOOL_MS = 4000; }; // tests
+// Task 313: the chat app's web search (Open WebUI, its "searxng" engine: GET ?q=&format=json -> {results: [{url, title,
+// content, score}]}, sorted by score) from degoog's own search, run like a follow-up's (a probe: never recorded, no AI
+// answer of its own, so a chat's search never queues the 35B twice); degoog's order kept by a falling score
+export const owuiSearch = async (q, ms = 8000) => {
+  const s = String(q || "").trim().slice(0, 300);
+  let rs = [];
+  if (s) try { rs = await aiwSearch(s, ms); } catch {}
+  return { query: s, results: (Array.isArray(rs) ? rs : []).filter((r) => r && r.t && /^https?:\/\//.test(String(r.u || ""))).slice(0, 10).map((r, i) => ({ url: String(r.u), title: String(r.t), content: String(r.s || ""), score: 10 - i })) };
+};
 // the model's held reply -> its searches (at most 3, distinct)
 export const aiwCalls = (t) => [...new Set(String(t || "").split("\n").map((l) => (l.match(/^\s*search:\s*(.+?)\s*$/i) || [])[1]).filter(Boolean).map((x) => x.replace(/^["']|["']$/g, "").slice(0, 200)))].slice(0, 3);
 const aiwTok = (q) => String(q || "").split(/\s+/).filter(Boolean);
