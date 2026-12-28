@@ -13,8 +13,10 @@ import path from "node:path";
 import os from "node:os";
 const W = path.join(import.meta.dir, "..");
 const tmp = process.env.TMPDIR || os.tmpdir();
+// the PC (Windows): Playwright's headless shell under %LOCALAPPDATA%/ms-playwright, found by name, not by its version number
+const winChromes = () => { const d = process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "ms-playwright") : ""; try { return fs.readdirSync(d).filter((n) => n.startsWith("chromium_headless_shell-")).map((n) => path.join(d, n, "chrome-headless-shell-win64/chrome-headless-shell.exe")); } catch { return []; } };
 const pwDir = [process.env.CT_PW, path.join(W, "node_modules/playwright-core"), path.join(tmp, "ct-pw/node_modules/playwright-core"), "/tmp/ct-pw/node_modules/playwright-core", "/usr/lib/node_modules/playwright-core", "/opt/node22/lib/node_modules/playwright-core"].find((d) => d && fs.existsSync(d));
-const chrome = [process.env.CT_CHROME, "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/opt/pw-browsers/chromium"].find((c) => c && fs.existsSync(c));
+const chrome = [process.env.CT_CHROME, "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/opt/pw-browsers/chromium", ...winChromes()].find((c) => c && fs.existsSync(c));
 const CODE = fs.readFileSync(path.join(W, "files/ct-page.js"), "utf8");
 const CSS = fs.readFileSync(path.join(W, "files/custom.css"), "utf8");
 // degoog 1.2.0's column count (src/public/app.js, minified as shipped), patched the way inline.js patches the bundle
