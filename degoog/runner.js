@@ -304,6 +304,8 @@ search to try (when he would notice nothing, leave see out entirely: never write
 problem you saw, not ideas for more of the same; say = at most 2 things the dg chat has to know to go on, usually none.
 ask = only with done=false, and only when it is Alex's own taste, privacy or goal that decides: q = the question in plain words about what he would see,
 no code words; options = 2-4, the one you recommend first. A choice that numbers, tests or the text below can settle is yours: settle it.
+A bug in how the page looks is yours to fix. Any other change of look (also a control that moves, grows or changes place to fix a bug) is Alex's: unless the text
+below says he has seen it, stop before the look changes, done=false, and put it in ask, naming what it is now and what it would be.
 
 Task ${t.id}: ${t.title}
 ${t.text}`;
