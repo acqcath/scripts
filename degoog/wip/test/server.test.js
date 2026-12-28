@@ -801,10 +801,10 @@ import { median, rankWait } from "../files/index.js";
 test("search time: the reranker wait is skipped once its measured median run is over the wait", () => {
   expect(median([])).toBe(null);
   expect(median([3, 1, 2])).toBe(2);
-  expect(rankWait([])).toBe(1600); // nothing measured: wait as before
-  expect(rankWait([400, 500, 600, 700, 800])).toBe(1600); // fast model: the race returns as soon as it answers
+  expect(rankWait([])).toBe(600); // nothing measured: the task 312 wait
+  expect(rankWait([300, 400, 500, 550, 580])).toBe(600); // fast model: the race returns as soon as it answers
   expect(rankWait([2500, 2600, 2700, 2400, 3000])).toBe(0); // slow model: waiting would time out anyway
-  expect(rankWait([2500, 2600])).toBe(1600); // too few runs to judge
+  expect(rankWait([2500, 2600])).toBe(600); // too few runs to judge
 });
 
 import { needsKey, nudgeNeeds, learnFactors, learnWindow, sameParse, learnSearch, learnOpen, learnNudge, _learnReset } from "../files/index.js";

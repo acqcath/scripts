@@ -196,9 +196,9 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 
 ### 22. Speed and loading skeletons
 - Does: results go out when the reranker is done, not when slow cards are; skeletons have the shape of what will come.
-- Always true: the reranker wait is skipped once its median run is over the wait; page assets are cached.
+- Always true: results wait at most 600 ms for the reranker's scores (task 312; cards and meanings keep 1.6 s), none once its median run is over that; page assets are cached.
 - Where: `files/server/10-needs.js :: ` `files/page/11-init.js :: `
-- Guard: `test/speed.test.js :: speed: results go out when the reranker is done` `test/server.test.js :: task 76: spd.pred`
+- Guard: `test/speed.test.js :: speed: results go out when the reranker is done` `test/speed.test.js :: speed: a late ranking holds the results at most 600 ms` `test/server.test.js :: task 76: spd.pred`
 - Gap: none
 
 ### 23. ct-vision (PC GPU): reranker and meaning vectors

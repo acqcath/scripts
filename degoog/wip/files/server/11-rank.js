@@ -11,12 +11,18 @@ const resIn = (b) => (Array.isArray(b.r) ? b.r : []).slice(0, 8).map((r) => ({ t
 // the very next request for the same results (a tab switch, a reload) already has it. Same request twice at once
 // shares one run (INFL).
 const INFL = new Map();
-const RANK_WAIT_MS = 1600, RANK_RUN_MS = 6000;
+// Task 312 (Alex 2026-12-27, "make everything faster"): the results wait at most RANK_WAIT_MS for this search's scores
+// (was 1.6 s: feed spd v532 PC hook p90 1607 ms, every late ranking held the results the full cap). Snapshot replay of
+// made-up searches with the page's parallel tab fetches: Web rankings landed 36% by 300 ms, 74% by 500, 93% by 700,
+// 98% by 1000. Google's order leads without scores (test/replay.js, the exam's top 3 don't read them); a late score
+// lands in AIC and /rel as before. SIDE_WAIT_MS (the old 1.6 s) stays for the cards, meanings and "without" folds:
+// they keep their measured miss rates and never hold results longer than before.
+const RANK_WAIT_MS = 600, SIDE_WAIT_MS = 1600, RANK_RUN_MS = 6000;
 // M7: the glance card (Wikidata) and product card asks wait as long as the reranker's own wait (they run alongside it,
 // so that adds nothing), or the median of their own measured network runs (last 50, cache hits not counted) when that
 // is longer; fewer than 5 runs measured: the reranker's wait. Replaced the guesses KP 2200 ms and PROD 1600 ms.
 // A late answer still lands in the cache (the page's own ask, a tab switch or a reload has it).
-export const sideWait = (runs) => { const m = median(runs); return runs.length >= 5 && m != null ? Math.max(RANK_WAIT_MS, m) : RANK_WAIT_MS; };
+export const sideWait = (runs) => { const m = median(runs); return runs.length >= 5 && m != null ? Math.max(SIDE_WAIT_MS, m) : SIDE_WAIT_MS; };
 // Search time (measured): the last 50 reranker run times and the time this hook added to each search. When the
 // reranker's median run is over the wait, waiting is wasted (it'd time out anyway): the search goes on at once and
 // the scores are kept for the next request.
@@ -689,7 +695,7 @@ export const notFold = async (result, q) => {
   const rs = result.results.filter((r) => r && notHit(terms, `${r.url || ""} ${stripT(r.title || "")} ${stripT(r.snippet || "")}`)).slice(0, NOT_MAX);
   if (!rs.length) return 0;
   const docs = rs.map((r) => `${stripT(r.title)}. ${stripT(r.snippet)}`.slice(0, 1200)), typed = String(q).trim();
-  const ask = (qq) => vis("/rank", { q: qq, docs }, RANK_WAIT_MS);
+  const ask = (qq) => vis("/rank", { q: qq, docs }, SIDE_WAIT_MS);
   const [no, yes] = await Promise.all([ask(typed), ask(`${rest} ${terms.map((t) => t.join(" ")).join(" ")}`)]);
   if (!no || !yes || !Array.isArray(no.s) || !Array.isArray(yes.s)) { NOTQ.miss++; return 0; }
   NOTQ.ask += rs.length;
@@ -860,7 +866,7 @@ export const meanDrop = async (q, rs, vP, msP, near = meanNear) => {
     const target = p.pill === "def" ? meanDef(v.alts, ms) : p.pill;
     if (target === -1 && p.pill === "def") return;
     const texts = rs.map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400));
-    const at = await near(v, texts, ms, RANK_WAIT_MS).catch(() => null);
+    const at = await near(v, texts, ms, SIDE_WAIT_MS).catch(() => null);
     if (!at) return null;
     const gone = rs.filter((r, i) => typeof at[i] === "number" && at[i] !== target);
     if (gone.length === rs.length) return null; // never an empty page
