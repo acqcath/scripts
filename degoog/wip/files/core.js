@@ -722,11 +722,15 @@ export const relJudgeable = (q) => { const t = qToks(q); return t.length > 0 && 
 // Core words: the search's words that 40%+ of the first results share (at least 3 of them). Empty = no core (every
 // result is judged as before). Words found in nearly every result but too common to say anything still qualify:
 // they are then simply shared by the related results too.
+// Task 295: a first batch of 3-4 results works with what there is: a word every one of them holds; the page asks again
+// as results come in until it has 5 (page/02 relPass). Not "most of them": a missing core word folds whatever the AI
+// says, and 2 of 3 or 3 of 4 made a word core that a right page puts otherwise (FlyTAP for "tap air portugal", the
+// Bradbury thread for "short story house runs itself...": 2 of 119 recorded searches).
 export const relCore = (words, texts) => {
   const n = (texts || []).length;
-  if (n < 5 || !words.length) return [];
+  if (n < 3 || !words.length) return [];
   const toks = texts.map((x) => [...new Set(relToks(x))]);
-  const need = Math.max(3, Math.ceil(n * 0.4));
+  const need = n < 5 ? n : Math.max(3, Math.ceil(n * 0.4));
   return words.filter((w) => toks.filter((ts) => ts.some((t) => relHit(w, t))).length >= need);
 };
 export const related = (words, ident, text, engines, pos) => matchShare(words, text) > 0 || engines >= 2 || (ident && pos < 3);
@@ -783,14 +787,15 @@ export const relThin = (q, text, two = null) => {
   return words.filter((w) => toks.some((t) => relHit(w, t)) || pair(w)).length * 2 < words.length;
 };
 // Task 288: a two-word search whose words stand side by side ("ada lovelace", "actor model") and that this page's own
-// results mostly write side by side or joined (40%+ of them, at least 3, like relCore) is one name or term: -> its two
+// results mostly write side by side or joined (40%+ of them, at least 3, like relCore; most of a first batch under 5) is one name or term: -> its two
 // words, else null. Read from the results each time ("population of pittsburgh", "swift closures": no pair).
 const pairIn = (p, toks) => toks.includes(p[0] + p[1]) || toks.some((t, i) => t === p[0] && toks[i + 1] === p[1]);
 export const relPair = (q, texts) => {
   const all = relToks(qPlus(q)), words = relWords(q).filter((w) => all.includes(w)), n = (texts || []).length;
-  if (words.length !== 2 || n < 5 || all[all.indexOf(words[0]) + 1] !== words[1]) return null;
+  if (words.length !== 2 || n < 2 || all[all.indexOf(words[0]) + 1] !== words[1]) return null;
   const k = texts.filter((x) => pairIn(words, relToks(x))).length;
-  return k >= Math.max(3, Math.ceil(n * 0.4)) ? words : null;
+  // Task 295: a first batch of 2-4 results: most of them (2 of 3, 3 of 4, both of 2); a pair only folds with a weak AI score
+  return k >= (n >= 5 ? Math.max(3, Math.ceil(n * 0.4)) : Math.floor(n / 2) + 1) ? words : null;
 };
 // Task 140 (b) ⚑ "make the image titles look better, especially the reddit r/ ones": a Reddit title's wrappers, read
 // once for every tab -> {title, sub}. "r/x on Reddit: T", "From the x community on Reddit: T", "T : r/x - Reddit",
