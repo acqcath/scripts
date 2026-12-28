@@ -7998,7 +7998,7 @@ export const AIW = new Lru(300);
 // install) zeroed them, so the feed's spd.aiw read n 0 next to 31 answers in spd.ai.aiw. dk = the last 20 dropped
 // sentences' failing number or name ("n:230", "w:Moisseiff"; never the search's words), so task (b) can see whether the
 // check is wrong. Read through aiwS(): ctrApply replaces the object on load.
-const aiwS = () => { const o = SPDS.aiwc || (SPDS.aiwc = {}); for (const [k, v] of [["n", 0], ["fail", 0], ["kept", 0], ["drop", 0], ["d1", 0], ["retry", 0]]) if (typeof o[k] !== "number") o[k] = v; if (!o.sizes || typeof o.sizes !== "object") o.sizes = {}; if (!o.rw || typeof o.rw !== "object") o.rw = {}; if (!Array.isArray(o.dk)) o.dk = []; for (const k of ["box", "bg", "fu"]) if (!o[k] || typeof o[k] !== "object") o[k] = { n: 0, fail: 0 }; return o; };
+const aiwS = () => { const o = SPDS.aiwc || (SPDS.aiwc = {}); for (const [k, v] of [["n", 0], ["fail", 0], ["kept", 0], ["drop", 0], ["d1", 0], ["retry", 0]]) if (typeof o[k] !== "number") o[k] = v; if (!o.sizes || typeof o.sizes !== "object") o.sizes = {}; if (!o.tool || typeof o.tool !== "object") o.tool = { ask: 0, lost: 0, ran: 0, none: 0, back: 0 }; if (!o.rw || typeof o.rw !== "object") o.rw = {}; if (!Array.isArray(o.dk)) o.dk = []; for (const k of ["box", "bg", "fu"]) if (!o[k] || typeof o[k] !== "object") o[k] = { n: 0, fail: 0 }; return o; };
 // task 242 (task 234: 220 of 1028 answers ended empty, but n counted every hook-started answer, looked at or not): box =
 // answers a page read to their end (fail = ended with nothing shown: the share Alex sees, target under 2%), fu = the same
 // for follow-ups (AI box and facts box), bg = answers that ended before any page asked for them (probe searches, and
@@ -8251,8 +8251,9 @@ export const aiwSplit = (q, rs) => {
   }
   return { rs: keep, name: other ? name : "" };
 };
-export const aiwHay = (q, rs0, extra = "") => {
-  const rs = aiwSplit(q, rs0).rs;
+// more (task 307): a follow-up's own search results, added after the namesake split (they answer the question, not the search)
+export const aiwHay = (q, rs0, extra = "", more = []) => {
+  const rs = [...aiwSplit(q, rs0).rs, ...more];
   const text = aiwFold(`${q} ${extra} ${rs.map((r) => `${r.t} ${r.s} ${r.u}`).join(" ")}`);
   const raw = text.replace(/(\d),(\d)/g, "$1$2");
   const qf = aiwFold(`${q} ${extra}`);
@@ -8297,6 +8298,96 @@ export const aiwOwn = (q, rs) => {
   });
 };
 const AIW_OWN = "\n\nNote: the first result is the searched thing's own website, which only advertises it. Do not repeat its pitch. In one plain sentence say what it is, then use the other results for what people actually find: what it costs or its limits, who it suits, and any common complaints or alternatives.";
+// ===== Task 307: a follow-up may search the web (Gemini's way: the model calls search as a tool) =====
+// Alex 2026-12-27: "cant it only do a search whenever theres a reason to ... give it more capabilities rather than force it".
+// Task 302 step 4: a follow-up that always searched was 10 better, 2 worse, 8 same of 20 (the 8: the page held the answer),
+// first words 0.8 -> 3.0 s. So the 35B is told it may answer "SEARCH: <words>" (1 line, up to 3 for a question with several
+// parts) instead of answering; those lines are held, never shown. Then the searches run (degoog's own /api/search, tagged as
+// probes: never recorded, no AI answer of their own), and the model answers from the page's results AND the new ones together;
+// the sentence check reads both. 302 step 1: it misjudges whether the results hold the answer, so a page-only answer whose
+// every sentence the check dropped also searches (nothing was shown yet). A search that fails, is empty or takes over
+// AIW_TOOL_MS: the answer comes from the page as before. Only follow-ups (302 step 2: worse more often for the first answer).
+// What he typed is kept (302: the nickname "iphone 2x" was rewritten to another phone; "-pypdf" came back as pypdf): aiwSq.
+// the choice is asked in the question's own turn (on the 20: told in the system line, it wrote "the results don't say" and
+// then a SEARCH line, the first sentence already shown; asked here it decides first)
+const AIW_TOOL = "\n\nFirst decide: do the results above (and what was said before) hold the answer to this question? If yes, answer it. If not, reply with only \"SEARCH: <search words>\" (up to 3 such lines when the question has several separate parts) and nothing else: never write that the results don't say it. Write each search as a person would type it, keeping every name or nickname exactly as written in the search or question.";
+const AIW_MUST = "\n\nThe results above do not back an answer to this question. Reply with only \"SEARCH: <search words>\" (up to 3 such lines when the question has several separate parts) and nothing else. Write each search as a person would type it, keeping every name or nickname exactly as written in the search or question.";
+// after the search: the new results are named, so ones about another thing are left out (on the 20, "iphone 2x"'s search
+// brought another iPhone and the answer was about that one)
+const aiwToolSay = (job) => (job.mode === "tool" ? AIW_TOOL : job.mode === "must" ? AIW_MUST : job.more ? `
+
+Results ${job.np + 1}-${job.rs.length} come from a new web search for this question. Use them only where they are about the same thing as the earlier search.` : "");
+export let AIW_TOOL_MS = 4000;
+export const AIW_TQ = new Map(); // searches the tool runs (norm -> until): the results hook starts no AI answer for them
+export const aiwToolQ = (q) => { const k = String(q || "").trim().toLowerCase(), u = AIW_TQ.get(k); return !!u && Date.now() < u; };
+const aiwSearchSelf = async (q, ms) => {
+  probeMark(q); AIW_TQ.set(q.trim().toLowerCase(), Date.now() + 120000);
+  for (const [k, u] of AIW_TQ) if (u <= Date.now()) AIW_TQ.delete(k);
+  const r = await fetch(`${selfUrl("/api/search")}?q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(ms) });
+  if (!r.ok) return [];
+  const j = await r.json();
+  return (Array.isArray(j && j.results) ? j.results : []).filter((x) => x && !x.ctMiss).map((x) => ({ t: stripT(x.title || ""), s: stripT(x.snippet || x.content || ""), u: String(x.url || "") }));
+};
+let aiwSearch = aiwSearchSelf;
+export const _setAiwSearch = (f, ms) => { aiwSearch = f || aiwSearchSelf; if (ms) AIW_TOOL_MS = ms; else AIW_TOOL_MS = 4000; }; // tests
+// the model's held reply -> its searches (at most 3, distinct)
+export const aiwCalls = (t) => [...new Set(String(t || "").split("\n").map((l) => (l.match(/^\s*search:\s*(.+?)\s*$/i) || [])[1]).filter(Boolean).map((x) => x.replace(/^["']|["']$/g, "").slice(0, 200)))].slice(0, 3);
+const aiwTok = (q) => String(q || "").split(/\s+/).filter(Boolean);
+// a word he typed that is a name or nickname: letters with digits ("2x", "xc60", "ps6"), or written with a capital in the
+// results' snippets at least as often as without ("Kagi", "iPhone"), or with a capital by him in the question
+const aiwIsName = (w, snip, typed) => {
+  const x = w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+  if (x.length < 2 || AIW_QW.has(x.toLowerCase()) || AIW_STOP.has(x.toLowerCase())) return "";
+  if (/\p{L}/u.test(x) && /\d/.test(x)) return x;
+  if (typed && /\p{Lu}/u.test(x)) return x;
+  let up = 0, lo = 0;
+  for (const m of snip.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])(${x.replace(/[^\p{L}\p{N}]/gu, ".")})(?![\\p{L}\\p{N}])`, "giu"))) (/\p{Lu}/u.test(m[1]) ? up++ : lo++);
+  return up > 0 && up >= lo ? x : "";
+};
+// written search -> the search that runs: his names and nicknames as he typed them (a name the written search touches
+// is put back whole; one with digits, or from the question, always), his minus words and site: limits added, a minus
+// word never searched for
+export const aiwSq = (q, f, rs, sq) => {
+  const snip = (rs || []).map((r) => `${r.t} ${r.s}`).join(" ");
+  const ops = aiwTok(q).filter((w) => /^-\S/.test(w) || /^-?site:\S/i.test(w));
+  const minus = new Set(ops.filter((w) => /^-/.test(w) && !/^-site:/i.test(w)).map((w) => aiwFold(w.slice(1))));
+  let out = aiwTok(sq).filter((w) => !/^-?site:/i.test(w) && !/^-/.test(w) && !minus.has(aiwFold(w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, ""))));
+  const has = (x) => out.some((w) => aiwFold(w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")) === aiwFold(x));
+  const runs = (text, typed) => {
+    const rr = []; let cur = [];
+    for (const w of aiwTok(text)) { if (/^-/.test(w) || /^-?site:/i.test(w)) { if (cur.length) rr.push(cur); cur = []; continue; } const n = aiwIsName(w, snip, typed) || (cur.length && /^\d[\d.]*$/.test(w) ? w : ""); if (n) cur.push(n); else { if (cur.length) rr.push(cur); cur = []; } }
+    if (cur.length) rr.push(cur);
+    return rr;
+  };
+  const add = [];
+  // the search's runs: put back when one of its nickname-like words (letters with digits) is missing; a dropped plain
+  // word ("stats") is no rename. The question's: always.
+  for (const [run, fromF] of [...runs(q, false).map((r) => [r, false]), ...runs(f, true).map((r) => [r, true])]) {
+    const miss = run.filter((w) => !has(w));
+    if (!miss.length) continue;
+    if (!fromF && !miss.some((w) => /\d/.test(w))) continue;
+    // the written words that stood in for his (numbers or capitalized words right after his word, never typed by him:
+    // "iPhone 18 Pro" for "iphone 2x") go with it
+    const typed = new Set(aiwTok(`${q} ${f}`).map((w) => aiwFold(w)));
+    const isRun = (w) => run.some((x) => aiwFold(x) === aiwFold(w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")));
+    out = out.filter((w, i) => { if (isRun(w)) return false; let j = i - 1; while (j >= 0 && !isRun(out[j]) && /^(\d|\p{Lu})/u.test(out[j]) && !typed.has(aiwFold(out[j]))) j--; return !(j >= 0 && j < i && isRun(out[j]) && /^(\d|\p{Lu})/u.test(w) && !typed.has(aiwFold(w))); });
+    add.push(...run);
+  }
+  return [...add, ...out, ...ops.filter((w) => !out.includes(w))].join(" ").slice(0, 300);
+};
+// runs the searches at once; whatever answered within AIW_TOOL_MS with results counts (none = the page's answer)
+const aiwSearchAll = async (job, calls) => {
+  const got = await Promise.all(calls.map((sq) => new Promise((res) => {
+    const t = setTimeout(() => res([]), AIW_TOOL_MS);
+    Promise.resolve().then(() => aiwSearch(sq, AIW_TOOL_MS)).then((r) => { clearTimeout(t); res(Array.isArray(r) ? r : []); }, () => { clearTimeout(t); res([]); });
+  })));
+  const seen = new Set(job.rs.map((r) => r.u)), more = [];
+  for (const rs of got) for (const r of rs.slice(0, calls.length > 1 ? 4 : 6)) {
+    if (!r || !r.t || !/^https?:\/\//.test(String(r.u || "")) || seen.has(r.u)) continue;
+    seen.add(r.u); more.push({ t: String(r.t), s: String(r.s || ""), u: String(r.u) });
+  }
+  return more.slice(0, 10);
+};
 // the model's messages and token cap for a job (v335: also the llama.cpp probe's, server/20-llmp.js, from {q, rs, size})
 export const aiwMsgs = (job) => {
   const sz = AIW_SIZE[job.size] || AIW_SIZE.medium;
@@ -8309,16 +8400,17 @@ export const aiwMsgs = (job) => {
     const said = job.h.map(([x]) => x).filter(Boolean);
     const cu = `Search: ${job.q}\n\n${job.card.t}\n${job.card.s}${job.rs.length ? `\n\nResults:\n${resText(job.rs)}` : ""}`;
     const ask = `${said.length ? `Earlier questions (only to understand this one): ${said.join(" / ")}\n\n` : ""}Question: ${job.f}`;
-    return { msgs: enMsgs([{ role: "system", content: `${AIW_HEAD} ${AIW_FU} Use only the card and the results: never answer from what you know.` }, { role: "user", content: cu }, { role: "assistant", content: "Ready." }, { role: "user", content: ask }]), n: 160 };
+    return { msgs: enMsgs([{ role: "system", content: `${AIW_HEAD} ${AIW_FU} Use only the card and the results: never answer from what you know.` }, { role: "user", content: cu }, { role: "assistant", content: "Ready." }, { role: "user", content: `${ask}${aiwToolSay(job)}` }]), n: 160 };
   }
   const msgs = enMsgs(job.f ? [{ role: "system", content: `${AIW_HEAD} ${AIW_FU}` }, { role: "user", content: user }, { role: "assistant", content: job.base || "Ready." },
-    ...job.h.flatMap(([hq, ha]) => [{ role: "user", content: hq }, { role: "assistant", content: ha }]), { role: "user", content: job.f }]
+    ...job.h.flatMap(([hq, ha]) => [{ role: "user", content: hq }, { role: "assistant", content: ha }]), { role: "user", content: `${job.f}${aiwToolSay(job)}` }]
     : [{ role: "system", content: `${AIW_HEAD} ${sz.say}` }, { role: "user", content: user }]);
   return { msgs, n: job.f ? 160 : sz.n };
 };
-const aiwRun = async (job) => {
+// one ask (with its retries); tool = the reply may be "SEARCH:" lines, held in job.calls and never fed to the page
+const aiwAsk = async (job, tool) => {
   const { msgs, n } = aiwMsgs(job);
-  let meta = null;
+  let meta = null, last = "";
   // v323 (task 19): a run stopped for a newer search's answer (why "Preempted") asks again without using up a try
   // v332 (task 87): a re-ask after Preempted waits behind the newer answer by design, so it gets 60 s for its first
   // words (10 s gave it up while queued: it then counted as a retry and could end as "Couldn't write an answer yet")
@@ -8330,7 +8422,7 @@ const aiwRun = async (job) => {
     // audit SB26: it only has to agree with the part already passed to the page (raw up to pos); a retry that wrote
     // other words after that point used to be ignored, leaving the half answer final. One that changed shown words
     // can't be used (the page only appends) and is counted as rw.div
-    const r = await visChatStream(msgs, n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; if (a.length > job.raw.length && a.startsWith(job.raw.slice(0, job.pos))) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0, ...(p ? { firstMs: 60000 } : {}) }); // v321: probe searches never queue ahead of a person's answer
+    const r = await visChatStream(msgs, tool ? Math.max(n, 90) : n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; last = a; if (tool) { const t = a.trimStart(); if (/^search:/i.test(t)) { job.calls = t; return; } if (t.length < 7 && "search:".startsWith(t.toLowerCase())) return; } if (a.length > job.raw.length && a.startsWith(job.raw.slice(0, job.pos))) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0, ...(p ? { firstMs: 60000 } : {}) }); // v321: probe searches never queue ahead of a person's answer
     if (r.ok) { meta = r.meta; if (k && job.mine && !a.startsWith(job.raw.slice(0, job.pos))) { const rw = aiwS().rw; rw.div = (rw.div || 0) + 1; } }
     else {
       job.why = r.why;
@@ -8347,10 +8439,53 @@ const aiwRun = async (job) => {
       }
     }
   }
+  // a reply too short to tell whether it was a search ("SEA") was held: it is the answer
+  if (tool && !job.calls && last.length > job.raw.length && last.startsWith(job.raw.slice(0, job.pos))) job.raw = last;
   // task 278: no last route to another model (ai-summary's): only the 35B answers, else the box says it isn't available
   // an answer that broke off (every ask failed) or hit the cap: a half sentence at its end is never shown
   if ((!meta || meta.cut) && !/[^\d\s][.!?]["')\]]?\s*$/.test(job.raw)) job.raw = job.raw.slice(0, job.pos);
   aiwFeed(job, true);
+  return meta;
+};
+const aiwFresh = (job) => { job.raw = ""; job.pos = 0; job.kept = 0; job.drop = 0; job.d1 = false; job.calls = ""; };
+const aiwRun = async (job) => {
+  let meta;
+  if (!job.f) meta = await aiwAsk(job, false);
+  else {
+    // task 307: the follow-up may search (its reply "SEARCH: ..." is held); else its page-only answer lost every sentence
+    job.mode = "tool"; job.calls = "";
+    meta = await aiwAsk(job, true);
+    let calls = aiwCalls(job.calls), held = calls.length > 0;
+    const T = aiwS().tool;
+    if (!calls.length && meta && !job.shown.trim() && job.drop && !job.kept && !job.game && !job.off) {
+      job.lost = true; T.lost++; job.mode = "must"; aiwFresh(job);
+      meta = await aiwAsk(job, true);
+      calls = aiwCalls(job.calls);
+    }
+    if (held) T.ask++;
+    if (calls.length && !job.game && !job.off) {
+      job.sq = calls.map((x) => aiwSq(job.q0 || job.q, job.f, job.rs, x));
+      const more = await aiwSearchAll(job, job.sq);
+      job.mode = ""; aiwFresh(job);
+      if (more.length) {
+        T.ran++; job.more = more.length; job.np = job.rs.length;
+        const rsP = job.rs, hayP = job.hay;
+        job.rs = [...job.rs, ...more];
+        job.hay = aiwHay(job.q, job.card ? [job.card, ...job.rs0] : job.rs0, job.card ? job.f : `${job.f} ${job.base}`, more);
+        meta = await aiwAsk(job, false);
+        // the searched answer lost every sentence (on the 20: it guessed a number no result had): the page's answer, as before
+        if (!job.shown.trim() && job.drop && !job.lost && !job.game && !job.off) {
+          T.back = (T.back || 0) + 1; job.rs = rsP; job.hay = hayP; job.more = 0; job.sq = null; aiwFresh(job);
+          meta = await aiwAsk(job, false);
+        }
+      } else {
+        T.none++; job.sq = null;
+        if (job.lost) job.drop = 1; // the page's answer lost every sentence: its line stays (g 3), as before
+        else meta = await aiwAsk(job, false); // the page's answer, as before the tool
+      }
+    }
+    job.mode = "";
+  }
   job.done = true; job.ms = Date.now() - job.t0;
   // nothing passed the check counts as no answer. Task 280: when the model did write and the check dropped every sentence,
   // the job stays (the same words get the same line, never a Load again that asks for the same dropped text): g 3
@@ -8368,6 +8503,7 @@ const aiwRun = async (job) => {
   if (job.pre) { o.pre = (o.pre || 0) + 1; try { ctrSave(); } catch {} return aiwWake(job); }
   if (!job.f && !job.fail && job.rs.length) try { llpRec(job); } catch {} // v335 (task 95): the llama.cpp probe's prompts
   if (job.first) spdPush(o, "first", job.first);
+  if (job.first && job.f) spdPush(o, job.more ? "fuS" : "fu0", job.first); // task 307: follow-up first words with / without its own search
   // v332 (task 87): first on answers asked once (first0) and first - piece (fp = writing the first checked sentence)
   if (job.first && !job.retry) spdPush(o, "first0", job.first);
   if (job.first && job.piece && !job.retry) spdPush(o, "fp", job.first - job.piece);
@@ -8401,7 +8537,7 @@ export const aiwJob = (b) => {
   const sp = aiwSplit(q, resIn(b || {})), rs = sp.rs; // task 172: the model gets only the results about the searched one
   // task 242: a card follow-up is checked against the card + results with only the question's own words besides (no base)
   const hay = card ? aiwHay(q, [card, ...resIn(b || {})], f) : aiwHay(q, rs, f ? `${f} ${String((b && b.base) || "")}` : "");
-  const job = { key, q, f, h, card, many: card ? "" : sp.name, base: card ? "" : String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay, raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q) };
+  const job = { key, q, q0: String((b && b.q) || "").trim().slice(0, 300), rs0: card ? resIn(b || {}) : rs, f, h, card, many: card ? "" : sp.name, base: card ? "" : String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay, raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q) };
   AIW.set(key, job);
   aiwRun(job).catch(() => { job.done = true; if (!job.shown.trim()) { job.fail = true; AIW.delete(key); } aiwWake(job); });
   return job;
@@ -8416,7 +8552,7 @@ export const aiwPoll = async (b, ms = 8000) => {
   if (job.done && !job.told) { job.told = true; aiwTally(job.f ? "fu" : "box", job); try { ctrSave(); } catch {} }
   return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size, ...((job.game || job.off || job.nb) && job.fail ? { g: job.game ? 1 : job.off ? 2 : 3 } : {}) };
 };
-export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, d1: S.d1, retry: S.retry, box: { ...S.box }, fu: { ...S.fu }, bg: { ...S.bg }, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };
+export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, d1: S.d1, retry: S.retry, box: { ...S.box }, fu: { ...S.fu }, tool: { ...S.tool }, bg: { ...S.bg }, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };
 // ----- server/11-rank.js: results text for the model, the results hook __ctResults (reranker scores, featured snippet) -----
 // ===== Results as ai-summary's model reads them (used by /aiw and the samples probe) =====
 // (M4's shaped answers, /shape with SHAPE_SYS / shapeFor / shapeParse, were cut in task 244: unchecked tables, timelines
@@ -8598,7 +8734,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     // glance ask held the GPU ahead of the answer)
     try {
       const gq = String(query || "").trim();
-      if (gq && !gq.startsWith("!") && mtType(params) === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
+      if (gq && !gq.startsWith("!") && !aiwToolQ(gq) && mtType(params) === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
         aiwJob({ q: gq, r: result.results.filter((r) => !r.ctMiss).slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
