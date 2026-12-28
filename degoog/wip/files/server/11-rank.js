@@ -334,30 +334,91 @@ const LEAD = { n: 0, led: 0 };
 // page lacks the topic ("apple pie" -> apple.com) or a search with no other topic word moves nothing.
 export const LEADW = { nav: 12, seo: 8, scope: 1000 };
 const SCOPE_MAX = 3;
-export const scopeHits = (rs, q) => {
-  const ws = relWords(q).filter((w) => /\p{L}/u.test(w));
-  if (ws.length < 2) return [];
-  const toks = (t) => new Set(String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean));
+// Task 303 (Alex 2026-12-27: "wiki is good, needs natural lagnauge, also extended to things not just wiki possibly"):
+// a source named in plain words, anywhere and however it is said ("wiki page for X", "X on wikipedia", "the reddit
+// thread about X", "X youtube video", "what does mayo clinic say about X"), counts like task 232's site word. A word
+// (or two side by side: "mayo clinic" -> mayoclinic.org) is a source only when it is a result's own site name (a host
+// label; the engines bear it out), or "wiki"/"wikipedia" (Wikipedia's own search bears those out: wikiNamed). The words
+// that say "source" around it (on, from, the, thread, video, page, says, about...) leave the search with it: what is
+// left is the thing. Never when the source is the thing itself ("reddit stock", "youtube premium price", "how does
+// wikipedia work"): a result off that site whose title says the source word next to its neighbour in the search
+// ("Reddit stock", "How Wikipedia works") shows the search is about the site, and Google's order stays. "wiki" = the
+// wiki Google ranks highest (a game's own fan wiki may be it), "wikipedia" = always Wikipedia.
+const SRC_SPAN = new Set("the a an on from at in via per by according to about for of what does do did say says said think thinks s thread threads post posts video videos clip clips page pages article articles entry channel".split(" "));
+const SRC_ART = new Set(["a", "an", "the"]);
+const srcToks = (t) => String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const hostLabels = (r) => leadHost(r).split(".").slice(0, -1).filter((l) => l !== "www");
+export const isWikiResult = (r) => {
+  const h = leadHost(r); if (!h) return false;
+  const L = h.split(".");
+  if (L[L.length - 1] === "wiki" || L.slice(0, -1).some((l) => /^(wiki|wikipedia|fandom|wikia)$/.test(l))) return true;
+  try { return /^\/wiki\//.test(new URL(r.url).pathname); } catch { return false; }
+};
+export const sourceOf = (rs, q) => {
+  const s = String(q || "");
+  if (/(?:^|\s)site:/i.test(s)) return [];
+  const t = srcToks(s);
+  if (t.length < 2) return [];
+  const live = (rs || []).filter((r) => r && !r.visual && r.url);
   const out = [];
-  rs.forEach((r, i) => {
-    if (!r || r.visual) return;
-    const h = leadHost(r);
-    const labels = h.split(".").slice(0, -1).filter((l) => l !== "www");
-    const site = ws.find((w) => w.length >= 3 && labels.includes(w));
-    if (!site) return;
-    const topic = ws.filter((w) => w !== site && w.length >= 4 && !labels.includes(w));
-    if (!topic.length) return;
-    let path = ""; try { path = decodeURIComponent(new URL(r.url).pathname); } catch {}
-    // spacing and case inside a term never matter ("SPF 50" is "spf50"): adjacent tokens also count joined
-    const withJoined = (t) => { const a = [...toks(t)], l = String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean); for (let k = 0; k + 1 < l.length; k++) a.push(l[k] + l[k + 1]); return new Set(a); };
-    const has = (set, w) => set.has(w) || set.has(`${w}s`) || (w.endsWith("s") && set.has(w.slice(0, -1)));
-    const have = new Set([...withJoined(r.title), ...withJoined(path)]);
-    const inTitle = topic.filter((w) => has(have, w));
-    if (inTitle.length === topic.length) { out.push(i); return; }
-    // the snippet may supply what the title lacks when the title already has half the topic words
-    if (inTitle.length * 2 >= topic.length) { const sn = withJoined(r.snippet || r.description); if (topic.every((w) => has(have, w) || has(sn, w))) out.push(i); }
-  });
+  for (let i = 0; i < t.length; i++) for (const n of [1, 2]) {
+    if (i + n > t.length) continue;
+    const name = t.slice(i, i + n).join("");
+    if (name.length < 3 || (n === 2 && t.slice(i, i + 2).some((w) => SRC_SPAN.has(w)))) continue;
+    const wiki = n === 1 && (name === "wiki" || name === "wikipedia");
+    const on = name === "wiki" ? isWikiResult : name === "wikipedia" ? (r) => hostLabels(r).includes("wikipedia") : (r) => hostLabels(r).includes(name);
+    if (!wiki && !live.some(on)) continue;
+    // the source span: the name and the source-saying words on either side of it
+    let a = i, b = i + n;
+    while (a > 0 && SRC_SPAN.has(t[a - 1])) a--;
+    while (b < t.length && SRC_SPAN.has(t[b])) b++;
+    const rest = [...t.slice(0, a), ...t.slice(b)];
+    const words = rest.join(" ");
+    const topic = relWords(words).filter((w) => /\p{L}/u.test(w) && w !== name);
+    if (!topic.length) continue;
+    // the thing itself: an off-site title says the name beside its neighbour in the search (articles skipped)
+    const q2 = t.filter((w) => !SRC_ART.has(w)), at = q2.indexOf(t[i]);
+    const prev = at > 0 ? q2[at - 1] : "", next = q2[at + n] || "";
+    const pl = (x, y) => x === y || x === `${y}s` || y === `${x}s`;
+    const self = live.slice(0, 10).filter((r) => !on(r) && !(wiki && isWikiResult(r))).some((r) => {
+      const tt = srcToks(r.title).filter((w) => !SRC_ART.has(w));
+      for (let k = 0; k + n <= tt.length; k++) if (tt.slice(k, k + n).join("") === name && ((next && tt[k + n] && pl(tt[k + n], next)) || (prev && k > 0 && pl(tt[k - 1], prev)))) return true;
+      return false;
+    });
+    if (self) continue;
+    out.push({ name, on, words, topic, wiki });
+  }
   return out;
+};
+export const scopeHits = (rs, q) => {
+  const toks = (t) => new Set(srcToks(t));
+  const out = new Set();
+  for (const c of sourceOf(rs, q)) {
+    let on = c.on;
+    // "wiki": only the wiki Google ranks highest (its best-placed wiki result's site)
+    if (c.name === "wiki") {
+      const ws = rs.map((r, i) => ({ r, i, g: gPos(r) })).filter((x) => x.r && !x.r.visual && isWikiResult(x.r)).sort((a, b) => (a.g ?? 1e9) - (b.g ?? 1e9) || a.i - b.i);
+      if (!ws.length) continue;
+      const h = leadHost(ws[0].r);
+      on = (r) => leadHost(r) === h;
+    }
+    rs.forEach((r, i) => {
+      if (!r || r.visual || !on(r)) return;
+      const labels = hostLabels(r);
+      const topic = c.topic.filter((w) => w.length >= 4 && !labels.includes(w));
+      if (!topic.length) return;
+      let path = ""; try { path = decodeURIComponent(new URL(r.url).pathname); } catch {}
+      // spacing and case inside a term never matter ("SPF 50" is "spf50"): adjacent tokens also count joined
+      const withJoined = (t) => { const a = [...toks(t)], l = srcToks(t); for (let k = 0; k + 1 < l.length; k++) a.push(l[k] + l[k + 1]); return new Set(a); };
+      const has = (set, w) => set.has(w) || set.has(`${w}s`) || (w.endsWith("s") && set.has(w.slice(0, -1)));
+      const have = new Set([...withJoined(r.title), ...withJoined(path)]);
+      const inTitle = topic.filter((w) => has(have, w));
+      if (inTitle.length === topic.length) { out.add(i); return; }
+      // the snippet may supply what the title lacks when the title already has half the topic words
+      if (inTitle.length * 2 >= topic.length) { const sn = withJoined(r.snippet || r.description); if (topic.every((w) => has(have, w) || has(sn, w))) out.add(i); }
+    });
+  }
+  return [...out].sort((a, b) => a - b);
 };
 // Search intent from the words alone (rk per intent reads result.ctIntent; it moves nothing)
 const I_OPIN = /\b(best|top \d+|worst|better|review|reviews|versus|alternatives?|recommend(ed|ations?)?|compare|comparison|reddit|forums?|discussion|opinions?|worth it|any good|should i|anyone|experiences?|thoughts on|tips|ideas|advice)\b/;
@@ -522,7 +583,7 @@ export const siteOnly = async (result, q, params, ask = net) => {
   return true;
 };
 // Task 270 (⚑ 1798337340498, "wiki should show up when i say wiki"): a search that names Wikipedia by a word ("<thing>
-// wiki", "<thing> wikipedia": core filterSite) wants the article, whose title may be another name for the same thing
+// wiki", "<thing> wikipedia"; task 303: any wording, sourceOf) wants the article, whose title may be another name for the same thing
 // (the article under its main name, the searched name only a redirect to it: the engines' titles and the reranker
 // never see that the two are one). Wikipedia's own search follows its redirects and says which one it matched
 // (redirecttitle), so its article is the one whose title OR matched redirect carries every topic word of the search
@@ -533,11 +594,13 @@ const WIKI_WAIT = 1500;
 const wikiHit = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a)));
 const wikiKey = (u) => { try { const x = new URL(u); if (!/^en\.(?:m\.)?wikipedia\.org$/.test(x.hostname.replace(/^www\./, ""))) return ""; const m = /^\/wiki\/([^/?#]+)$/.exec(decodeURIComponent(x.pathname)); return m ? m[1].replace(/_/g, " ").toLowerCase() : ""; } catch { return ""; } };
 export const wikiNamed = async (result, q, params, ask = net) => {
-  if (!result || !Array.isArray(result.results) || filterSite(q) !== "wikipedia.org" || Number((params && params.page) || 1) > 1) return false;
-  const site = new Set(["wiki", "wikipedia"]);
-  const words = String(q).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w && !site.has(w)).join(" ");
-  const topic = relWords(words).filter((w) => /\p{L}/u.test(w));
-  if (!topic.length) return false;
+  if (!result || !Array.isArray(result.results) || Number((params && params.page) || 1) > 1) return false;
+  // task 303: named in plain words anywhere (sourceOf: the source-saying words leave, never when Wikipedia is the
+  // thing itself); "wiki" asks Wikipedia only when Google ranks no other wiki above it
+  const cs = sourceOf(result.results, q), c = cs.find((x) => x.name === "wikipedia") || cs.find((x) => x.name === "wiki");
+  if (!c) return false;
+  if (c.name === "wiki") { const w = result.results.map((r, i) => ({ r, i, g: gPos(r) })).filter((x) => x.r && !x.r.visual && isWikiResult(x.r)).sort((a, b) => (a.g ?? 1e9) - (b.g ?? 1e9) || a.i - b.i)[0]; if (w && !/(^|\.)wikipedia\.org$/.test(leadHost(w.r))) return false; }
+  const words = c.words, topic = c.topic;
   const named = (t) => { const ws = String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean); return topic.every((w) => ws.some((x) => wikiHit(w, x))); };
   const hits = await wikiSearch(words, 1, ask, WIKI_WAIT).catch(() => []);
   const art = hits.slice(0, 3).find((x) => named(x.title) || named(x.also));
