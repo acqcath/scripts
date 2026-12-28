@@ -123,7 +123,8 @@ test("aiw: follow-ups are their own answers, with the first answer as context", 
   while (!p.d) p = await S.aiwPoll({ q: "golden gate bridge", r: rs, f: "who built it", n: p.t.length });
   expect(p.t).toBe("Joseph Strauss led the work.");
   const m = asks[0].messages;
-  expect(m[m.length - 1]).toEqual({ role: "user", content: "who built it" });
+  expect(m[m.length - 1].role).toBe("user");
+  expect(m[m.length - 1].content.startsWith("who built it\n\nFirst decide:")).toBe(true); // task 307: the question, then the offer to search
   expect(m.some((x) => x.role === "assistant" && x.content.includes("opened in 1937"))).toBe(true);
   srv.stop(true);
 });
