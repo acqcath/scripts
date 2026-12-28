@@ -557,7 +557,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (583 lines)
+## server/11-aiw.js (588 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwS` :28
   - `aiwTally` :33
@@ -594,13 +594,13 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwMsgs` :419
   - `aiwAsk` :438
   - `aiwFresh` :477
-  - `aiwRun` :478
-  - `aiwCard` :548
-  - `aiwJob` :554
-  - `aiwPoll` :573
-  - `aiwStatus` :582
+  - `aiwRun` :482
+  - `aiwCard` :553
+  - `aiwJob` :559
+  - `aiwPoll` :578
+  - `aiwStatus` :587
 
-## server/11-rank.js (1069 lines)
+## server/11-rank.js (1075 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
   - `cell` :5
   - `resText` :6
@@ -621,80 +621,81 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `rankWait` :108
   - `dictDrop` :112
   - `qOnlyDrop` :125
-  - `globalThis.__ctResults` :131
-- **Video channels (v164)** :210
-  - `ytId` :218
-  - `chOf` :228
-  - `chWith` :241
-  - `chFor` :252
-- **Thin Web results look wider (v160)** :258
-  - `relaxQ` :267
-  - `aiOnTopic` :275
-  - `widen` :276
-- **Google's order leads (v153)** :306
-  - `srcToks` :349
-  - `hostLabels` :350
-  - `isWikiResult` :351
-  - `sourceOf` :357
-  - `scopeHits` :393
-  - `vsOpinion` :428
-  - `queryIntent` :437
-  - `leadHost` :446
-  - `engPos` :447
-  - `siteName` :449
-  - `leadScore` :450
-  - `googleLead` :495
-  - `leadStatus` :509
-- **Engine health from your own searches (v152)** :511
-  - `engFailing` :517
-  - `engAdd` :518
-  - `engSnap` :534
-  - `engPut` :535
-  - `engStatus` :539
-  - `ctResults` :547
-  - `siteOf` :559
-  - `onSite` :560
-  - `wikiSearch` :561
-  - `siteOnly` :567
-  - `wikiHit` :594
-  - `wikiKey` :595
-  - `wikiNamed` :596
-  - `minusToks` :620
-  - `minusIn` :622
-  - `minusDrop` :626
-  - `notTok` :647
-  - `notState` :649
-  - `notOf` :650
-  - `notHit` :666
-  - `notFold` :680
-  - `exN` :707
-  - `exactOf` :708
-  - `exactMiss` :726
-  - `exactFold` :746
-  - `ctResults0` :755
-  - `meanPillOf` :835
-  - `meanDrop` :847
-  - `meanCut` :868
-  - `kpMake` :877
-  - `kpbPut` :887
-  - `kpbPend` :892
-  - `kpbOpen` :897
-  - `kpBundle` :900
-  - `_meanHs` :921
-  - `meanSeed` :922
-  - `meanTab` :924
-  - `meanSide` :938
-  - `meanKey` :939
-  - `meanFor` :940
-  - `meanQual` :958
-  - `globalThis.__ctQ` :974
-  - `globalThis.__ctPre` :977
-  - `fixWith` :998
-  - `prbPut` :1010
-  - `prodBundle` :1011
-  - `prodWith` :1016
-  - `relBundle` :1030
-  - `rankPart` :1036
+  - `rkOpen` :133
+  - `globalThis.__ctResults` :134
+- **Video channels (v164)** :215
+  - `ytId` :223
+  - `chOf` :233
+  - `chWith` :246
+  - `chFor` :257
+- **Thin Web results look wider (v160)** :263
+  - `relaxQ` :272
+  - `aiOnTopic` :280
+  - `widen` :281
+- **Google's order leads (v153)** :311
+  - `srcToks` :354
+  - `hostLabels` :355
+  - `isWikiResult` :356
+  - `sourceOf` :362
+  - `scopeHits` :398
+  - `vsOpinion` :433
+  - `queryIntent` :442
+  - `leadHost` :451
+  - `engPos` :452
+  - `siteName` :454
+  - `leadScore` :455
+  - `googleLead` :500
+  - `leadStatus` :514
+- **Engine health from your own searches (v152)** :516
+  - `engFailing` :522
+  - `engAdd` :523
+  - `engSnap` :539
+  - `engPut` :540
+  - `engStatus` :544
+  - `ctResults` :552
+  - `siteOf` :564
+  - `onSite` :565
+  - `wikiSearch` :566
+  - `siteOnly` :572
+  - `wikiHit` :599
+  - `wikiKey` :600
+  - `wikiNamed` :601
+  - `minusToks` :625
+  - `minusIn` :627
+  - `minusDrop` :631
+  - `notTok` :652
+  - `notState` :654
+  - `notOf` :655
+  - `notHit` :671
+  - `notFold` :685
+  - `exN` :712
+  - `exactOf` :713
+  - `exactMiss` :731
+  - `exactFold` :751
+  - `ctResults0` :760
+  - `meanPillOf` :841
+  - `meanDrop` :853
+  - `meanCut` :874
+  - `kpMake` :883
+  - `kpbPut` :893
+  - `kpbPend` :898
+  - `kpbOpen` :903
+  - `kpBundle` :906
+  - `_meanHs` :927
+  - `meanSeed` :928
+  - `meanTab` :930
+  - `meanSide` :944
+  - `meanKey` :945
+  - `meanFor` :946
+  - `meanQual` :964
+  - `globalThis.__ctQ` :980
+  - `globalThis.__ctPre` :983
+  - `fixWith` :1004
+  - `prbPut` :1016
+  - `prodBundle` :1017
+  - `prodWith` :1022
+  - `relBundle` :1036
+  - `rankPart` :1042
 
 ## server/12-feed.js (170 lines)
 - **Status feed (v106)** :2

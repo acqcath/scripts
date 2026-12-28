@@ -8448,7 +8448,12 @@ const aiwAsk = async (job, tool) => {
   return meta;
 };
 const aiwFresh = (job) => { job.raw = ""; job.pos = 0; job.kept = 0; job.drop = 0; job.d1 = false; job.calls = ""; };
+// Task 311 (PC, 2026-12-27, 30 searches each: ranking p50/p90 116/153 ms 35B off, 117/187 loaded and idle, 255/382 while it
+// writes that search's answer, 255/395 with a runner task too): an answer started by the results hook (job.after = its
+// ranking done) asks only once that ranking is done or AIW_GATE_MS passed, so the two never share the card
+export const AIW_GATE_MS = 400;
 const aiwRun = async (job) => {
+  if (job.after) { let t; await Promise.race([job.after, new Promise((r) => { t = setTimeout(r, AIW_GATE_MS); })]); clearTimeout(t); job.after = null; }
   let meta;
   if (!job.f) meta = await aiwAsk(job, false);
   else {
@@ -8537,7 +8542,7 @@ export const aiwJob = (b) => {
   const sp = aiwSplit(q, resIn(b || {})), rs = sp.rs; // task 172: the model gets only the results about the searched one
   // task 242: a card follow-up is checked against the card + results with only the question's own words besides (no base)
   const hay = card ? aiwHay(q, [card, ...resIn(b || {})], f) : aiwHay(q, rs, f ? `${f} ${String((b && b.base) || "")}` : "");
-  const job = { key, q, q0: String((b && b.q) || "").trim().slice(0, 300), rs0: card ? resIn(b || {}) : rs, f, h, card, many: card ? "" : sp.name, base: card ? "" : String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay, raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q) };
+  const job = { key, q, q0: String((b && b.q) || "").trim().slice(0, 300), rs0: card ? resIn(b || {}) : rs, f, h, card, many: card ? "" : sp.name, base: card ? "" : String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay, raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q), after: b && b.after && typeof b.after.then === "function" ? b.after : null };
   AIW.set(key, job);
   aiwRun(job).catch(() => { job.done = true; if (!job.shown.trim()) { job.fail = true; AIW.delete(key); } aiwWake(job); });
   return job;
@@ -8683,6 +8688,9 @@ export const qOnlyDrop = (result, query) => {
   QAN.drop += result.results.length - keep.length;
   result.results = keep;
 };
+// Task 311: a search's results -> opens the gate its AI answer waits behind (set by the hook, opened once its ranking is done)
+const RKGATE = new WeakMap();
+const rkOpen = (result) => { const f = RKGATE.get(result); if (f) { RKGATE.delete(result); f(); } };
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
   if (hs) MEAN_HS = hs; // task 218: degoog's own engine search, for a name's other tabs (meanSide)
@@ -8734,11 +8742,13 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     // glance ask held the GPU ahead of the answer)
     try {
       const gq = String(query || "").trim();
+      // task 311: the answer's ask waits until this search's reranker is done (aiwRun, at most AIW_GATE_MS): writing it on
+      // the same card at that moment made the ranking 2.2x slower (PC: 116 -> 255 ms p50), the loaded 35B alone nothing
       if (gq && !gq.startsWith("!") && !aiwToolQ(gq) && mtType(params) === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
-        aiwJob({ q: gq, r: result.results.filter((r) => !r.ctMiss).slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
+        aiwJob({ q: gq, r: result.results.filter((r) => !r.ctMiss).slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })), after: new Promise((res) => RKGATE.set(result, res)) });
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
-    const main = (async () => { const a = Date.now(); await ctResults(result, query, params, jq); const b = Date.now(); ph.rank = b - a; await widen(result, jq, params, hs); ph.widen = Date.now() - b; })();
+    const main = (async () => { const a = Date.now(); try { await ctResults(result, query, params, jq); } finally { rkOpen(result); } const b = Date.now(); ph.rank = b - a; await widen(result, jq, params, hs); ph.widen = Date.now() - b; })();
     await Promise.all([main, chWith(result, net, CH_WAIT_MS, main)]);
     if (!result.ctFall) try { mtVideosOnly(result, tab); } catch {} // widen can bring more
     try { mtApply(result, tab); } catch {}
@@ -9359,6 +9369,7 @@ const ctResults0 = async (result, query, params, judge = query) => {
   // productPass: same size, nothing moves). They used to hold every fresh page-1 Web search up to 1.6 s (sideWait):
   // productFor reads up to 6 result pages (feed median 756 ms) while the reranker needs ~190 ms.
   try { await rankPart(result, meanQual(q, type, params && params.page), rs, type, type === "web" && p1 ? typed.toLowerCase() : ""); } finally {
+    rkOpen(result); // task 311: this search's ranking is done, its AI answer may start writing
     await doi;
     if (meanW) { // v232: the meanings row's data before the results leave (rule 1)
       const w0 = Date.now(), missed = await meanW;
