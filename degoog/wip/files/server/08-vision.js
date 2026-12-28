@@ -81,13 +81,15 @@ export const visChatReady = async (ms = 22000) => {
 // Asks running now, so a box ask (pri 0) can stop background ones (pri 2) and an older search's box answer (v323's rule,
 // kept): they end with why "Preempted" and ask again later. Basalt runs two at a time; a third would queue.
 const RUN = new Set();
+// task 315: a new search's ranking stops the asks `ok(ask)` picks (they end with why "Preempted", like a newer answer's would do)
+export const visYield = (ok) => { let n = 0; for (const o of RUN) if (!o.pre && ok(o)) { o.pre = true; o.ac.abort(); n++; } return n; };
 // streamed (the top box): onText(piece) as the model writes. firstMs = no first words by then (30 s when the model has
 // to load first); ms = a stall between pieces. -> {ok: true, meta} or {ok: false, why, got}; why "game" = paused for a game
-export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firstMs = 10000, ms = 8000, since = null } = {}) => {
+export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firstMs = 10000, ms = 8000, since = null, job = null } = {}) => {
   const st = await basState();
   if (st === "game") return { ok: false, why: "game", got: false };
   if (st === "down") return { ok: false, why: "down", got: false };
-  const ac = new AbortController(), me = { pri, t: since == null ? Date.now() : since, ac, pre: false };
+  const ac = new AbortController(), me = { pri, t: since == null ? Date.now() : since, ac, pre: false, job };
   if (pri === 0) for (const o of RUN) if (o.pri > 0 || (o.pri === 0 && o.t < me.t)) { o.pre = true; o.ac.abort(); }
   RUN.add(me);
   const t0 = Date.now();

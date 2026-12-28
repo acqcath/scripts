@@ -340,7 +340,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `usedBy` :1055
   - `meantSwap` :1062
 
-## server/08-vision.js (328 lines)
+## server/08-vision.js (330 lines)
   - `_setVis` :6
   - `vis` :7
   - `visDown` :17
@@ -352,33 +352,34 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `bBody` :57
   - `visChat` :59
   - `visChatReady` :71
-  - `visChatStream` :86
-  - `embFor` :133
-  - `f16` :150
-  - `dot` :158
-  - `ctxWalk` :164
-  - `ctxFor` :172
-  - `meanTexts` :199
-  - `meanPlace` :202
-  - `meanShares` :212
-  - `meanDef` :219
-  - `meanRows` :225
-  - `meanScores` :234
-  - `meanOtherLead` :250
-  - `meanNear` :261
-  - `bodyOf` :268
-  - `selfUrl` :272
-  - `qOf` :274
-  - `jsonOut` :275
-  - `stripT` :282
-  - `sentences` :283
-  - `doiPrefixOf` :287
-  - `doihLoad` :293
-  - `doihSave` :294
-  - `doiLanding` :295
-  - `doiHostAsk` :301
-  - `favFor` :315
-  - `doiNames` :319
+  - `visYield` :85
+  - `visChatStream` :88
+  - `embFor` :135
+  - `f16` :152
+  - `dot` :160
+  - `ctxWalk` :166
+  - `ctxFor` :174
+  - `meanTexts` :201
+  - `meanPlace` :204
+  - `meanShares` :214
+  - `meanDef` :221
+  - `meanRows` :227
+  - `meanScores` :236
+  - `meanOtherLead` :252
+  - `meanNear` :263
+  - `bodyOf` :270
+  - `selfUrl` :274
+  - `qOf` :276
+  - `jsonOut` :277
+  - `stripT` :284
+  - `sentences` :285
+  - `doiPrefixOf` :289
+  - `doihLoad` :295
+  - `doihSave` :296
+  - `doiLanding` :297
+  - `doiHostAsk` :303
+  - `favFor` :317
+  - `doiNames` :321
 
 ## server/08a-ai.js (42 lines)
 - **AI ask: English-only rule, own client (AICL), ct-vision fallback** :2
@@ -557,7 +558,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (758 lines)
+## server/11-aiw.js (775 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwS` :29
   - `aiwTally` :34
@@ -612,13 +613,14 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwMsgs` :568
   - `aiwAsk` :587
   - `aiwFresh` :627
-  - `aiwRun` :632
-  - `aiwCard` :722
-  - `aiwJob` :728
-  - `aiwPoll` :748
-  - `aiwStatus` :757
+  - `aiwYield` :637
+  - `aiwRun` :648
+  - `aiwCard` :738
+  - `aiwJob` :744
+  - `aiwPoll` :764
+  - `aiwStatus` :774
 
-## server/11-rank.js (1081 lines)
+## server/11-rank.js (1085 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
   - `cell` :5
   - `resText` :6
@@ -641,79 +643,79 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `qOnlyDrop` :131
   - `rkOpen` :139
   - `globalThis.__ctResults` :140
-- **Video channels (v164)** :221
-  - `ytId` :229
-  - `chOf` :239
-  - `chWith` :252
-  - `chFor` :263
-- **Thin Web results look wider (v160)** :269
-  - `relaxQ` :278
-  - `aiOnTopic` :286
-  - `widen` :287
-- **Google's order leads (v153)** :317
-  - `srcToks` :360
-  - `hostLabels` :361
-  - `isWikiResult` :362
-  - `sourceOf` :368
-  - `scopeHits` :404
-  - `vsOpinion` :439
-  - `queryIntent` :448
-  - `leadHost` :457
-  - `engPos` :458
-  - `siteName` :460
-  - `leadScore` :461
-  - `googleLead` :506
-  - `leadStatus` :520
-- **Engine health from your own searches (v152)** :522
-  - `engFailing` :528
-  - `engAdd` :529
-  - `engSnap` :545
-  - `engPut` :546
-  - `engStatus` :550
-  - `ctResults` :558
-  - `siteOf` :570
-  - `onSite` :571
-  - `wikiSearch` :572
-  - `siteOnly` :578
-  - `wikiHit` :605
-  - `wikiKey` :606
-  - `wikiNamed` :607
-  - `minusToks` :631
-  - `minusIn` :633
-  - `minusDrop` :637
-  - `notTok` :658
-  - `notState` :660
-  - `notOf` :661
-  - `notHit` :677
-  - `notFold` :691
-  - `exN` :718
-  - `exactOf` :719
-  - `exactMiss` :737
-  - `exactFold` :757
-  - `ctResults0` :766
-  - `meanPillOf` :847
-  - `meanDrop` :859
-  - `meanCut` :880
-  - `kpMake` :889
-  - `kpbPut` :899
-  - `kpbPend` :904
-  - `kpbOpen` :909
-  - `kpBundle` :912
-  - `_meanHs` :933
-  - `meanSeed` :934
-  - `meanTab` :936
-  - `meanSide` :950
-  - `meanKey` :951
-  - `meanFor` :952
-  - `meanQual` :970
-  - `globalThis.__ctQ` :986
-  - `globalThis.__ctPre` :989
-  - `fixWith` :1010
-  - `prbPut` :1022
-  - `prodBundle` :1023
-  - `prodWith` :1028
-  - `relBundle` :1042
-  - `rankPart` :1048
+- **Video channels (v164)** :225
+  - `ytId` :233
+  - `chOf` :243
+  - `chWith` :256
+  - `chFor` :267
+- **Thin Web results look wider (v160)** :273
+  - `relaxQ` :282
+  - `aiOnTopic` :290
+  - `widen` :291
+- **Google's order leads (v153)** :321
+  - `srcToks` :364
+  - `hostLabels` :365
+  - `isWikiResult` :366
+  - `sourceOf` :372
+  - `scopeHits` :408
+  - `vsOpinion` :443
+  - `queryIntent` :452
+  - `leadHost` :461
+  - `engPos` :462
+  - `siteName` :464
+  - `leadScore` :465
+  - `googleLead` :510
+  - `leadStatus` :524
+- **Engine health from your own searches (v152)** :526
+  - `engFailing` :532
+  - `engAdd` :533
+  - `engSnap` :549
+  - `engPut` :550
+  - `engStatus` :554
+  - `ctResults` :562
+  - `siteOf` :574
+  - `onSite` :575
+  - `wikiSearch` :576
+  - `siteOnly` :582
+  - `wikiHit` :609
+  - `wikiKey` :610
+  - `wikiNamed` :611
+  - `minusToks` :635
+  - `minusIn` :637
+  - `minusDrop` :641
+  - `notTok` :662
+  - `notState` :664
+  - `notOf` :665
+  - `notHit` :681
+  - `notFold` :695
+  - `exN` :722
+  - `exactOf` :723
+  - `exactMiss` :741
+  - `exactFold` :761
+  - `ctResults0` :770
+  - `meanPillOf` :851
+  - `meanDrop` :863
+  - `meanCut` :884
+  - `kpMake` :893
+  - `kpbPut` :903
+  - `kpbPend` :908
+  - `kpbOpen` :913
+  - `kpBundle` :916
+  - `_meanHs` :937
+  - `meanSeed` :938
+  - `meanTab` :940
+  - `meanSide` :954
+  - `meanKey` :955
+  - `meanFor` :956
+  - `meanQual` :974
+  - `globalThis.__ctQ` :990
+  - `globalThis.__ctPre` :993
+  - `fixWith` :1014
+  - `prbPut` :1026
+  - `prodBundle` :1027
+  - `prodWith` :1032
+  - `relBundle` :1046
+  - `rankPart` :1052
 
 ## server/12-feed.js (170 lines)
 - **Status feed (v106)** :2
