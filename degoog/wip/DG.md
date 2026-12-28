@@ -28,8 +28,8 @@ Alex reads little and only wants to decide. `?` means: is anything off, is anyth
   degoog/runner.js. Also: `drop <id>`, `pause <why>`, `go`. Found texts and whole results: branch `queue` (`log.jsonl`, `found/<id>.md`).
 - A long test on the PC = `pause --for <id> "<why>"`, never a hand-made pause: only that task runs, nothing installs, it lifts when the
   task ends. `go` refuses it; `go --anyway` only when Alex said yes to exactly that.
-- Before queueing anything, first check nothing already does it (code, queue, results); if something does or it isn't needed, say so
-  in one line and queue nothing.
+- `add` refuses an "add: " task degoog already has or has cut (FEATURES.md, CUTS.md); also check the queue and results. Not new
+  or not needed = say so in one line, queue nothing; new after all = the `fits:` line it asks for.
 - A good task says: what Alex wants in his words, where it goes wrong, how we will know it worked (`Done when:`), what would prove it
   wrong, and his decisions that apply. One area per task; tasks in one area never run together. Sonnet by default; `model: opus` for
   ranking, the top box, or a second try after Sonnet failed.

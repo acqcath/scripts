@@ -13,6 +13,7 @@
 //   from (a branch kept/... : the unfinished work of an earlier try, which a stopped or failed task leaves there; it goes on from it).
 //   ask (one question only Alex can answer: under "Alex decides" at every status until the line or the task is gone).
 //   talked (what Alex decided: needed with `report:`).
+//   fits (an "add: " task whose title matches a FEATURES.md or CUTS.md entry: that entry and what is new, or Alex bringing a cut one back).
 //   The text must hold a line "Done when: ...".  title kinds: fix/add/tidy ship code; find returns findings; talk = for Alex, never run.
 import fs from "node:fs";
 import path from "node:path";
@@ -868,6 +869,43 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
   return `${at(now)} ET${head}\n${first}\n${Object.entries(H).map(([k, h]) => `## ${h}\n${S[k].length ? S[k].map((l) => `- ${l}`).join("\n") : "none"}`).join("\n")}`;
 };
 
+// ---------- does a new "add: " task repeat what degoog has (FEATURES.md) or has cut (CUTS.md)? (task 310: plain words, no model)
+const STOP = new Set("a an and are as at be but by can do does for from has have he his how if in into is it its no not of on or so than that the their them then they this to too up was we what when where which who why will with without would you your all any each every more most less much very also only just own same other there here these those been being get gets got its it's isn't don't doesn't add new now one two our out over under per via vs".split(" "));
+const stem = (w) => w.length < 4 ? w : w.replace(/'s$/, "").replace(/ies$/, "y").replace(/(?<=(?:ch|sh|x|ss))es$/, "").replace(/(?<=[a-z][^s])s$/, "").replace(/(?<=\w{3})(?:ing|ed)$/, "").replace(/(?<=\w{3})e$/, "");
+export const fitWords = (s) => new Set((String(s).toLowerCase().replace(/[‘’]/g, "'").match(/[a-z0-9]+(?:['-][a-z0-9]+)*/g) || []).filter((w) => /[a-z]/.test(w) && !STOP.has(w)).map(stem).filter((w) => w.length > 1 && !STOP.has(w)));
+// the entries, one sentence each: a feature's name and what it does and keeps true (not its files or tests); a cut's "what it did"
+export const fitUnits = (features, cuts) => {
+  const u = [], put = (id, name, s) => { for (const x of String(s).replace(/`[^`]*`/g, " ").split(/(?<=[.!?])\s+(?=[A-Z"(])|;\s+/)) { const w = fitWords(x); if (w.size) u.push({ id, name, s: x.trim(), w }); } };
+  let id = "", name = "";
+  for (const l of String(features).split(/\r?\n/)) {
+    const h = l.match(/^###\s+(\w+)\.\s+(.*)/); if (h) { id = `feature ${h[1]}`; name = h[2].trim(); put(id, name, name); continue; }
+    if (id && /^- /.test(l) && !/^- (?:Where|Guard|Gap):/.test(l)) put(id, name, l.replace(/^- (?:[\w ]+:\s+)?/, ""));
+  }
+  for (const l of String(cuts).split(/\r?\n/)) { const c = l.split("|").map((x) => x.trim()); if (c.length > 4 && c[1] && !/^(?:-+|Cut in)$/.test(c[1])) put(`cut ${c[1].replace(/\s*\(.*$/, "")}`, "", c[2]); }
+  return u;
+};
+// matched on the title alone: a task's text tells its history and context, and on it every one of the 17 "add: " tasks queued
+// before this check matched some entry. On titles those 17 reach at most 0.49 of their word weight; a repeat ("follow-ups get the
+// live card's facts", task 242) 0.67, a cut one 0.8-1. Words no entry has weigh the most: they are what is new.
+const FIT_COV = 0.6;
+export const fitMatches = (t, features, cuts) => {
+  if (t.kind !== "add") return [];
+  const u = fitUnits(features, cuts), df = new Map(); for (const x of u) for (const w of x.w) df.set(w, (df.get(w) || 0) + 1);
+  const idf = (w) => Math.log((u.length + 1) / ((df.get(w) || 0) + 1)), key = fitWords(String(t.title).replace(/^add:\s*/, "")), all = [...key].reduce((n, w) => n + idf(w), 0);
+  const best = new Map();
+  for (const x of u) { const hit = [...key].filter((w) => x.w.has(w)), cov = hit.reduce((n, w) => n + idf(w), 0) / (all || 1); if (hit.length >= 2 && cov >= FIT_COV && !(best.get(x.id)?.cov >= cov)) best.set(x.id, { ...x, cov, hit }); }
+  return [...best.values()].sort((a, b) => b.cov - a.cov).slice(0, 3);
+};
+const fitRe = (id) => new RegExp(`\\b${id.replace(/\s+/g, "\\s+#?")}\\b`, "i");
+// "" = it may go in; else why not, with the entries it matched (one line each) and what would let it in
+export const fitRefusal = (t, features, cuts) => {
+  const m = fitMatches(t, features, cuts); if (!m.length) return "";
+  const fits = String(t.fits || ""), named = m.find((x) => fitRe(x.id).test(fits)), rest = fitWords(named ? fits.replace(fitRe(named.id), " ") : "");
+  if (named && rest.size >= 3 && (!/^cut /.test(named.id) || /\balex\b/i.test(fits))) return "";
+  const cut = m.find((x) => /^cut /.test(x.id));
+  return `degoog may already have this, or cut it (its title against FEATURES.md and CUTS.md):\n${m.map((x) => `  ${x.id}${x.name ? ` (${short(x.name, 40)})` : ""}: ${short(x.s, 130)}`).join("\n")}\n`
+    + `Not new: queue nothing and say so in one line. New after all: a line "fits: ${m[0].id}: <what this adds that it doesn't do>"${cut ? `; for a cut one "fits: ${cut.id}: Alex brought it back: <his words, date>"` : ""}.`;
+};
 // ---------- self-test: a new version must pass on the PC before it replaces the running one
 export const selftest = () => {
   const ok = (c, m) => { if (!c) throw new Error(m); };
@@ -941,7 +979,8 @@ const main = async ([cmd, ...a]) => {
   }
   if (cmd === "add") { // a file named <id>.md (or several); finished tasks leave the queue here, their lines stay in the log
     const replace = a.includes("--replace"); a = a.filter((x) => x !== "--replace");
-    const bad = a.map((f) => [f, lint(parseTask(path.basename(f, ".md"), read(f)))]).filter((x) => x[1]); if (bad.length) throw new Error(bad.map((x) => `${x[0]}: ${x[1]}`).join("\n"));
+    const wip = path.join(import.meta.dir, "wip"), have = [read(path.join(wip, "FEATURES.md")), read(path.join(wip, "CUTS.md"))];
+    const bad = a.map((f) => { const t = parseTask(path.basename(f, ".md"), read(f)), l = lint(t); return [f, l || (have[0] ? fitRefusal(t, ...have) : "")]; }).filter((x) => x[1]); if (bad.length) throw new Error(bad.map((x) => `${x[0]}: ${x[1]}`).join("\n"));
     const s = q.pull(), known = new Set([...s.tasks.map((t) => t.id), ...s.log.map((r) => r.id), ...a.map((f) => path.basename(f, ".md"))]);
     for (const f of a) for (const x of parseTask("x", read(f)).after) if (!known.has(x)) throw new Error(`${f}: comes after "${x}", which no task ever was`);
     q.push(`tasks: ${a.map((f) => path.basename(f, ".md")).join(" ")}`, (d) => { fs.mkdirSync(path.join(d, "tasks"), { recursive: true }); for (const t of s.tasks) if (stateOf(t, s.log).st === "done") fs.rmSync(path.join(d, "tasks", `${t.id}.md`), { force: true }); for (const f of a) { // inside the push: holds when the other chat pushed in between
@@ -949,7 +988,7 @@ const main = async ([cmd, ...a]) => {
       if (!replace && old !== null && old !== parseTask("x", read(f)).title) throw new Error(`${path.basename(f, ".md")} is already queued as "${old}", another chat took that number: pick the next free one (or --replace to overwrite it)`);
       fs.copyFileSync(f, to);
     } });
-    return "added";
+    return have[0] ? "added" : "added (not checked against FEATURES.md: no degoog/wip next to runner.js)";
   }
   if (cmd === "drop") { q.push(`drop ${a.join(" ")}`, (d) => { for (const x of a) { fs.rmSync(path.join(d, "tasks", `${x}.md`), { force: true }); if (/^r\d+$|\.\d+$/.test(x)) fs.appendFileSync(path.join(d, "dropped"), `${x}\n`); } }); return "dropped"; }
   // a pause that guards a task is lifted only by its end, or by `--anyway` when Alex said yes to exactly that
