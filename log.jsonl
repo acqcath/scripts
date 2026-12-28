@@ -463,3 +463,4 @@
 {"t":1798484681901,"k":"start","id":"299","h":"97ed55a02f","m":"sonnet"}
 {"t":1798484681901,"k":"start","id":"308","h":"b8c6016fd7","m":"opus"}
 {"t":1798485874915,"k":"end","id":"299","h":"97ed55a02f","cost":0.22,"turns":20,"refused":[],"did":"The self-check now waits up to 2 min for the text models (ct-vision) to report ready, checks rank and embed once, and fails with the reason if they never get ready. I also removed the image-AI checks (/score, /near, \"Image AI alike\"), which the 35B layout had already removed.","more":[],"say":[],"out":"done","v":"v553","pr":1301,"worked":true,"min":19.9,"est":25}
+{"t":1798485878724,"k":"start","id":"313","h":"5e7b09198d","m":"opus"}
