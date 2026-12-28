@@ -128,7 +128,7 @@
   const name = () => {
     const [a, b = ''] = location.pathname.slice(1).split('/').map(decodeURIComponent);
     if (/^(watch|embed|tv)$/.test(a)) return;
-    const n = a in names ? names[a] : a[0].toUpperCase() + a.slice(1), t = typeof n === 'function' ? n(b) : n;
+    const n = a in names ? names[a] : a[0].toUpperCase() + a.slice(1), t = (typeof n === 'function' ? n(b) : n)?.replace(/\s+/g, ' ').trim(); // as the browser stores it, else this would set it forever
     if (t && document.title !== t) document.title = t;
   };
   const tick = () => {
