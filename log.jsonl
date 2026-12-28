@@ -399,3 +399,4 @@
 {"t":1798416995745,"k":"end","id":"297","h":"2cbb151d3f","out":"done","did":"1 FAIL (clean-titles self-check)","cost":0,"turns":0,"min":0.1,"est":3}
 {"t":1798416999777,"k":"start","id":"289.1","h":"d93c0f3906","m":"sonnet","auto":1,"fu":"289"}
 {"t":1798418476706,"k":"end","id":"289.1","h":"d93c0f3906","cost":0.1934,"turns":9,"refused":[],"did":"A search typed with \"&\" or \"+\" (like \"quill & fern\") now reads the sign as \"and\", so it matches quillandfern.com, and test/core.test.js now asserts it (it fails on the old code and passes with the fix); the earlier replay row stays.","more":[],"say":[],"see":"Search \"quill & fern\": the quillandfern.com result now comes first, above Reddit threads.","out":"done","v":"v534","pr":1273,"worked":true,"auto":1,"fu":"289","min":24.6,"est":35}
+{"t":1798418480972,"k":"start","id":"281","h":"cb62ace13b","m":"sonnet"}
