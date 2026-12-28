@@ -34,16 +34,6 @@
   addEventListener('loadstart', e => e.target.setAttribute?.('disablepictureinpicture', ''), true);
 })();
 
-/* Claude's test pages (test-page.js names their frame "silent-test") never play: Alex hears his PC. This runs before the app, so nothing can start first. */
-if (window.name === 'silent-test') {
-  window.__silent = true;
-  const M = HTMLMediaElement.prototype, stop = v => { v.autoplay = false; v.muted = true; M.pause.call(v); };
-  M.play = async function () { stop(this); };
-  Object.defineProperty(M, 'volume', { configurable: true, get: () => 0, set() {} });
-  for (const e of ['loadstart', 'loadedmetadata', 'canplay', 'play', 'playing']) addEventListener(e, x => x.target.pause && stop(x.target), true);
-  new MutationObserver(() => document.querySelectorAll('iframe').forEach(f => f.remove())).observe(document, { childList: true, subtree: true }); // YouTube's own player
-}
-
 /* Faster start: the app asks for a video's playback token only after its details, comments page and channel have loaded.
    Ask for the same token at the start instead and hand it over when the app asks. Any problem = the app's own request, as before. */
 (() => {
