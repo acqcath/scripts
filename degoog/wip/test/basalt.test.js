@@ -77,7 +77,7 @@ test("basalt: a box ask stops a running background ask (why Preempted), two run 
 test("basalt: the PC watcher runs one Basalt on 127.0.0.1, pauses it for games, serves the page on the tailnet only", () => {
   const job = fs.readFileSync(new URL("../../autoupdate-job.ps1", import.meta.url), "utf8");
   expect(job).toContain("public static class Basalt");
-  expect(job).toContain("var o = Basalt.Pause(on);");
+  expect(job).toContain("var o = Basalt.Settle(on, () => sends.Count > 0);"); // task 296: kept until /health shows it
   expect(job).not.toContain("8077/chat/game");
   expect(job).toContain("\\\"host\\\": \\\"127.0.0.1\\\"");
   expect(job).toContain("\\\"max-running\\\": 2");
