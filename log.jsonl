@@ -452,3 +452,4 @@
 {"t":1798432949143,"k":"end","id":"307","h":"e01e13fefd","cost":0,"turns":0,"refused":[],"out":"stopped","why":"dropped, or its text changed, while it ran","auto":1,"rep":1,"min":2.4,"est":50}
 {"t":1798432953294,"k":"start","id":"303.1","h":"263350ad26","m":"sonnet","auto":1,"rep":1,"fu":"303"}
 {"t":1798432986193,"k":"end","id":"303.1","h":"263350ad26","cost":0.0628,"turns":7,"refused":[],"did":"Nothing needs building: the Images column test passes on main when a Chrome is available (29 checks pass with CT_CHROME set to the PC's Playwright Chrome), and it only failed on a machine with no Chrome set, which is a setup gap, not a code bug.","more":[],"say":[],"out":"done","worked":true,"auto":1,"rep":1,"fu":"303","min":0.5,"est":50}
+{"t":1798433179470,"k":"pc","id":"pc","busy":false,"ver":"v550"}
