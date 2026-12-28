@@ -1816,7 +1816,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `each` :14
   - `cand` :24
 
-## inline.js (301 lines)
+## inline.js (318 lines)
   - `put` :12
   - `cssTag` :121
 
