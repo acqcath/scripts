@@ -343,7 +343,12 @@ export const aiwMsgs = (job) => {
     : [{ role: "system", content: `${AIW_HEAD} ${sz.say}` }, { role: "user", content: user }]);
   return { msgs, n: job.f ? 160 : sz.n };
 };
+// Task 311 (PC, 2026-12-27, 30 searches each: ranking p50/p90 116/153 ms 35B off, 117/187 loaded and idle, 255/382 while it
+// writes that search's answer, 255/395 with a runner task too): an answer started by the results hook (job.after = its
+// ranking done) asks only once that ranking is done or AIW_GATE_MS passed, so the two never share the card
+export const AIW_GATE_MS = 400;
 const aiwRun = async (job) => {
+  if (job.after) { let t; await Promise.race([job.after, new Promise((r) => { t = setTimeout(r, AIW_GATE_MS); })]); clearTimeout(t); job.after = null; }
   const { msgs, n } = aiwMsgs(job);
   let meta = null;
   // v323 (task 19): a run stopped for a newer search's answer (why "Preempted") asks again without using up a try
@@ -428,7 +433,7 @@ export const aiwJob = (b) => {
   const sp = aiwSplit(q, resIn(b || {})), rs = sp.rs; // task 172: the model gets only the results about the searched one
   // task 242: a card follow-up is checked against the card + results with only the question's own words besides (no base)
   const hay = card ? aiwHay(q, [card, ...resIn(b || {})], f) : aiwHay(q, rs, f ? `${f} ${String((b && b.base) || "")}` : "");
-  const job = { key, q, f, h, card, many: card ? "" : sp.name, base: card ? "" : String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay, raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q) };
+  const job = { key, q, f, h, card, many: card ? "" : sp.name, base: card ? "" : String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay, raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q), after: b && b.after && typeof b.after.then === "function" ? b.after : null };
   AIW.set(key, job);
   aiwRun(job).catch(() => { job.done = true; if (!job.shown.trim()) { job.fail = true; AIW.delete(key); } aiwWake(job); });
   return job;

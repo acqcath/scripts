@@ -128,6 +128,9 @@ export const qOnlyDrop = (result, query) => {
   QAN.drop += result.results.length - keep.length;
   result.results = keep;
 };
+// Task 311: a search's results -> opens the gate its AI answer waits behind (set by the hook, opened once its ranking is done)
+const RKGATE = new WeakMap();
+const rkOpen = (result) => { const f = RKGATE.get(result); if (f) { RKGATE.delete(result); f(); } };
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
   if (hs) MEAN_HS = hs; // task 218: degoog's own engine search, for a name's other tabs (meanSide)
@@ -179,11 +182,13 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     // glance ask held the GPU ahead of the answer)
     try {
       const gq = String(query || "").trim();
+      // task 311: the answer's ask waits until this search's reranker is done (aiwRun, at most AIW_GATE_MS): writing it on
+      // the same card at that moment made the ranking 2.2x slower (PC: 116 -> 255 ms p50), the loaded 35B alone nothing
       if (gq && !gq.startsWith("!") && mtType(params) === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
-        aiwJob({ q: gq, r: result.results.filter((r) => !r.ctMiss).slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
+        aiwJob({ q: gq, r: result.results.filter((r) => !r.ctMiss).slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })), after: new Promise((res) => RKGATE.set(result, res)) });
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
-    const main = (async () => { const a = Date.now(); await ctResults(result, query, params, jq); const b = Date.now(); ph.rank = b - a; await widen(result, jq, params, hs); ph.widen = Date.now() - b; })();
+    const main = (async () => { const a = Date.now(); try { await ctResults(result, query, params, jq); } finally { rkOpen(result); } const b = Date.now(); ph.rank = b - a; await widen(result, jq, params, hs); ph.widen = Date.now() - b; })();
     await Promise.all([main, chWith(result, net, CH_WAIT_MS, main)]);
     if (!result.ctFall) try { mtVideosOnly(result, tab); } catch {} // widen can bring more
     try { mtApply(result, tab); } catch {}
@@ -804,6 +809,7 @@ const ctResults0 = async (result, query, params, judge = query) => {
   // productPass: same size, nothing moves). They used to hold every fresh page-1 Web search up to 1.6 s (sideWait):
   // productFor reads up to 6 result pages (feed median 756 ms) while the reranker needs ~190 ms.
   try { await rankPart(result, meanQual(q, type, params && params.page), rs, type, type === "web" && p1 ? typed.toLowerCase() : ""); } finally {
+    rkOpen(result); // task 311: this search's ranking is done, its AI answer may start writing
     await doi;
     if (meanW) { // v232: the meanings row's data before the results leave (rule 1)
       const w0 = Date.now(), missed = await meanW;
