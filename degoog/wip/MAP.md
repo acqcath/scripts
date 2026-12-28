@@ -1842,7 +1842,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 
 ## demo.js (217 lines)
 
-## custom.css (1548 lines)
+## custom.css (1551 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :23
 - Lines a description may use (every tab, results and answer blocks) :24
@@ -1986,16 +1986,17 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - meta :1361
 - ===== The AI answer box (v282, NEXT task 42; SPEC :1364
 - a card that is not the AI answer never shows an AI box (task 220 :1371
-- v282 (task 42, SPEC :1411
-- Round 5 package card (task 85) :1414
-- Round 5 flight card (task 85) :1431
-- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1452
-- Task 139 (e) ⚑ "AI request failed" on a site :1467
-- (task 139 a) the quiet Show more has no fill :1471
-- task 179 :1474
-- task 175 :1480
-- ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1521
-- task 221 (SPEC :1537
+- task 306 :1408
+- v282 (task 42, SPEC :1414
+- Round 5 package card (task 85) :1417
+- Round 5 flight card (task 85) :1434
+- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1455
+- Task 139 (e) ⚑ "AI request failed" on a site :1470
+- (task 139 a) the quiet Show more has no fill :1474
+- task 179 :1477
+- task 175 :1483
+- ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1524
+- task 221 (SPEC :1540
 
 ## vision/app.py (151 lines)
   - `load` :20
