@@ -162,6 +162,12 @@ export const routes = [
     async handler(req) { const b = await bodyOf(req); return jsonOut(await aiwPoll(b)); },
   },
   {
+    // Task 313: the chat app's (Open WebUI on the PC) web search, in SearXNG's JSON shape: ?q= -> {query, results}
+    method: "get",
+    path: "/owui",
+    async handler(req) { return jsonOut(await owuiSearch(new URL(req.url).searchParams.get("q"))); },
+  },
+  {
     // Search time (self-check): median ms the hook added per search, the reranker's median run, the wait in use
     method: "get",
     path: "/speed",
