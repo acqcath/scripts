@@ -44,9 +44,11 @@ Nothing changed = one line. Never fill it up. "details" = the long version.
   ranking, the top box, or a second try after Sonnet failed.
 - Something only the PC can measure (engines, the graphics card, the real recordings) is a `run: ` task: a script, no chat, no tokens. Over 15 min it must read `CT_TRY`: the runner first runs it with CT_TRY=1 at once (max 2 min; tiny real steps: 1 MB of each download, `--version` of each program, no stopping, no settings, no graphics card) and starts the real run only if that exits 0.
 - A number that has to come in first: `when: <feed key>>=<n>` with `by: <date>`. degoog's own server watches it and wakes the PC.
-- A ⚑ report marked Fix becomes task `r<id>` by itself; a brainstorm one shows under "Yours, before you answer" (⚑ not queued yet) and is queued in the same reply
-  (a `find:` task when he only wants to think it over), never asked whether to; only taste or goal choices go back to him. To work on
-  one: a task with `report: <id>`; the PC adds its text. Reports hold his private searches (CLAUDE.md): never in the queue or a reply either.
+- A ⚑ report with Fix now on becomes task `r<id>` by itself and starts at once, before everything queued. Fix now is off by default: every
+  other report is a brainstorm (Alex 2026-12-27: "brainstorm should be consulted with me before doing anything"). It stands under "Alex
+  decides": look into it read-only, then talk it over with him in prose (the real tension, his data, ideas he didn't raise, your pick).
+  No task, no code, no `find:` before he agrees; then a task with `report: <id>` (the PC adds its text) and `talked: <what he decided>`.
+  Reports hold his private searches (CLAUDE.md): never in the queue or a reply either.
 - The PC is a server: nothing may need Alex at it. A sign-in it needs shows as a note with a link; the code he pastes back goes
   out with `curl -s -d "signin <code>" https://ntfy.sh/degoog-ct-acqcath-9f4k2x7q`.
 - Showing Alex a design: ONE picture in the chat, how it is now next to your pick, big, plus one line. Other options only when he asks.
