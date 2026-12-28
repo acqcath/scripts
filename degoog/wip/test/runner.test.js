@@ -689,3 +689,30 @@ test("runner: status says why a task that could start waits for a runner update,
   expect(s).toContain("280 t280: waits for 276 to end, then the runner updates");
   expect(s).not.toContain("starts ~");
 });
+
+// task 310: the dg chat offered to give follow-ups the live cards' facts, which task 242 already did (2026-12-27)
+const WIP = path.resolve(import.meta.dir, ".."), HAVE = fs.readFileSync(`${WIP}/FEATURES.md`, "utf8");
+const KEYS = "| v206 | Keyboard shortcuts (degoog's \"/\" to focus search and every other built-in/plugin binding) and the Settings > Shortcuts tab | Alex 2026-12-07: no keyboard shortcuts in degoog | delete the \"shortcuts off\" try block |\n";
+const CUT = `| Cut in | What it did | Why | Restore from |\n|---|---|---|---|\n${KEYS}`;
+const task = (title, x = "") => R.parseTask("t", `title: ${title}\narea: a\nmin: 5\n${x}\n---\nDone when: it shows.\n`);
+test("runner: task 310: an add task degoog has or has cut is refused with its entries, and goes in with a fits line", () => {
+  const rep = R.fitRefusal(task("add: follow-ups get the live card's facts"), HAVE, CUT);
+  expect(rep).toContain("feature 7 (The top box (one box, always on top)): A facts box"); expect(rep).toContain('"fits: feature 7: ');
+  expect(rep.split("\n").filter((l) => /^  (?:feature|cut) /.test(l)).length).toBeLessThanOrEqual(3);
+  expect(R.fitRefusal(task("add: follow-ups get the live card's facts", "fits: feature 7: the card's facts as of now, not as of the search"), HAVE, CUT)).toBe("");
+  expect(R.fitRefusal(task("add: follow-ups get the live card's facts", "fits: the card's facts as of now, not as of the search"), HAVE, CUT)).not.toBe(""); // names no entry
+  expect(R.fitRefusal(task("add: follow-ups get the live card's facts", "fits: feature 7"), HAVE, CUT)).not.toBe(""); // says nothing new
+  const cut = R.fitRefusal(task("add: keyboard shortcuts to focus the search"), HAVE, CUT);
+  expect(cut).toContain("cut v206: Keyboard shortcuts"); expect(cut).toContain('"fits: cut v206: Alex brought it back');
+  expect(R.fitRefusal(task("add: keyboard shortcuts to focus the search", "fits: cut v206: shortcuts are useful again"), HAVE, CUT)).not.toBe(""); // not his decision
+  expect(R.fitRefusal(task("add: keyboard shortcuts to focus the search", "fits: cut v206: Alex brought it back, 2026-12-28: \"I want / again\""), HAVE, CUT)).toBe("");
+  for (const t of ["add: a dark mode switch in Settings", "add: AI follow-ups search the web when they need to", "add: AI follow-ups can answer with a fact-checked table"]) expect(R.fitRefusal(task(t), HAVE, CUT)).toBe("");
+  for (const k of ["fix", "tidy", "find", "run", "talk"]) expect(R.fitRefusal(task(`${k}: follow-ups get the live card's facts`), HAVE, CUT)).toBe("");
+});
+test("runner: task 310: add reads FEATURES.md from the repo and refuses a repeat", async () => {
+  const put = (x) => fs.writeFileSync(`${T}/f310.md`, `title: add: follow-ups get the live card's facts\narea: f310\nmin: 5\n${x}\n---\nACT work\nDone when: it shows.\n`);
+  put(""); const r = await cmd(["add", `${T}/f310.md`]); expect(r.code).not.toBe(0); expect(r.t).toContain("feature 7 (The top box (one box, always on top)): A facts box");
+  put("fits: feature 7: the card's facts as of the question, not as of the search\n"); expect((await cmd(["add", `${T}/f310.md`])).t).toBe("added");
+  fs.writeFileSync(`${T}/n310.md`, "title: add: a dark mode switch in Settings\narea: n310\nmin: 5\n---\nDone when: it shows.\n"); expect((await cmd(["add", `${T}/n310.md`])).t).toBe("added");
+  await cmd(["drop", "f310", "n310"]);
+});
