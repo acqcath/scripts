@@ -77,7 +77,7 @@ const aiwFit = (w) => {
   const max = Number(w.dataset.lines || 5) * AIW_LH, open = w.classList.contains("ct-aiw-open");
   const over = tx.scrollHeight > max + 2, clip = over && !open;
   if (more.hidden !== (!over && !open)) more.hidden = !over && !open;
-  tx.classList.toggle("ct-aiw-clip", clip); // the last shown line fades out above Show more (its own row, task 294)
+  tx.classList.toggle("ct-aiw-clip", clip); // the last shown line fades out (Show more is in the heading row, task 294)
   if (!clip) return;
   // Task 164 (⚑ 1797749022893): paragraph and list spacing puts lines off the 26 px grid, so the text area's edge can cut
   // a line in two: the fade ends at the top of the first line the edge cuts (no half line drawn)
@@ -113,11 +113,13 @@ const aiwBox = (lines) => {
   more.type = "button"; more.hidden = true;
   const fu = mk("div", "ct-aiw-fu");
   const ask = askForm("Ask a follow-up");
-  // Show more has its own row under the text from the first paint (task 294: it lay over the last shown line), empty
-  // until the answer runs past the box: text arriving never moves the results
+  // Show more sits at the right end of the heading row (task 294: it lay over the last shown line): that row is there
+  // from the first paint, so Show more takes no room of its own and text arriving never moves the results
   const body = mk("div", "ct-aiw-body");
-  body.append(tx, more);
-  w.append(aiwHead(), body, fu, ask);
+  body.append(tx);
+  const head = aiwHead();
+  head.append(more);
+  w.append(head, body, fu, ask);
   // a new width (phone turned, page reflowed) or a late font changes what fits: Show more and the fade follow
   if (typeof ResizeObserver === "function") { let lw = 0; new ResizeObserver(() => { if (tx.clientWidth !== lw) { lw = tx.clientWidth; aiwFit(w); } }).observe(tx); }
   return w;

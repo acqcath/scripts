@@ -1637,7 +1637,8 @@ test("page: task 220 facts box asks under the facts; the AI box says it is AI wh
   expect(w).not.toBeNull();
   expect(w.querySelector(".ct-aiw-text .ct-ai-line")).not.toBeNull(); // still loading
   expect(w.firstElementChild.classList.contains("ct-aiw-h")).toBe(true);
-  expect(w.querySelector(".ct-aiw-h").textContent).toBe("✦AI answer");
+  // task 294: Show more (hidden until the answer runs past the box) sits at the heading row's right end, not in its words
+  expect([...w.querySelector(".ct-aiw-h").childNodes].filter((n) => !(n.classList && n.classList.contains("ct-aiw-more"))).map((n) => n.textContent).join("")).toBe("✦AI answer");
 });
 
 // Task 221 (Alex 2026-12-24 "go", SPEC.md The card): every wiki kind but film/show/album is one look, its facts always

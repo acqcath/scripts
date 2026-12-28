@@ -42,7 +42,7 @@ const measure = () => {
   }
   const fu = w.querySelector(".ct-aiw-ask").getBoundingClientRect();
   const o = w.getBoundingClientRect().top; // places inside the box (the page above it is not this test's)
-  return { shown, over, more: Math.round(m.top - o), text: [Math.round(box.top - o), Math.round(box.height)], field: Math.round(fu.top - o), wait: tx.classList.contains("ct-aiw-wait") };
+  return { shown, over, more: Math.round(m.top - o), h: Math.round(w.getBoundingClientRect().height), text: [Math.round(box.top - o), Math.round(box.height)], field: Math.round(fu.top - o), wait: tx.classList.contains("ct-aiw-wait") };
 };
 const one = async (browser, vw, vh, phone, shots) => {
   const bctx = await browser.newContext({ viewport: { width: vw, height: vh }, deviceScaleFactor: 1, hasTouch: phone, isMobile: phone });
@@ -102,8 +102,10 @@ test("AI box: Show more never covers the answer's text and nothing moves, at 390
         expect(at[s].shown).toBe(true); // the long answer is past the box's size: Show more is there
         expect({ vw, s, over: at[s].over }).toEqual({ vw, s, over: [] });
       }
-      // its own places from the first paint: Show more, the text area and the follow-up field never move
-      for (const s of ["writing", "done"]) expect({ vw, s, more: at[s].more, text: at[s].text, field: at[s].field }).toEqual({ vw, s, more: at.first.more, text: at.first.text, field: at.first.field });
+      // their places from the first paint: the box's height, the text area and the follow-up field never move (so
+      // nothing under the box does), and Show more stays where it first showed
+      for (const s of ["writing", "done"]) expect({ vw, s, h: at[s].h, text: at[s].text, field: at[s].field }).toEqual({ vw, s, h: at.first.h, text: at.first.text, field: at.first.field });
+      expect({ vw, more: at.done.more }).toEqual({ vw, more: at.writing.more });
     }
   } finally { await browser.close(); }
 }, 60000);
