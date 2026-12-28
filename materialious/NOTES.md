@@ -69,3 +69,6 @@
 
 ## Testing without the PC
 - Build the same version: clone Materialious/Materialious at its tag, node 24 (npm i node@24), PUBLIC_BUILD_WITH_BACKEND=true, npm ci --engine-strict=false --legacy-peer-deps, npm run build (~30 s), node build. Put nginx in front with the name and resolver swapped for 127.0.0.1:3000. YouTube is not reachable there, so playback and full pages still need the PC.
+- Build with `npm run build` itself (vite alone fails: it skips the shared package). 1.19.21 built and started this way 2026-12-27. DATABASE_CONNECTION_URI and COOKIE_SECRET must be set.
+- Video cards alone can be tested there: put a card's HTML in the page with VideoThumbnail.*.css added (a class named `m` is hidden by the app's own css, don't use it as a marker).
+- 1.19.21 against 1.19.19: no database change for SQLite, so going back is safe. Token and stream code unchanged.
