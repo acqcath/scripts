@@ -1391,7 +1391,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `litUp` :221
   - `aiOpen` :261
 
-## page/09m-ai-answer.js (304 lines)
+## page/09m-ai-answer.js (302 lines)
 - **The AI answer box (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwRun` :21
   - `aiwBlocks` :37
@@ -1401,14 +1401,14 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwHead` :94
   - `askForm` :95
   - `aiwBox` :104
-  - `aiwAsk` :128
-  - `aiwOffT` :155
-  - `aiwFail` :156
-  - `aiwOn` :168
-  - `aiwFollow` :217
-- **Task 220: the facts box's "Ask a follow-up" (SPEC.md The card, The AI answer)** :230
-  - `factsAsk` :236
-  - `factsFollow` :247
+  - `aiwAsk` :126
+  - `aiwOffT` :153
+  - `aiwFail` :154
+  - `aiwOn` :166
+  - `aiwFollow` :215
+- **Task 220: the facts box's "Ask a follow-up" (SPEC.md The card, The AI answer)** :228
+  - `factsAsk` :234
+  - `factsFollow` :245
 
 ## page/09n-place.js (104 lines)
   - `endOf` :7
@@ -1843,7 +1843,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 
 ## demo.js (217 lines)
 
-## custom.css (1538 lines)
+## custom.css (1537 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :23
 - Lines a description may use (every tab, results and answer blocks) :24
@@ -1986,17 +1986,16 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - meta :1350
 - ===== The AI answer box (v282, NEXT task 42; SPEC :1353
 - a card that is not the AI answer never shows an AI box (task 220 :1360
-- Task 294 :1382
-- v282 (task 42, SPEC :1402
-- Round 5 package card (task 85) :1405
-- Round 5 flight card (task 85) :1422
-- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1443
-- Task 139 (e) ⚑ "AI request failed" on a site :1457
-- (task 139 a) the quiet Show more has no fill :1461
-- task 179 :1464
-- task 175 :1470
-- ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1511
-- task 221 (SPEC :1527
+- v282 (task 42, SPEC :1400
+- Round 5 package card (task 85) :1403
+- Round 5 flight card (task 85) :1420
+- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1441
+- Task 139 (e) ⚑ "AI request failed" on a site :1456
+- (task 139 a) the quiet Show more has no fill :1460
+- task 179 :1463
+- task 175 :1469
+- ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1510
+- task 221 (SPEC :1526
 
 ## vision/app.py (151 lines)
   - `load` :20
