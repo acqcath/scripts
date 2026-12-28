@@ -393,3 +393,4 @@
 {"t":1798416619606,"k":"end","id":"293","h":"2c028b5b63","out":"failed","why":"ended with code 6. Last lines: total 61421352 | -rw-r--r-- 1 Alex 197121 34384266513 Dec 26 19:39 nvfp4.basalt | -rw-r--r-- 1 Alex 197121 0 Dec 26 19:40 nvfp4.basalt.ok | -rw-r--r-- 1 Alex 197121 28511192485 Dec 26 20:02 stq3.basalt | -rw-r--r-- 1 Alex 197121 0 Dec 26 20:03 stq3.basalt.ok | find: invalid number '50M'","cost":0,"turns":0,"min":0.2,"est":6}
 {"t":1798416623491,"k":"start","id":"293","h":"2c028b5b63","m":"sonnet","auto":1,"rep":1}
 {"t":1798416645975,"k":"end","id":"293","h":"2c028b5b63","out":"done","did":"the one in use is untouched; Windows drive: 495.6 GB free before, 527.6 GB after","worked":true,"cost":0.055,"turns":3,"auto":1,"rep":1,"min":0.4,"est":6}
+{"t":1798416656238,"k":"start","id":"296","h":"9cf95d3ee9","m":"opus"}
