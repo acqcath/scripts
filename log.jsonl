@@ -449,3 +449,4 @@
 {"t":1798432493222,"k":"pc","id":"pc","busy":false,"ver":"v549","upd":"311"}
 {"t":1798432806989,"k":"pc","id":"pc","busy":false,"ver":"v549"}
 {"t":1798432806989,"k":"start","id":"307","h":"e01e13fefd","m":"opus","auto":1,"rep":1}
+{"t":1798432949143,"k":"end","id":"307","h":"e01e13fefd","cost":0,"turns":0,"refused":[],"out":"stopped","why":"dropped, or its text changed, while it ran","auto":1,"rep":1,"min":2.4,"est":50}
