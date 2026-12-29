@@ -52,7 +52,10 @@ html[data-watch] main > .grid :is(p, span, a, h5, div, button) { letter-spacing:
 @media (max-width: 600px) { html[data-watch] main > .grid:is(:has(.video-meta), [aria-busy]) { padding-inline: 12px !important; } }
 
 /* The search stands in the middle of the page: as much room before it as the four buttons take after it. */
-@media (min-width: 994px) { html[data-watch] #top-content:not(:has(> header)) > .max:first-of-type { margin-inline-start: 208px !important; } }
+@media (min-width: 994px) {
+  html[data-watch] #top-content:not(:has(> header)) > .max:first-of-type { margin-inline-start: 208px !important; }
+  html[data-watch] #top-content > header { flex: 0 0 40px !important; block-size: 40px !important; min-block-size: 0 !important; padding: 0 !important; margin: 0 !important; }
+  html[data-watch] #top-content > header ~ .max:not(header ~ .max ~ .max) { margin-inline-start: 152px !important; } }
 
 /* The side column has YouTube's width, 344 px at 1280 and up to 402, instead of a quarter of the page. The video and the page under it are two grids: both get it. */
 @media (min-width: 994px) {
