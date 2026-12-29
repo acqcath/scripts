@@ -254,7 +254,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `seoListSchedule` :200
   - `seoListStatus` :212
 
-## server/07-typo.js (1122 lines)
+## server/07-typo.js (1134 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -309,36 +309,35 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `check` :681
   - `forceFix` :689
   - `check0` :718
-  - `fixFor` :767
-  - `_typoCheck` :768
-  - `keyNear` :779
-  - `slipCands` :780
-  - `knownW` :793
-  - `sugFor` :795
-  - `webSlip` :796
-  - `slipFix` :816
-- **What you meant, read from the results (v189)** :830
-  - `keepOnce` :840
-  - `MW` :841
-  - `nearMeant` :842
-  - `meantCommon` :848
-  - `meantDocs` :850
-  - `meantFrom` :856
-- **The reading the results agree on (task 163)** :873
-  - `readMeant` :882
-  - `readAs` :918
-- **Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :919
-  - `gspOk` :931
-  - `gspFrom` :946
-  - `gspPut` :963
-  - `gspGet` :974
-  - `_gspClear` :975
-  - `gspWhy` :977
-  - `gspBacked` :980
-  - `meantAll` :1021
-  - `unseenRead` :1042
-  - `usedBy` :1055
-  - `meantSwap` :1062
+  - `_typoCheck` :767
+  - `keyNear` :778
+  - `slipCands` :779
+  - `knownW` :792
+  - `sugFor` :794
+  - `webSlip` :795
+  - `slipFix` :815
+- **What you meant, read from the results (v189)** :829
+  - `keepOnce` :839
+  - `MW` :840
+  - `nearMeant` :841
+  - `meantCommon` :847
+  - `meantDocs` :849
+  - `meantFrom` :855
+- **The reading the results agree on (task 163)** :872
+  - `readMeant` :881
+  - `readAs` :917
+- **Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :918
+  - `gspOk` :930
+  - `gspFrom` :945
+  - `gspPut` :962
+  - `gspGet` :973
+  - `_gspClear` :974
+  - `gspWhy` :976
+  - `gspBacked` :979
+  - `meantAll` :1020
+  - `unseenRead` :1041
+  - `usedBy` :1054
+  - `meantSwap` :1061
 
 ## server/08-vision.js (330 lines)
   - `_setVis` :6
@@ -558,7 +557,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (775 lines)
+## server/11-aiw.js (814 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwS` :29
   - `aiwTally` :34
@@ -570,55 +569,57 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwStem` :56
   - `aiwOpp` :85
   - `aiwTitles` :87
-  - `aiwSents` :99
-  - `aiwNear` :110
-  - `aiwWhy` :121
-  - `aiwCheck` :211
-  - `aiwWho` :233
-  - `aiwClash` :247
-  - `aiwSplit` :256
-  - `aiwHay` :283
-  - `aiwCut` :293
-  - `aiwFeed` :303
-  - `aiwWake` :316
-  - `aiwOwn` :320
-- **Task 307: a follow-up may search the web (Gemini's way: the model calls search as a tool)** :329
-  - `aiwTool` :344
-  - `aiwMust` :345
-  - `aiwPageSay` :348
-  - `aiwToolSay` :358
-  - `aiwToolSay0` :359
-  - `aiwToolQ` :364
-  - `aiwSearchSelf` :365
-  - `_setAiwSearch` :374
-  - `aiwOpens` :376
-  - `aiwPageText` :379
-  - `_setAiwRead` :387
-  - `aiwReadAll` :390
-  - `aiwCalls` :400
-  - `aiwTok` :401
-  - `aiwIsName` :404
-  - `aiwSq` :416
-  - `aiwSearchAll` :445
-- **Task 309: a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups)** :457
-  - `aiwList` :470
-  - `aiwNamed` :473
-  - `aiwShape` :475
-  - `aiwTblSay` :500
-  - `aiwTblParse` :507
-  - `aiwCw` :515
-  - `aiwCell` :518
-  - `aiwTblMake` :531
-  - `aiwTblEnd` :552
-  - `aiwMsgs` :568
-  - `aiwAsk` :587
-  - `aiwFresh` :627
-  - `aiwYield` :637
-  - `aiwRun` :648
-  - `aiwCard` :738
-  - `aiwJob` :744
-  - `aiwPoll` :764
-  - `aiwStatus` :774
+  - `aiwSents` :100
+  - `aiwNear` :111
+  - `aiwQty` :127
+  - `aiwDiffs` :131
+  - `aiwWhy` :143
+  - `aiwCheck` :242
+  - `aiwWho` :264
+  - `aiwClash` :278
+  - `aiwSplit` :287
+  - `aiwHay` :314
+  - `aiwCut` :328
+  - `aiwFeed` :342
+  - `aiwWake` :355
+  - `aiwOwn` :359
+- **Task 307: a follow-up may search the web (Gemini's way: the model calls search as a tool)** :368
+  - `aiwTool` :383
+  - `aiwMust` :384
+  - `aiwPageSay` :387
+  - `aiwToolSay` :397
+  - `aiwToolSay0` :398
+  - `aiwToolQ` :403
+  - `aiwSearchSelf` :404
+  - `_setAiwSearch` :413
+  - `aiwOpens` :415
+  - `aiwPageText` :418
+  - `_setAiwRead` :426
+  - `aiwReadAll` :429
+  - `aiwCalls` :439
+  - `aiwTok` :440
+  - `aiwIsName` :443
+  - `aiwSq` :455
+  - `aiwSearchAll` :484
+- **Task 309: a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups)** :496
+  - `aiwList` :509
+  - `aiwNamed` :512
+  - `aiwShape` :514
+  - `aiwTblSay` :539
+  - `aiwTblParse` :546
+  - `aiwCw` :554
+  - `aiwCell` :557
+  - `aiwTblMake` :570
+  - `aiwTblEnd` :591
+  - `aiwMsgs` :607
+  - `aiwAsk` :626
+  - `aiwFresh` :666
+  - `aiwYield` :676
+  - `aiwRun` :687
+  - `aiwCard` :777
+  - `aiwJob` :783
+  - `aiwPoll` :803
+  - `aiwStatus` :813
 
 ## server/11-rank.js (1085 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2

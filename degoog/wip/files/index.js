@@ -5945,7 +5945,6 @@ const check0 = async (q) => {
   if (sl.length) { _fix.set(qn, r); }
   return r;
 };
-const fixFor = async (q) => (await check(q)).fix;
 export const _typoCheck = (q) => check(q); // tests
 
 // ===== v272: keyboard slips the web knows (⚑ 1796881522305: an app name with one stray key, and the results were pages about
@@ -6270,6 +6269,13 @@ export const meantSwap = async (result, query, params, hs) => {
     if (!c) { const cap = new Promise((ok) => { const t = setTimeout(() => ok(null), 1000); if (t.unref) t.unref(); }); c = await Promise.race([check(query).catch(() => null), cap]); }
     if (c && !c.fix && c.dym && norm(c.dym) !== qn) { m = norm(c.dym); via = "few"; }
   }
+  // Task 319: the interceptor no longer holds the engines for the typo check, so a sure fix (the one it used to apply
+  // before searching) is applied here: the check has run since before the engines, so it is normally in hand
+  if (!m) {
+    let c = _fix.get(qn);
+    if (!c) { const cap = new Promise((ok) => { const t = setTimeout(() => ok(null), 1000); if (t.unref) t.unref(); }); c = await Promise.race([check(query).catch(() => null), cap]); }
+    if (c && c.fix && norm(c.fix) !== qn) { m = norm(c.fix); via = "fix"; }
+  }
   GSPW.set(qn, gw.why || "");
   if (!m || m === qn) return;
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), MEANT_MS); if (t.unref) t.unref(); });
@@ -6296,7 +6302,13 @@ export const interceptor = {
   },
   async intercept(query, context) {
     if (!_fetch && context && typeof context.fetch === "function") _fetch = context.fetch;
-    try { return { query: (await fixFor(query)) || query }; } catch { return { query }; }
+    // Task 319: the engines start at once on the typed search; the check runs alongside (it is already running from
+    // __ctPre) and meantSwap searches the fix when it finds one. Only a fix already in hand changes the search here.
+    try {
+      const qn = norm(query), c = _fix.get(qn);
+      if (!c) check(query).catch(() => {});
+      return { query: (c && c.fix) || query };
+    } catch { return { query }; }
   },
 };
 
@@ -8067,8 +8079,9 @@ const aiwTitles = (s) => [
 ];
 // task 280: also a list of names (", " before a capital) and joins without numbers: the 35B lists picks from different results
 // in one sentence ("Action News 4 and WPXI provide forecasts, while the National Weather Service ..."); each part still
-// has to stand alone, its own names and numbers together in ONE result
-const AIW_JOIN = /,?\s+(?:and|while|but|plus|whereas|though|although)\s+|,?\s+(?:with|then|followed by)\s+(?=.*\d)|,\s+(?:then|followed by)\s+|;\s+|,\s+(?=\p{Lu})/u;
+// has to stand alone, its own names and numbers together in ONE result. Task 320: "vs." too ("$1,299 vs. $999 for the Lumo 3":
+// each number from its own result); it was kept before only because the cut ended a sentence at "vs. "
+const AIW_JOIN = /,?\s+(?:and|while|but|plus|whereas|though|although|vs\.?|versus|compared (?:to|with))\s+|,?\s+(?:with|then|followed by)\s+(?=.*\d)|,\s+(?:then|followed by)\s+|;\s+|,\s+(?=\p{Lu})/u;
 // a result's sentences as word lists; "May 28, 1937: the bridge opens" and "May 27, 1937. The fiesta began" keep their
 // date with what it dates. Past "..." it is another piece of the page (often the page's own date): never joined.
 const AIW_DATE = /^\W*(?:on\s+)?(?:[a-z]+\.?\s+\d{1,2}(?:,?\s*\d{4})?|\d{1,2}\s+[a-z]+(?:,?\s*\d{4})?|\d{4})\W*$/;
@@ -8094,11 +8107,33 @@ const aiwNear = (s, hay) => s.replace(AIW_HEDGE, (all, h, n0, sc) => {
   for (const x of hay.nums) { const r = Number(x); if (Number.isFinite(r) && r !== v && (Math.abs(r - v) <= step / 2 || (r > v && r < v + step)) && (best === null || Math.abs(r - v) < Math.abs(Number(best) - v))) best = x; }
   return best === null ? all : `${h}${best}`;
 });
+// Task 320: a comparison's difference ("costs $300 more than the Lumo 3" from $1,299 and $999; "about 15 g lighter" from
+// 187 g and 172 g) is in no result: it was dropped as a made-up number, and a follow-up asking why one costs more ended with
+// nothing backed. It stands for those two numbers when the sentence compares (more, lighter, than...) and two numbers of
+// the results with the same currency sign or unit word differ by exactly it; a number with no unit never does.
+const AIW_MORE = /\b(?:more|less|fewer|cheaper|pricier|costlier|lighter|heavier|higher|lower|longer|shorter|bigger|larger|smaller|faster|slower|than|difference|differ|differs|extra)\b/i;
+const aiwQty = (t) => [...String(t).matchAll(/([$€£¥])?\s?(\d{1,3}(?:,\d{3})+(?!\d)|\d+)(\.\d+)?(?:\s?([\p{L}%]+))?/gu)].map((m) => {
+  const u = (m[4] || "").toLowerCase().replace(/(?<=..)s$/, "");
+  return { c: m[1] || "", n: m[2].replace(/,/g, "") + (m[3] || ""), u: AIW_STOP.has(u) ? "" : u };
+});
+const aiwDiffs = (s, hay) => {
+  const out = new Set();
+  if (!AIW_MORE.test(s) || !hay.per) return out;
+  let pool = null;
+  for (const q of aiwQty(s)) {
+    if ((!q.c && !q.u) || hay.nums.has(q.n) || numIn(hay.raw, q.n)) continue;
+    pool = pool || hay.per.flatMap((r) => aiwQty(r.text));
+    const same = pool.filter((p) => (q.c ? p.c === q.c : !p.c && p.u === q.u)).map((p) => Number(p.n)), v = Number(q.n);
+    if (same.some((a, i) => same.some((b, j) => j !== i && a > b && Math.abs(a - b - v) < 1e-6 * Math.max(1, v)))) out.add(q.n);
+  }
+  return out;
+};
 export const aiwWhy = (sent, hay, joined = false) => {
   const s = aiwNear(String(sent || "").replace(/^\s*(?:\d+[.)]|[-•*])\s+/, ""), hay);
-  const nums = [], names = [];
+  const nums = [], names = [], dif = aiwDiffs(s, hay);
   for (const n of (s.match(/\d[\d,.]*\d|\d/g) || []).map((x) => x.replace(/[,]/g, "").replace(/\.$/, ""))) {
     if (n.length < 2 && !n.includes(".")) continue;
+    if (dif.has(n)) continue; // backed by two results together: no one result has to hold it
     if (!hay.nums.has(n) && !numIn(hay.raw, n)) return `n:${n.slice(0, 20)}`;
     nums.push(n);
   }
@@ -8124,11 +8159,11 @@ export const aiwWhy = (sent, hay, joined = false) => {
   const need = [...nums.filter((n) => !numIn(hay.qraw, n)).map((n) => ["n", n]), ...names.filter((t) => !hay.q.includes(t)).map((t) => ["w", t])];
   // the sentence's clauses: content words (stems) and whether the clause negates them
   const cls = aiwClauses(aiwFold(s)).map((ws) => {
-    const st = [];
+    const st = [], ng = [];
     let neg = false;
-    ws.forEach((w, i) => { if (w.length < 3 || w === "|" || AIW_STOP.has(w) || AIW_NEG.has(w) || /^\d/.test(w)) return; st.push(aiwStem(w)); if (aiwNegAt(ws, i)) neg = true; });
+    ws.forEach((w, i) => { if (w.length < 3 || w === "|" || AIW_STOP.has(w) || AIW_NEG.has(w) || /^\d/.test(w)) return; st.push(aiwStem(w)); const n = aiwNegAt(ws, i); ng.push(n); if (n) neg = true; });
     if (!st.length && aiwHasNeg(ws)) neg = true;
-    return { st, neg, opp: aiwOpp(ws) };
+    return { st, ng, neg, opp: aiwOpp(ws) };
   }).filter((c) => c.st.length || c.neg);
   const has = (r, [k, v]) => (k === "n" ? r.nums.has(v) || numIn(r.raw, v) : r.text.includes(v));
   const held = hay.per.filter((r) => need.every((x) => has(r, x)));
@@ -8140,7 +8175,7 @@ export const aiwWhy = (sent, hay, joined = false) => {
     if (parts.length < 2) return one;
     const nm = new Set((s.match(/\p{Lu}[\p{L}'’-]*/gu) || []).map((w) => aiwStem(aiwFold(w)))), all = cls.flatMap((c) => c.st).filter((t) => !nm.has(t)); // a name alone ties nothing: a namesake has it too
     const ok = parts.every((x) => {
-      const ns = (x.match(/\d[\d,.]*\d|\d/g) || []).map((n) => n.replace(/,/g, "").replace(/\.$/, "")).filter((n) => n.length > 1 && !numIn(hay.qraw, n));
+      const ns = (x.match(/\d[\d,.]*\d|\d/g) || []).map((n) => n.replace(/,/g, "").replace(/\.$/, "")).filter((n) => n.length > 1 && !numIn(hay.qraw, n) && !dif.has(n));
       if (aiwWhy(`- . ${x}`, hay, true)) return false; // "." = its first word is checked as a name too
       // "to cars on May 28" leans on the sentence's verb; "traffic beginning on May 28" says its own thing and needs its own word
       const own = /^\s*(?:to|for|on|in|at|by)\s/i.test(x) ? [] : aiwWs(aiwFold(x)).filter((w) => w.length > 2 && !/^\d/.test(w) && !AIW_STOP.has(w) && !/^(?:beg[aiu]n|start)/.test(w)).map(aiwStem).filter((t) => !nm.has(t));
@@ -8155,10 +8190,12 @@ export const aiwWhy = (sent, hay, joined = false) => {
     if (!c.st.length) return { v: r.cl.some(aiwHasNeg) ? 1 : 0, o: 0 };
     let best = 0;
     const m = r.cl.map((ws) => {
-      let o = 0, neg = false;
-      for (const t of c.st) { const i = ws.findIndex((w) => w.startsWith(t)); if (i >= 0) { o++; if (aiwNegAt(ws, i)) neg = true; } }
+      // task 320: also word by word: mis = a word both hold is negated in one only, yes = a word the sentence negates is
+      // negated here too
+      let o = 0, neg = false, mis = false, yes = false;
+      c.st.forEach((t, k) => { const i = ws.findIndex((w) => w.startsWith(t)); if (i >= 0) { o++; const n = aiwNegAt(ws, i); if (n) neg = true; if (n !== c.ng[k]) mis = true; else if (n) yes = true; } });
       if (o > best) best = o;
-      return { o, neg };
+      return { o, neg, mis, yes };
     });
     // task 188: a result that holds only the other side of one of the clause's opposite words says the opposite; one
     // that holds only the side a negated word turns into ("no longer alive" -> died) says the same
@@ -8169,7 +8206,13 @@ export const aiwWhy = (sent, hay, joined = false) => {
     }
     // task 280: a clause says the opposite only when it shares at least half the sentence clause's words ("PostgreSQL 13
     // does not support MERGE" vs a result's "MERGE came in PostgreSQL 15" shares one of five): else it is silent
-    const opp = m.some((x) => x.o === best && x.neg !== c.neg);
+    // Task 320: when a clause of the result negates the very word the sentence negates ("It is not waterproof"), the result
+    // says the same, and only a clause that flips a word itself says the opposite. Before, its title "Kelso K9 review"
+    // (shares "Kelso", negates nothing) read as the opposite of "The Kelso K9 is not waterproof", and the right answer was
+    // dropped. Without such a clause the clause as a whole decides, as before ("Arlo Penn ... He died in 2019" refutes
+    // "Arlo Penn did not die in 2019").
+    const yes = m.some((x) => x.yes && !x.mis);
+    const opp = m.some((x) => x.o === best && (yes ? x.mis : x.neg !== c.neg));
     return { v: !best ? 0 : opp ? (best * 2 >= c.st.length ? -1 : 0) : 1, o: best };
   };
   // a clause passes in a result that says the same at least as closely as any result says the opposite, and also where
@@ -8266,12 +8309,20 @@ export const aiwHay = (q, rs0, extra = "", more = []) => {
 };
 // The next whole sentence or line in t from i: ends at . ! ? followed by a space or a line break, or at a line break.
 // Not yet complete (the model is still writing it) -> -1, unless last (the answer ended).
+// Task 320: a "." after a short form ("vs.", "e.g.", "Dr.", an initial) or before a small letter or a digit on the same line
+// ("vs. 12 hours", "approx. 30") ends no sentence. The 35B wrote "(1.2 kg vs. 1.3 kg) and longer battery life (15 vs. 12
+// hours)": cut at each "vs. ", the middle piece was dropped and the two kept around it read "(1.2 kg vs. 12 hours)".
+const AIW_ABBR = /(?:^|[^\p{L}])(?:vs|e\.g|i\.e|approx|ca|cf|mr|mrs|ms|dr|st|jr|sr|prof|fig|vol|incl|\p{L})$/iu;
 export const aiwCut = (t, i, last) => {
   const re = /[.!?](?=\s)|\n/g;
   re.lastIndex = i;
   for (let m; (m = re.exec(t));) {
     const e = m.index + 1;
     if (t[m.index] === "." && /^\s*\d{1,2}$/.test(t.slice(i, m.index))) continue; // "1. " a list line's number
+    if (t[m.index] === ".") {
+      if (AIW_ABBR.test(t.slice(Math.max(i, m.index - 10), m.index))) continue;
+      if (/^[ \t]+[\p{Ll}\d]/u.test(t.slice(e, e + 12))) continue;
+    }
     if (e - i >= 2 || t[m.index] === "\n") return e;
   }
   return last ? t.length : -1;

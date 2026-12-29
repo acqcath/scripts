@@ -113,3 +113,24 @@ test("typo task 149: a fix replaces the search only when the engines back it or 
     expect(many.ctMeant).toBe(undefined);
   } finally { S._typoSug(null); _typoSet(null); }
 });
+
+// Task 319: the interceptor never holds the engines for the typo check; a sure fix is searched once the check is done
+test("typo task 319: the engines start without waiting for the typo check, a typo is still corrected", async () => {
+  const S = await import("../files/index.js");
+  _typoSet(W, P);
+  S._typoSug((q) => new Promise((ok) => setTimeout(() => ok(q === "teh news" ? ["the news", "the news today"] : []), 300)));
+  try {
+    const t = performance.now();
+    const r = await S.interceptor.intercept("teh news", {});
+    expect(r.query).toBe("teh news"); // searched as typed, at once
+    expect(performance.now() - t).toBeLessThan(100);
+    const asked = [];
+    const res = { results: Array.from({ length: 8 }, (_, i) => ({ title: `teh news ${i}`, snippet: "", url: `https://p${i}.example/` })) };
+    await S.meantSwap(res, "teh news", { type: "web" }, async (a) => { asked.push(a.query); return { results: Array.from({ length: 8 }, (_, i) => ({ title: `the news ${i}`, snippet: "", url: `https://q${i}.example/` })) }; });
+    expect(asked).toEqual(["the news"]);
+    expect(res.ctMeant).toEqual({ q: "teh news", to: "the news" });
+    expect(res.results[0].url).toBe("https://q0.example/");
+    // the next look has the fix in hand and is corrected before searching
+    expect((await S.interceptor.intercept("teh news", {})).query).toBe("the news");
+  } finally { S._typoSug(null); _typoSet(null); }
+});
