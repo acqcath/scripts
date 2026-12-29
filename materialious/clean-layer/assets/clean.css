@@ -19,10 +19,143 @@ body > div > #player-container { width: 100vw !important; height: 100dvh !import
 #player-controls > nav > nav { gap: 0 !important; }
 #player-controls .volume-control { padding-inline: 8px !important; }
 #player-controls .player-slider.volume { width: 80px !important; }
-body > div > #player-container #player-controls > nav > nav:last-child > button:nth-last-of-type(2) { display: none !important; } /* "fit to window": an embed already fills its window */
+#player-controls > nav > nav:last-child > button:nth-last-of-type(2):not(.primary) { display: none !important; } /* "fit to window": theatre mode and fullscreen cover it, and an embed already fills its window */
+.clean-speed { position: relative; display: block; flex: none; }
+.clean-speed button { inline-size: 44px; block-size: 40px; min-inline-size: 0; min-block-size: 0; margin: 0; padding: 0; background: none; box-shadow: none; color: #fff; font-size: 14px; font-weight: 600; text-shadow: 0 1px 3px #000c; }
+.clean-speed[data-changed] button { color: var(--primary); }
+.clean-speed input { position: absolute; inset: auto auto 68px 50%; translate: -50% 0; display: none; appearance: none; box-sizing: border-box; inline-size: 200px; block-size: 32px; margin: 0; padding: 0 14px; border: 0; border-radius: 16px; background: linear-gradient(90deg, var(--primary) var(--at), #fff4 0) center / calc(100% - 28px) 4px no-repeat, #000c; cursor: pointer; opacity: 1; }
+.clean-speed[data-open] input { display: block; }
+.clean-speed input::-webkit-slider-runnable-track { block-size: 12px; background: none; }
+.clean-speed input::-moz-range-track { block-size: 12px; background: none; }
+.clean-speed input::-webkit-slider-thumb { appearance: none; inline-size: 12px; block-size: 12px; margin: 0; border: 0; border-radius: 50%; background: var(--primary); box-shadow: none; }
+.clean-speed input::-moz-range-thumb { inline-size: 12px; block-size: 12px; border: 0; border-radius: 50%; background: var(--primary); }
 
 /* Comments flow with the page instead of scrolling inside a 600 px box; clean.js loads more on the way down. */
 .comment-list { max-height: none !important; overflow: visible !important; }
+
+/* One surface: the menu and the top bar share the page's colour, like YouTube. */
+#left-nav, #top-content, nav.bottom { background: var(--background) !important; }
+/* Bar as low as YouTube's; the search is a pill like the other buttons; the last icon ends where the page does. */
+#top-content { block-size: 56px !important; min-block-size: 0 !important; padding: 0 16px !important; }
+#top-content > button { inline-size: 40px !important; block-size: 40px !important; min-inline-size: 0 !important; min-block-size: 0 !important; }
+#top-content > button:last-of-type { margin-inline-end: -8px !important; }
+#top-content .search-field { block-size: 40px !important; min-block-size: 0 !important; border-radius: 20px !important; background: var(--surface-container) !important; }
+#top-content .search-field input { block-size: 40px !important; min-block-size: 0 !important; }
+
+/* WATCH PAGE, built on YouTube's own measures (2026-12-29, SPEC.md): text is 20/28 for the title, 14/20 to read, 12/18 grey for facts;
+   space separates things, not boxes; Subscribe is the only filled button. html[data-watch] is set by clean.js before the page is drawn. */
+html[data-watch] main > .grid { letter-spacing: normal; }
+html[data-watch] main > .grid :is(p, span, a, h5, div, button) { letter-spacing: normal !important; }
+
+/* The side menu makes room for the video. Its logo stays, and pointing at it (or tabbing into it) drops the menu down. */
+@media (min-width: 601px) {
+  html[data-watch] #main-content { padding-inline: 16px !important; }
+  html[data-watch] #player-container:not(.full-window, :fullscreen) { border-radius: 12px; }
+  html[data-watch] #left-nav:not(.hide-element) { position: fixed !important; inset: 0 auto auto 0 !important; z-index: 101 !important; inline-size: 96px !important; block-size: 56px !important; min-block-size: 0 !important; justify-content: flex-start !important; overflow: hidden !important; }
+  html[data-watch] #left-nav:not(.hide-element) > header { inline-size: 100%; flex: 0 0 48px !important; block-size: 48px !important; min-block-size: 0 !important; margin: 0 !important; padding: 0 0 0 8px !important; display: block !important; }
+  html[data-watch] :is(#left-nav, #top-content) header a { display: block; inline-size: 40px; block-size: 40px; }
+  html[data-watch] :is(#left-nav, #top-content) header svg { inline-size: 40px !important; block-size: 40px !important; margin: 0 !important; }
+  html[data-watch] #left-nav:not(.hide-element):is(:hover, :focus-within) { block-size: auto !important; padding-block-end: 12px !important; background: var(--surface-container) !important; border-radius: 0 0 12px 0; box-shadow: 0 8px 24px #0008; }
+}
+
+@media (max-width: 600px) { html[data-watch] main > .grid:is(:has(.video-meta), [aria-busy]) { padding-inline: 12px !important; } }
+
+/* The search stands in the middle of the page: as much room before it as the four buttons take after it. */
+@media (min-width: 994px) {
+  html[data-watch] #top-content:not(:has(> header)) > .max:first-of-type { margin-inline-start: 208px !important; }
+  html[data-watch] #top-content > header { flex: 0 0 40px !important; block-size: 40px !important; min-block-size: 0 !important; padding: 0 !important; margin: 0 !important; }
+  html[data-watch] #top-content > header ~ .max:not(header ~ .max ~ .max) { margin-inline-start: 152px !important; } }
+
+/* The side column has YouTube's width, 344 px at 1280 and up to 402, instead of a quarter of the page. The video and the page under it are two grids: both get it. */
+@media (min-width: 994px) {
+  html[data-watch] main > .grid { grid-template-columns: minmax(0, calc(80vh * 16 / 9)) clamp(300px, 26.9vw, 402px) !important; justify-content: center; } /* 80vh: the app's limit for the video, so words and video end at the same edges */
+  html[data-watch] main > .grid > .l9 { grid-column: 1 !important; }
+  html[data-watch] main > .grid > .recommended { grid-column: 2 !important; }
+  html[data-watch] main > .grid > .l12 { grid-column: 1 / -1 !important; }
+}
+
+/* Title: a click copies the YouTube link. */
+h5:has(+ .video-meta) { margin-block: 4px 0 !important; font-size: 20px !important; line-height: 28px !important; font-weight: 600 !important; cursor: copy; }
+h5[data-copied]::after { content: 'YouTube link copied'; margin-inline-start: 12px; font-size: 12px; font-weight: 400; color: var(--primary); }
+
+/* Channel and actions. Likes are a fact, so they stand with the views; copying the title replaces Share; the sleep timer shows only while it runs. */
+.video-meta { margin-block: 8px 0 !important; }
+.video-meta .author-text p { font-size: 12px !important; line-height: 18px !important; color: var(--on-surface-variant); }
+.video-meta .author-text p.bold { font-size: 16px !important; line-height: 22px !important; font-weight: 500 !important; color: var(--on-surface); }
+.video-meta .author .group button { block-size: 36px !important; min-block-size: 0 !important; border-radius: 18px !important; font-size: 14px !important; font-weight: 500 !important; }
+.video-likes, .video-buttons > [aria-label="Share"], .video-buttons > [aria-label="Sleep timer"].surface-container-highest { display: none !important; }
+.video-actions, .video-actions-row { max-inline-size: none !important; }
+.video-buttons { gap: 4px !important; flex-wrap: nowrap !important; max-inline-size: none !important; margin-inline-end: -8px; } /* the icons, not their round hover shape, line up with the video */
+.video-buttons > button { inline-size: 40px !important; block-size: 40px !important; min-inline-size: 0 !important; flex: 0 0 auto !important; padding: 0 !important; border-radius: 20px !important; }
+.video-buttons > button.primary { inline-size: auto !important; padding-inline: 12px !important; }
+.video-buttons > button.surface-container-highest { background: none !important; }
+.video-buttons > button:not(.surface-container-highest) { background: var(--surface-container-highest) !important; color: var(--on-surface) !important; }
+.video-buttons > button.surface-container-highest:hover { background: var(--surface-container) !important; }
+
+/* No boxes under the video, not even while it loads. */
+html[data-watch] main > .grid > :first-child > article.border, .comment.border { border: 0 !important; background: none !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; }
+html[data-watch] main > .grid > :first-child > article.border { margin-block: 16px 0 !important; }
+html[data-watch] main > .grid > :first-child > article.border:has(> details > #comment-section) { margin-block-start: 24px !important; }
+details:has(> :is(#description, #comment-section)) > .space { display: none !important; }
+:is(#description, #comment-section) > nav { min-block-size: 0 !important; margin: 0 !important; }
+
+html[data-watch] main > .grid > .l12 > article.border { max-inline-size: 960px; } /* theatre mode: lines stay readable */
+
+/* Description: views, date and likes, then its first two lines; one click opens the rest in place. Closed, blank lines are joined so both lines hold text. */
+#description { font-size: 14px !important; line-height: 20px !important; font-weight: 600 !important; }
+#description nav > .max > span[data-likes]::after { content: attr(data-likes); }
+details:has(> #description) { position: relative; }
+details:not([open], [data-short]):has(> #description)::after { content: '…more'; position: absolute; inset: auto 0 0 auto; padding-inline-start: 40px; background: linear-gradient(90deg, transparent, var(--background) 32px); font-size: 14px; line-height: 20px; font-weight: 600; pointer-events: none; }
+details[open] > #description nav > .max::after { content: 'less'; margin-inline-start: 10px; color: var(--on-surface-variant); }
+.description { max-height: none !important; overflow: visible !important; font-size: 14px !important; line-height: 20px !important; margin-block-start: 4px; }
+details:has(> #description)::details-content { display: block; content-visibility: visible; opacity: 1; transform: none; transition: none; }
+details:not([open]):has(> #description)::details-content { max-height: 44px; overflow: hidden; }
+details:not([open]) > .description { cursor: pointer; }
+details:not([open]) > .description > article { visibility: hidden; }
+details:not([open]) > .description, details:not([open]) > .description * { white-space: normal !important; }
+
+/* Comments: the sort stands beside the count, each comment is name and age, text, then likes and replies. */
+details:has(> #comment-section) { position: relative; }
+#comment-section { font-size: 20px !important; line-height: 28px !important; font-weight: 600 !important; }
+#comment-section > nav { margin-block-end: 20px !important; }
+#comment-section ~ button { position: absolute !important; inset: -48px 0 auto auto; block-size: 28px !important; min-block-size: 0 !important; margin: 0 !important; padding: 0 !important; background: none !important; font-size: 14px !important; font-weight: 500 !important; }
+.comment.border { margin-block: 0 16px !important; }
+.comment-info .author { font-size: 12px !important; line-height: 18px !important; }
+.comment-info .author .bold { font-weight: 500 !important; }
+.comment-info .author .secondary-text { color: var(--on-surface-variant) !important; }
+.comment-info > p { font-size: 14px !important; line-height: 20px !important; margin-block: 2px 0 !important; }
+.comment-actions { margin-block-start: 4px !important; min-block-size: 24px; }
+.comment-actions, .comment-actions * { font-size: 12px !important; color: var(--on-surface-variant) !important; }
+.comment-actions i { font-size: 16px !important; inline-size: 16px !important; block-size: 16px !important; min-inline-size: 0 !important; }
+.comment-actions > p { display: flex; align-items: center; gap: 4px; }
+.comment-actions button { block-size: 24px !important; min-block-size: 0 !important; padding: 0 !important; gap: 4px !important; }
+/* Long ones stop at four lines; a click opens them. */
+.comment-info > p:not([data-open]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.comment-info > p[data-long]:not([data-open]) { cursor: pointer; }
+.comment-info > p[data-long]:not([data-open]) + .comment-actions::before { content: 'more'; cursor: pointer; }
+
+/* Beside the video: picture left, words right, so three times as many fit. The menu button shows when pointed at; "watched" is in it. */
+.recommended article:has(> div > #thumbnail-container), .recommended .recommended-item { position: relative; border: 0 !important; background: none !important; box-shadow: none !important; margin: 0 0 8px !important; border-radius: 8px !important; }
+.recommended article.primary-border { background: var(--surface-container) !important; }
+.recommended article:has(> div > #thumbnail-container) > div { display: grid !important; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 10px; align-items: start; block-size: auto !important; container-type: normal !important; }
+.recommended #thumbnail-container, .recommended a.thumbnail { inline-size: 100% !important; display: block !important; }
+.recommended .thumbnail-image { border-radius: 8px !important; overflow: hidden; }
+.recommended .thumbnail-image button.chip, .recommended .small-space, .recommended .thumbnail-details nav > :is(img, button.secondary-container) { display: none !important; }
+.recommended .sideways-actions { position: static !important; }
+.recommended .thumbnail-details { position: static !important; display: block !important; padding: 0 !important; overflow: visible !important; container-type: normal !important; }
+.recommended .thumbnail-details .bold { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; font-size: 14px; line-height: 18px; font-weight: 500; }
+.recommended a.video-title { padding: 0 !important; }
+.recommended .thumbnail-details nav { margin: 0 !important; min-block-size: 0 !important; gap: 0 !important; }
+.recommended .author-details nav > div { flex: 1 !important; min-inline-size: 0; }
+.recommended .author-details :is(a, span) { font-size: 12px !important; line-height: 17px !important; color: var(--on-surface-variant); }
+.recommended .thumbnail-details button:not(.secondary-container) { position: absolute !important; inset: auto 0 0 auto; inline-size: 28px !important; block-size: 28px !important; min-inline-size: 0 !important; min-block-size: 0 !important; padding: 0 !important; margin: 0 !important; background: var(--background) !important; }
+@media (hover: hover) { .recommended article:not(:hover, :focus-within) .thumbnail-details button:not(.secondary-container) { opacity: 0; } }
+.recommended .thumbnail-corner { margin: 4px !important; padding: 0 2px !important; border-radius: 4px !important; background: #000b !important; font-size: 12px !important; line-height: 18px !important; min-block-size: 0 !important; }
+@media (min-width: 994px) { .recommended { translate: 0 -6px; } } /* level with the top of the video */
+.recommended > article:not(:has(> div > #thumbnail-container), .recommended-item) { margin-block: 0 12px !important; }
+/* The placeholder has the same shape, so nothing moves when the list arrives. */
+.recommended .recommended-item .thumbnail { inline-size: calc((100% - 10px) / 2) !important; border-radius: 8px; overflow: hidden; }
+.recommended .recommended-item .details { display: flex !important; padding: 2px 0 0 10px !important; }
 
 /* Video cards: a long channel name pushed the card's menu button past the edge. It wraps instead. */
 .author-details > nav > div { flex: 1 !important; min-width: 0; overflow-wrap: anywhere; }
