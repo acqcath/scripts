@@ -92,6 +92,11 @@ else { const only = (qs.match(/only=(\\d+)/) || [])[1]; console.log(JSON.stringi
 }, 60000);
 afterAll(() => { api.stop(true); fs.rmSync(T, { recursive: true, force: true }); });
 
+test("runner: the instructions of a system task say it may edit the locked files, a normal task's don't", () => {
+  const t = { id: "x1", title: "fix: a", text: "Done when: a.", kind: "fix" };
+  expect(R.brief({ ...t, system: true })).toContain("you may edit the locked files");
+  expect(R.brief(t)).not.toContain("locked files");
+});
 test("runner: its own self-test passes", () => { expect(R.selftest()).toBe("selftest ok"); });
 
 test("runner: a finished task is released, logged with cost and time, and shown by the status; the chat gets no token and no rules file", async () => {

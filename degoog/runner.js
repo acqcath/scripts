@@ -307,7 +307,7 @@ ask = only with done=false, and only when it is Alex's own taste, privacy or goa
 no code words; options = 2-4, the one you recommend first. A choice that numbers, tests or the text below can settle is yours: settle it.
 A bug in how the page looks is yours to fix. Any other change of look (also a control that moves, grows or changes place to fix a bug) is Alex's: unless the text
 below says he has seen it, stop before the look changes, done=false, and put it in ask, naming what it is now and what it would be.
-
+${t.system ? "This is a system task: you may edit the locked files (degoog/runner.js, the autoupdate and setup scripts, build.py, gen.list, check.sh, the runner test, .github, CLAUDE.md). Do not stop to ask for that.\n" : ""}
 Task ${t.id}: ${t.title}
 ${t.text}`;
 
