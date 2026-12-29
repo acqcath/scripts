@@ -254,7 +254,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `seoListSchedule` :200
   - `seoListStatus` :212
 
-## server/07-typo.js (1122 lines)
+## server/07-typo.js (1134 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -309,36 +309,35 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `check` :681
   - `forceFix` :689
   - `check0` :718
-  - `fixFor` :767
-  - `_typoCheck` :768
-  - `keyNear` :779
-  - `slipCands` :780
-  - `knownW` :793
-  - `sugFor` :795
-  - `webSlip` :796
-  - `slipFix` :816
-- **What you meant, read from the results (v189)** :830
-  - `keepOnce` :840
-  - `MW` :841
-  - `nearMeant` :842
-  - `meantCommon` :848
-  - `meantDocs` :850
-  - `meantFrom` :856
-- **The reading the results agree on (task 163)** :873
-  - `readMeant` :882
-  - `readAs` :918
-- **Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :919
-  - `gspOk` :931
-  - `gspFrom` :946
-  - `gspPut` :963
-  - `gspGet` :974
-  - `_gspClear` :975
-  - `gspWhy` :977
-  - `gspBacked` :980
-  - `meantAll` :1021
-  - `unseenRead` :1042
-  - `usedBy` :1055
-  - `meantSwap` :1062
+  - `_typoCheck` :767
+  - `keyNear` :778
+  - `slipCands` :779
+  - `knownW` :792
+  - `sugFor` :794
+  - `webSlip` :795
+  - `slipFix` :815
+- **What you meant, read from the results (v189)** :829
+  - `keepOnce` :839
+  - `MW` :840
+  - `nearMeant` :841
+  - `meantCommon` :847
+  - `meantDocs` :849
+  - `meantFrom` :855
+- **The reading the results agree on (task 163)** :872
+  - `readMeant` :881
+  - `readAs` :917
+- **Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :918
+  - `gspOk` :930
+  - `gspFrom` :945
+  - `gspPut` :962
+  - `gspGet` :973
+  - `_gspClear` :974
+  - `gspWhy` :976
+  - `gspBacked` :979
+  - `meantAll` :1020
+  - `unseenRead` :1041
+  - `usedBy` :1054
+  - `meantSwap` :1061
 
 ## server/08-vision.js (330 lines)
   - `_setVis` :6

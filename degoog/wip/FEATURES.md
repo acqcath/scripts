@@ -42,7 +42,7 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Does: fixes a misspelled search without Google (sound-alikes, run-together words, real-word errors, Google's own correction as signal) and shows "what you meant" read from the results.
 - Always true: "Search instead" keeps your words and is never overridden; niche words the results use stay; Google's correction counts only when the results back it. Every broken word gets its fix when the results back it (task 251: never half a search), a fix is a real word (a word spelled by sound is never forced into a spelling only the web knows), a word none of the results use is searched as its reading and kept only when those results use it, and a fix keeps the number typed.
 - Where: `files/server/07-typo.js :: ` `files/server/11-rank.js :: fixWith`
-- Guard: `test/typo.test.js :: a word kept with Search instead` `test/gsp.test.js :: gspBacked` `test/server.test.js :: what you meant is read from the results` `test/typo251.test.js :: every broken word`
+- Guard: `test/typo.test.js :: a word kept with Search instead` `test/gsp.test.js :: gspBacked` `test/server.test.js :: what you meant is read from the results` `test/typo251.test.js :: every broken word` `test/typo.test.js :: the engines start without waiting for the typo check`
 - Gap: none
 
 ### 6. Thin results, dedupe and snippet cleanup
