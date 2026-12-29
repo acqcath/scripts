@@ -64,6 +64,9 @@
   };
 })();
 
+/* The app cuts names to 12 or 14 letters. YouTube's answers hold the full ones: channel id to name, used on the watch page. */
+const cleanNames = new Map();
+
 /* Languages: a video keeps its original voice and English, never another dub. Captions list only English; a video without any
    gets YouTube's own English translation of its captions. */
 (() => {
@@ -73,6 +76,7 @@
     if (!r.ok || !String(u?.url || u).includes('youtubei%2Fv1%2Fplayer')) return r;
     try {
       const j = await r.clone().json(), s = j.streamingData, c = j.captions?.playerCaptionsTracklistRenderer, all = c?.captionTracks || [];
+      if (j.videoDetails?.channelId) cleanNames.set(j.videoDetails.channelId, j.videoDetails.author);
       const own = a => a.audioIsDefault || /\boriginal\b/i.test(a.displayName);
       if (s?.adaptiveFormats?.some(f => f.audioTrack && own(f.audioTrack))) s.adaptiveFormats = s.adaptiveFormats.filter(f => !f.audioTrack || own(f.audioTrack) || en(f.audioTrack.id));
       if (all.length) {
@@ -112,6 +116,7 @@
     if (total) t = t.replace(/("commentsCount":\{"runs":\[\{"text":")[^"]*/, '$1' + total[1]);
     // Replies: YouTube sends their link as "contents" and the replies bare; the app only knows "subThreads" and wrapped ones, so it showed none.
     return t.includes('"commentRepliesRenderer":{') || t.includes('"commentViewModel":{') ? JSON.stringify(JSON.parse(t, (k, v) => {
+      if (k === 'author' && v.displayName && v.channelId) cleanNames.set(v.channelId, v.displayName);
       if (k === 'commentRepliesRenderer' && !v.subThreads && v.contents?.[0]?.continuationItemRenderer) v.subThreads = v.contents;
       return k === 'continuationItems' && Array.isArray(v) ? v.map(i => i.commentViewModel ? { commentThreadRenderer: { commentViewModel: { commentViewModel: i.commentViewModel } } } : i) : v;
     })) : t;
@@ -153,6 +158,12 @@
   };
   const tick = () => {
     wait = 0; more(); name();
+    document.querySelectorAll('.comment-info > .author > .bold, .video-meta .author-text > .bold').forEach(b => {
+      const full = cleanNames.get(b.closest('a')?.pathname.split('/')[2]), t = [...b.childNodes].find(n => n.nodeType === 3 && n.data.trim());
+      if (full && t?.data.trim().endsWith('...')) t.data = full;
+    });
+    const about = $('.description')?.closest('details:not([open])'); // nothing more to open: no "more"
+    if (about) about.toggleAttribute('data-short', $('.description').scrollHeight <= 42);
     // Emoji pictures come from youtube.com, which refuses them here (broken images). Their text is the emoji itself.
     document.querySelectorAll('.comment-info img[src*="/s/gaming/emoji/"], .description img[src*="/s/gaming/emoji/"]').forEach(i => i.replaceWith(i.alt));
     const likes = $('.video-likes span')?.textContent, date = $('#description nav > .max > span:last-of-type'); if (likes && date && date.dataset.likes !== ` • ${likes} likes`) date.dataset.likes = ` • ${likes} likes`;
