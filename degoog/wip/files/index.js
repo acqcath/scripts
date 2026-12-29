@@ -3953,20 +3953,85 @@ export const qvFrom = (html, base = "", n = 4) => {
       fact("By", ldTxt(pick.author, 80)); fact("Published", ldDay(pick.datePublished)); fact("Reading time", words > 0 ? `${Math.max(1, Math.round(words / 230))} min` : "");
       if (pick.isAccessibleForFree === false || String(pick.isAccessibleForFree).toLowerCase() === "false") fact("Access", "Paywall");
     }
-    if (facts.length || lists.length) return { kind, title, facts, lists, drink, ...(ldImg(pick.image) ? { img: ldImg(pick.image) } : {}), text: kind === "article" ? mainText(html, n) : [] };
+    if (facts.length || lists.length) return { kind, title, facts, lists, drink, ...(ldImg(pick.image) ? { img: ldImg(pick.image) } : {}), text: kind === "article" || n > 4 ? mainText(html, n) : [] }; // n > 4: the AI's read gets the page text too (task 327: a Product/FAQ block alone held none of a comparison's figures)
   }
   const text = mainText(html, n);
   return text.length ? { kind: "page", title: "", facts, lists, text } : null;
 };
 // Readability-like: paragraphs of real sentences from <article>/<main> (else the whole body), the first few (n: 4 for
 // Quick view; task 308's AI follow-up reads more of the same page)
+// Task 327 (spec comparison pages gave the AI nothing): a paragraph ends at its </p> or where HTML itself ends it,
+// the next block tag (pcmag writes <p> without </p>: the old <p>...</p> match ran on through figures and tables and
+// was dropped), and the AI's deeper read (n > 4) also gets the page's tables in page order, one row per line
+// ("Display | 6.3 in | 6.1 in"): spec sheets keep their figures in table cells, not sentences. Quick view (n 4)
+// shows paragraphs only, as before.
+const P_END = /<\/p\s*>|<\/?(?:p|div|h[1-6]|table|tr|td|th|ul|ol|li|dl|dt|dd|figure|hr|section|article|aside|header|footer|nav|form|blockquote|pre|main)\b/gi;
+const CELL_RE = /<t[dh]\b[^>]*>([\s\S]*?)(?=<\/?t[dh]\b|<\/?tr\b|<\/?table\b|$)/gi;
+const qvClip = (t, k) => (t.length > k ? `${t.slice(0, k - 1).trimEnd()}…` : t);
+const pText = (s) => ldStrip(s).replace(/\s+/g, " ").replace(/^[\s�]+|[\s�]+$/g, "");
+// The first <article>, else <main>, else the whole page; a part that gives under 500 characters and fewer than n
+// pieces (a related-posts card can be the first <article>) gives way to the next, and the fullest read wins
 export const mainText = (html, n = 4) => {
-  const body = (/<article\b[\s\S]*?<\/article>/i.exec(html) || /<main\b[\s\S]*?<\/main>/i.exec(html) || [html])[0];
-  const ps = [];
-  const re = /<p\b[^>]*>([\s\S]*?)<\/p>/gi;
+  let best = [], most = -1;
+  for (const re of [/<article\b[\s\S]*?<\/article>/i, /<main\b[\s\S]*?<\/main>/i, null]) {
+    const part = re ? (re.exec(html) || [""])[0] : String(html || "");
+    if (!part) continue;
+    const got = readPart(part, n), c = got.join("").length;
+    if (c >= 500 || got.length >= n) return got;
+    if (c > most) { best = got; most = c; }
+  }
+  if (n <= 4 || most >= 500) return best;
+  const seen = new Set(best);
+  return best.concat(scriptText(html, n - best.length).filter((t) => !seen.has(t))).slice(0, n);
+};
+// Script-built pages (task 327: rtings' comparisons are Vue data-props, Next.js pages __NEXT_DATA__): the AI's read of
+// a page whose HTML gives under 500 characters takes the sentences in its embedded JSON (<script type=
+// "application/json"> and JSON attribute values), the same paragraph rule (80+ characters ending a sentence)
+const attrDec = (s) => s.replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+export const scriptText = (html, n) => {
+  const out = [], seen = new Set(), src = String(html || "");
+  const walk = (x, d) => {
+    if (out.length >= n || d > 40 || x == null) return;
+    if (typeof x === "string") {
+      if (x.length < 80) return;
+      const t = pText(x);
+      if (t.length >= 80 && / /.test(t) && /[.!?]["')\]]?$/.test(t) && !/cookie|subscribe|sign up|javascript/i.test(t) && !seen.has(t)) { seen.add(t); out.push(qvClip(t, 700)); }
+    } else if (Array.isArray(x)) { for (const y of x) walk(y, d + 1); } else if (typeof x === "object") { for (const y of Object.values(x)) walk(y, d + 1); }
+  };
+  const re = /<script\b[^>]*type=["']?application\/json["']?[^>]*>([\s\S]*?)<\/script>|\sdata-[\w-]+=(?:"(\s*[{[][^"]*)"|'(\s*[{[][^']*)')/gi;
   let m;
-  while ((m = re.exec(body)) && ps.length < n) { const t = ldStrip(m[1]).replace(/\s+/g, " "); if (t.length >= 80 && /[.!?]["')\]]?$/.test(t) && !/cookie|subscribe|sign up|javascript/i.test(t)) ps.push(t.length > 700 ? `${t.slice(0, 699).trimEnd()}…` : t); }
-  return ps;
+  while ((m = re.exec(src)) && out.length < n) {
+    let j;
+    try { j = JSON.parse(m[1] != null ? m[1] : attrDec(m[2] != null ? m[2] : m[3])); } catch { continue; }
+    walk(j, 0);
+  }
+  return out;
+};
+const readPart = (part, n) => {
+  const body = part.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->/gi, " ");
+  const tables = n > 4, out = [], seen = new Set();
+  const re = tables ? /<p\b[^>]*>|<table\b[^>]*>|<\/table\s*>|<tr\b[^>]*>/gi : /<p\b[^>]*>/gi;
+  let m, tbl = null, depth = 0;
+  const flush = () => { if (tbl && tbl.length >= 2) { const t = qvClip(tbl.join("\n"), 1500); if (!seen.has(t) && out.length < n) { seen.add(t); out.push(t); } } tbl = null; };
+  while ((m = re.exec(body)) && out.length < n) {
+    const tag = m[0].slice(0, 3).toLowerCase();
+    if (tag === "<ta") { if (!depth++) { flush(); tbl = []; } continue; }
+    if (tag === "</t") { if (depth && !--depth) flush(); continue; }
+    if (tag === "<tr") {
+      const end = body.slice(re.lastIndex).search(/<\/?tr\b|<\/?table\b/i);
+      const row = body.slice(re.lastIndex, end < 0 ? body.length : re.lastIndex + end);
+      const cells = [...row.matchAll(CELL_RE)].map((c) => pText(c[1])).filter(Boolean);
+      const line = cells.map((c) => qvClip(c, 80)).join(" | "); // a spec value is short: a long cell (band lists) would eat the AI's 3000 characters
+      if (tbl && cells.length >= 2 && line.length <= 400 && !tbl.includes(line)) tbl.push(line);
+      continue;
+    }
+    if (depth) continue; // a paragraph inside a table cell is read with its row
+    P_END.lastIndex = re.lastIndex;
+    const e = P_END.exec(body), t = pText(body.slice(re.lastIndex, e ? e.index : body.length));
+    if (t.length >= 80 && /[.!?]["')\]]?$/.test(t) && !/cookie|subscribe|sign up|javascript/i.test(t) && !seen.has(t)) { seen.add(t); out.push(qvClip(t, 700)); }
+  }
+  flush();
+  return out;
 };
 // Never fetch this server's own network: the bridge has no sign-in, so a quick view could otherwise be pointed at
 // the LAN. Every hop of a redirect is checked.

@@ -103,7 +103,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `islandOf` :656
   - `kpRun` :662
 
-## server/04-pages.js (523 lines)
+## server/04-pages.js (588 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
   - `archSave` :8
   - `archFind` :10
@@ -118,46 +118,51 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ldSteps` :63
   - `ldObjects` :82
   - `qvFrom` :95
-  - `mainText` :157
-  - `privateIp` :167
-  - `publicUrl` :168
-  - `_setLookup` :184
-- **Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead** :187
-  - `pgWords` :202
-  - `pageBlocked` :203
-  - `pbNew` :214
-  - `hostBlocked` :216
-  - `hostSkip` :217
-  - `hostMark` :218
-  - `blkStatus` :229
-  - `_blkReset` :230
-  - `qvFor` :231
-  - `ldNum` :256
-  - `metaTag` :257
-  - `ldImg` :258
-  - `ldOffers` :260
-  - `productFrom` :272
-  - `nameKey` :290
-  - `pgUrl` :297
-  - `listPrice` :298
-  - `shopPrice` :302
-  - `productMerge` :316
-  - `pageHtml` :342
-  - `productFor` :364
-  - `ldFor` :377
-  - `recipeRow` :381
-  - `recipeList` :392
-  - `filmRating` :398
-  - `filmRatings` :408
-  - `productRun` :410
-  - `starLine` :462
-  - `starsFor` :468
-- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :480
-  - `srcKind` :483
-  - `ago` :494
-  - `num` :495
-  - `srcCard` :496
-  - `srcFor` :506
+  - `qvClip` :164
+  - `pText` :165
+  - `mainText` :168
+  - `attrDec` :184
+  - `scriptText` :185
+  - `readPart` :204
+  - `privateIp` :232
+  - `publicUrl` :233
+  - `_setLookup` :249
+- **Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead** :252
+  - `pgWords` :267
+  - `pageBlocked` :268
+  - `pbNew` :279
+  - `hostBlocked` :281
+  - `hostSkip` :282
+  - `hostMark` :283
+  - `blkStatus` :294
+  - `_blkReset` :295
+  - `qvFor` :296
+  - `ldNum` :321
+  - `metaTag` :322
+  - `ldImg` :323
+  - `ldOffers` :325
+  - `productFrom` :337
+  - `nameKey` :355
+  - `pgUrl` :362
+  - `listPrice` :363
+  - `shopPrice` :367
+  - `productMerge` :381
+  - `pageHtml` :407
+  - `productFor` :429
+  - `ldFor` :442
+  - `recipeRow` :446
+  - `recipeList` :457
+  - `filmRating` :463
+  - `filmRatings` :473
+  - `productRun` :475
+  - `starLine` :527
+  - `starsFor` :533
+- **Glance card sources for software and papers (v104): a top result that IS a repo, package or paper** :545
+  - `srcKind` :548
+  - `ago` :559
+  - `num` :560
+  - `srcCard` :561
+  - `srcFor` :571
 
 ## server/05-dict.js (125 lines)
   - `dictText` :10
