@@ -96,7 +96,14 @@
   };
 })();
 
-/* Comments and tab names. */
+/* Marks the watch page before the app draws it, so its layout is there from the first moment. */
+(() => {
+  const mark = () => document.documentElement.toggleAttribute('data-watch', location.pathname.startsWith('/watch/'));
+  for (const f of ['pushState', 'replaceState']) { const real = history[f]; history[f] = function () { const r = real.apply(this, arguments); mark(); return r; }; }
+  addEventListener('popstate', mark); mark();
+})();
+
+/* Comments, tab names and the watch page's clicks. */
 (() => {
   const $ = s => document.querySelector(s), watch = () => /^\/watch\//.test(location.pathname);
   // YouTube's exact comment total is in the same answer as the rounded one the app shows.
@@ -146,14 +153,25 @@
   };
   const tick = () => {
     wait = 0; more(); name();
+    // Emoji pictures come from youtube.com, which refuses them here (broken images). Their text is the emoji itself.
+    document.querySelectorAll('.comment-info img[src*="/s/gaming/emoji/"], .description img[src*="/s/gaming/emoji/"]').forEach(i => i.replaceWith(i.alt));
+    const likes = $('.video-likes span')?.textContent, date = $('#description nav > .max > span:last-of-type'); if (likes && date && date.dataset.likes !== ` • ${likes} likes`) date.dataset.likes = ` • ${likes} likes`;
     // The app never reads a playlist's length in lists and writes 0 on all of them.
     document.querySelectorAll('.thumbnail-corner').forEach(e => { e.style.display = /^\s*0\s/.test(e.textContent) ? 'none' : ''; });
     // 78000 is YouTube's rounded 78K, so show it that way.
     document.querySelectorAll('.comment-actions > p:not([data-short])').forEach(p => {
+      const text = p.parentElement.previousElementSibling; if (text?.scrollHeight > text?.clientHeight + 4) text.dataset.long = 1;
       p.dataset.short = 1; const x = p.lastChild, n = +x.data?.replace(/\D/g, '');
       if (n >= 1e3) x.data = ' ' + Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
     });
   };
+  addEventListener('click', e => {
+    const t = e.target, p = t.closest?.('.comment-info')?.querySelector(':scope > p[data-long]'), title = t.closest?.('h5:has(+ .video-meta)');
+    if (getSelection().toString() || t.closest?.('a, button')) return;
+    if (p && (p.contains(t) || t === p.nextElementSibling)) p.dataset.open = 1;
+    else if (t.closest?.('details:not([open]) > .description')) $('#description').click();
+    else if (title) navigator.clipboard?.writeText('https://www.youtube.com/watch?v=' + location.pathname.split('/')[2]).then(() => { title.dataset.copied = 1; setTimeout(() => delete title.dataset.copied, 1500); }, () => {});
+  });
   let wait = 0;
   new MutationObserver(() => { wait ||= setTimeout(tick, 100); }).observe(document, { childList: true, subtree: true });
 })();
