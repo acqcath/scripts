@@ -25,7 +25,7 @@ body > div > #player-container #player-controls > nav > nav:last-child > button:
 .comment-list { max-height: none !important; overflow: visible !important; }
 
 /* One surface: the menu and the top bar share the page's colour, like YouTube. */
-#left-nav, #top-content { background: var(--background) !important; }
+#left-nav, #top-content, nav.bottom { background: var(--background) !important; }
 
 /* WATCH PAGE, built on YouTube's own measures (2026-12-29, SPEC.md): text is 20/28 for the title, 14/20 to read, 12/18 grey for facts;
    space separates things, not boxes; Subscribe is the only filled button. html[data-watch] is set by clean.js before the page is drawn. */
@@ -35,8 +35,11 @@ html[data-watch] main > .grid :is(p, span, a, h5, div, button) { letter-spacing:
 /* The side menu makes room for the video. Its logo stays, and pointing at it (or tabbing into it) drops the menu down. */
 @media (min-width: 601px) {
   html[data-watch] #left-nav:not(.hide-element) { position: fixed !important; inset: 0 auto auto 0 !important; z-index: 101 !important; inline-size: 96px !important; block-size: 72px !important; min-block-size: 0 !important; justify-content: flex-start !important; overflow: hidden !important; }
+  html[data-watch] #left-nav:not(.hide-element) > header { margin-block-start: -14px !important; }
   html[data-watch] #left-nav:not(.hide-element):is(:hover, :focus-within) { block-size: auto !important; padding-block-end: 12px !important; background: var(--surface-container) !important; border-radius: 0 0 12px 0; box-shadow: 0 8px 24px #0008; }
 }
+
+@media (max-width: 600px) { html[data-watch] main > .grid:is(:has(.video-meta), [aria-busy]) { padding-inline: 12px !important; } }
 
 /* Title: a click copies the YouTube link. */
 h5:has(+ .video-meta) { margin-block: 4px 0 !important; font-size: 20px !important; line-height: 28px !important; font-weight: 600 !important; cursor: copy; }
