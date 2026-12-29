@@ -764,7 +764,6 @@ const check0 = async (q) => {
   if (sl.length) { _fix.set(qn, r); }
   return r;
 };
-const fixFor = async (q) => (await check(q)).fix;
 export const _typoCheck = (q) => check(q); // tests
 
 // ===== v272: keyboard slips the web knows (⚑ 1796881522305: an app name with one stray key, and the results were pages about
@@ -1089,6 +1088,13 @@ export const meantSwap = async (result, query, params, hs) => {
     if (!c) { const cap = new Promise((ok) => { const t = setTimeout(() => ok(null), 1000); if (t.unref) t.unref(); }); c = await Promise.race([check(query).catch(() => null), cap]); }
     if (c && !c.fix && c.dym && norm(c.dym) !== qn) { m = norm(c.dym); via = "few"; }
   }
+  // Task 319: the interceptor no longer holds the engines for the typo check, so a sure fix (the one it used to apply
+  // before searching) is applied here: the check has run since before the engines, so it is normally in hand
+  if (!m) {
+    let c = _fix.get(qn);
+    if (!c) { const cap = new Promise((ok) => { const t = setTimeout(() => ok(null), 1000); if (t.unref) t.unref(); }); c = await Promise.race([check(query).catch(() => null), cap]); }
+    if (c && c.fix && norm(c.fix) !== qn) { m = norm(c.fix); via = "fix"; }
+  }
   GSPW.set(qn, gw.why || "");
   if (!m || m === qn) return;
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), MEANT_MS); if (t.unref) t.unref(); });
@@ -1115,7 +1121,13 @@ export const interceptor = {
   },
   async intercept(query, context) {
     if (!_fetch && context && typeof context.fetch === "function") _fetch = context.fetch;
-    try { return { query: (await fixFor(query)) || query }; } catch { return { query }; }
+    // Task 319: the engines start at once on the typed search; the check runs alongside (it is already running from
+    // __ctPre) and meantSwap searches the fix when it finds one. Only a fix already in hand changes the search here.
+    try {
+      const qn = norm(query), c = _fix.get(qn);
+      if (!c) check(query).catch(() => {});
+      return { query: (c && c.fix) || query };
+    } catch { return { query }; }
   },
 };
 
