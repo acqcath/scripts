@@ -14,6 +14,13 @@ body > div > #player-container { width: 100vw !important; height: 100dvh !import
 #player-controls .buffered-bar { height: 4px !important; background: #fff !important; }
 #player-controls .chapter-marker { height: 4px !important; }
 
+/* The row is packed tighter: at widths just over 600 px it was wider than the player and cut off the fullscreen button. */
+#player-controls > nav { margin-top: 4px !important; }
+#player-controls > nav > nav { gap: 0 !important; }
+#player-controls .volume-control { padding-inline: 8px !important; }
+#player-controls .player-slider.volume { width: 80px !important; }
+body > div > #player-container #player-controls > nav > nav:last-child > button:nth-last-of-type(2) { display: none !important; } /* "fit to window": an embed already fills its window */
+
 /* Comments flow with the page instead of scrolling inside a 600 px box; clean.js loads more on the way down. */
 .comment-list { max-height: none !important; overflow: visible !important; }
 
@@ -50,3 +57,5 @@ details[open] > #description nav > .max::after { content: 'less'; }
 /* Clicking the title copies the YouTube link. */
 h5:has(+ .video-meta) { cursor: copy; }
 h5[data-copied]::after { content: 'YouTube link copied'; margin-inline-start: 12px; font-size: 14px; color: var(--primary); }
+/* Video cards: a long channel name pushed the card's menu button past the edge. It wraps instead. */
+.author-details > nav > div { flex: 1 !important; min-width: 0; overflow-wrap: anywhere; }

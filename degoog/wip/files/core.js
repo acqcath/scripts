@@ -115,6 +115,8 @@ export const docKey = (raw) => {
     segs = segs.filter((s, i) => !(i < 2 && LOCALE_SEG.test(s) && !/^(kb|api|docs|en)$/i.test(s) || (i < 2 && /^(en|kb)$/i.test(s))));
     // Apple support: /kb/HT201295, /en-us/HT201295 and /HT201295 are one article
   }
+  // A site's home page in a region ("/en_us", "/en-gb", "/en") is its home page: the same document as "/"
+  if (segs.length === 1 && /^(?:en|[a-z]{2}[-_][a-z]{2,4})$/i.test(segs[0])) segs = [];
   let path = "/" + segs.join("/");
   path = path.replace(PAGE_TAIL, "").replace(/\.amp(?:\.html)?$|\/amp$/i, "").replace(/\/index\.(?:html?|php)$/i, "").replace(/\/+$/, "") || "/";
   const keep = [...u.searchParams].filter(([k]) => !DROP_PARAMS.test(k)).sort(([a], [b]) => (a < b ? -1 : 1));
@@ -195,7 +197,8 @@ export const listCtx = (q, psl, prefs = {}) => ({ add: deduper(psl), copies: [],
 export const navName = (q) => {
   const s = String(q || "").toLowerCase().trim();
   if (!s || /[?:]|^!|\bsite:/.test(s)) return "";
-  const w = s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  // "quill & fern" / "quill + fern" name quillandfern.com: the sign is the word "and"
+  const w = s.replace(/\s*[&+]\s*/g, " and ").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   if (!w.length || w.length > 3) return "";
   const j = w.join("");
   return j.length >= 4 && j.length <= 30 && /\p{L}/u.test(j) ? j : "";
@@ -509,10 +512,10 @@ export const commentCut = (text, forum = true) => {
 };
 // task 167: a count set off by separators anywhere else in a forum result's text ("Text ... · 84 comments",
 // "84 comments · 3 yr ago" at the end): the count, where it starts and how many characters to cut (one separator
-// with it). Running text ("We found 5 comments") is not a count. -> null
+// with it; a full stop or comma right after it, as Reddit's snippets end it, task 281). Running text ("We found 5 comments") is not a count. -> null
 export const commentAny = (text) => {
   const s = String(text || "");
-  const m = /(^|\s*[·•|]\s*)(\d[\d,]*(?:\.\d+)?[kKmM]?)\+?\s+(?:comments?|replies|reply|answers?)(?=\s*(?:[·•|]|$))/i.exec(s);
+  const m = /(^|\s*[·•|]\s*)(\d[\d,]*(?:\.\d+)?[kKmM]?)\+?\s+(?:comments?|replies|reply|answers?)(?=\s*(?:[·•|]|$)|[.,;:](?:\s|$))/i.exec(s);
   if (!m) return null;
   const x = m[2].replace(/,/g, ""), n = Math.round(parseFloat(x) * (/k$/i.test(x) ? 1e3 : /m$/i.test(x) ? 1e6 : 1));
   return Number.isFinite(n) ? { n, at: m.index, len: m[0].length } : null;
@@ -653,7 +656,7 @@ export const dictOff = (q, url, title) => {
 const REL_TOK = /(?<![\p{L}\p{N}.])\.net(?![\p{L}\p{N}])|[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)+|(?<![\p{L}\p{N}])[a-z](?:#|\+\+)(?![\p{L}\p{N}#+])|\d+(?:\.\d+)+(?![\p{L}\p{N}])|[\p{L}\p{N}]+/gu;
 const relToks = (t) => {
   const out = [];
-  for (const [w] of String(t || "").toLowerCase().replace(/(\d)[-\/](?=\d)/g, "$1").matchAll(REL_TOK)) {
+  for (const [w] of txtFold(t).replace(/(\d)[-\/](?=\d)/g, "$1").matchAll(REL_TOK)) {
     if (!w.includes("-")) { out.push(w); continue; }
     if (/\d/.test(w) && /\p{L}/u.test(w)) out.push(w);
     out.push(...w.split("-"));
@@ -721,11 +724,15 @@ export const relJudgeable = (q) => { const t = qToks(q); return t.length > 0 && 
 // Core words: the search's words that 40%+ of the first results share (at least 3 of them). Empty = no core (every
 // result is judged as before). Words found in nearly every result but too common to say anything still qualify:
 // they are then simply shared by the related results too.
+// Task 295: a first batch of 3-4 results works with what there is: a word every one of them holds; the page asks again
+// as results come in until it has 5 (page/02 relPass). Not "most of them": a missing core word folds whatever the AI
+// says, and 2 of 3 or 3 of 4 made a word core that a right page puts otherwise (FlyTAP for "tap air portugal", the
+// Bradbury thread for "short story house runs itself...": 2 of 119 recorded searches).
 export const relCore = (words, texts) => {
   const n = (texts || []).length;
-  if (n < 5 || !words.length) return [];
+  if (n < 3 || !words.length) return [];
   const toks = texts.map((x) => [...new Set(relToks(x))]);
-  const need = Math.max(3, Math.ceil(n * 0.4));
+  const need = n < 5 ? n : Math.max(3, Math.ceil(n * 0.4));
   return words.filter((w) => toks.filter((ts) => ts.some((t) => relHit(w, t))).length >= need);
 };
 export const related = (words, ident, text, engines, pos) => matchShare(words, text) > 0 || engines >= 2 || (ident && pos < 3);
@@ -771,12 +778,26 @@ export const mainTopic = (rs) => {
 // Task 161: a page on one word of a longer search (an encyclopedia page on the material in a shopping search): it names
 // under half of the search's 3+ words. A model name counts once ("dbr 12" = "dbr12"), and so do two words the page
 // writes together ("air fryer" = "airfryer"). Never a verdict alone: page/02 folds it only when the answer AI scores it low.
-export const relThin = (q, text) => {
+// Task 288 ⚑ (a two-word name search showed pages on someone else who shares only the first name): the same for a
+// two-word search whose words stand together (relPair): a page naming one of the two is on another thing.
+export const relThin = (q, text, two = null) => {
   const all = relToks(qPlus(q)), words = relWords(q).filter((w) => all.includes(w));
-  if (words.length < 3) return false;
   const toks = [...new Set(relToks(text))];
+  if (two && words.length === 2) return !pairIn(two, relToks(text)) && !two.every((w) => toks.some((t) => relHit(w, t)));
+  if (words.length < 3) return false;
   const pair = (w) => all.some((x, i) => (x === w && ((i + 1 < all.length && toks.includes(x + all[i + 1])) || (i > 0 && toks.includes(all[i - 1] + x)))));
   return words.filter((w) => toks.some((t) => relHit(w, t)) || pair(w)).length * 2 < words.length;
+};
+// Task 288: a two-word search whose words stand side by side ("ada lovelace", "actor model") and that this page's own
+// results mostly write side by side or joined (40%+ of them, at least 3, like relCore; most of a first batch under 5) is one name or term: -> its two
+// words, else null. Read from the results each time ("population of pittsburgh", "swift closures": no pair).
+const pairIn = (p, toks) => toks.includes(p[0] + p[1]) || toks.some((t, i) => t === p[0] && toks[i + 1] === p[1]);
+export const relPair = (q, texts) => {
+  const all = relToks(qPlus(q)), words = relWords(q).filter((w) => all.includes(w)), n = (texts || []).length;
+  if (words.length !== 2 || n < 2 || all[all.indexOf(words[0]) + 1] !== words[1]) return null;
+  const k = texts.filter((x) => pairIn(words, relToks(x))).length;
+  // Task 295: a first batch of 2-4 results: most of them (2 of 3, 3 of 4, both of 2); a pair only folds with a weak AI score
+  return k >= (n >= 5 ? Math.max(3, Math.ceil(n * 0.4)) : Math.floor(n / 2) + 1) ? words : null;
 };
 // Task 140 (b) ⚑ "make the image titles look better, especially the reddit r/ ones": a Reddit title's wrappers, read
 // once for every tab -> {title, sub}. "r/x on Reddit: T", "From the x community on Reddit: T", "T : r/x - Reddit",

@@ -38,6 +38,11 @@ test("dedupe: short links and same title within site; different pages stay", () 
 test("pagination tail is not a real page", () => {
   expect(C.docKey("https://site.com/my-article/2")).toBe(C.docKey("https://site.com/my-article"));
   expect(C.docKey("https://site.com/2")).not.toBe(C.docKey("https://site.com/"));
+  // a site's regional home page is its home page (two home pages of one site showed in a row)
+  expect(C.docKey("https://brand.com/en_us")).toBe(C.docKey("https://brand.com"));
+  expect(C.docKey("https://www.brand.com/en-gb/")).toBe(C.docKey("https://brand.com/"));
+  expect(C.docKey("https://brand.com/ai")).not.toBe(C.docKey("https://brand.com/"));
+  expect(C.docKey("https://brand.com/en_us/shoes")).not.toBe(C.docKey("https://brand.com/"));
   expect(C.docKey("https://site.com/2024/11")).not.toBe(C.docKey("https://site.com/2024"));
 });
 test("site cap folds 3rd+, lifts when named", () => {
@@ -219,7 +224,10 @@ test("relevance: core words most results share; a common shared word isn't enoug
   expect(core).toEqual(["dbr12"]);
   expect(C.matchShare(core, texts[5])).toBe(0);
   expect(C.matchShare(core, texts[3])).toBeGreaterThan(0);
-  expect(C.relCore(words, texts.slice(0, 3))).toEqual([]);
+  expect(C.relCore(words, texts.slice(0, 3))).toEqual(["dbr12"]); // task 295: a small first batch works with what it has
+  expect(C.relCore(words, [texts[0], texts[1], texts[5]])).toEqual([]); // 2 of 3: not enough to fold by
+  expect(C.relCore(words, [...texts.slice(0, 3), texts[5]])).toEqual([]); // 3 of 4: not enough either
+  expect(C.relCore(words, texts.slice(0, 1))).toEqual([]); // one result says nothing
 });
 
 test("site search: the highest-ranked matching site is the one meant (nothing moves), one result shown, its other results and look-alikes folded under it", () => {
@@ -234,6 +242,10 @@ test("site search: the highest-ranked matching site is the one meant (nothing mo
   }
   expect(C.navName("how do i reset my airpods")).toBe("");
   expect(C.navName("what is asura?")).toBe("");
+  // task 289.1: a typed & or + is the word "and" in the site's address
+  expect(C.navName("quill & fern")).toBe("quillandfern");
+  expect(C.navName("quill+fern")).toBe("quillandfern");
+  expect(C.navDist(C.navName("quill & fern"), "quillandfern.com")).toBe(0);
 });
 
 test("one scale: format shares, box worth, box position", () => {
@@ -515,6 +527,20 @@ test("task 140 (b): one Reddit title rule for every tab; cut-off quotes go, inch
   expect(C.fixQuotes('"Quoted" title')).toBe('"Quoted" title');
 });
 
+test("task 288: relPair = a two-word name the results write together; relThin with it = a page naming one of the two", async () => {
+  const { relPair, relThin } = await import("../files/core.js");
+  const named = ["Orvin Kestrel - home", "orvinkestrel.example essays", "About Orvin Kestrel", "Orvin Kestrel on boats", "St. Orvin the Elder"];
+  expect(relPair("orvin kestrel", named)).toEqual(["orvin", "kestrel"]);
+  expect(relPair("orvin kestrel", ["Orvin hills", "Kestrel birds", "Orvin and the kestrel", "kestrel orvin", "Orvin Kestrel"])).toBe(null); // rarely together
+  expect(relPair("population of orvin", named)).toBe(null); // not two side-by-side words
+  expect(relPair("orvin kestrel", named.slice(2))).toEqual(["orvin", "kestrel"]); // task 295: 2 of 3
+  expect(relPair("orvin kestrel", ["Orvin hills", "Kestrel birds", "Orvin Kestrel"])).toBe(null); // 1 of 3
+  const p = ["orvin", "kestrel"];
+  expect(relThin("orvin kestrel", "St. Orvin the Elder - Biography", p)).toBe(true);
+  expect(relThin("orvin kestrel", "Kestrel, Orvin: a life", p)).toBe(false);
+  expect(relThin("orvin kestrel", "orvinkestrel.example", p)).toBe(false);
+  expect(relThin("orvin kestrel", "St. Orvin the Elder - Biography")).toBe(false); // no pair: as before
+});
 test("task 161: mainTopic = what over half of the results share; relThin = under half of a 3+ word search", async () => {
   const { mainTopic, relThin } = await import("../files/core.js");
   const good = (i) => ({ title: `Garden bench ${i}`, snippet: "Wooden benches for the garden." }), odd = (i) => ({ title: `Casino bonus ${i}`, snippet: "Spin casino slots." });

@@ -201,10 +201,17 @@ const relPass = () => {
   // that was small or mostly off-topic left the core empty for the whole search, so later off-topic results were
   // judged by the answer AI alone, which says yes to nearly anything for a made-up word (v142 ⚑: ten "commercial
   // property insurance" results in the middle of a one-word search, none folded)
-  if (!RP.core || !RP.core.length) {
+  // Task 295: a first batch under 5 is judged by what it has (core relCore: words all 3-4 hold; relPair: most of 2-4),
+  // and both are asked again with each batch until 5 results are in. Only rows arriving now use them: a row already
+  // shown never moves or goes.
+  const grow = RP.txt.length < 5;
+  if (grow || !RP.core || !RP.core.length) {
     for (const el of fresh) RP.txt.push(`${resultUrl(el)} ${el.querySelector("a.result-title")?.textContent || ""} ${el.querySelector(".result-snippet")?.textContent || ""}`);
-    if (RP.txt.length >= 5) RP.core = CT.relCore(words, RP.txt);
+    RP.core = CT.relCore(words, RP.txt);
   }
+  // Task 288: a two-word name or term the results write together (core relPair): a page naming one of its words is thin
+  if (grow || RP.pair === undefined) RP.pair = [CT.relPair(q0, RP.txt), fixQ ? CT.relPair(fixQ, RP.txt) : null];
+  const [pair, pairFix] = RP.pair || [];
   const core = RP.core || [];
   let out = [];
   for (const el of fresh) {
@@ -229,10 +236,10 @@ const relPass = () => {
     // The first result is judged like every other (v146 ⚑: a "DID" medical page and a store's home page sat at the top
     // of a politics question and a made-up word, both scored ~0 by the answer AI); a batch never folds all its results
     // Task 161: a page on one word of a 3+ word search that the AI also scores low goes too, and shared topic words
-    // don't bring it back (r.thin)
+    // don't bring it back (r.thin); task 288: also on one word of a two-word name the results write together
     r.weak = aiWeak(ai);
     r.not = !!ai && ai.p < 0; // task 189: shared topic words never bring it back
-    r.thin = r.weak && !qIdent && CT.relThin(q0, txt) && (!fixQ || CT.relThin(fixQ, txt));
+    r.thin = r.weak && !qIdent && CT.relThin(q0, txt, pair) && (!fixQ || CT.relThin(fixQ, txt, pairFix));
     RP.all.push(r);
     const ok = coreOk && named && (!ai || aiAbout(ai.p)) && !r.thin;
     if (ok) RP.ok++;
@@ -357,7 +364,7 @@ const siteBox = (f, els) => {
   while (below && !(below.classList.contains("result-item") && below.style.display !== "none" && !below.classList.contains("ct-grouped"))) below = below.nextElementSibling;
   const bs = below ? sc(below) : undefined;
   if (typeof bs !== "number") return null;
-  const pick = CT.blockPick(els.map((el) => ({ el, ai: sc(el) })), fmt.text, fmt.text * bs, 4, 2);
+  const pick = CT.blockPick(els.map((el) => ({ el, ai: sc(el) })), fmt.text, fmt.text * bs, LIST_MAX, 2);
   if (pick.length < 2) return null;
   const t0 = f.after.querySelector("a.result-title")?.textContent || "";
   if (pick.every((p) => CT.vidSimilar(t0, p.el.querySelector("a.result-title")?.textContent || ""))) return null;

@@ -7,6 +7,8 @@
 const R = (url, pos = {}, extra = {}) => ({ url, title: extra.title || url.replace(/^https?:\/\//, ""), snippet: extra.snippet || "", score: 10, ctBase: 10, ctPos: pos, ...extra });
 const sp = (n) => ({ startpage: n });
 export const REPLAY = [
+  { id: "quill & fern: a typed & names the site that spells it and", q: "quill & fern", want: "quillandfern.com", top: 1,
+    rs: [R("https://www.reddit.com/r/crafts/comments/q1/quill/", sp(0)), R("https://www.etsy.example/quill-fern", sp(1)), R("https://blog.example/quill", sp(2)), R("https://quillandfern.com/", { startpage: 3, bing: 0, duckduckgo: 0 })] },
   { id: "v153 explainer: pages other engines agree on stay under Google's first", q: "how does a heat pump work", want: "energy.gov", top: 1,
     rs: [R("https://en.wikipedia.org/wiki/Heat_pump", { startpage: 2, bing: 0, duckduckgo: 0 }), R("https://hvacblog.example/heat-pumps", { startpage: 1, bing: 1, duckduckgo: 1 }), R("https://www.energy.gov/heat-pump-systems", sp(0)), R("https://www.carrier.com/heat-pumps", { startpage: 3, bing: 2 })] },
   { id: "something borrowed blooms: the brand's own site above two reddit threads", q: "something borrowed blooms", want: "somethingborrowedblooms.com", top: 1,
@@ -48,6 +50,10 @@ export const REPLAY = [
       R("https://guides.otheruni.example/zotero", sp(3), { title: "Zotero - Other University Library" }), R("https://medium.example/uvm-cs-notes", sp(4), { title: "UVM CS 2240 notes" }), R("https://libguides.uvm.edu/zotero", { bing: 6 }, { title: "Zotero - Research Guides at UVM Libraries" })] },
   { id: "task 232: a word naming a site whose page lacks the topic moves nothing (site scope)", q: "standing desk ikea", want: "rtings.com", top: 1,
     rs: [R("https://www.rtings.com/desk/reviews/best/standing", sp(0), { title: "The best standing desks" }), R("https://www.ikea.com/", { bing: 0 }, { title: "IKEA - affordable furniture" }), R("https://www.wirecutter.example/standing-desks", sp(1), { title: "Standing desks we like" })] },
+  { id: "task 279: the shop the search names leads with its product page: 'SPF 50' is 'spf50', the snippet supplies a topic word the title lacks (site scope)", q: "supergoop spf50 mineral sunscreen", want: "supergoop.com", top: 1,
+    rs: [R("https://www.reddit.com/r/SkincareAddiction/comments/e1/sunscreen/", sp(0)), R("https://supergoop.com/products/mineral-shield", { startpage: 1, bing: 0 }, { title: "Mineral Shield SPF 50 Sunscreen", snippet: "Mineral sunscreen with zinc." }), R("https://www.allure.com/best-sunscreens", sp(2))] },
+  { id: "task 279: the snippet supplies a topic word when the title has half (site scope)", q: "supergoop spf50 mineral sunscreen", want: "supergoop.com", top: 1,
+    rs: [R("https://www.reddit.com/r/SkincareAddiction/comments/e2/sunscreen/", sp(0)), R("https://supergoop.com/products/shield", { startpage: 1, bing: 0 }, { title: "Mineral Shield Sunscreen", snippet: "Broad spectrum SPF 50 every day." }), R("https://www.allure.com/best-sunscreens", sp(2))] },
 ];
 const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
 export const hits = (row, ordered) => ordered.slice(0, row.top).some((r) => { const h = hostOf(r.url); return h === row.want || h.endsWith(`.${row.want}`); });

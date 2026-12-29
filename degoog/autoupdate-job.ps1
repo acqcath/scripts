@@ -343,6 +343,334 @@ function Run-Job($sha) {
 # A game or other full-screen app (Windows' own signal, the one that holds back notifications): heavy work waits
 try { Add-Type -Namespace Ct -Name Quns -MemberDefinition '[DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int s);' -ErrorAction Stop } catch {}
 function Busy { try { $qs = 0; return ([Ct.Quns]::SHQueryUserNotificationState([ref]$qs) -eq 0 -and $qs -in 2, 3, 4) } catch { return $false } }
+# Task 257 (Alex 2026-12-26: "i want best ai possible, if the big one not available then just say on degoog it aint
+# avialble"): while a game runs, degoog's AI (the 35B in Basalt, task 278) leaves the graphics card and comes back when
+# the game closes. No timer: Windows wakes this thread (SetWinEventHook: another window came to the front, or a
+# minimized one was restored; it sleeps in GetMessage between events), then it asks SHQueryUserNotificationState once,
+# again at 5 and 15 s (a game may go full screen a moment later), then sleeps. 3 = a full-screen Direct3D game; 2 = a
+# full-screen window, a game unless the front program is the one Windows opens web pages or videos with. Measured on the
+# PC (2026-12-26): a borderless full-screen window says 2. Only the game's own end (its process exits) brings the model
+# back: alt-tabbing out of a running game doesn't. In this watcher (it runs in Alex's signed-in session, so it gets the
+# events); its loop calls Again() on every wake, so a restarted Basalt hears the state again. Log: game.txt
+$gameCs = @"
+using System; using System.Collections.Concurrent; using System.Diagnostics; using System.IO; using System.Net; using System.Runtime.InteropServices; using System.Text; using System.Threading; using Microsoft.Win32;
+namespace Ct {
+// Task 296: the wanted state (game = paused and off the card; no game = awake and loaded) is kept until /health shows it.
+// The whole rule, no Windows calls: 0 = there, 1 = ask (pause, or wake + load), 2 = a change is running (a load): wait for
+// it and ask again, 3 = still not there after the tries = stop Basalt and start it fresh (a new one starts unpaused)
+public static class WakeRule {
+  public const int WakeTries = 4, PauseTries = 20;
+  public static int Next(bool game, bool paused, bool loaded, bool loading, int tries) {
+    if (game && paused && !loaded && !loading) return 0;
+    if (!game && !paused && (loaded || tries == 0)) return 0; // awake already: an idle unload (12 h) stays; a wake asked for ends loaded
+    if (loading) return 2;
+    return tries >= (game ? PauseTries : WakeTries) ? 3 : 1;
+  }
+}
+// Task 291 (ShareX's capture overlay, full screen for a moment, kept the AI off for hours): the whole rule, no Windows calls
+public static class GameRule {
+  public const double MinSecs = 10, MinGpu = 3;
+  // state 3 = a full-screen Direct3D game, at once. state 2 (a full-screen window): a game only when it is no viewer and no
+  // explorer, has been full screen for MinSecs, and uses the card (gpu = percent over half a second; below 0 = could not measure)
+  public static bool Is(int state, bool viewer, bool explorer, double fullSecs, double gpu) {
+    if (state == 3) return true;
+    return state == 2 && !viewer && !explorer && fullSecs >= MinSecs && (gpu < 0 || gpu >= MinGpu);
+  }
+  // a running game gives the card back only when it is not in front and has not used the card for two checks in a row
+  public static bool Release(bool inFront, double gpu, int idleChecks) { return !inFront && gpu >= 0 && gpu < MinGpu && idleChecks >= 2; }
+}
+public static class Game {
+  delegate void WinEventProc(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time);
+  [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr hwnd; public uint message; public UIntPtr wParam; public IntPtr lParam; public uint time; public int x, y; }
+  [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, WinEventProc proc, uint pid, uint tid, uint flags);
+  [DllImport("user32.dll")] static extern int GetMessage(out MSG m, IntPtr h, uint a, uint b);
+  [DllImport("user32.dll")] static extern bool PostThreadMessage(uint tid, uint msg, UIntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern UIntPtr SetTimer(IntPtr h, UIntPtr id, uint ms, IntPtr fn);
+  [DllImport("user32.dll")] static extern bool KillTimer(IntPtr h, UIntPtr id);
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  [DllImport("shell32.dll")] static extern int SHQueryUserNotificationState(out int s);
+  [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)] static extern int AssocQueryString(int flags, int str, string assoc, string extra, StringBuilder o, ref uint n);
+  const uint FOREGROUND = 3, MINIMIZEEND = 0x17, WM_TIMER = 0x113, WM_CHECK = 0x8001;
+  static WinEventProc proc; static uint tid; static UIntPtr t1, t2;
+  static int gamePid; static string gameName = ""; static Process gameProc; static int fullPid, idle; static DateTime fullSince; static UIntPtr t3;
+  static string exe = "podman.exe", log = null; public static bool DryRun;
+  static readonly BlockingCollection<bool> sends = new BlockingCollection<bool>();
+  public static string Last = "";
+  static void Log(string t) { Last = t; if (log == null) return; try { File.AppendAllText(log, DateTime.Now.ToString("s") + " " + t + Environment.NewLine); } catch {} }
+  // Start(engine, log file): one thread that sleeps in GetMessage and wakes only on Windows' window events
+  public static void Start(string engine, string logFile) {
+    exe = engine; log = logFile;
+    new Thread(Sender) { IsBackground = true, Name = "ct-game-send" }.Start();
+    var th = new Thread(Loop) { IsBackground = true, Name = "ct-game" }; th.Start();
+  }
+  // the watcher's loop calls this when degoog's containers may have restarted: the vision service hears the state again
+  public static void Again() { if (tid != 0) PostThreadMessage(tid, WM_CHECK, UIntPtr.Zero, IntPtr.Zero); }
+  static void Loop() {
+    tid = GetCurrentThreadId();
+    proc = OnEvent;
+    SetWinEventHook(FOREGROUND, FOREGROUND, IntPtr.Zero, proc, 0, 0, 0);
+    SetWinEventHook(MINIMIZEEND, MINIMIZEEND, IntPtr.Zero, proc, 0, 0, 0);
+    Check(true);
+    MSG m;
+    while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) {
+      if (m.message == WM_TIMER) { bool held = m.wParam == t3 && t3 != UIntPtr.Zero; if (!held) KillTimer(IntPtr.Zero, m.wParam); Check(false, held); }
+      else if (m.message == WM_CHECK) Check(true);
+    }
+  }
+  static void OnEvent(IntPtr hook, uint ev, IntPtr hwnd, int obj, int child, uint thread, uint time) {
+    Check(false);
+    // a game may go full screen a moment after it comes to the front: look again at 5 and 15 s, then sleep
+    if (gamePid == 0) {
+      if (t1 != UIntPtr.Zero) KillTimer(IntPtr.Zero, t1); if (t2 != UIntPtr.Zero) KillTimer(IntPtr.Zero, t2);
+      t1 = SetTimer(IntPtr.Zero, UIntPtr.Zero, 5000, IntPtr.Zero); t2 = SetTimer(IntPtr.Zero, UIntPtr.Zero, 15000, IntPtr.Zero);
+    }
+  }
+  static string Exe(string a) { var sb = new StringBuilder(1024); uint n = 1024; return AssocQueryString(0, 2, a, "open", sb, ref n) == 0 ? Path.GetFileNameWithoutExtension(sb.ToString()).ToLowerInvariant() : ""; }
+  // the programs Windows opens web pages and videos with: full screen there is a video, not a game
+  public static bool Viewer(string name) {
+    name = (name ?? "").ToLowerInvariant();
+    foreach (var a in new[] { "http", "https", ".html", ".mp4", ".mkv", ".webm", ".avi", ".mov" }) if (Exe(a) == name) return true;
+    return Registered(name);
+  }
+  // every browser and video player installed, as Windows lists them (Clients\StartMenuInternet, Clients\Media), read once
+  static System.Collections.Generic.HashSet<string> reg;
+  static bool Registered(string name) {
+    if (reg == null) {
+      var h = new System.Collections.Generic.HashSet<string>();
+      foreach (var kind in new[] { "StartMenuInternet", "Media" })
+        foreach (var root in new[] { Registry.LocalMachine, Registry.CurrentUser }) {
+          try {
+            using (var k = root.OpenSubKey(@"SOFTWARE\Clients\" + kind))
+              if (k != null) foreach (var n in k.GetSubKeyNames()) {
+                try {
+                  using (var c = k.OpenSubKey(n + @"\shell\open\command")) {
+                    var v = c == null ? null : c.GetValue("") as string;
+                    if (string.IsNullOrEmpty(v)) continue;
+                    v = v.Trim(); v = v.StartsWith("\"") ? v.Substring(1).Split('"')[0] : v.Split(' ')[0];
+                    h.Add(Path.GetFileNameWithoutExtension(v).ToLowerInvariant());
+                  }
+                } catch {}
+              }
+          } catch {}
+        }
+      reg = h;
+    }
+    return reg.Contains(name);
+  }
+  static string NameOf(int pid) { try { return Process.GetProcessById(pid).ProcessName; } catch { return ""; } }
+  // the card's use by one program, percent over half a second (all its engines); -1 = Windows would not say
+  static double Gpu(int pid) {
+    try {
+      var cs = new System.Collections.Generic.List<PerformanceCounter>();
+      foreach (var n in new PerformanceCounterCategory("GPU Engine").GetInstanceNames())
+        if (n.StartsWith("pid_" + pid + "_")) cs.Add(new PerformanceCounter("GPU Engine", "Utilization Percentage", n, true));
+      foreach (var c in cs) c.NextValue();
+      Thread.Sleep(500);
+      double sum = 0; foreach (var c in cs) { sum += c.NextValue(); c.Dispose(); }
+      return sum;
+    } catch { return -1; }
+  }
+  static void Check(bool tell, bool tick = false) {
+    int st = 0; try { SHQueryUserNotificationState(out st); } catch {}
+    uint pid; GetWindowThreadProcessId(GetForegroundWindow(), out pid);
+    string name = NameOf((int)pid);
+    bool closed = false;
+    if (gamePid != 0) {
+      // only the game's own end brings the model back (alt-tabbing out of a running game doesn't)
+      if (NameOf(gamePid) == gameName) {
+        if (tick) {
+          // minimized or behind another window and not using the card for two checks in a row: the card goes back
+          double g = Gpu(gamePid); idle = (g >= 0 && g < GameRule.MinGpu) ? idle + 1 : 0;
+          if (GameRule.Release((int)pid == gamePid, g, idle)) { Log("game gave the card back: " + gameName + " (gpu " + g.ToString("0.0") + ")"); KillTimer(IntPtr.Zero, t3); t3 = UIntPtr.Zero; gamePid = 0; gameName = ""; gameProc = null; sends.Add(false); return; }
+        }
+        if (tell) sends.Add(true); return;
+      }
+      Log("game closed: " + gameName); gamePid = 0; gameName = ""; gameProc = null; closed = true;
+      if (t3 != UIntPtr.Zero) { KillTimer(IntPtr.Zero, t3); t3 = UIntPtr.Zero; }
+    }
+    if (tick) return;
+    // how long this program has been full screen (state 2) in a row
+    if (st == 2 && pid != 0) { if (fullPid != (int)pid) { fullPid = (int)pid; fullSince = DateTime.UtcNow; } } else fullPid = 0;
+    double secs = fullPid != 0 ? (DateTime.UtcNow - fullSince).TotalSeconds : 0, gpu = -1;
+    bool viewer = false, expl = name.Equals("explorer", StringComparison.OrdinalIgnoreCase);
+    if (st == 2 && name != "") { viewer = Viewer(name); if (!viewer && !expl && secs >= GameRule.MinSecs) gpu = Gpu((int)pid); }
+    if ((st == 3 || name != "") && GameRule.Is(st, viewer, expl, secs, gpu)) {
+      gamePid = (int)pid; gameName = name; idle = 0; Log("game: " + name + " (state " + st + ", " + secs.ToString("0") + " s full screen, gpu " + gpu.ToString("0.0") + ")"); sends.Add(true);
+      t3 = SetTimer(IntPtr.Zero, UIntPtr.Zero, 60000, IntPtr.Zero);
+      try { gameProc = Process.GetProcessById(gamePid); gameProc.EnableRaisingEvents = true; gameProc.Exited += (s, e) => Again(); } catch {}
+    } else if (tell || closed) sends.Add(false);
+  }
+  static void Sender() {
+    bool? said = null;
+    foreach (var on in sends.GetConsumingEnumerable()) {
+      if (sends.Count > 0) continue; // only the newest state matters
+      if (DryRun) { Log("send " + (on ? "on" : "off")); said = on; continue; }
+      try {
+        // task 278: the 35B in Basalt gives the card back (pause + unload) and takes it again (wake); task 296: until
+        // /health shows it, and a newer state (a game starting meanwhile) takes over at once
+        var o = Basalt.Settle(on, () => sends.Count > 0);
+        if (said != on || !o.StartsWith("ok")) Log("sent " + (on ? "on" : "off") + ": " + o);
+        said = on;
+      } catch (Exception e) { Log("send failed: " + e.Message); }
+    }
+  }
+}
+// Task 278: the 35B (Qwen4, STQ 3-bit, Basalt v0.11.0, found/271.md) as degoog's AI and Alex's own chat. ONE Basalt
+// process, started here (this watcher starts at logon, so a PC restart brings it back) and started again when it ends
+// (its Exited event: no timer; 3 quick ends in 10 min = left off, logged). API on 127.0.0.1:18095, its chat page on
+// 127.0.0.1:18096, both behind a key (basalt\key.txt, made once); Tailscale serves both ports on the tailnet only
+// (https://<this PC's name>:18096 is the page, never the open internet). Two asks at once, so a long chat never holds up
+// a degoog answer. Idle 12 h = it unloads (the card back); the next ask loads it again (~16 s), so not sooner: Alex wants the AI box instant. A game: pause + unload
+// (Game.Sender -> Pause), wake when it closes. It starts after ct-vision answers (the text models must be on the card first:
+// Basalt takes whatever is free). Log: basalt.txt; Basalt's own log: basalt\serve.log (nothing leaves the PC).
+public static class Basalt {
+  public const string Ver = "v0.11.0", Api = "http://127.0.0.1:18095", Web = "http://127.0.0.1:18096";
+  static string dir, eng = "podman.exe", log, key = "", lastC = "";
+  static Process proc; static DateTime started; static readonly System.Collections.Generic.List<DateTime> ends = new System.Collections.Generic.List<DateTime>();
+  static readonly object gate = new object(); static bool off;
+  public static string Last = "";
+  static void Log(string t) { Last = t; if (log == null) return; try { File.AppendAllText(log, DateTime.Now.ToString("s") + " " + t + Environment.NewLine); } catch {} }
+  static string B(string rel) { return Path.Combine(dir, "basalt", rel); }
+  static string Bin { get { return B(@"" + Ver + @"\basalt-" + Ver + @"-windows-x64\bin\basalt.exe"); } }
+  // the config Basalt reads (task 271's winner: dflash2, int8 cache; 277: 2 GB RAM kept free); written each start
+  public static string Config(string model) {
+    return "{ \"version\": 2, \"models\": [{ \"model\": \"" + model.Replace("\\", "/") + "\", \"alias\": \"qwen4\", \"gpu\": 0, \"kv\": \"int8\", \"max-context\": 32768, \"drafter\": \"dflash2\", \"max-running\": 2, \"ram-reserve-mib\": 2048, \"checkpoint-pool-mib\": 1024, \"idle-unload\": 43200 }], \"server\": { \"host\": \"127.0.0.1\", \"port\": 18095 } }";
+  }
+  public static void Start(string d, string engine) {
+    dir = d; eng = engine; log = Path.Combine(d, "basalt.txt");
+    new Thread(() => { try { Boot(); } catch (Exception e) { Log("start failed: " + e.Message); } }) { IsBackground = true, Name = "ct-basalt" }.Start();
+  }
+  static bool Up() { try { var r = (HttpWebRequest)WebRequest.Create(Api + "/health"); r.Timeout = 2000; using (r.GetResponse()) return true; } catch { return false; } }
+  static string Run(string exe, string args, string stdin = null) {
+    try {
+      var psi = new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = stdin != null };
+      var p = Process.Start(psi); if (stdin != null) { p.StandardInput.Write(stdin); p.StandardInput.Close(); }
+      var o = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd(); p.WaitForExit(60000); return o;
+    } catch (Exception e) { return "error: " + e.Message; }
+  }
+  static void Boot() {
+    var model = B(@"models\stq3.basalt");
+    if (!File.Exists(Bin) || !File.Exists(model)) { Log("not on this PC: " + Bin); return; }
+    var kf = B("key.txt");
+    if (!File.Exists(kf)) { var b = new byte[24]; using (var g = System.Security.Cryptography.RandomNumberGenerator.Create()) g.GetBytes(b); File.WriteAllText(kf, BitConverter.ToString(b).Replace("-", "").ToLowerInvariant()); }
+    key = File.ReadAllText(kf).Trim();
+    File.WriteAllText(B("degoog.json"), Config(model));
+    // the text models first (at most 5 min: a ct-vision that never comes doesn't keep the AI off)
+    for (int i = 0; i < 60; i++) { if (Run(eng, "exec ct-vision python3 -c \"import urllib.request as u;u.urlopen('http://127.0.0.1:8077/health',timeout=3)\"").Trim() == "") break; Thread.Sleep(5000); }
+    if (!Adopt()) Launch();
+    Serve();
+  }
+  // already serving (this watcher restarted for a release): watch the one started first, the launcher (basalt.exe ->
+  // its Python server -> the engine, also basalt.exe, which ends and comes back on a wake)
+  static bool Adopt() {
+    if (!Up()) return false;
+    Process first = null;
+    foreach (var p in Process.GetProcessesByName("basalt")) try { if (first == null || p.StartTime < first.StartTime) first = p; } catch {}
+    if (first != null) { Watch(first); Log("already running (pid " + first.Id + ")"); }
+    Game.Again(); // task 296: a server taken over as it is (maybe paused for a game that has ended) hears the state too
+    return true;
+  }
+  static void Watch(Process p) { lock (gate) { proc = p; started = DateTime.Now; } try { p.EnableRaisingEvents = true; p.Exited += (s, e) => Ended(p); } catch {} }
+  static void Launch() {
+    lock (gate) {
+      if (off) return;
+      var sl = B("serve.log"); try { if (File.Exists(sl) && new FileInfo(sl).Length > 5000000) File.Delete(sl); } catch {}
+      // task 296: Basalt writes its log to the file itself (cmd's >>), never through a pipe of this watcher: a watcher
+      // restarted for a release left the adopted Basalt with a dead pipe, and every wake then died on its first print
+      // (game.txt "connection was closed unexpectedly", the AI kept paused for hours)
+      var cmd = "\"\"" + Bin + "\" serve --config \"" + B("degoog.json") + "\" --web-port 18096 --api-key " + key + " >> \"" + sl + "\" 2>&1 <nul\"";
+      var psi = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, "cmd.exe"), "/d /s /c " + cmd) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(Bin) };
+      psi.EnvironmentVariables["PATH"] = B("dll") + ";" + Environment.GetEnvironmentVariable("PATH");
+      // not this watcher's BelowNormal (it answers a person): a child of a BelowNormal process starts BelowNormal, so the
+      // watcher is Normal for the moment cmd and Basalt start
+      var me = Process.GetCurrentProcess(); var was = me.PriorityClass;
+      try { me.PriorityClass = ProcessPriorityClass.Normal; } catch {}
+      Process p;
+      try { p = Process.Start(psi); try { p.PriorityClass = ProcessPriorityClass.Normal; } catch {} Thread.Sleep(2000); }
+      finally { try { me.PriorityClass = was; } catch {} }
+      Watch(p); Log("started (pid " + p.Id + ")");
+    }
+    Game.Again(); // a game running now: it pauses at once
+  }
+  static void Ended(Process p) {
+    lock (gate) {
+      if (p != proc) return;
+      int code = -1; try { code = p.ExitCode; } catch {}
+      var now = DateTime.Now; ends.Add(now); ends.RemoveAll(t => (now - t).TotalMinutes > 10);
+      if (ends.Count >= 3) { off = true; Log("ended " + ends.Count + " times in 10 min (exit " + code + "): left off until the watcher starts again; see basalt\\serve.log"); return; }
+      Log("ended (exit " + code + "): starting again");
+    }
+    if (!Adopt()) Launch();
+  }
+  // this watcher's loop, each wake: degoog's container gets the key (once per container start; it lives in the data folder)
+  public static void Container(string c) {
+    if (string.IsNullOrEmpty(c) || key == "" || c == lastC) return;
+    var o = Run(eng, "exec -i " + c + " sh -c \"cat > /app/data/plugins/clean-titles/basalt.key\"", key);
+    if (o.Trim() == "") lastC = c; else Log("key to " + c + ": " + o.Trim());
+  }
+  // the chat page on the tailnet: Basalt's page calls its API on the same name at :18095, so both are served
+  static void Serve() {
+    var ts = Run("tailscale.exe", "serve status");
+    foreach (var port in new[] { "18096", "18095" })
+      if (!ts.Contains(":" + port)) Log("tailscale " + port + ": " + Run("tailscale.exe", "serve --bg --https=" + port + " http://127.0.0.1:" + port).Trim().Split('\n')[0]);
+  }
+  static string Post(string path, string body) {
+    var r = (HttpWebRequest)WebRequest.Create(Web + path); r.Method = "POST"; r.ContentType = "application/json"; r.Timeout = 120000;
+    r.Headers["Authorization"] = "Bearer " + key;
+    var b = Encoding.UTF8.GetBytes(body); using (var s = r.GetRequestStream()) s.Write(b, 0, b.Length);
+    using (var x = r.GetResponse()) using (var rd = new StreamReader(x.GetResponseStream())) return rd.ReadToEnd();
+  }
+  // /health: null = not answering
+  static string Health() { try { var r = (HttpWebRequest)WebRequest.Create(Api + "/health"); r.Timeout = 5000; using (var x = r.GetResponse()) using (var rd = new StreamReader(x.GetResponseStream())) return rd.ReadToEnd(); } catch { return null; } }
+  static bool Flag(string h, string k) { return System.Text.RegularExpressions.Regex.IsMatch(h, "\"" + k + "\":\\s*true"); }
+  // task 296: on = a game (refuse new asks and unload; asks already running finish first: "busy"), off = wake + load.
+  // Kept until /health shows it (WakeRule); newer() = a newer state is waiting: it takes over
+  public static string Settle(bool on, Func<bool> newer) {
+    if (key == "") return "ok (not started)";
+    var t0 = DateTime.Now; string last = ""; int tries = 0, waits = 0;
+    while (true) {
+      if (newer()) return "ok (a newer state came)";
+      var h = Health();
+      if (h == null) return "ok (not running)"; // a start or a restart hears the state again (Launch, Adopt: Game.Again)
+      int n = WakeRule.Next(on, Flag(h, "paused"), Flag(h, "loaded"), Flag(h, "loading"), tries);
+      if (n == 2 && ++waits > 100) { waits = 0; tries++; n = WakeRule.Next(on, Flag(h, "paused"), Flag(h, "loaded"), false, tries); }
+      if (n == 0) return "ok " + (on ? "paused" : "awake") + " in " + (DateTime.Now - t0).TotalSeconds.ToString("0") + " s" + (tries > 1 ? " (" + tries + " asks; last: " + last + ")" : "");
+      if (n == 2) { Thread.Sleep(3000); continue; }
+      if (n == 3) { Restart("still " + (on ? "not paused" : "paused") + " after " + tries + " asks (" + last + ")"); return "restarted: " + last; }
+      tries++;
+      try { last = on ? Post("/pause", "{\"unload\": true}") : Post("/wake", "{}"); if (!on) last = Post("/v1/load", "{}"); }
+      catch (WebException e) { last = e.Message; try { if (e.Response != null) using (var rd = new StreamReader(e.Response.GetResponseStream())) last += " " + rd.ReadToEnd(); } catch {} }
+      catch (Exception e) { last = e.Message; }
+      if (tries > 1 || last.Contains("busy")) Thread.Sleep(3000);
+    }
+  }
+  // task 296: stop Basalt (its whole tree, and whatever still listens on its port) and start it fresh; counts as an end
+  // (3 in 10 min = left off: the box then says the AI isn't available)
+  static void Restart(string why) {
+    Process p; lock (gate) { p = proc; proc = null; } // its Exited (Ended) sees it is no longer the one watched
+    Log(why + ": starting it fresh");
+    if (p != null) Run("taskkill.exe", "/T /F /PID " + p.Id);
+    for (int i = 0; i < 20 && Up(); i++) Thread.Sleep(1000);
+    foreach (var l in Run("netstat.exe", "-ano -p tcp").Split('\n')) {
+      var f = l.Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+      if (f.Length == 5 && (f[1] == "127.0.0.1:18095" || f[1] == "127.0.0.1:18096") && f[3] == "LISTENING") Run("taskkill.exe", "/T /F /PID " + f[4]);
+    }
+    for (int i = 0; i < 20 && Up(); i++) Thread.Sleep(1000);
+    lock (gate) {
+      var now = DateTime.Now; ends.Add(now); ends.RemoveAll(t => (now - t).TotalMinutes > 10);
+      if (ends.Count >= 3) { off = true; Log("ended " + ends.Count + " times in 10 min: left off until the watcher starts again; see basalt\\serve.log"); return; }
+    }
+    Launch();
+  }
+}
+}
+"@
+try { Add-Type -TypeDefinition $gameCs -ErrorAction Stop; [Ct.Game]::Start($ENG, (Join-Path $d 'game.txt')) } catch { WLog "game watch: $($_.Exception.Message)" }
+try { [Ct.Basalt]::Start($d, $ENG) } catch { WLog "basalt: $($_.Exception.Message)" }
+# task 277/278: Linux gets 4 GB (the text models and degoog use 2.9 GB), so Windows keeps 2 GB more for the 35B; from WSL's next start
+try { $wc = Join-Path $env:USERPROFILE '.wslconfig'; if (Test-Path $wc) { $t = [IO.File]::ReadAllText($wc); if ($t -match '(?m)^memory=6GB\s*$') { [IO.File]::WriteAllText($wc, ($t -replace '(?m)^memory=6GB', 'memory=4GB')); WLog 'wslconfig: memory=4GB from the next start' } } } catch {}
 function Container {
   # audit M18: one call (volume filter), the inspect scan only as fallback (same as the job's Get-Degoog; this is a string, so its own copy)
   try { $c = docker ps -q --filter volume=/app/data 2>$null | Select-Object -First 1
@@ -378,6 +706,8 @@ while ($true) {
   try {
     $c = Container
     if (-not $c) { Wait-Container; continue }
+    try { [Ct.Game]::Again() } catch {}
+    try { [Ct.Basalt]::Container($c) } catch {}
     if (-not (Test-Path $wjs)) { Get-Files $sha; if (-not (Test-Path $wjs)) { Start-Sleep -Seconds 60; continue } }
     docker cp $wjs "${c}:/tmp/ct-wait.js" 2>$null | Out-Null
     # nothing counts as handled when the watcher starts: reports still waiting from before are sent (one try per start)
@@ -544,6 +874,38 @@ function Stop-Log($key, $why) {
   if ($last -ne $why) { Job-Line "${key}: $why"; try { Set-Content -Path $f -Value $why } catch {} } else { Log "$(Get-Date -Format s) ${key}: $why (again)" }
 }
 function Clear-Stop($key) { Remove-Item (Join-Path $dir "stop-$key.txt") -ErrorAction SilentlyContinue }
+# Materialious (Alex 2026-12-27: "im not running ts every time"): its clean layer (materialious/ in the repo) follows
+# main like degoog does. Only files that differ are written, in place because the container mounts them; nginx reloads
+# only for its config, and a refused one puts the old files back. No folder = not set up on this PC.
+function Sync-Materialious {
+  $md = Join-Path $env:USERPROFILE 'Materialious\clean-layer'
+  if (-not $env:CT_MAIN -or -not (Test-Path $md)) { return }
+  $seenF = Join-Path $dir 'materialious-seen.txt'
+  if ((Test-Path $seenF) -and (Get-Content $seenF -Raw).Trim() -eq $env:CT_MAIN) { return }
+  $old = @{}
+  try {
+    $new = @{}
+    foreach ($f in 'nginx/default.conf', 'assets/clean.css', 'assets/clean.js') {
+      $t = Read-Main "materialious/clean-layer/$f"
+      if (-not $t -or $t.Length -lt 200) { throw "$f unreadable" }
+      $p = Join-Path $md $f
+      if ([IO.File]::ReadAllText($p) -cne $t) { $new[$p] = $t }
+    }
+    foreach ($p in @($new.Keys)) { $old[$p] = [IO.File]::ReadAllBytes($p); [IO.File]::WriteAllText($p, $new[$p], (New-Object Text.UTF8Encoding $false)) }
+    if (@($new.Keys | Where-Object { $_ -like '*default.conf' }).Count) {
+      $o = docker exec materialious-clean-layer nginx -t 2>&1 | Out-String
+      if ($LASTEXITCODE -ne 0) { throw "nginx refused the config: $o" }
+      $o = docker exec materialious-clean-layer nginx -s reload 2>&1 | Out-String
+      if ($LASTEXITCODE -ne 0) { throw "nginx did not reload: $o" }
+    }
+    Set-Content -Path $seenF -Value $env:CT_MAIN
+    if ($new.Count) { Job-Line "materialious: installed $($new.Count) file(s) from main $($env:CT_MAIN.Substring(0, [Math]::Min(7, $env:CT_MAIN.Length)))" }
+    Clear-Stop 'materialious'
+  } catch {
+    foreach ($p in @($old.Keys)) { [IO.File]::WriteAllBytes($p, $old[$p]) }
+    Stop-Log 'materialious' "not installed, old files kept: $(Short $_.Exception.Message)"
+  }
+}
 # task 28: a one-time wake (next-run.txt, the same one a failed install uses), never moved later; no periodic timer
 function Wake-At($when) { $cur = $null; if (Test-Path $nextF) { try { $cur = [datetime](Get-Content $nextF -Raw).Trim() } catch {} }; if (-not $cur -or $cur -le (Get-Date) -or $when -lt $cur) { NextRun $when } }
 # The task chats' tools are portable copies in tools\ (no installer, no UAC, nothing on screen): Git's bash, gh, python3, bun. GitHub
@@ -583,6 +945,98 @@ function Get-Tool($name, $exeRel, $repo, $assetRe) {
   } catch { Log "$(Get-Date -Format s) tools: $name download failed: $(Short $_.Exception.Message)" }
   $null
 }
+# Does this GitHub token still work, for writing to the repo? $true / $false, $null = GitHub didn't answer (2026-12-27: a dead one was
+# picked every time because it came first, and no task ran for hours)
+function Token-Ok($t) {
+  try {
+    $q = [Net.HttpWebRequest]::Create('https://api.github.com/repos/acqcath/scripts'); $q.UserAgent = 'degoog-clean-titles-updater'; $q.Accept = 'application/vnd.github+json'; $q.Timeout = 20000
+    $q.Headers.Add('Authorization', "Bearer $t")
+    $a = $q.GetResponse(); $sr = New-Object IO.StreamReader($a.GetResponseStream()); $j = $sr.ReadToEnd() | ConvertFrom-Json; $sc = $a.Headers['X-OAuth-Scopes']; $a.Close()
+    if ($null -ne $sc -and $sc -notmatch '\b(repo|public_repo)\b') { return $false }
+    return [bool]($j.permissions -and $j.permissions.push)
+  } catch {
+    $x = $_.Exception; while ($x.InnerException -and -not ($x -is [Net.WebException])) { $x = $x.InnerException }
+    if ($x -is [Net.WebException] -and $x.Response -and [int]$x.Response.StatusCode -in 401, 404) { return $false }
+    return $null
+  }
+}
+# every place a sign-in can be; the first that works wins; GitHub not answering = the first there is
+function Pick-Token($gh, $g) {
+  $all = @(); $was = $env:GH_TOKEN, $env:GITHUB_TOKEN
+  try {
+    if ($was[0]) { $all += $was[0].Trim() }
+    $tf = Join-Path $dir 'gh-token.txt'; if (Test-Path $tf) { $x = Get-Content $tf -Raw; if ($x) { $all += $x.Trim() } }
+    $env:GH_TOKEN = $null; $env:GITHUB_TOKEN = $null   # else gh hands back the variable, not its own sign-in
+    if ($gh) { $o = Run-Quiet $gh 'auth token' $null 20; if ($o) { $all += $o.Trim() } }
+    if ($g) { $o = Run-Quiet $g 'credential fill' "protocol=https`nhost=github.com`n`n" 20; if ($o -match '(?m)^password=(.+)$') { $all += $Matches[1].Trim() } }
+  } finally { $env:GH_TOKEN = $was[0]; $env:GITHUB_TOKEN = $was[1] }
+  $maybe = $null
+  foreach ($t in @($all | Where-Object { $_ } | Select-Object -Unique)) { $k = Token-Ok $t; if ($k) { return $t }; if ($null -eq $k -and -not $maybe) { $maybe = $t } }
+  $maybe
+}
+# No sign-in works: one small window on the PC (Alex 2026-12-27: "make this hella easier"): a button, GitHub's own page, its code
+# shown in the window. gh keeps the sign-in itself; no key is copied or saved by hand. It waits as long as it takes (the code is asked for
+# only at the click, so it can't run out first); closed with the X = not shown again for 12 h. Its state: gh-signin.txt.
+$ghHelper = @'
+param($gh)
+$d = Join-Path $env:LOCALAPPDATA 'clean-titles'; $st = Join-Path $d 'gh-signin.txt'
+$mx = New-Object Threading.Mutex($false, 'Local\degoog-gh-signin')
+try { if (-not $mx.WaitOne(0)) { exit } } catch [Threading.AbandonedMutexException] {}
+function Say($t) { try { Set-Content -Path $st -Value $t } catch {} }
+try {
+  Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+  $env:GH_TOKEN = $null; $env:GITHUB_TOKEN = $null; $env:GH_PROMPT_DISABLED = '1'
+  $script:p = $null; $script:code = ''; $script:ok = $false; $eF = Join-Path $d 'gh-login-err.txt'; $oF = Join-Path $d 'gh-login-out.txt'
+  $f = New-Object Windows.Forms.Form; $f.Text = 'degoog'; $f.ClientSize = New-Object Drawing.Size(420, 190); $f.StartPosition = 'CenterScreen'; $f.TopMost = $true
+  $f.FormBorderStyle = 'FixedDialog'; $f.MaximizeBox = $false; $f.MinimizeBox = $false; $f.Font = New-Object Drawing.Font('Segoe UI', 11)
+  $l = New-Object Windows.Forms.Label; $l.SetBounds(20, 15, 380, 50); $l.TextAlign = 'MiddleCenter'; $l.Text = 'degoog needs you to sign in to GitHub again.'
+  $c = New-Object Windows.Forms.Label; $c.SetBounds(20, 65, 380, 50); $c.TextAlign = 'MiddleCenter'; $c.Font = New-Object Drawing.Font('Consolas', 24, [Drawing.FontStyle]::Bold)
+  $b = New-Object Windows.Forms.Button; $b.SetBounds(120, 130, 180, 40); $b.Text = 'Sign in'
+  $f.Controls.AddRange(@($l, $c, $b)); $f.AcceptButton = $b
+  $b.Add_Click({
+    $b.Enabled = $false; $b.Text = 'Waiting...'; $c.Text = ''; $script:code = ''; $l.Text = 'Getting a code...'
+    Remove-Item $eF, $oF -ErrorAction SilentlyContinue
+    $script:p = Start-Process $gh -ArgumentList 'auth', 'login', '-h', 'github.com', '-p', 'https', '-w', '--skip-ssh-key' -WindowStyle Hidden -PassThru -RedirectStandardError $eF -RedirectStandardOutput $oF
+    [void]$script:p.Handle; $t.Start()
+  })
+  $t = New-Object Windows.Forms.Timer; $t.Interval = 500
+  $t.Add_Tick({
+    if (-not $script:code) {
+      $x = ''; try { $x = "$(Get-Content $eF -Raw -ErrorAction Stop) $(Get-Content $oF -Raw -ErrorAction SilentlyContinue)" } catch {}
+      if ($x -cmatch '\b([A-Z0-9]{4}-[A-Z0-9]{4})\b') {
+        $script:code = $Matches[1]; $c.Text = $script:code; $l.Text = "Type this code on the GitHub page, then press Authorize."
+        try { [Windows.Forms.Clipboard]::SetText($script:code) } catch {}
+        Start-Process 'https://github.com/login/device'
+      }
+    }
+    if ($script:p.HasExited) {
+      $t.Stop()
+      if ($script:p.ExitCode -eq 0) { $script:ok = $true; $f.Close() }
+      else { $c.Text = ''; $l.Text = "That didn't go through. Try once more."; $b.Text = 'Sign in'; $b.Enabled = $true; Say "waiting (last try failed: exit $($script:p.ExitCode))" }
+    }
+  })
+  $f.Add_Shown({ $f.Activate(); Say 'waiting' })
+  [void]$f.ShowDialog()
+  if ($script:p -and -not $script:p.HasExited) { try { $script:p.Kill() } catch {} }
+  Remove-Item $eF, $oF -ErrorAction SilentlyContinue
+  if ($script:ok) { Say 'signed in'; Set-Content -Path (Join-Path $d 'next-run.txt') -Value (Get-Date -Format o) } else { Say 'closed' }
+} catch { Say "failed: $($_.Exception.Message)" }
+'@
+function Ask-GitHub($gh) {
+  try {
+    if (-not $gh) { return 'gh is missing on the PC' }
+    try { Add-Type -Namespace Ct -Name Quns2 -MemberDefinition '[DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int s);' -ErrorAction Stop } catch {}
+    $qs = 0; try { if ([Ct.Quns2]::SHQueryUserNotificationState([ref]$qs) -eq 0 -and $qs -in 2, 3, 4) { return 'a full-screen program is open: the sign-in window comes after it' } } catch {}
+    $sf = Join-Path $dir 'gh-signin.txt'; $m = $null
+    if ([Threading.Mutex]::TryOpenExisting('Local\degoog-gh-signin', [ref]$m)) { $m.Dispose(); return "a sign-in window is on the PC: $(Get-Content $sf -Raw -ErrorAction SilentlyContinue)" }
+    if ((Test-Path $sf) -and (Get-Content $sf -Raw) -match '^closed' -and ((Get-Date) - (Get-Item $sf).LastWriteTime).TotalHours -lt 12) { return 'the sign-in window was closed on the PC: it comes back 12 h after that' }
+    $hf = Join-Path $dir 'gh-signin.ps1'; [IO.File]::WriteAllText($hf, $ghHelper); Remove-Item $sf -ErrorAction SilentlyContinue
+    Start-Process powershell.exe -ArgumentList '-STA', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$hf`"", '-gh', "`"$gh`"" -WindowStyle Hidden
+    for ($i = 0; $i -lt 20 -and -not (Test-Path $sf); $i++) { Start-Sleep -Seconds 1 }
+    if (Test-Path $sf) { return "a sign-in window is on the PC: $((Get-Content $sf -Raw).Trim())" }
+    return 'the sign-in window did not open in 20 s'
+  } catch { return "the sign-in window did not open: $($_.Exception.Message)" }
+}
 # what the task runner needs, or why it can't run: @{ why; env (name -> value); claude }
 function Task-Env {
   $e = @{}
@@ -602,11 +1056,8 @@ function Task-Env {
   $bin = Join-Path $toolsD 'bin'; New-Item -ItemType Directory -Force -Path $bin | Out-Null
   [IO.File]::WriteAllText((Join-Path $bin 'python3'), "#!/bin/sh`nexec `"$($py -replace '\\', '/')`" `"`$@`"`n")
   # GitHub write access, never a prompt
-  $tok = $env:GH_TOKEN; $tf = Join-Path $dir 'gh-token.txt'
-  if (-not $tok -and (Test-Path $tf)) { $tok = (Get-Content $tf -Raw).Trim() }
-  if (-not $tok) { $o = Run-Quiet $gh 'auth token' $null 20; if ($o) { $tok = $o.Trim() } }
-  if (-not $tok -and $g) { $o = Run-Quiet $g 'credential fill' "protocol=https`nhost=github.com`n`n" 20; if ($o -match '(?m)^password=(.+)$') { $tok = $Matches[1].Trim() } }
-  if (-not $tok) { return @{ why = 'no GitHub token'; token = $true } }
+  $tok = Pick-Token $gh $g
+  if (-not $tok) { return @{ why = 'no GitHub sign-in on the PC works'; token = $true; gh = $gh } }
   $e.GH_TOKEN = $tok; $e.GIT_TERMINAL_PROMPT = '0'; $e.GCM_INTERACTIVE = 'never'; $e.GH_PROMPT_DISABLED = '1'
   $e.CLAUDE_CODE_GIT_BASH_PATH = $bash
   # git asks gh (which reads GH_TOKEN) for github.com, never the credential manager's window
@@ -624,7 +1075,7 @@ function Start-Runner {
   try {
     $home2 = Join-Path $dir 'runner'; New-Item -ItemType Directory -Force -Path $home2 | Out-Null
     $v = Task-Env
-    if ($v.why) { Stop-Log 'runner' "not started: $($v.why)"; if ($v.token) { Notify "the PC can't run degoog tasks: GitHub isn't signed in there. Put a GitHub token with write access to acqcath/scripts in %LOCALAPPDATA%\clean-titles\gh-token.txt on the PC (Remote Desktop, or a dg chat attached to the PC)." 'runner' } else { Wake-At (Get-Date).AddMinutes(31) }; return }
+    if ($v.why) { Stop-Log 'runner' "not started: $($v.why)"; if ($v.token) { $w = Ask-GitHub $v.gh; Job-Line "github: $w"; Notify "degoog's task runner can't start on the PC: no GitHub sign-in there works any more; $w" 'runner-start'; Wake-At (Get-Date).AddMinutes(10) } else { Wake-At (Get-Date).AddMinutes(31) }; return }
     if (-not $v.claude) { try { Invoke-RestMethod https://claude.ai/install.ps1 | Invoke-Expression 2>&1 | Out-Null } catch {}; $v = Task-Env }
     if (-not $v.claude) { Stop-Log 'runner' 'not started: no Claude CLI on the PC'; return }
     # bun from the portable tools, the CLI's real program (a .cmd can't take the result form's quotes)
@@ -678,8 +1129,12 @@ function Judge($sha, $out) {
   }
   else { Set-Content -Path $mark -Value $sha; if (-not $aiPending) { Clear-Note 'ai' }; Remove-Item $tried, (Join-Path $dir 'watch-until.txt'), $nextF -ErrorAction SilentlyContinue; Stop-Log 'install' "installer $sha installed ($(if ($out -match '(\d+) FAIL \(clean-titles self-check\)') { "$($Matches[1]) self-check FAIL" } else { 'self-check passed' }))" }
 }
+Sync-Materialious
 # degoog is in use or a full-screen app is open: everything but the install, which the watcher brings later
 if ($env:CT_BUSY) { Finish-Wake; return }
+# task 260: a pause guards a long task on this PC (`pause --for`): the runner holds runner\guard until that task ends; no install restarts degoog under it
+$guardF = Join-Path $dir 'runner\guard'
+if (Test-Path $guardF) { Stop-Log 'install' "waits: a pause guards task $(Short (Get-Content $guardF -Raw)) until it ends"; Finish-Wake; return }
 try {
   # Version = a hash of the installer itself (raw files carry no commit id); unchanged file = 304, nothing to do
   $inst = Join-Path $dir 'installer.ps1'

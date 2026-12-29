@@ -195,7 +195,7 @@ test("page M2: papers fetched only when they could beat the first screen, placed
   expect(typedCalls).toEqual(["science"]);
   const s = document.querySelector(".ct-paper");
   expect(s).toBeTruthy();
-  expect(s.querySelectorAll(".ct-fi").length).toBe(3);
+  expect(s.querySelectorAll(".ct-fi").length).toBe(2);
   expect(s.previousElementSibling.classList.contains("result-item")).toBe(true); // right after the top result
   await new Promise((r) => setTimeout(r, 50));
   expect(calls.some((c) => c.route === "cut" && Number(c.params.get("w")) > 0)).toBe(true);
@@ -578,8 +578,8 @@ test("a site's extra results that fit well and differ get their own box", async 
   const { document } = await siteRun(DIFF, 0.9);
   const box = document.querySelector(".ct-site");
   expect(box.querySelector(".ct-gh").textContent).toContain("More from");
-  expect(box.querySelectorAll(".ct-fi").length).toBe(3);
-  expect([...document.querySelectorAll(".ct-fold")].map((e) => e.textContent).join(" ")).not.toContain("more from");
+  expect(box.querySelectorAll(".ct-fi").length).toBe(2);
+  expect([...document.querySelectorAll(".ct-fold")].map((e) => e.textContent).join(" ")).toContain("more from");
 });
 test("a site's extra results that fit weakly stay a fold line", async () => {
   const { document } = await siteRun(DIFF, 0.1);
@@ -748,6 +748,26 @@ test("page: a one-word search gets the top box; no facts -> the AI; ✦ AI swaps
   expect(off.win.sessionStorage.getItem("ct-snip")).toBeNull(); // no quoted-sentence memory any more
 });
 
+// Task 257 (Alex 2026-12-26: "if the big one not available then just say on degoog it aint avialble"): while a game
+// runs (/aiw g: 1) the box says so in one plain line in its own place: no Load again, no spinner, no retries
+test("page: the AI box says the AI is off while a game runs, with nothing to tap", async () => {
+  const res = [1, 2, 3, 4].map((i) => ({ url: `https://s${i}.example.org/q`, title: `Quillmoss guide ${i}`, snippet: "Quillmoss is a garden plant." }));
+  const store = { "ct-sites-auto": JSON.stringify({ auto: [], seo: false, ai: { on: true } }) };
+  const calls = [];
+  const r = await run("quillmoss", { res, store, calls, bridge: { aiw: { data: { t: "", d: 1, x: 1, g: 1 }, delay: 5 } } });
+  const g = r.document.getElementById("at-a-glance");
+  await until(() => g.querySelector(".ct-aiw-game"));
+  const tx = g.querySelector(".ct-aiw-text");
+  expect(tx.textContent).toBe("AI is off while a game is running. It comes back when you close it.");
+  expect(g.querySelector(".ct-aiw-again")).toBeNull();
+  expect(g.querySelector(".ct-ai-line")).toBeNull();
+  expect(g.querySelector(".ct-aiw-failed")).toBeNull();
+  const n = calls.filter((c) => c.route === "aiw").length;
+  await new Promise((x) => setTimeout(x, 300));
+  expect(calls.filter((c) => c.route === "aiw").length).toBe(n); // no retries
+  r.win.close();
+});
+
 // Task 49 (⚑ 1796784931577): "ephemeral def" showed the definition card, then it vanished and only the snippet box
 // kept loading, empty (the box's .ct-ans hid every other child of #at-a-glance). A command card once shown stays the
 // top box: no snippet slot over it, no glance ask. Fails on v246 (a nosnip box with loading lines, the card hidden).
@@ -850,6 +870,25 @@ test("page: video channels that come late restack the grid the same as a reload 
   expect(want.badges[1]).toBe("2 more from Ash Studio"); expect(want.copy).toEqual(["2", "3", "4"]); // a head (3) becomes a copy
   expect(before).not.toEqual(want); // the stacks did depend on the late channels
   expect(look(first.document)).toEqual(want);
+});
+
+// task 287: the card about the thing never hides the thing's own article: the article keeps the engines' place (fold, never hide)
+test("page: a Wikipedia article about the search keeps its place under its own card", async () => {
+  const res = [
+    { url: "https://games.example.com/quillet", title: "Quillet rules", snippet: "The quillet is a flat wooden token used in old harbour games. Players slide it." },
+    { url: "https://en.wikipedia.org/wiki/Quillet", title: "Quillet - Wikipedia", snippet: "A quillet is a flat wooden token used in old harbour games." },
+    { url: "https://shop.example.com/quillet", title: "Buy quillet sets", snippet: "Quillet sets in stock." },
+  ];
+  const kp = { qid: "Q999287", title: "Quillet", name: "Quillet", type: "game", desc: "flat wooden token used in harbour games", extract: "A quillet is a flat wooden token.", facts: [{ k: "Made by", v: "Example Isles" }, { k: "Released", v: "1890" }, { k: "Players", v: "2" }, { k: "Platforms", v: "Board" }] };
+  const a = await run("quillet", { res, engines: 40, bridge: { kp: { data: { kp }, delay: 5 } } });
+  expect(a.errors).toEqual([]);
+  expect(a.document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]')).not.toBeNull(); // the card shows
+  const rows = [...a.document.querySelectorAll("#results-list > .result-item")];
+  const w = rows.findIndex((r) => (r.querySelector("a.result-title")?.href || "").includes("wikipedia.org"));
+  expect(w).toBe(1); // the engines' place
+  expect(rows[w].dataset.ctKp).toBeUndefined();
+  expect(rows[w].style.display).not.toBe("none");
+  expect(fs.readFileSync(`${import.meta.dir}/../files/custom.css`, "utf8")).not.toContain("[data-ct-kp]");
 });
 
 // v172 ⚑: one fixed-size box on top. Wikipedia's card for the search is that box (not a snippet on top and a card
@@ -1077,7 +1116,7 @@ test("header never moves between tabs; Images start at the shared left edge; 2 c
   expect(css).toMatch(/#results-page #results-layout#results-layout\.media-mode \{ padding-inline: var\(--ct-gut\) 1rem !important; \}/);
   const inl = fs.readFileSync(new URL("../files/inline.js", import.meta.url), "utf8");
   expect(inl).toContain("{upTo:520,columns:2},{upTo:800,columns:3}");
-  expect(fs.readFileSync(new URL("../files/page/07-layout.js", import.meta.url), "utf8")).toContain("dw <= 520 ? 2");
+  expect(css).toMatch(/@container ct-img \(width <= 520px\) \{ :is\(\.image-grid, \.skeleton-image-grid\) \{ --ct-cols: 2; \}/); // task 304: the grid's CSS
 });
 
 // Task 39 (v267; Alex: "the behavior is consistent that way it doesnt even need to cache"): the top box never depends on
@@ -1426,6 +1465,7 @@ test("task 164: the AI box draws each list shape as a list (lone markers, cut, r
     ["It depends.\n1. Open Settings.\n2. Tap About.\nIf that fails, call support.\n3. Restart.", (b) => { const ol = b.querySelectorAll(".ct-aiw-ol"); expect(ol.length).toBe(2); expect(ol[1].querySelector("li").value).toBe(3); }],
     ["Steps:\n1. Hold the button\nfor ten seconds.\n2. Let go.", (b) => { expect([...b.querySelectorAll(".ct-aiw-ol > li")].map((l) => l.textContent)).toEqual(["Hold the button for ten seconds.", "Let go."]); }],
     ["Step 1. Unplug it. Step 2. Wait.", (b) => { expect(b.querySelector(".ct-aiw-ol")).toBe(null); }],
+    ["The *Acme* show is a **fun** series. - It has real people. - It airs weekly. - It is free.", (b) => { expect([...b.querySelectorAll(".ct-aiw-ul > li")].map((l) => l.textContent)).toEqual(["It has real people.", "It airs weekly.", "It is free."]); expect(b.textContent).not.toMatch(/\*/); }],
   ];
   for (const [t, check] of shapes) {
     const a = await run("how to reset a router", { res, engines: 40, bridge: { needs: { data: needs, delay: 5 }, aiw: { data: { t, d: 1, x: 0, s: "steps" }, delay: 5 } } });
@@ -1449,6 +1489,26 @@ test("task 164: a tap on the follow-up field's rim focuses it; the box keeps its
   inp.blur();
   await new Promise((x) => setTimeout(x, 10));
   expect(w.classList.contains("ct-aiw-fit")).toBe(true);
+});
+
+test("task 309: a follow-up's checked table draws in the compare rows, a failed cell says not found", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Zorblax Z5 vs Quibble Q2 ${i + 1}`, url: `https://zq${i}.example.com/vs-${i}`, snippet: "The Zorblax Z5 weighs 187 g and costs $649." }));
+  const needs = { n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums: 0, news: 0, papers: 0, info: 0, answer: 0.1, web: 0.5 }, ms: 5, cut: 9 } };
+  const tb = { c: ["Zorblax Z5", "Quibble Q2"], r: [["price", ["$649", null]], ["weight", ["187 g", "172 g"]]] };
+  const aiw = { data: (b) => (b.f ? { t: "price: Zorblax Z5 $649; Quibble Q2 not found.", d: 1, x: 0, s: "medium", tb } : { t: "They are phones.", d: 1, x: 0, s: "medium" }), delay: 5 };
+  const a = await run("zorblax z5 vs quibble q2", { res, engines: 40, bridge: { needs: { data: needs, delay: 5 }, aiw } });
+  await new Promise((x) => setTimeout(x, 30));
+  const w = a.document.querySelector("#at-a-glance .ct-aiw"), inp = w.querySelector(".ct-aiw-in");
+  inp.value = "compare the price and weight of the Zorblax Z5 and Quibble Q2";
+  w.querySelector(".ct-aiw-ask").dispatchEvent(new a.win.Event("submit", { bubbles: true, cancelable: true }));
+  await new Promise((x) => setTimeout(x, 60));
+  expect(a.errors).toEqual([]);
+  const g = w.querySelector(".ct-aiw-turn .ct-aiw-tb.ct-cmp");
+  expect(g).not.toBe(null);
+  const rows = [...g.children].map((r) => [...r.children].map((c) => c.textContent));
+  expect(rows).toEqual([["Zorblax Z5", "", "Quibble Q2"], ["$649", "price", "not found"], ["187 g", "weight", "172 g"]]);
+  expect(g.querySelectorAll(".ct-aiw-nf").length).toBe(1);
+  expect(w.querySelector(".ct-aiw-turn").textContent).not.toContain("Quibble Q2 not found."); // the table, not its text
 });
 
 // Task 161: when no result holds the search's word the results decide (off their shared topic AND scored low folds);
@@ -1479,6 +1539,25 @@ test("task 164: a tap on the follow-up field's rim focuses it; the box keeps its
     const wiki = (p) => ["Walnut - Encyclopedia", "The walnut is the seed of a tree; handmade tray wood.", p];
     expect(await go("walnut desk organizer", [shop(1, 0.9), wiki(0.002), shop(2, 0.002), shop(3, 0.7), shop(4, 0.8), shop(5, 0.6)])).toEqual([1]);
     expect(await go("walnut desk organizer", [shop(1, 0.9), wiki(0.4), shop(2, 0.002), shop(3, 0.7), shop(4, 0.8), shop(5, 0.6)])).toEqual([]);
+  });
+  // Task 288 ⚑: a two-word name: a page on someone else who shares only the first name, scored low, folds (fold, never
+  // hide); the same page scored as about it stays, and so does a low page naming both words. Made-up names.
+  const own = (i, p) => [`Orvin Kestrel essay ${i}`, `Orvin Kestrel writes about sailing, part ${i}.`, p];
+  const saint = (p) => ["St. Orvin the Elder - Biography", "Orvin the Elder was an early monk of the valley.", p];
+  test("page task 288: a page sharing one word of a two-word name the results write together folds when low", async () => {
+    const rows = [own(1, 0.95), saint(0.004), own(2, 0.9), own(3, 0.002), own(4, 0.8), own(5, 0.7)];
+    expect(await go("orvin kestrel", rows)).toEqual([1]);
+    expect(await go("orvin kestrel", rows.map((r, i) => (i === 1 ? saint(0.5) : r)))).toEqual([]); // the AI says it is about it: stays
+    // the two words apart in the search ("orvin and kestrel" pages) or rarely together in the results: no name, all stay
+    const apart = [own(1, 0.95), saint(0.004), ...[2, 3, 4, 5].map((i) => [`Kestrel nests ${i}`, `Where kestrel birds nest near orvin hills, ${i}.`, 0.8])];
+    expect(await go("orvin kestrel", apart)).toEqual([]);
+  });
+  // Task 295: a first batch of only 3 results still knows the name (2 of 3 write it together): the low page on someone
+  // else folds; the same batch with the AI's yes keeps all; the two right rows never move
+  test("page task 295: a first batch of 3 results knows the two-word name and folds the off-topic person", async () => {
+    const rows = [own(1, 0.95), saint(0.004), own(2, 0.9)];
+    expect(await go("orvin kestrel", rows)).toEqual([1]);
+    expect(await go("orvin kestrel", [own(1, 0.95), saint(0.5), own(2, 0.9)])).toEqual([]);
   });
 }
 
@@ -1772,7 +1851,7 @@ test("page task 231: a card without its own icon takes the site's icon from anot
 
 // ⚑ report 2026-12-11 (Alex: "a lot of things popping up in discussions and forums ... lets keep it to 3"): the Web tab's
 // Discussions box holds at most 3 threads (it held 10 with scores, 4 without)
-test("page: Discussions and forums box shows at most 3 threads", async () => {
+test("page: Discussions and forums box shows at most 2 threads", async () => {
   const subs = ["bartenders", "Mixology", "wine", "cocktails", "brunch", "Cooking", "drinks"];
   const res = [
     { title: "Zorbel Fizz Recipe", url: "https://recipes.example/zorbel-fizz", snippet: "How to make a zorbel fizz at home with sparkling wine and juice." },
@@ -1785,7 +1864,7 @@ test("page: Discussions and forums box shows at most 3 threads", async () => {
   expect(errors).toEqual([]);
   const f = document.querySelector(".ct-forum");
   expect(f).not.toBeNull();
-  expect(f.querySelectorAll(".ct-fi").length).toBe(3);
+  expect(f.querySelectorAll(".ct-fi").length).toBe(2);
 });
 
 // task 250 (feed: Forums PC load p90 66.5 s while its first/net p90 were 2.2 s): a page that sat hidden (opened in a
@@ -1815,4 +1894,27 @@ test("r1798304650180: an empty side column takes no room above the answer card",
   expect(a.document.getElementById("sidebar-col").classList.contains("ct-blank")).toBe(true);
   const css = fs.readFileSync(new URL("../files/custom.css", import.meta.url), "utf8");
   expect(css).toMatch(/#sidebar-col\.ct-blank \{ margin: 0 !important/);
+});
+
+// task 265 (Alex: "it just goes on for so long ... esp where that's not clearly what im looking for"): a made-up product
+// search. Forums wanted: the box holds 2 threads (the rest one tap away under "More discussions"), on a phone and a PC
+// width; forums not wanted: no box at all and the threads stay ordinary results.
+test("page task 265: the Discussions box is 2 rows when wanted and absent when not, phone and PC", async () => {
+  const subs = ["glowtips", "gadgets", "shopping", "reviews", "deals", "buyitnow"];
+  const res = [
+    { title: "Plorbex Gel SPF 50 - Official Store", url: "https://plorbex.example/gel", snippet: "Plorbex Gel SPF 50 sunscreen, 1.7 oz." },
+    ...subs.map((r, i) => ({ title: `Plorbex gel thread number ${i + 1} about spf : r/${r}`, url: `https://www.reddit.com/r/${r}/comments/x${i}1/plorbex_gel_${i}/`, snippet: `Plorbex gel spf 50 opinions, thread ${i + 1}, light and no white cast on skin.` })),
+    { title: "Plorbex Gel review", url: "https://reviews.example/plorbex", snippet: "Plorbex gel spf 50 reviewed." },
+    { title: "Plorbex Gel ingredients", url: "https://ingredients.example/plorbex", snippet: "Plorbex gel spf 50 ingredient list." },
+  ];
+  const bridge = (forums) => ({ needs: { data: { n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums, news: 0.1, papers: 0.1, info: 0.1, answer: 0.1, web: 0.5 }, ms: 5, cut: null } }, delay: 5 } });
+  for (const [w, h] of [[390, 844], [1280, 800]]) {
+    const pre = (win) => win.happyDOM.setViewport({ width: w, height: h });
+    const yes = await run("plorbex gel spf 50 reviews", { res, engines: 60, pre, bridge: bridge(0.7) });
+    expect(yes.errors).toEqual([]);
+    expect(yes.document.querySelectorAll(".ct-forum .ct-fi").length).toBe(2);
+    const no = await run("plorbex gel spf 50", { res, engines: 60, pre, bridge: bridge(0.1) });
+    expect(no.errors).toEqual([]);
+    expect(no.document.querySelector(".ct-forum")).toBeNull();
+  }
 });

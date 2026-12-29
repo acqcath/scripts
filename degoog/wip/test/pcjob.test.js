@@ -5,6 +5,7 @@ import { fwd } from "./winenv.js";
 import { test, expect } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
+import { spawnSync } from "node:child_process";
 
 const file = process.env.CT_PCJOB || path.join(import.meta.dir, "..", "..", "autoupdate-job.ps1");
 const src = fs.readFileSync(file, "utf8");
@@ -78,6 +79,14 @@ test("install path: every early return and the failure path write a feed line", 
 
 // NEXT task 10 (v250): a signed-out PC CLI is signed back in from Alex's phone through the control chat, never at the PC
 const helper = src.slice(src.indexOf("$signinHelper = @'"), src.indexOf("\n'@", src.indexOf("$signinHelper = @'")));
+// task 260: while the runner holds runner\guard (`pause --for <id>`), no install restarts degoog under the guarded task
+test("no install while a pause guards a task: the job reads the runner's guard file before anything of the install", () => {
+  const i = src.indexOf("if ($env:CT_BUSY) { Finish-Wake; return }"), g = src.indexOf("if (Test-Path $guardF) { Stop-Log 'install'"), inst = src.indexOf("$inst = Join-Path $dir 'installer.ps1'");
+  expect(src).toContain("$guardF = Join-Path $dir 'runner\\guard'");
+  expect(i).toBeGreaterThan(0); expect(g).toBeGreaterThan(i); expect(inst).toBeGreaterThan(g);
+  expect(src.slice(g, src.indexOf("\n", g))).toContain("Finish-Wake; return }");
+});
+
 test("sign-in helper: claude auth login hidden, no browser, URL out, code in", () => {
   expect(helper).toMatch(/\$psi\.Arguments = 'auth login'/);
   expect(helper).toMatch(/CreateNoWindow = \$true/);
@@ -191,4 +200,89 @@ test("an update sets the files' owner before the restart, so degoog's start scri
     sh([`${d}/entry.sh`]); expect(calls()).toEqual(["su-exec"]); // the update's restart
     sh([`${d}/entry.sh`]); expect(calls()).toEqual(["chown", "su-exec"]); // any other restart
   }
+});
+
+// task 273: a full-screen video in any installed browser or player (not only the default) is not a game
+test("watcher knows every registered browser and video player, not only the default", () => {
+  expect(watcher).toMatch(/Clients\+StartMenuInternet|StartMenuInternet/);
+  expect(watcher).toMatch(/"Media"/);
+  expect(watcher).toMatch(/return Registered\(name\)/);
+  expect(watcher).toMatch(/viewer = Viewer\(name\)/);
+});
+
+// task 291: ShareX's capture overlay (full screen for a moment, no card use) kept the AI off for hours. The rule is run for real
+// game.txt on the PC had 2 "game:" lines, both ShareX = 0 right, 2 wrong before; 0 called after.
+// the C# rule has no Windows calls, so its lines run as JavaScript here (same operators), on any machine
+const rule = (call) => {
+  const cs = watcher.slice(watcher.indexOf("public static class GameRule"), watcher.indexOf("public static class Game {"));
+  const js = cs.replace(/public const double/, "const").replace(/public static bool (\w+)\(([^)]*)\)/g, (m, n, a) => `function ${n}(${a.replace(/\b(int|bool|double) /g, "")})`)
+    .replace(/^public static class GameRule \{/, "").replace(/\}\s*$/, "").replace(/\/\/.*$/gm, "");
+  return new Function(`${js}; return [${call}];`)();
+};
+test("task 291: a program full screen for a few seconds, or not using the card, is never a game", () => {
+  // ShareX: state 2, 2 s full screen, no card; and one full screen long but idle on the card
+  expect(rule("Is(2,false,false,2,0), Is(2,false,false,60,0), Is(2,false,false,60,1.5), Is(2,true,false,60,50), Is(2,false,true,60,50)"))
+    .toEqual([false, false, false, false, false]);
+});
+test("task 291: a real game still gets the whole card, also after a moment in another window", () => {
+  expect(rule("Is(3,false,false,0,0), Is(2,false,false,12,40), Is(2,false,false,12,-1)"))
+    .toEqual([true, true, true]); // exclusive Direct3D at once; borderless after 10 s on the card; card use unknown = still a game
+  // behind another window but still drawing, or idle for one check only: kept; idle twice in the background: card back
+  expect(rule("Release(false,30,5), Release(false,0,1), Release(true,0,9), Release(false,-1,9), Release(false,0,2)"))
+    .toEqual([false, false, false, false, true]);
+});
+
+// task 296 (2026-12-27, v530): the AI box said "AI is off while a game is running" for hours with no game. Basalt had been
+// paused for ShareX; the watcher restarted for a release and took the paused Basalt over as it was; every wake then came back
+// refused (409 = busy loading, or the connection closed: the adopted Basalt's log pipe had died with the old watcher) and was
+// never asked again. Now the wanted state is kept until /health shows it. The C# rule runs here as JavaScript.
+const wake = (call) => {
+  const cs = watcher.slice(watcher.indexOf("public static class WakeRule"), watcher.indexOf("// Task 291 (ShareX"));
+  if (!cs.includes("Next(")) return null; // before task 296 there was no rule: one ask, never again
+  const js = cs.replace(/public const int/, "const").replace(/public static int (\w+)\(([^)]*)\)/g, (m, n, a) => `function ${n}(${a.replace(/\b(int|bool) /g, "")})`)
+    .replace(/^public static class WakeRule \{/, "").replace(/\}\s*$/, "").replace(/\/\/.*$/gm, "");
+  return new Function(`${js}; return [${call}];`)();
+};
+test("task 296: a refused wake is asked again until /health says awake and loaded; still paused after a few = Basalt starts fresh", () => {
+  // no game wanted; health after each ask: paused (the wake was refused), not loaded, not loading
+  const refused = [0, 1, 2, 3, 4].map((t) => `Next(false,true,false,false,${t})`).join(",");
+  expect(wake(refused)).toEqual([1, 1, 1, 1, 3]); // ask, ask again x3, then stop it and start it fresh
+  expect(wake("Next(false,true,false,true,2), Next(false,false,false,true,1), Next(false,false,true,false,1)")).toEqual([2, 2, 0]); // a load running: wait for it; awake + loaded = there
+  expect(wake("Next(false,false,false,false,0), Next(false,false,false,false,1)")).toEqual([0, 1]); // awake but idle-unloaded stays so; a wake asked for ends loaded
+  // a game: paused and off the card; a running ask ("busy") is asked again for a minute before Basalt is restarted
+  expect(wake("Next(true,true,false,false,1), Next(true,true,true,false,1), Next(true,false,true,false,0), Next(true,true,true,false,20)")).toEqual([0, 1, 1, 3]);
+  const b = watcher.slice(watcher.indexOf("public static class Basalt"));
+  expect(watcher).toMatch(/var o = Basalt\.Settle\(on, \(\) => sends\.Count > 0\)/); // only the newest state counts
+  expect(b).toMatch(/WakeRule\.Next\(on, Flag\(h, "paused"\), Flag\(h, "loaded"\), Flag\(h, "loading"\), tries\)/);
+  expect(b).toMatch(/Post\("\/wake", "\{\}"\); if \(!on\) last = Post\("\/v1\/load"/);
+  const launch = b.slice(b.indexOf("static void Launch()"), b.indexOf("static void Ended("));
+  expect(launch).not.toMatch(/RedirectStandardOutput|BeginOutputReadLine/); // Basalt's log never goes through the watcher's pipe
+  expect(launch).toMatch(/>> \\"" \+ sl \+ "\\" 2>&1/);
+  const adopt = b.slice(b.indexOf("static bool Adopt()"), b.indexOf("static void Watch("));
+  expect(adopt).toMatch(/Game\.Again\(\)/); // a server taken over hears the wanted state too
+  const r = b.slice(b.indexOf("static void Restart("));
+  expect(r).toMatch(/ends\.Count >= 3\) \{ off = true/); // the 3-in-10-min stop stays: then the box says the AI isn't available
+});
+
+// 2026-12-27: a dead GitHub sign-in came first in the list and was picked every time; no task ran for an hour, and the fix asked
+// of Alex was a key copied and saved by hand
+test("the PC's GitHub sign-in: every place is tried until one works; none = a one-button window, never a file to make", () => {
+  const p = body(src, "Pick-Token"), a = body(src, "Ask-GitHub"), h = src.slice(src.indexOf("$ghHelper = @'"), src.indexOf("\n'@", src.indexOf("$ghHelper = @'")));
+  expect(p).toMatch(/\$env:GH_TOKEN = \$null[^]*auth token[^]*credential fill/); expect(p).toMatch(/Token-Ok \$t/);
+  expect(body(src, "Token-Ok")).toMatch(/permissions\.push/);
+  expect(body(src, "Task-Env")).toMatch(/Pick-Token \$gh \$g/);
+  expect(h).toMatch(/github\.com\/login\/device/); expect(h).toMatch(/'auth', 'login'/);
+  expect(a).not.toMatch(/\(Busy\)/); // that function only exists in the watcher
+  expect(body(src, "Start-Runner")).toMatch(/Ask-GitHub \$v\.gh/); expect(src).not.toMatch(/Put a GitHub token/);
+});
+
+test("Materialious' clean layer follows main by itself, before the busy and pause stops, and a refused config rolls back", () => {
+  const b = body(src, "Sync-Materialious");
+  for (const f of ["nginx/default.conf", "assets/clean.css", "assets/clean.js"]) expect(b).toContain(f);
+  expect(b).toMatch(/Read-Main "materialious\/clean-layer\/\$f"/);
+  expect(b).toMatch(/nginx -t/);
+  expect(b).toMatch(/WriteAllBytes\(\$p, \$old\[\$p\]\)/);
+  const call = src.search(/^Sync-Materialious\r?$/m);
+  expect(call).toBeGreaterThan(0);
+  expect(call).toBeLessThan(src.indexOf("if ($env:CT_BUSY) { Finish-Wake; return }"));
 });

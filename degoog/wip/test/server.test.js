@@ -26,7 +26,7 @@ test("server: /sites reads degoog's lists file (domains only) and agrees with co
 test("server: Sites in Settings mirror degoog's lists, and only rows changed there are written back", async () => {
   const srv = await import("../files/index.js");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-sites-"));
-  const lists = { domainBlockList: "pinterest.com\n/.*\\.spam\\..*/\nwww.example.org", domainScoreList: "wikipedia.org|40\nw3schools.com|-15", domainReplaceList: "" };
+  const lists = { domainBlockList: "pinterest.com\n/.*\\.spam\\..*/\nwww.example.org", domainScoreList: "docs.example.net|40\nw3schools.com|-15", domainReplaceList: "" };
   const stored = {}, writes = [];
   srv._setDegoog({
     readDomainLists: async () => ({ ...lists }),
@@ -51,7 +51,7 @@ test("server: Sites in Settings mirror degoog's lists, and only rows changed the
   cmd.configure({ sites: edited });
   await srv._sitesIdle();
   expect(lists.domainBlockList).toBe("/.*\\.spam\\..*/\nwww.example.org\nw3schools.com");
-  expect(lists.domainScoreList).toBe("wikipedia.org|40\nw3schools.com|-15"); // SA2: Hide/Show leave old score lines as they were
+  expect(lists.domainScoreList).toBe("docs.example.net|40\nw3schools.com|-15"); // SA2: Hide/Show leave old score lines as they were
   expect(JSON.parse(stored["clean-titles-command"].sites).map((r) => r.site)).toEqual(["w3schools.com", "www.example.org"]);
   // A change made from a result's menu (lists changed elsewhere) reaches Settings through /sites, and a start-up
   // afterwards with the old stored rows would be stale -- but rows were refreshed, so nothing is undone
@@ -801,10 +801,10 @@ import { median, rankWait } from "../files/index.js";
 test("search time: the reranker wait is skipped once its measured median run is over the wait", () => {
   expect(median([])).toBe(null);
   expect(median([3, 1, 2])).toBe(2);
-  expect(rankWait([])).toBe(1600); // nothing measured: wait as before
-  expect(rankWait([400, 500, 600, 700, 800])).toBe(1600); // fast model: the race returns as soon as it answers
+  expect(rankWait([])).toBe(600); // nothing measured: the task 312 wait
+  expect(rankWait([300, 400, 500, 550, 580])).toBe(600); // fast model: the race returns as soon as it answers
   expect(rankWait([2500, 2600, 2700, 2400, 3000])).toBe(0); // slow model: waiting would time out anyway
-  expect(rankWait([2500, 2600])).toBe(1600); // too few runs to judge
+  expect(rankWait([2500, 2600])).toBe(600); // too few runs to judge
 });
 
 import { needsKey, nudgeNeeds, learnFactors, learnWindow, sameParse, learnSearch, learnOpen, learnNudge, _learnReset } from "../files/index.js";
@@ -1750,6 +1750,9 @@ test("server: intent from the words; task 88: forum threads keep Google's place 
   expect(srv.queryIntent("how to graph a parabola")).toBe("howto");
   expect(srv.queryIntent("buy ti-84 cheap")).toBe("product");
   expect(srv.queryIntent("photosynthesis")).toBe("other");
+  expect(srv.queryIntent("word vs wrod")).not.toBe("opinion"); // task 279: "vs" alone is a spelling question
+  expect(srv.queryIntent("iphone 15 vs pixel 8")).toBe("opinion");
+  expect(srv.queryIntent("cats vs dogs better pet")).toBe("opinion");
   expect(srv.queryIntent("desmos", true)).toBe("nav");
   const R = (url, g) => ({ url, score: 1, ctBase: 1, ctPos: { Startpage: g } });
   const mk = () => ({ results: [R("https://www.reddit.com/r/math/comments/1", 0), R("https://forum.example.org/t/x/12", 1), R("https://en.wikipedia.org/wiki/Parabola", 2), R("https://mathsite.org/parabola", 3), R("https://b.org/", 4), R("https://c.org/", 5), R("https://d.org/", 6), R("https://e.org/", 7)] });
@@ -1948,4 +1951,67 @@ test("css: the flag button's square tap area applies on PC too", () => {
   expect(i).toBeGreaterThan(-1);
   expect(m < 0 || close > m).toBe(true);
   expect(css).toMatch(/#ct-flag \{ position: relative; \}/);
+});
+
+// Task 270: "<thing> wiki" wants the article, whose title can be another name for the thing (the searched name only a
+// redirect to it); Wikipedia's search says which redirect it matched, and that article leads
+import { wikiNamed, googleLead } from "../files/index.js";
+test("task 270: a search naming Wikipedia gets the article under its other name", async () => {
+  const rows = () => [{ title: "Fizzle gadget shop", url: "https://shop.example/fizzle", score: 3 }, { title: "Fizzle gadgets list", url: "https://list.example/g", score: 2 }];
+  const api = JSON.stringify({ query: { search: [{ title: "Sparkwork device", redirecttitle: "Fizzle gadget", snippet: "A <b>sparkwork</b> device is" }, { title: "Gadget", snippet: "x" }] } });
+  let asked = "";
+  const ask = async (u) => { asked = u; return { status: 200, text: api }; };
+  for (const q of ["fizzle gadgets wiki", "fizzle gadgets wikipedia"]) {
+    const r = { results: rows() };
+    expect(await wikiNamed(r, q, {}, ask)).toBe(true);
+    expect(asked).toContain("srsearch=fizzle%20gadgets&");
+    expect(asked).toContain("redirecttitle");
+    googleLead(r, q, "web");
+    expect(r.results[0].url).toBe("https://en.wikipedia.org/wiki/Sparkwork_device");
+  }
+  // the engines' own copy of the article (deep in the list) moves up, never twice
+  const r2 = { results: [...rows(), { title: "Sparkwork device - Wikipedia", url: "https://en.m.wikipedia.org/wiki/Sparkwork_device", score: 1 }] };
+  expect(await wikiNamed(r2, "fizzle gadgets wiki", {}, ask)).toBe(true);
+  googleLead(r2, "fizzle gadgets wiki", "web");
+  expect(r2.results.length).toBe(3);
+  expect(r2.results[0].url).toBe("https://en.m.wikipedia.org/wiki/Sparkwork_device");
+  // Wikipedia's hit names neither the thing nor the redirect: nothing added; no site word or page 2: not asked
+  const off = async () => ({ status: 200, text: JSON.stringify({ query: { search: [{ title: "Gadget", snippet: "x" }] } }) });
+  const r3 = { results: rows() };
+  expect(await wikiNamed(r3, "fizzle gadgets wiki", {}, off)).toBe(false);
+  expect(r3.results.length).toBe(2);
+  let n = 0; const cnt = async () => { n++; return { status: 200, text: api }; };
+  expect(await wikiNamed({ results: rows() }, "fizzle gadgets", {}, cnt)).toBe(false);
+  expect(await wikiNamed({ results: rows() }, "fizzle gadgets wiki", { page: 2 }, cnt)).toBe(false);
+  expect(n).toBe(0);
+});
+
+test("task 276: the feed's spd.bg has one time per background fetch kind (News, Forums, Science), no search text", async () => {
+  const srv = await import("../files/index.js");
+  const n0 = (k) => (srv.spdStatus().bg[k] || { n: 0 }).n;
+  const b = { news: n0("news"), forums: n0("forums"), science: n0("science") };
+  srv.spdPage({ bg: "news", ms: 10300, q: "secret words" }); srv.spdPage({ bg: "forums", ms: 900 }); srv.spdPage({ bg: "science", ms: 450 });
+  srv.spdPage({ bg: "", ms: 5 }); srv.spdPage({ bg: "news", ms: "x" }); // unusable: ignored
+  const g = srv.spdStatus().bg;
+  expect([g.news.n - b.news, g.forums.n - b.forums, g.science.n - b.science]).toEqual([1, 1, 1]);
+  expect(g.news.ms[1]).toBeGreaterThanOrEqual(10300);
+  expect(JSON.stringify(g)).not.toContain("secret");
+});
+
+// task 287: Wikipedia is never hidden as a site nor lifted; once per install its lines leave degoog's lists, and a
+// Hide given to it afterwards stays
+test("server: task 287: Wikipedia's block and score lines leave the lists once, other lines and patterns stay", async () => {
+  const srv = await import("../files/index.js");
+  expect(srv.wikiBack("pinterest.com\nwikipedia.org\n/wiki/\nen.m.wikipedia.org", "wikipedia.org|8\nreddit.com|10\nwww.wikipedia.org|-5")).toEqual({ block: "pinterest.com\n/wiki/", score: "reddit.com|10" });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ct-wiki-"));
+  const lists = { domainBlockList: "pinterest.com\nwikipedia.org", domainScoreList: "wikipedia.org|8\nreddit.com|10", domainReplaceList: "" };
+  srv._setDegoog({ readDomainLists: async () => ({ ...lists }), writeDomainList: async (k, v) => { lists[k] = v; }, setSettings: async () => {} }, dir);
+  srv.default.configure({});
+  await srv._sitesIdle();
+  expect(lists.domainBlockList).toBe("pinterest.com");
+  expect(lists.domainScoreList).toBe("reddit.com|10");
+  lists.domainBlockList += "\nwikipedia.org"; // hidden again later, by hand
+  srv.default.configure({});
+  await srv._sitesIdle();
+  expect(lists.domainBlockList).toBe("pinterest.com\nwikipedia.org");
 });

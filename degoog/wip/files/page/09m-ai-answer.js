@@ -28,7 +28,7 @@ const aiwRun = (l) => {
   }
   // bulleted: a line that starts with "- " (2+ more inside: "Name - what it is" stays one item) or "...: - " (1+ more)
   let head = "", rest = "";
-  const lead = /^[-•*+]\s+(.*)$/.exec(l), colon = lead ? null : /^(.*?:)\s+[-•]\s+(?=\S)(.*)$/.exec(l);
+  const lead = /^[-•*+]\s+(.*)$/.exec(l), colon = lead ? null : /^(.*?[:.!?])\s+[-•]\s+(?=\S)(.*)$/.exec(l);
   if (lead) rest = lead[1]; else if (colon) { head = colon[1]; rest = colon[2]; } else return [l];
   const parts = rest.split(/\s+[-•]\s+(?=\S)/);
   if (parts.length < (lead ? 3 : 2)) return [l];
@@ -36,7 +36,7 @@ const aiwRun = (l) => {
 };
 const aiwBlocks = (t) => {
   const out = [], lines = [];
-  for (const raw of String(t || "").split(/\n+/)) { const l = raw.trim(); if (l) lines.push(...aiwRun(l)); }
+  for (const raw of String(t || "").split(/\n+/)) { const l = raw.replace(/(\*{1,2})(?=\S)([^*\n]*?\S)\1/g, "$2").trim(); if (l) lines.push(...aiwRun(l)); }
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     if (AIW_MARK.test(l)) { if (i + 1 < lines.length) lines[i + 1] = `${l} ${lines[i + 1]}`; continue; }
@@ -69,6 +69,24 @@ const aiwDraw = (el, t, old = 0) => {
   });
   el.replaceChildren(...nodes);
   return c;
+};
+// Task 309: a follow-up's checked table (/aiw tb = {c: column names, r: [[row name, [cell or null]]]}), in the compare
+// rows' look (SPEC.md The AI answer): 2 things = "a | fact | b" like the compare card, 3-4 = the fact first, then one
+// column each. Columns share the width (never wider than the box: no sideways scroll on a phone), words wrap; a cell the
+// check didn't back says "not found"
+const aiwTable = (tb) => {
+  const c = (tb && tb.c) || [], two = c.length === 2, g = mk("div", `ct-aiw-tb ct-cmp${two ? " ct-aiw-tb2" : ""}`);
+  g.setAttribute("role", "table");
+  g.style.setProperty("--ct-tb-n", String(c.length));
+  const row = (k, vs, head) => {
+    const r = mk("div", `ct-cmp-r${head ? " ct-aiw-tbh" : ""}`); r.setAttribute("role", "row");
+    const cell = (x, cls) => { const d = mk("div", `${cls}${x == null ? " ct-aiw-nf" : ""}`, x == null ? "not found" : String(x)); d.setAttribute("role", head ? "columnheader" : cls === "ct-cmp-k" ? "rowheader" : "cell"); return d; };
+    if (two) r.append(cell(vs[0], "ct-cmp-a"), cell(k, "ct-cmp-k"), cell(vs[1], "ct-cmp-b"));
+    else r.append(cell(k, "ct-cmp-k"), ...vs.map((v) => cell(v, "ct-cmp-b")));
+    return r;
+  };
+  g.append(row("", c, true), ...((tb && tb.r) || []).map(([k, vs]) => row(k, vs, false)));
+  return g;
 };
 const aiwWords = (t) => (String(t || "").match(/\S+/g) || []).length;
 const aiwFit = (w) => {
@@ -130,17 +148,28 @@ const aiwAsk = (w, el, b, then, fail) => {
   const step = () => bridge("aiw", {}, JSON.stringify({ ...b, n })).then((j) => {
     if (!live()) return;
     if (!j) return Date.now() - t0 < SLOT_MS ? setTimeout(step, 700) : fail();
+    if (j.tb && j.d) { el.classList.remove("ct-aiw-wait"); el.replaceChildren(aiwTable(j.tb)); aiwFit(w); return then(j.t || ""); }
     if (typeof j.t === "string" && j.t.length > n) {
       if (!n) { el.classList.remove("ct-aiw-wait"); if (el.classList.contains("ct-aiw-text")) spdMark("box"); }
       const was = words; words = aiwDraw(el, j.t, was); n = j.t.length; aiwFit(w);
     }
-    if (j.x && !n) return fail();
+    if (j.x && !n) return fail(j.g || 0);
     if (j.d) return then(j.t || "");
     if (!n && Date.now() - t0 > SLOT_MS) return fail();
     step();
   }, () => (live() && Date.now() - t0 < SLOT_MS ? setTimeout(step, 1000) : live() && fail()));
   step();
 };
+// task 257 (Alex 2026-12-26: "if the big one not available then just say on degoog it aint avialble"): while a game
+// runs the model is off the GPU (/aiw g: 1). One plain line in the box's own place and size: no Load again, no retries,
+// no smaller model; the next search after the game closes asks again
+const AIW_GAME = "AI is off while a game is running. It comes back when you close it.";
+// task 278: the 35B not running at all (/aiw g: 2): one plain line too, no smaller model in its place
+const AIW_OFF = "The AI isn't available right now.";
+// task 280: the model wrote an answer but the check dropped every sentence (/aiw g: 3): one plain line, no Load again (the
+// same words would get the same dropped text)
+const AIW_NB = "The results don't back an answer.";
+const aiwOffT = (g) => (g === 3 ? AIW_NB : g === 2 ? AIW_OFF : AIW_GAME);
 const aiwFail = (w, tx, retry) => {
   const why = AI_ON.model === false ? "Couldn't write an answer yet: the AI model is still loading." : "Couldn't write an answer yet.";
   const again = mk("button", "ct-aiw-again", "Load again");
@@ -190,7 +219,8 @@ const aiwOn = (box, go = true) => {
     w._go = null;
     w.classList.remove("ct-aiw-failed");
     tx.replaceChildren(...waitLines(sz.lines)); tx.classList.add("ct-aiw-wait");
-    aiwAsk(w, tx, { q, r: topRes(6) }, done, () => {
+    aiwAsk(w, tx, { q, r: topRes(6) }, done, (g) => {
+      if (g) { tx.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err ct-aiw-game", aiwOffT(g))); spdMark("box"); w._go = () => { w._go = null; run(); }; return; }
       aiwFail(w, tx, () => { tries = 0; run(); });
       // v404 (⚑ 1797711609111): switching to the AI again after a failure asks again (it used to show the old failure)
       w._go = () => { w._go = null; tries = 0; run(); };
@@ -212,7 +242,7 @@ const aiwFollow = (w, f) => {
   turn.append(mk("div", "ct-aiw-q", f), a);
   fu.append(turn);
   w.classList.add("ct-aiw-open"); aiwFit(w);
-  aiwAsk(w, a, { q, r: topRes(6), f, h, base: AWC.get(w._k) || (tx ? tx.textContent : "") }, (t) => { turn._a = t; }, () => { a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", "Couldn't answer that yet. Ask again in a moment.")); });
+  aiwAsk(w, a, { q, r: topRes(6), f, h, base: AWC.get(w._k) || (tx ? tx.textContent : "") }, (t) => { turn._a = t; }, (g) => { a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", g ? aiwOffT(g) : "Couldn't answer that yet. Ask again in a moment.")); });
 };
 // ===== Task 220: the facts box's "Ask a follow-up" (SPEC.md The card, The AI answer) =====
 // Alex 2026-12-23 ("yes i love d"): every facts box (text card, picture card, glance card) ends in the same field as the
@@ -239,7 +269,7 @@ const factsFollow = (w, f) => {
   a.append(...waitLines(2));
   turn.append(mk("div", "ct-aiw-q", f), a);
   log.append(turn);
-  const fail = () => { a.classList.remove("ct-aiw-wait"); a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", "Couldn't answer that yet. Ask again in a moment.")); };
+  const fail = (g) => { a.classList.remove("ct-aiw-wait"); a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", g ? aiwOffT(g) : "Couldn't answer that yet. Ask again in a moment.")); };
   aiwAsk(w, a, { q: curQ(), r: topRes(6), f, h: w._h.slice(-4), c: w._c }, (t) => { if (t.trim()) w._h.push([f, t.trim()]); else fail(); }, fail);
 };
 document.addEventListener("submit", (e) => {

@@ -22,7 +22,16 @@
     if (!has('backendInUse', '"yt"') && !/https?:/.test(s.getItem('invidiousInstance') || '')) s.setItem('backendInUse', '"yt"');
     // Set once: a theme picked later in Settings stays.
     if (s.getItem('clean-theme') !== '1') { s.setItem('advancedTheming', JSON.stringify(t)); s.setItem('clean-theme', '1'); }
+    // SponsorBlock is on by default with no categories, so it skips nothing. Set once, in the app's own saved form.
+    if (s.getItem('clean-skip') !== '1') {
+      if (!/automatic|manual|timeline/.test(s.getItem('sponsorBlockCategoriesv2') || '')) s.setItem('sponsorBlockCategoriesv2', JSON.stringify({
+        sponsor: 'automatic', selfpromo: 'automatic', interaction: 'manual', intro: 'manual', outro: 'manual', preview: 'timeline', filler: 'timeline', '#$@__reference__': 0
+      }));
+      s.setItem('clean-skip', '1');
+    }
   } catch {}
+  // No browser picture-in-picture button floating over the player (Firefox and Zen draw their own on every video).
+  addEventListener('loadstart', e => e.target.setAttribute?.('disablepictureinpicture', ''), true);
 })();
 
 /* Faster start: the app asks for a video's playback token only after its details, comments page and channel have loaded.
@@ -55,15 +64,45 @@
   };
 })();
 
+/* Languages: a video keeps its original voice and English, never another dub. Captions list only English; a video without any
+   gets YouTube's own English translation of its captions. */
+(() => {
+  const real = window.fetch, en = s => /^en\b/i.test(s || '');
+  window.fetch = async function (u) {
+    const r = await real.apply(window, arguments);
+    if (!r.ok || !String(u?.url || u).includes('youtubei%2Fv1%2Fplayer')) return r;
+    try {
+      const j = await r.clone().json(), s = j.streamingData, c = j.captions?.playerCaptionsTracklistRenderer, all = c?.captionTracks || [];
+      const own = a => a.audioIsDefault || /\boriginal\b/i.test(a.displayName);
+      if (s?.adaptiveFormats?.some(f => f.audioTrack && own(f.audioTrack))) s.adaptiveFormats = s.adaptiveFormats.filter(f => !f.audioTrack || own(f.audioTrack) || en(f.audioTrack.id));
+      if (all.length) {
+        c.captionTracks = all.filter(t => en(t.languageCode));
+        const t = !c.captionTracks.length && (all.find(t => t.kind === 'asr' && t.isTranslatable) || all.find(t => t.isTranslatable));
+        if (t) c.captionTracks = [{ ...t, kind: undefined, baseUrl: t.baseUrl + '&tlang=en', languageCode: 'en', name: { simpleText: 'English (auto-translated)' } }];
+        c.audioTracks?.forEach(a => { delete a.captionTrackIndices; delete a.defaultCaptionTrackIndex; }); // they point into the full list
+      }
+      return new Response(JSON.stringify(j), { status: r.status, headers: { 'content-type': 'application/json' } });
+    } catch { return r; }
+  };
+})();
+
+/* Numbers. The app turns every count into a number in one place, by dropping all but the digits (replace(/\D+/g, '')): "15.8M subscribers" became 158.
+   Read K, M and B there, which covers comments, likes, replies, channels, views and playlists at once. */
+(() => {
+  const real = String.prototype.replace, short = /^\s*(\d+(?:[.,]\d+)?)\s?([KMB])\b/;
+  String.prototype.replace = function (a, b) {
+    const m = b === '' && a?.source === '\\D+' && short.exec(this);
+    return m ? String(Math.round(parseFloat(m[1].split(',').join('.')) * { K: 1e3, M: 1e6, B: 1e9 }[m[2]])) : real.call(this, a, b);
+  };
+})();
+
 /* Comments, tab names and the watch page's clicks. */
 (() => {
   const $ = s => document.querySelector(s), watch = () => /^\/watch\//.test(location.pathname);
-  // The app reads "78K" as 78. Give it whole numbers, and YouTube's exact comment total, which is in the same answer.
-  const whole = s => { const m = s.match(/^([\d.]+)([KMB])$/); return m ? String(Math.round(m[1] * { K: 1e3, M: 1e6, B: 1e9 }[m[2]])) : s; };
+  // YouTube's exact comment total is in the same answer as the rounded one the app shows.
   const fix = t => {
     const total = t.match(/"commentsHeaderRenderer":\{"countText":\{"runs":\[\{"text":"([\d,]+)"/);
-    if (total) t = t.replace(/("commentsCount":\{"runs":\[\{"text":")[^"]*/, '$1' + total[1]);
-    return t.replace(/("(?:likeCountLiked|likeCountNotliked|replyCount)":")([\d.]+[KMB])"/g, (_, a, n) => a + whole(n) + '"');
+    return total ? t.replace(/("commentsCount":\{"runs":\[\{"text":")[^"]*/, '$1' + total[1]) : t;
   };
   // Like YouTube: comments are fetched at the first scroll, or at once if their place is already on screen.
   let done = '';
@@ -97,11 +136,13 @@
   const name = () => {
     const [a, b = ''] = location.pathname.slice(1).split('/').map(decodeURIComponent);
     if (/^(watch|embed|tv)$/.test(a)) return;
-    const n = a in names ? names[a] : a[0].toUpperCase() + a.slice(1), t = typeof n === 'function' ? n(b) : n;
+    const n = a in names ? names[a] : a[0].toUpperCase() + a.slice(1), t = (typeof n === 'function' ? n(b) : n)?.replace(/\s+/g, ' ').trim(); // as the browser stores it, else this would set it forever
     if (t && document.title !== t) document.title = t;
   };
   const tick = () => {
     wait = 0; more(); name();
+    // The app never reads a playlist's length in lists and writes 0 on all of them.
+    document.querySelectorAll('.thumbnail-corner').forEach(e => { e.style.display = /^\s*0\s/.test(e.textContent) ? 'none' : ''; });
     // 78000 is YouTube's rounded 78K, so show it that way.
     document.querySelectorAll('.comment-actions > p:not([data-short])').forEach(p => {
       const text = p.parentElement.previousElementSibling; if (text?.scrollHeight > text?.clientHeight + 4) text.dataset.long = 1;
@@ -173,6 +214,14 @@
     show(v, Math.max(0, Math.min(base + early, +b?.getAttribute('aria-valuemax') || Infinity)));
   }, true);
   addEventListener('mousemove', e => { if (e.isTrusted) moved = performance.now(); }, { capture: true, passive: true });
+  // The app hides its controls the instant the mouse crosses the player's edge, right next to the buttons. Wait 1 s; coming back keeps them.
+  addEventListener('mouseleave', e => {
+    const box = e.target;
+    if (!e.isTrusted || box.id !== 'player-container') return;
+    e.stopImmediatePropagation(); clearTimeout(hide);
+    const left = performance.now();
+    hide = setTimeout(() => { if (moved <= left) box.dispatchEvent(new MouseEvent('mouseleave')); }, 1000);
+  }, true);
   // While a jump is on its way the video still reports older places; they would pull the dot back.
   addEventListener('timeupdate', e => { if (e.isTrusted && (want !== null || early) && e.target === get()) e.stopImmediatePropagation(); }, true);
   let bar = null;

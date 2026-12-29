@@ -12,6 +12,10 @@ window.__page = async (p, W, H) => {
     try {
       if (w.location.pathname === p && !w.__p) {
         w.__p = 1; const nf = w.fetch.bind(w);
+        // Silent from the first moment: the pane is on his PC and he hears it (2026-12-27).
+        const hush = o => { o.muted = true; return o; }, play = w.HTMLMediaElement.prototype.play;
+        w.HTMLMediaElement.prototype.play = function () { return play.call(hush(this)); };
+        w.document.addEventListener('play', e => hush(e.target), true);
         w.fetch = (u, o) => {
           if (o && /post/i.test(o.method || '') && typeof o.body === 'string') {
             const h = new w.Headers(o.headers || {});

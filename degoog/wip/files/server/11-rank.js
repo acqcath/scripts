@@ -11,12 +11,18 @@ const resIn = (b) => (Array.isArray(b.r) ? b.r : []).slice(0, 8).map((r) => ({ t
 // the very next request for the same results (a tab switch, a reload) already has it. Same request twice at once
 // shares one run (INFL).
 const INFL = new Map();
-const RANK_WAIT_MS = 1600, RANK_RUN_MS = 6000;
+// Task 312 (Alex 2026-12-27, "make everything faster"): the results wait at most RANK_WAIT_MS for this search's scores
+// (was 1.6 s: feed spd v532 PC hook p90 1607 ms, every late ranking held the results the full cap). Snapshot replay of
+// made-up searches with the page's parallel tab fetches: Web rankings landed 36% by 300 ms, 74% by 500, 93% by 700,
+// 98% by 1000. Google's order leads without scores (test/replay.js, the exam's top 3 don't read them); a late score
+// lands in AIC and /rel as before. SIDE_WAIT_MS (the old 1.6 s) stays for the cards, meanings and "without" folds:
+// they keep their measured miss rates and never hold results longer than before.
+const RANK_WAIT_MS = 600, SIDE_WAIT_MS = 1600, RANK_RUN_MS = 6000;
 // M7: the glance card (Wikidata) and product card asks wait as long as the reranker's own wait (they run alongside it,
 // so that adds nothing), or the median of their own measured network runs (last 50, cache hits not counted) when that
 // is longer; fewer than 5 runs measured: the reranker's wait. Replaced the guesses KP 2200 ms and PROD 1600 ms.
 // A late answer still lands in the cache (the page's own ask, a tab switch or a reload has it).
-export const sideWait = (runs) => { const m = median(runs); return runs.length >= 5 && m != null ? Math.max(RANK_WAIT_MS, m) : RANK_WAIT_MS; };
+export const sideWait = (runs) => { const m = median(runs); return runs.length >= 5 && m != null ? Math.max(SIDE_WAIT_MS, m) : SIDE_WAIT_MS; };
 // Search time (measured): the last 50 reranker run times and the time this hook added to each search. When the
 // reranker's median run is over the wait, waiting is wasted (it'd time out anyway): the search goes on at once and
 // the scores are kept for the next request.
@@ -45,6 +51,12 @@ export const spdHook = (result, params, pk, h, ph) => {
 };
 export const spdPage = (b) => {
   if (!b || typeof b !== "object") return false;
+  if (b.bg != null) { // task 276: a background fetch's own time (News, Forums, Science), one list per kind, feed spd.bg
+    const k = String(b.bg).replace(/[^a-z]/g, "").slice(0, 12); if (!k || typeof b.ms !== "number") return false;
+    const o = SPDS.bg || (SPDS.bg = {}), a = o[k] || (o[k] = { n: 0 }); a.n++; spdPush(a, "ms", b.ms);
+    try { ctrSave(); } catch {}
+    return true;
+  }
   const ty = String(b.ty || "web").replace(/[^a-z]/g, "").slice(0, 12) || "web", dev = b.dev === "phone" ? "phone" : "pc", k = `${ty}|${dev}`;
   const o = SPDS.pg[k] || (SPDS.pg[k] = { n: 0, hit: 0, kpLate: 0, noBox: 0 });
   o.n++;
@@ -94,7 +106,7 @@ const meanSum = () => { const o = SPDS.mean || {}; return { mn: o.mn || 0, mmiss
 export const meanWaited = (ms, missed) => { const o = SPDS.mean && typeof SPDS.mean === "object" ? SPDS.mean : (SPDS.mean = { mn: 0, mmiss: 0, mw: [] }); if (!Array.isArray(o.mw)) o.mw = []; o.mn = (o.mn || 0) + 1; if (missed) o.mmiss = (o.mmiss || 0) + 1; spdPush(o, "mw", ms); };
 export const spdStatus = () => {
   const m = (x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, spdSum(v)]));
-  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), aiw: aiwStatus(), late: SPDS.late, mean: meanSum() };
+  return { srv: m(SPDS.srv), pg: m(SPDS.pg), ai: m(SPDS.ai || {}), pred: Object.fromEntries(Object.entries(SPDS.pred || {}).map(([k, v]) => [k, predSum(v)])), th: spdSum(SPDS.th || {}), bg: m(SPDS.bg || {}), aiw: aiwStatus(), late: SPDS.late, mean: meanSum() };
 };
 // One rank-speed sample: an answer's time, or a hang that ran out RANK_RUN_MS (so rankWait learns a hung model and stops
 // waiting 1.6 s on every search, audit SB16). A quick failure (model down, refused) says nothing about speed: none.
@@ -122,6 +134,9 @@ export const qOnlyDrop = (result, query) => {
   QAN.drop += result.results.length - keep.length;
   result.results = keep;
 };
+// Task 311: a search's results -> opens the gate its AI answer waits behind (set by the hook, opened once its ranking is done)
+const RKGATE = new WeakMap();
+const rkOpen = (result) => { const f = RKGATE.get(result); if (f) { RKGATE.delete(result); f(); } };
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
   if (hs) MEAN_HS = hs; // task 218: degoog's own engine search, for a name's other tabs (meanSide)
@@ -173,11 +188,17 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     // glance ask held the GPU ahead of the answer)
     try {
       const gq = String(query || "").trim();
-      if (gq && !gq.startsWith("!") && mtType(params) === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
-        aiwJob({ q: gq, r: result.results.filter((r) => !r.ctMiss).slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })) });
+      // task 311: the answer's ask waits until this search's reranker is done (aiwRun, at most AIW_GATE_MS): writing it on
+      // the same card at that moment made the ranking 2.2x slower (PC: 116 -> 255 ms p50), the loaded 35B alone nothing
+      if (gq && !gq.startsWith("!") && !aiwToolQ(gq) && mtType(params) === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
+      {
+        const after = new Promise((res) => RKGATE.set(result, res));
+        try { aiwYield(after); } catch {} // task 315: older answers' asks step aside for this ranking
+        aiwJob({ q: gq, r: result.results.filter((r) => !r.ctMiss).slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })), after });
+      }
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
-    const main = (async () => { const a = Date.now(); await ctResults(result, query, params, jq); const b = Date.now(); ph.rank = b - a; await widen(result, jq, params, hs); ph.widen = Date.now() - b; })();
+    const main = (async () => { const a = Date.now(); try { await ctResults(result, query, params, jq); } finally { rkOpen(result); } const b = Date.now(); ph.rank = b - a; await widen(result, jq, params, hs); ph.widen = Date.now() - b; })();
     await Promise.all([main, chWith(result, net, CH_WAIT_MS, main)]);
     if (!result.ctFall) try { mtVideosOnly(result, tab); } catch {} // widen can bring more
     try { mtApply(result, tab); } catch {}
@@ -328,34 +349,110 @@ const LEAD = { n: 0, led: 0 };
 // page lacks the topic ("apple pie" -> apple.com) or a search with no other topic word moves nothing.
 export const LEADW = { nav: 12, seo: 8, scope: 1000 };
 const SCOPE_MAX = 3;
-export const scopeHits = (rs, q) => {
-  const ws = relWords(q).filter((w) => /\p{L}/u.test(w));
-  if (ws.length < 2) return [];
-  const toks = (t) => new Set(String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean));
+// Task 303 (Alex 2026-12-27: "wiki is good, needs natural lagnauge, also extended to things not just wiki possibly"):
+// a source named in plain words, anywhere and however it is said ("wiki page for X", "X on wikipedia", "the reddit
+// thread about X", "X youtube video", "what does mayo clinic say about X"), counts like task 232's site word. A word
+// (or two side by side: "mayo clinic" -> mayoclinic.org) is a source only when it is a result's own site name (a host
+// label; the engines bear it out), or "wiki"/"wikipedia" (Wikipedia's own search bears those out: wikiNamed). The words
+// that say "source" around it (on, from, the, thread, video, page, says, about...) leave the search with it: what is
+// left is the thing. Never when the source is the thing itself ("reddit stock", "youtube premium price", "how does
+// wikipedia work"): a result off that site whose title says the source word next to its neighbour in the search
+// ("Reddit stock", "How Wikipedia works") shows the search is about the site, and Google's order stays. "wiki" = the
+// wiki Google ranks highest (a game's own fan wiki may be it), "wikipedia" = always Wikipedia.
+const SRC_SPAN = new Set("the a an on from at in via per by according to about for of what does do did say says said think thinks s thread threads post posts video videos clip clips page pages article articles entry channel".split(" "));
+const SRC_ART = new Set(["a", "an", "the"]);
+const srcToks = (t) => String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const hostLabels = (r) => leadHost(r).split(".").slice(0, -1).filter((l) => l !== "www");
+export const isWikiResult = (r) => {
+  const h = leadHost(r); if (!h) return false;
+  const L = h.split(".");
+  if (L[L.length - 1] === "wiki" || L.slice(0, -1).some((l) => /^(wiki|wikipedia|fandom|wikia)$/.test(l))) return true;
+  try { return /^\/wiki\//.test(new URL(r.url).pathname); } catch { return false; }
+};
+export const sourceOf = (rs, q) => {
+  const s = String(q || "");
+  if (/(?:^|\s)site:/i.test(s)) return [];
+  const t = srcToks(s);
+  if (t.length < 2) return [];
+  const live = (rs || []).filter((r) => r && !r.visual && r.url);
   const out = [];
-  rs.forEach((r, i) => {
-    if (!r || r.visual) return;
-    const h = leadHost(r);
-    const labels = h.split(".").slice(0, -1).filter((l) => l !== "www");
-    const site = ws.find((w) => w.length >= 3 && labels.includes(w));
-    if (!site) return;
-    const topic = ws.filter((w) => w !== site && w.length >= 4 && !labels.includes(w));
-    if (!topic.length) return;
-    let path = ""; try { path = decodeURIComponent(new URL(r.url).pathname); } catch {}
-    const have = new Set([...toks(r.title), ...toks(path)]);
-    if (topic.every((w) => have.has(w) || have.has(`${w}s`) || (w.endsWith("s") && have.has(w.slice(0, -1))))) out.push(i);
-  });
+  for (let i = 0; i < t.length; i++) for (const n of [1, 2]) {
+    if (i + n > t.length) continue;
+    const name = t.slice(i, i + n).join("");
+    if (name.length < 3 || (n === 2 && t.slice(i, i + 2).some((w) => SRC_SPAN.has(w)))) continue;
+    const wiki = n === 1 && (name === "wiki" || name === "wikipedia");
+    const on = name === "wiki" ? isWikiResult : name === "wikipedia" ? (r) => hostLabels(r).includes("wikipedia") : (r) => hostLabels(r).includes(name);
+    if (!wiki && !live.some(on)) continue;
+    // the source span: the name and the source-saying words on either side of it
+    let a = i, b = i + n;
+    while (a > 0 && SRC_SPAN.has(t[a - 1])) a--;
+    while (b < t.length && SRC_SPAN.has(t[b])) b++;
+    const rest = [...t.slice(0, a), ...t.slice(b)];
+    const words = rest.join(" ");
+    const topic = relWords(words).filter((w) => /\p{L}/u.test(w) && w !== name);
+    if (!topic.length) continue;
+    // the thing itself: an off-site title says the name beside its neighbour in the search (articles skipped)
+    const q2 = t.filter((w) => !SRC_ART.has(w)), at = q2.indexOf(t[i]);
+    const prev = at > 0 ? q2[at - 1] : "", next = q2[at + n] || "";
+    const pl = (x, y) => x === y || x === `${y}s` || y === `${x}s`;
+    const self = live.slice(0, 10).filter((r) => !on(r) && !(wiki && isWikiResult(r))).some((r) => {
+      const tt = srcToks(r.title).filter((w) => !SRC_ART.has(w));
+      for (let k = 0; k + n <= tt.length; k++) if (tt.slice(k, k + n).join("") === name && ((next && tt[k + n] && pl(tt[k + n], next)) || (prev && k > 0 && pl(tt[k - 1], prev)))) return true;
+      return false;
+    });
+    if (self) continue;
+    out.push({ name, on, words, topic, wiki });
+  }
   return out;
 };
+export const scopeHits = (rs, q) => {
+  const toks = (t) => new Set(srcToks(t));
+  const out = new Set();
+  for (const c of sourceOf(rs, q)) {
+    let on = c.on;
+    // "wiki": only the wiki Google ranks highest (its best-placed wiki result's site)
+    if (c.name === "wiki") {
+      const ws = rs.map((r, i) => ({ r, i, g: gPos(r) })).filter((x) => x.r && !x.r.visual && isWikiResult(x.r)).sort((a, b) => (a.g ?? 1e9) - (b.g ?? 1e9) || a.i - b.i);
+      if (!ws.length) continue;
+      const h = leadHost(ws[0].r);
+      on = (r) => leadHost(r) === h;
+    }
+    rs.forEach((r, i) => {
+      if (!r || r.visual || !on(r)) return;
+      const labels = hostLabels(r);
+      const topic = c.topic.filter((w) => w.length >= 4 && !labels.includes(w));
+      if (!topic.length) return;
+      let path = ""; try { path = decodeURIComponent(new URL(r.url).pathname); } catch {}
+      // spacing and case inside a term never matter ("SPF 50" is "spf50"): adjacent tokens also count joined
+      const withJoined = (t) => { const a = [...toks(t)], l = srcToks(t); for (let k = 0; k + 1 < l.length; k++) a.push(l[k] + l[k + 1]); return new Set(a); };
+      const has = (set, w) => set.has(w) || set.has(`${w}s`) || (w.endsWith("s") && set.has(w.slice(0, -1)));
+      const have = new Set([...withJoined(r.title), ...withJoined(path)]);
+      const inTitle = topic.filter((w) => has(have, w));
+      if (inTitle.length === topic.length) { out.add(i); return; }
+      // the snippet may supply what the title lacks when the title already has half the topic words
+      if (inTitle.length * 2 >= topic.length) { const sn = withJoined(r.snippet || r.description); if (topic.every((w) => has(have, w) || has(sn, w))) out.add(i); }
+    });
+  }
+  return [...out].sort((a, b) => a - b);
+};
 // Search intent from the words alone (rk per intent reads result.ctIntent; it moves nothing)
-const I_OPIN = /\b(best|top \d+|worst|better|review|reviews|vs|versus|alternatives?|recommend(ed|ations?)?|compare|comparison|reddit|forums?|discussion|opinions?|worth it|any good|should i|anyone|experiences?|thoughts on|tips|ideas|advice)\b/;
+const I_OPIN = /\b(best|top \d+|worst|better|review|reviews|versus|alternatives?|recommend(ed|ations?)?|compare|comparison|reddit|forums?|discussion|opinions?|worth it|any good|should i|anyone|experiences?|thoughts on|tips|ideas|advice)\b/;
+// "vs" alone is not an opinion search ("word vs wrod" is a spelling question): it needs an opinion word, or two things of
+// a kind people compare (both sides carry a digit/model number, or both are a known product kind)
+const I_VS = /\s(vs\.?|v)\s/;
+const vsOpinion = (s) => {
+  const [a, b] = s.split(/\s+(?:vs\.?|v)\s+/);
+  if (b == null) return false;
+  const kind = /\d|\b(phones?|laptops?|cameras?|cars?|consoles?|xbox|iphone|android|macs?|pcs?|windows|linux|gpus?|cpus?|tvs?|headphones|keyboards?|monitors?|frameworks?|languages?|react|vue|python|java|javascript|rust|golang|node|bun|deno)\b/;
+  return kind.test(a) && kind.test(b);
+};
 const I_HOW = /^(how (to|do|can|should|does)|ways to|steps to)\b|\b(fix|error|install|set ?up|tutorial|not working|troubleshoot|configure|command|crash(es|ing)?)\b/;
 const I_BUY = /\b(buy|price|prices|cheap|cheapest|deals?|discount|coupon|for sale|shop|order online)\b/;
 const I_FACT = /^(what|who|whom|when|where|which|why|is|are|was|were|does|did|do|can|define|meaning of|definition of|how (many|much|old|tall|long|far|big))\b|\b(meaning|definition|population|capital of|born|age of|height of|net worth)\b/;
 export const queryIntent = (q, nav = false) => {
   const s = String(q || "").toLowerCase().trim();
   if (nav) return "nav";
-  if (I_OPIN.test(s)) return "opinion";
+  if (I_OPIN.test(s) || (I_VS.test(s) && vsOpinion(s))) return "opinion";
   if (I_HOW.test(s)) return "howto";
   if (I_BUY.test(s)) return "product";
   if (I_FACT.test(s)) return "fact";
@@ -401,6 +498,8 @@ export const leadScore = (rs, q = "", tab = "web") => {
   // Only the named site's best-placed result moves up; the rest of the order is unchanged
   const nx = navSite ? ks.filter((x) => !x.r.visual && !x.listed && leadHost(x.r) === navSite).sort((a, b) => a.e - b.e || a.i - b.i)[0] : null;
   if (nx) { nx.e -= LEADW.nav; nx.nav = true; nx.why.push("nav"); }
+  // Task 270: the article a search names Wikipedia for (wikiNamed: checked by its title or the redirect it matched) leads
+  for (const x of ks) if (x.r.ctNamed && !x.listed) { x.e -= LEADW.scope; x.why.push("named"); }
   // Task 232: a site the search is scoped to by one of its words leads with its on-topic pages (never on a site search)
   if (!navSite) {
     const sc = new Set(scopeHits(rs, q));
@@ -471,14 +570,14 @@ const ctResults = async (result, query, params, judge = query) => {
 // stay. For Wikipedia (its own engine reads "site:" as words and finds nothing) the article search is asked
 // directly (the API the knowledge panel already uses), so a Wikipedia site search always has Wikipedia's articles.
 // Nothing on the site from anywhere: the results stay as they were (an empty page helps no one). Status `site`.
-export const SITEQ = { s: 0, kept: 0, wiki: 0, none: 0 };
+export const SITEQ = { s: 0, kept: 0, wiki: 0, none: 0, named: 0 };
 export const siteOf = (q) => { const m = /(?:^|\s)site:(\S+)/i.exec(String(q || "")); return m ? m[1].toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "").replace(/^\*\./, "") : ""; };
 export const onSite = (url, d) => { try { const h = new URL(url).hostname.toLowerCase().replace(/^www\./, ""); return h === d || h.endsWith(`.${d}`); } catch { return false; } };
-export const wikiSearch = async (words, page = 1, ask = net) => {
-  const r = await ask(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(words)}&format=json&srlimit=15&sroffset=${(Math.max(1, page) - 1) * 15}&utf8=1`, { timeout: 4000, max: 400000, accept: "application/json", headers: WD_UA });
+export const wikiSearch = async (words, page = 1, ask = net, timeout = 4000) => {
+  const r = await ask(`https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(words)}&format=json&srlimit=15&sroffset=${(Math.max(1, page) - 1) * 15}&srprop=snippet%7Credirecttitle&utf8=1`, { timeout, max: 400000, accept: "application/json", headers: WD_UA });
   let j = null; try { j = JSON.parse(r.text || "null"); } catch {}
   const it = j && j.query && Array.isArray(j.query.search) ? j.query.search : [];
-  return it.map((x) => ({ title: String(x.title || ""), url: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(x.title || "").replace(/ /g, "_"))}`, snippet: String(x.snippet || "").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&#0?39;/g, "'").trim(), source: "Wikipedia" })).filter((x) => x.title);
+  return it.map((x) => ({ title: String(x.title || ""), url: `https://en.wikipedia.org/wiki/${encodeURIComponent(String(x.title || "").replace(/ /g, "_"))}`, snippet: String(x.snippet || "").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&#0?39;/g, "'").trim(), source: "Wikipedia", ...(x.redirecttitle ? { also: String(x.redirecttitle) } : {}) })).filter((x) => x.title);
 };
 export const siteOnly = async (result, q, params, ask = net) => {
   const d = siteOf(q);
@@ -496,6 +595,36 @@ export const siteOnly = async (result, q, params, ask = net) => {
   if (!keep.length) { SITEQ.none++; return false; }
   SITEQ.kept++;
   result.results = keep;
+  return true;
+};
+// Task 270 (⚑ 1798337340498, "wiki should show up when i say wiki"): a search that names Wikipedia by a word ("<thing>
+// wiki", "<thing> wikipedia"; task 303: any wording, sourceOf) wants the article, whose title may be another name for the same thing
+// (the article under its main name, the searched name only a redirect to it: the engines' titles and the reranker
+// never see that the two are one). Wikipedia's own search follows its redirects and says which one it matched
+// (redirecttitle), so its article is the one whose title OR matched redirect carries every topic word of the search
+// (the site word left out; a plural matches its singular). That article leads (ctNamed -> leadScore); it is added when
+// the engines didn't bring it, or the engines' copy of it is moved up. Web, page 1; a slow Wikipedia never holds the
+// results past WIKI_WAIT. Status `site.named`.
+const WIKI_WAIT = 1500;
+const wikiHit = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && (a.startsWith(b) || b.startsWith(a)));
+const wikiKey = (u) => { try { const x = new URL(u); if (!/^en\.(?:m\.)?wikipedia\.org$/.test(x.hostname.replace(/^www\./, ""))) return ""; const m = /^\/wiki\/([^/?#]+)$/.exec(decodeURIComponent(x.pathname)); return m ? m[1].replace(/_/g, " ").toLowerCase() : ""; } catch { return ""; } };
+export const wikiNamed = async (result, q, params, ask = net) => {
+  if (!result || !Array.isArray(result.results) || Number((params && params.page) || 1) > 1) return false;
+  // task 303: named in plain words anywhere (sourceOf: the source-saying words leave, never when Wikipedia is the
+  // thing itself); "wiki" asks Wikipedia only when Google ranks no other wiki above it
+  const cs = sourceOf(result.results, q), c = cs.find((x) => x.name === "wikipedia") || cs.find((x) => x.name === "wiki");
+  if (!c) return false;
+  if (c.name === "wiki") { const w = result.results.map((r, i) => ({ r, i, g: gPos(r) })).filter((x) => x.r && !x.r.visual && isWikiResult(x.r)).sort((a, b) => (a.g ?? 1e9) - (b.g ?? 1e9) || a.i - b.i)[0]; if (w && !/(^|\.)wikipedia\.org$/.test(leadHost(w.r))) return false; }
+  const words = c.words, topic = c.topic;
+  const named = (t) => { const ws = String(t || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean); return topic.every((w) => ws.some((x) => wikiHit(w, x))); };
+  const hits = await wikiSearch(words, 1, ask, WIKI_WAIT).catch(() => []);
+  const art = hits.slice(0, 3).find((x) => named(x.title) || named(x.also));
+  if (!art) return false;
+  const k = art.title.toLowerCase();
+  const own = result.results.find((r) => r && wikiKey(r.url) === k);
+  if (own) own.ctNamed = 1;
+  else { const { also, ...a } = art; result.results.unshift({ ...a, ctNamed: 1, score: Math.max(1, ...result.results.map((r) => +(r && r.score) || 0)) + 1 }); }
+  SITEQ.named++;
   return true;
 };
 // Task 171 (RESEARCH.md exam 'left out words': "headphones -bluetooth" showed "Best Bluetooth headphones" first):
@@ -570,7 +699,7 @@ export const notFold = async (result, q) => {
   const rs = result.results.filter((r) => r && notHit(terms, `${r.url || ""} ${stripT(r.title || "")} ${stripT(r.snippet || "")}`)).slice(0, NOT_MAX);
   if (!rs.length) return 0;
   const docs = rs.map((r) => `${stripT(r.title)}. ${stripT(r.snippet)}`.slice(0, 1200)), typed = String(q).trim();
-  const ask = (qq) => vis("/rank", { q: qq, docs }, RANK_WAIT_MS);
+  const ask = (qq) => vis("/rank", { q: qq, docs }, SIDE_WAIT_MS);
   const [no, yes] = await Promise.all([ask(typed), ask(`${rest} ${terms.map((t) => t.join(" ")).join(" ")}`)]);
   if (!no || !yes || !Array.isArray(no.s) || !Array.isArray(yes.s)) { NOTQ.miss++; return 0; }
   NOTQ.ask += rs.length;
@@ -643,6 +772,7 @@ const ctResults0 = async (result, query, params, judge = query) => {
   if (!result || !Array.isArray(result.results) || !query) return; // v199: Videos ranked too (relevance on every tab)
   const typed = String(query).trim().slice(0, 300), q = String(judge).trim().slice(0, 300), same = q === typed, tn = (kpQuery(typed) || typed).toLowerCase();
   if (type === "web") await siteOnly(result, q, params).catch(() => false);
+  if (type === "web") await wikiNamed(result, q, params).catch(() => false);
   const rs = result.results.slice(0, 60);
   if (!rs.length || q.startsWith("!")) return;
   // Publisher names and the reranker run side by side (they used to add up)
@@ -689,6 +819,7 @@ const ctResults0 = async (result, query, params, judge = query) => {
   // productPass: same size, nothing moves). They used to hold every fresh page-1 Web search up to 1.6 s (sideWait):
   // productFor reads up to 6 result pages (feed median 756 ms) while the reranker needs ~190 ms.
   try { await rankPart(result, meanQual(q, type, params && params.page), rs, type, type === "web" && p1 ? typed.toLowerCase() : ""); } finally {
+    rkOpen(result); // task 311: this search's ranking is done, its AI answer may start writing
     await doi;
     if (meanW) { // v232: the meanings row's data before the results leave (rule 1)
       const w0 = Date.now(), missed = await meanW;
@@ -739,7 +870,7 @@ export const meanDrop = async (q, rs, vP, msP, near = meanNear) => {
     const target = p.pill === "def" ? meanDef(v.alts, ms) : p.pill;
     if (target === -1 && p.pill === "def") return;
     const texts = rs.map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400));
-    const at = await near(v, texts, ms, RANK_WAIT_MS).catch(() => null);
+    const at = await near(v, texts, ms, SIDE_WAIT_MS).catch(() => null);
     if (!at) return null;
     const gone = rs.filter((r, i) => typeof at[i] === "number" && at[i] !== target);
     if (gone.length === rs.length) return null; // never an empty page
@@ -930,7 +1061,7 @@ const rankPart = async (result, q, rs, type, pub = "") => {
       if (type === "web" && (QLIKE.test(q) || q.split(/\s+/).length >= 2)) rs.slice(0, 6).forEach((r, i) => sentences(r.snippet).slice(0, 4).forEach((x) => sents.push([i, x])));
       run = (async () => {
         const r0 = Date.now();
-        const j = await vis("/rank", { q, docs: docs.concat(sents.map(([, x]) => x)) }, RANK_RUN_MS);
+        const j = await vis("/rank", { q, docs: docs.concat(sents.map(([, x]) => x)), p: type === "web" ? 0 : 1 }, RANK_RUN_MS);
         const ms = rankSample(!!j, Date.now() - r0);
         if (ms != null) speedAdd(SPEED.rank, ms);
         if (j) { if (typeof j.gpu === "number") { speedAdd(SPEED.gpu, j.gpu); speedAdd(SPEED.queue, j.wait); } }

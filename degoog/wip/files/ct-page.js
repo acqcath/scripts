@@ -1,5 +1,5 @@
-// clean-titles v498
-const CT_VER = "v498";
+// clean-titles v560
+const CT_VER = "v560";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -118,6 +118,8 @@ const docKey = (raw) => {
     segs = segs.filter((s, i) => !(i < 2 && LOCALE_SEG.test(s) && !/^(kb|api|docs|en)$/i.test(s) || (i < 2 && /^(en|kb)$/i.test(s))));
     // Apple support: /kb/HT201295, /en-us/HT201295 and /HT201295 are one article
   }
+  // A site's home page in a region ("/en_us", "/en-gb", "/en") is its home page: the same document as "/"
+  if (segs.length === 1 && /^(?:en|[a-z]{2}[-_][a-z]{2,4})$/i.test(segs[0])) segs = [];
   let path = "/" + segs.join("/");
   path = path.replace(PAGE_TAIL, "").replace(/\.amp(?:\.html)?$|\/amp$/i, "").replace(/\/index\.(?:html?|php)$/i, "").replace(/\/+$/, "") || "/";
   const keep = [...u.searchParams].filter(([k]) => !DROP_PARAMS.test(k)).sort(([a], [b]) => (a < b ? -1 : 1));
@@ -198,7 +200,8 @@ const listCtx = (q, psl, prefs = {}) => ({ add: deduper(psl), copies: [], named:
 const navName = (q) => {
   const s = String(q || "").toLowerCase().trim();
   if (!s || /[?:]|^!|\bsite:/.test(s)) return "";
-  const w = s.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  // "quill & fern" / "quill + fern" name quillandfern.com: the sign is the word "and"
+  const w = s.replace(/\s*[&+]\s*/g, " and ").split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   if (!w.length || w.length > 3) return "";
   const j = w.join("");
   return j.length >= 4 && j.length <= 30 && /\p{L}/u.test(j) ? j : "";
@@ -512,10 +515,10 @@ const commentCut = (text, forum = true) => {
 };
 // task 167: a count set off by separators anywhere else in a forum result's text ("Text ... · 84 comments",
 // "84 comments · 3 yr ago" at the end): the count, where it starts and how many characters to cut (one separator
-// with it). Running text ("We found 5 comments") is not a count. -> null
+// with it; a full stop or comma right after it, as Reddit's snippets end it, task 281). Running text ("We found 5 comments") is not a count. -> null
 const commentAny = (text) => {
   const s = String(text || "");
-  const m = /(^|\s*[·•|]\s*)(\d[\d,]*(?:\.\d+)?[kKmM]?)\+?\s+(?:comments?|replies|reply|answers?)(?=\s*(?:[·•|]|$))/i.exec(s);
+  const m = /(^|\s*[·•|]\s*)(\d[\d,]*(?:\.\d+)?[kKmM]?)\+?\s+(?:comments?|replies|reply|answers?)(?=\s*(?:[·•|]|$)|[.,;:](?:\s|$))/i.exec(s);
   if (!m) return null;
   const x = m[2].replace(/,/g, ""), n = Math.round(parseFloat(x) * (/k$/i.test(x) ? 1e3 : /m$/i.test(x) ? 1e6 : 1));
   return Number.isFinite(n) ? { n, at: m.index, len: m[0].length } : null;
@@ -656,7 +659,7 @@ const dictOff = (q, url, title) => {
 const REL_TOK = /(?<![\p{L}\p{N}.])\.net(?![\p{L}\p{N}])|[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)+|(?<![\p{L}\p{N}])[a-z](?:#|\+\+)(?![\p{L}\p{N}#+])|\d+(?:\.\d+)+(?![\p{L}\p{N}])|[\p{L}\p{N}]+/gu;
 const relToks = (t) => {
   const out = [];
-  for (const [w] of String(t || "").toLowerCase().replace(/(\d)[-\/](?=\d)/g, "$1").matchAll(REL_TOK)) {
+  for (const [w] of txtFold(t).replace(/(\d)[-\/](?=\d)/g, "$1").matchAll(REL_TOK)) {
     if (!w.includes("-")) { out.push(w); continue; }
     if (/\d/.test(w) && /\p{L}/u.test(w)) out.push(w);
     out.push(...w.split("-"));
@@ -724,11 +727,15 @@ const relJudgeable = (q) => { const t = qToks(q); return t.length > 0 && relWord
 // Core words: the search's words that 40%+ of the first results share (at least 3 of them). Empty = no core (every
 // result is judged as before). Words found in nearly every result but too common to say anything still qualify:
 // they are then simply shared by the related results too.
+// Task 295: a first batch of 3-4 results works with what there is: a word every one of them holds; the page asks again
+// as results come in until it has 5 (page/02 relPass). Not "most of them": a missing core word folds whatever the AI
+// says, and 2 of 3 or 3 of 4 made a word core that a right page puts otherwise (FlyTAP for "tap air portugal", the
+// Bradbury thread for "short story house runs itself...": 2 of 119 recorded searches).
 const relCore = (words, texts) => {
   const n = (texts || []).length;
-  if (n < 5 || !words.length) return [];
+  if (n < 3 || !words.length) return [];
   const toks = texts.map((x) => [...new Set(relToks(x))]);
-  const need = Math.max(3, Math.ceil(n * 0.4));
+  const need = n < 5 ? n : Math.max(3, Math.ceil(n * 0.4));
   return words.filter((w) => toks.filter((ts) => ts.some((t) => relHit(w, t))).length >= need);
 };
 const related = (words, ident, text, engines, pos) => matchShare(words, text) > 0 || engines >= 2 || (ident && pos < 3);
@@ -774,12 +781,26 @@ const mainTopic = (rs) => {
 // Task 161: a page on one word of a longer search (an encyclopedia page on the material in a shopping search): it names
 // under half of the search's 3+ words. A model name counts once ("dbr 12" = "dbr12"), and so do two words the page
 // writes together ("air fryer" = "airfryer"). Never a verdict alone: page/02 folds it only when the answer AI scores it low.
-const relThin = (q, text) => {
+// Task 288 ⚑ (a two-word name search showed pages on someone else who shares only the first name): the same for a
+// two-word search whose words stand together (relPair): a page naming one of the two is on another thing.
+const relThin = (q, text, two = null) => {
   const all = relToks(qPlus(q)), words = relWords(q).filter((w) => all.includes(w));
-  if (words.length < 3) return false;
   const toks = [...new Set(relToks(text))];
+  if (two && words.length === 2) return !pairIn(two, relToks(text)) && !two.every((w) => toks.some((t) => relHit(w, t)));
+  if (words.length < 3) return false;
   const pair = (w) => all.some((x, i) => (x === w && ((i + 1 < all.length && toks.includes(x + all[i + 1])) || (i > 0 && toks.includes(all[i - 1] + x)))));
   return words.filter((w) => toks.some((t) => relHit(w, t)) || pair(w)).length * 2 < words.length;
+};
+// Task 288: a two-word search whose words stand side by side ("ada lovelace", "actor model") and that this page's own
+// results mostly write side by side or joined (40%+ of them, at least 3, like relCore; most of a first batch under 5) is one name or term: -> its two
+// words, else null. Read from the results each time ("population of pittsburgh", "swift closures": no pair).
+const pairIn = (p, toks) => toks.includes(p[0] + p[1]) || toks.some((t, i) => t === p[0] && toks[i + 1] === p[1]);
+const relPair = (q, texts) => {
+  const all = relToks(qPlus(q)), words = relWords(q).filter((w) => all.includes(w)), n = (texts || []).length;
+  if (words.length !== 2 || n < 2 || all[all.indexOf(words[0]) + 1] !== words[1]) return null;
+  const k = texts.filter((x) => pairIn(words, relToks(x))).length;
+  // Task 295: a first batch of 2-4 results: most of them (2 of 3, 3 of 4, both of 2); a pair only folds with a weak AI score
+  return k >= (n >= 5 ? Math.max(3, Math.ceil(n * 0.4)) : Math.floor(n / 2) + 1) ? words : null;
 };
 // Task 140 (b) ⚑ "make the image titles look better, especially the reddit r/ ones": a Reddit title's wrappers, read
 // once for every tab -> {title, sub}. "r/x on Reddit: T", "From the x community on Reddit: T", "T : r/x - Reddit",
@@ -920,7 +941,7 @@ const aiSize = (q) => {
   return { k: "medium", lines: 5 };
 };
 
-// GENERATED by build.py from files/answers/NN-*.js (edit those, not this file) sha1:8b0fe2fbc4dd
+// GENERATED by build.py from files/answers/NN-*.js (edit those, not this file) sha1:c1000bc46bc9
 // ----- answers/01-math.js: number formatting and the safe math parser (the import below is for files/answers.js, which build.py writes) -----
 // ===== Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns =====
 // answer(q, now) -> null, or { kind, label, value | title + href, detail, copy, swatch? }. Pure: the page draws it in
@@ -1821,8 +1842,14 @@ const KP_ASK = / (?:specs|spec sheet|specifications|tech specs|price|msrp|launch
 const kpSongAsk = (q) => / (?:lyrics|song lyrics|song meaning|chords|guitar chords)$/i.test(String(q || "").trim());
 // Model numbers (ps5, s24, m1, rtx4090, a7iv) are names; other letter-digit words (tracking numbers, code) aren't
 const KP_MODEL = /^\p{L}{1,4}\d{1,5}\p{L}{0,3}$/u;
+// Task 274: a place asked about by its size ("population of portugal", "whats the population of canada", "how big is
+// texas", "portugal population") is the place: the card's name is the place alone. And a site word ("toaster ovens
+// wikipedia", "wikipedia toaster ovens") is where to look, not part of the name (task 270).
+const KP_PLACE_ASK = [/^(?:what(?:'?s| is| are) )?(?:the )?(?:total )?(?:population|area|land area) (?:of|in) (?:the )?(.+)$/i, /^how (?:big|large) is (?:the )?(.+)$/i, /^how many people (?:live|are) in (?:the )?(.+)$/i, /^(.+?) population$/i];
+const KP_WIKI = /^(?:wikipedia|wiki) (?=\S)|(?<=\S) (?:on |in |from )?(?:wikipedia|wiki)$/i;
 const kpQuery = (q) => {
-  const s = String(q || "").trim().replace(/\s+/g, " ").replace(KP_ASK, "");
+  let s = String(q || "").trim().replace(/\s+/g, " ").replace(/[?!.]+$/, "").replace(KP_WIKI, "").replace(KP_ASK, "");
+  for (const re of KP_PLACE_ASK) { const m = re.exec(s); if (m) { s = m[1]; break; } }
   if (s.length < 2 || s.length > 60 || s.split(" ").length > 5) return null;
   if (!/^[\p{L}\d][\p{L}\d .'&-]*$/u.test(s) || /^[\d .-]+$/.test(s) || KP_NOT.test(s)) return null;
   // Code-like words (useEffect, 1Z999…) aren't names of things
@@ -2887,7 +2914,7 @@ const cardUseful = (c, q = "", o = {}) => {
 // so the one gate and the live types' word and answer rules ride along on it (server/01-base.js unpacks them).
 cardGood.live = { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer };
 
-return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cutStamp, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentAny, commentLabel, sciBits, dayDiff, relDate, pubStamp, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, DICT_SITE, DICT_TITLE, dictAsk, dictOff, minusOf, qPlus, minusHit, relWords, relIdent, matchShare, qOnly, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, mainTopic, relThin, redditTitle, fixQuotes, tidyTitle, FLAG_CATS, FLAG_KINDS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, threadKey, forumsAsked, blockShare, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, CARD_MUST, cardAsks, glanceKind, cardGood, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, PIC_KINDS, PIC_GROUP, picShape, picOn, picScores, picLines, picButtons, picFill, priceFill, FACT_ROWS, FACT_OWN, factKind, factRows, meanWords, prim, chipText, meaningSwitch, sameMeaning, meaningTyped, MEAN_OTHER_TEXT, meanOther, meanLead, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer, chance, SNIP_TYPES, snipTypeOf, wxQuery, snipWord, UF_DAY, ufAbout, cardUseful };
+return { pslParse, regDomain, shortTarget, arxivId, ytVid, docKey, titleKey, deduper, dedupe, namedSites, listCtx, navName, navDist, shapeOf, filterSite, onlyLine, onlyQuery, acctOf, planPage, txtFold, txtWords, copyKey, sameCopy, vidWords, contentAsk, vidSimilar, unblockText, seoSigns, seoSure, seoVerdict, betaGrid, betaAbove, betaGreater, betaDraw, median, quantile, PAYWALL_SITES, paywalled, cutStamp, cleanSnippet, joinBroken, tidyText, dateLabel, shortCount, commentCut, commentAny, commentLabel, sciBits, dayDiff, relDate, pubStamp, ageShort, ageLong, cmuCourse, SCHOLAR, tabLow, kindHost, DICT_SITE, DICT_TITLE, dictAsk, dictOff, minusOf, qPlus, minusHit, relWords, relIdent, matchShare, qOnly, namesIt, relJudgeable, relCore, related, mediaWeak, MEDIA_WEAK, mediaWeakFold, topicOf, mainTopic, relThin, relPair, redditTitle, fixQuotes, tidyTitle, FLAG_CATS, FLAG_KINDS, fmtShares, boxWorth, blockPick, boxSpot, boxAt, blockGo, threadKey, forumsAsked, blockShare, prodShow, resultsSubject, cardOff, aiSize, fmtNum, calc, cvUnits, convert, percent, dateMath, fltUrl, pattern, cvCurrencies, currency, TZ_LIST, tzConvert, clockAnswer, uuidAnswer, toolLink, eolQuery, eolAnswer, WD_PROP, wdQuery, wdAnswer, cmuAgg, cmuAnswer, sportsAnswer, wxCond, wxFahr, wxAnswer, stkQuery, stkNum, stkVol, stkChg, stkAnswer, kpSongAsk, kpQuery, kpMatch, kpAgree, kpFromResults, GLANCE_ROWS, CARD_KINDS, PRODUCT_SPECS, KIND_ALIAS, cardKind, askedField, kindFacts, glanceFacts, shortWhat, GLANCE_SHORT, glanceExtra, glanceTwo, glanceClean, CARD_MUST, cardAsks, glanceKind, cardGood, vsQuery, CMP_BETTER, kpCompare, prodCompare, songAct, svcLinks, kpTrust, kpGlance, prodGlance, srcGlance, ldGlance, PIC_KINDS, PIC_GROUP, picShape, picOn, picScores, picLines, picButtons, picFill, priceFill, FACT_ROWS, FACT_OWN, factKind, factRows, meanWords, prim, chipText, meaningSwitch, sameMeaning, meaningTyped, MEAN_OTHER_TEXT, meanOther, meanLead, meaningRow, visualQ, deeplUrl, answer, QA_LEAD, qaAbout, PRED_N, predClass, predPick, dictQuery, pkgQuery, pkgAnswer, fltQuery, fltAnswer, recipesAnswer, dictAnswer, chance, SNIP_TYPES, snipTypeOf, wxQuery, snipWord, UF_DAY, ufAbout, cardUseful };
 })();
 // ----- page/01-base.js: bridge to the server, search identity, title cleaning helpers -----
 // Every plugin request goes through degoog's command address: iPhone content blockers reject /api/plugin/ addresses
@@ -3399,10 +3426,17 @@ const relPass = () => {
   // that was small or mostly off-topic left the core empty for the whole search, so later off-topic results were
   // judged by the answer AI alone, which says yes to nearly anything for a made-up word (v142 ⚑: ten "commercial
   // property insurance" results in the middle of a one-word search, none folded)
-  if (!RP.core || !RP.core.length) {
+  // Task 295: a first batch under 5 is judged by what it has (core relCore: words all 3-4 hold; relPair: most of 2-4),
+  // and both are asked again with each batch until 5 results are in. Only rows arriving now use them: a row already
+  // shown never moves or goes.
+  const grow = RP.txt.length < 5;
+  if (grow || !RP.core || !RP.core.length) {
     for (const el of fresh) RP.txt.push(`${resultUrl(el)} ${el.querySelector("a.result-title")?.textContent || ""} ${el.querySelector(".result-snippet")?.textContent || ""}`);
-    if (RP.txt.length >= 5) RP.core = CT.relCore(words, RP.txt);
+    RP.core = CT.relCore(words, RP.txt);
   }
+  // Task 288: a two-word name or term the results write together (core relPair): a page naming one of its words is thin
+  if (grow || RP.pair === undefined) RP.pair = [CT.relPair(q0, RP.txt), fixQ ? CT.relPair(fixQ, RP.txt) : null];
+  const [pair, pairFix] = RP.pair || [];
   const core = RP.core || [];
   let out = [];
   for (const el of fresh) {
@@ -3427,10 +3461,10 @@ const relPass = () => {
     // The first result is judged like every other (v146 ⚑: a "DID" medical page and a store's home page sat at the top
     // of a politics question and a made-up word, both scored ~0 by the answer AI); a batch never folds all its results
     // Task 161: a page on one word of a 3+ word search that the AI also scores low goes too, and shared topic words
-    // don't bring it back (r.thin)
+    // don't bring it back (r.thin); task 288: also on one word of a two-word name the results write together
     r.weak = aiWeak(ai);
     r.not = !!ai && ai.p < 0; // task 189: shared topic words never bring it back
-    r.thin = r.weak && !qIdent && CT.relThin(q0, txt) && (!fixQ || CT.relThin(fixQ, txt));
+    r.thin = r.weak && !qIdent && CT.relThin(q0, txt, pair) && (!fixQ || CT.relThin(fixQ, txt, pairFix));
     RP.all.push(r);
     const ok = coreOk && named && (!ai || aiAbout(ai.p)) && !r.thin;
     if (ok) RP.ok++;
@@ -3555,7 +3589,7 @@ const siteBox = (f, els) => {
   while (below && !(below.classList.contains("result-item") && below.style.display !== "none" && !below.classList.contains("ct-grouped"))) below = below.nextElementSibling;
   const bs = below ? sc(below) : undefined;
   if (typeof bs !== "number") return null;
-  const pick = CT.blockPick(els.map((el) => ({ el, ai: sc(el) })), fmt.text, fmt.text * bs, 4, 2);
+  const pick = CT.blockPick(els.map((el) => ({ el, ai: sc(el) })), fmt.text, fmt.text * bs, LIST_MAX, 2);
   if (pick.length < 2) return null;
   const t0 = f.after.querySelector("a.result-title")?.textContent || "";
   if (pick.every((p) => CT.vidSimilar(t0, p.el.querySelector("a.result-title")?.textContent || ""))) return null;
@@ -4694,8 +4728,10 @@ const earlyStart = () => {
       if (early.get(name)?.key === key) return;
       const e = { key, data: undefined };
       early.set(name, e);
+      const t0 = performance.now(); // task 276: one time per fetch kind (request -> answer read), never the search text
+      const timed = () => { try { bridge("spd", {}, JSON.stringify({ bg: type, ms: Math.round(performance.now() - t0) })).catch(() => {}); } catch {} };
       fetch(`/api/search?q=${encodeURIComponent(q)}&type=${type}`, BG).then((x) => (x.ok ? x.json() : null))
-        .then((j) => { e.data = j && Array.isArray(j.results) && !j.ctFall ? j : null; }, () => { e.data = null; });
+        .then((j) => { e.data = j && Array.isArray(j.results) && !j.ctFall ? j : null; timed(); }, () => { e.data = null; });
     };
     const pic = SHOW.img !== false && !shaped(q) && (CT.visualQ(q) || visualSeen.has(qHash(q)));
     if (pic) imgGo();
@@ -6202,14 +6238,6 @@ const skelHeld = (g) => {
   if (!g.ctHeld) { g.ctHeld = 1; setTimeout(() => { if (g.isConnected && !g.dataset.ctSkel) { g.ctOut = 1; skel(g); } }, 400); }
   return true;
 };
-// The width the screen really has: on a touch screen never more than the screen itself (the layout can be ~980 wide
-// while an iPhone page is still loading); elsewhere the window's
-const COARSE = matchMedia("(pointer: coarse)"); // not TOUCH: that one also asks for a narrow layout
-const devW = () => {
-  let s = Infinity;
-  try { if (COARSE.matches && screen.width > 0) s = matchMedia("(orientation: landscape)").matches ? Math.max(screen.width, screen.height) : Math.min(screen.width, screen.height); } catch {}
-  return Math.min(innerWidth || s, s, document.documentElement.clientWidth || Infinity);
-};
 // degoog just drew a placeholder: redraw it in the shape of what comes, before the screen updates
 const skel = (root) => {
   for (const g of root.matches?.(".skeleton-results, .skeleton-image-grid") ? [root] : root.querySelectorAll?.(".skeleton-results, .skeleton-image-grid") || []) {
@@ -6221,16 +6249,14 @@ const skel = (root) => {
     const w = g.clientWidth || document.getElementById("results-list")?.clientWidth || innerWidth;
     const t = skelGet()[skelKey(w)];
     if (g.classList.contains("skeleton-image-grid")) {
-      // degoog's own column count for this width (render-media.tsx COLUMN_STEPS), the real grid's gaps (custom.css)
-      // v237 ⚑ ("why is four columns loading on my phone"): a phone is always the 3 columns its real grid has (custom.css),
-      // whatever width the placeholder measured before the page settled
-      // ⚑ 1797708068601 (iPhone, v383: "still starts as 4 columns instead of 2 while loading"): while an iPhone page is
-      // still loading, the page can be laid out wider than the screen (innerWidth and the placeholder's own width read
-      // ~980), so every width read here said desktop. The screen's real width (devW) decides, never the early layout.
-      const dw = devW(), cw = Math.min(w, dw);
-      const cols = dw <= 520 ? 2 : PHONE.matches || dw <= 800 || cw <= 800 ? 3 : cw <= 1100 ? 4 : cw <= 1400 ? 5 : 6; // v249: 2 up to 520 px (inline.js patches degoog's steps)
+      // Task 304 (Alex 2026-12-27: "sometimes images load in as four column rather than 2 on phone initially"; before:
+      // v237, ⚑ 1797708068601): the count of columns is never picked here. The tiles carry degoog's most (6) and the
+      // grid's own CSS (custom.css, ct-img) shows as many as the pictures will have at the width the list has right
+      // now; degoog's grid reads the same rules (inline.js). A width read here could be an early ~980 px iPhone layout,
+      // a hidden tab or a page that narrows later, and nothing would put it right afterwards.
+      const cols = 6;
       const ar = (t && t.ar) || [140, 100, 175, 115, 155, 90, 135, 105].map((h) => h / 200); // degoog's tiles at a 200px column
-      const per = Math.max(3, Math.ceil(((innerHeight * 1.2) / (w / cols)) / (ar.reduce((a, b) => a + b, 0) / ar.length)));
+      const per = Math.max(3, Math.ceil(((innerHeight * 1.2) / (Math.min(w, innerWidth || w) / cols)) / (ar.reduce((a, b) => a + b, 0) / ar.length)));
       const line = (cls, pct) => { const s = document.createElement("span"); s.className = cls; const i = document.createElement("i"); i.className = "ct-skt"; i.style.width = `${pct}%`; s.append(i); return s; };
       const colsEl = [];
       for (let c = 0; c < cols; c++) {
@@ -6251,7 +6277,10 @@ const skel = (root) => {
         colsEl.push(col);
       }
       g.replaceChildren(...colsEl);
-      predNote({ cols });
+      // the count the screen shows (for the report's predicted vs final columns), read after the frame is drawn
+      predNote({ cols: 0 });
+      const sk = SKP;
+      requestAnimationFrame(() => { if (sk && g.isConnected) sk.cols = colsEl.filter((c) => getComputedStyle(c).display !== "none").length; });
       continue;
     }
     // List tabs: the measured rows, repeated until the screen is full (the "more results" placeholder keeps its count).
@@ -6303,7 +6332,7 @@ const predFinal = (q) => {
   SKP = null;
   const T = (globalThis.__ctT && globalThis.__ctT.q === s.q) ? globalThis.__ctT.t0 : null;
   const out = { pcl: s.cls, skt: T != null ? Math.max(0, Math.round(s.t - T)) : null };
-  if (s.cols) { out.pcol = s.cols; out.fcol = list.querySelectorAll(".image-column").length || null; return out; }
+  if (s.cols != null) { out.pcol = s.cols || null; out.fcol = list.querySelectorAll(".image-column").length || null; return out; }
   const r = [...list.children].find((e) => e.classList.contains("result-item") && e.style.display !== "none");
   if (!r) return out;
   const top = Math.round(restRect(r).top - list.getBoundingClientRect().top), fm = document.querySelector(".ct-mean") ? 1 : 0;
@@ -6505,7 +6534,12 @@ const scroller = () => {
 const imFrame = () => { const hw = parseFloat(String(frameAR()).split("/")[1]); return (hw > 0 ? Math.min(2, Math.max(0.5, 1 / hw)) : 1.4).toFixed(3); };
 // ⚑ report (Alex, 2026-12-11: "a lot of things popping up in discussions and forums ... lets keep it to 3"): a list box
 // (threads, papers) on Web holds at most 3; worth still decides how many up to it; "More …" opens the full tab.
-const LIST_MAX = 3;
+// task 265 (Alex: "it just goes on for so long", the same box again): 2, shared by every list box (threads, papers, a
+// site's "More from"). Why 2: a row is ~150 px on a phone (source line, 2-line title, 3-line snippet, padding), so 3 rows +
+// heading + "More" fill two thirds of an 846 px screen (the report's), 2 under half; a box never grows after it is shown,
+// what is cut is one tap away ("More ..." opens the tab, a site's rest stays in its fold line). Row taps are kept on the
+// server only per kind (page/03 SEEN_KIND), not per row: the number rests on the screen, not on taps.
+const LIST_MAX = 2;
 const section = (cls, title) => { const s = fadeIn(mk("section", `ct-grp ${cls}`)); s.append(mk("h3", "ct-gh", title)); return s; };
 
 const COUNT = /(\d[\d,.]*\s*[kK]?)\+?\s+(comments?|answers?|replies|reply|posts?|votes?)\b/i;
@@ -7925,7 +7959,7 @@ const aiwRun = (l) => {
   }
   // bulleted: a line that starts with "- " (2+ more inside: "Name - what it is" stays one item) or "...: - " (1+ more)
   let head = "", rest = "";
-  const lead = /^[-•*+]\s+(.*)$/.exec(l), colon = lead ? null : /^(.*?:)\s+[-•]\s+(?=\S)(.*)$/.exec(l);
+  const lead = /^[-•*+]\s+(.*)$/.exec(l), colon = lead ? null : /^(.*?[:.!?])\s+[-•]\s+(?=\S)(.*)$/.exec(l);
   if (lead) rest = lead[1]; else if (colon) { head = colon[1]; rest = colon[2]; } else return [l];
   const parts = rest.split(/\s+[-•]\s+(?=\S)/);
   if (parts.length < (lead ? 3 : 2)) return [l];
@@ -7933,7 +7967,7 @@ const aiwRun = (l) => {
 };
 const aiwBlocks = (t) => {
   const out = [], lines = [];
-  for (const raw of String(t || "").split(/\n+/)) { const l = raw.trim(); if (l) lines.push(...aiwRun(l)); }
+  for (const raw of String(t || "").split(/\n+/)) { const l = raw.replace(/(\*{1,2})(?=\S)([^*\n]*?\S)\1/g, "$2").trim(); if (l) lines.push(...aiwRun(l)); }
   for (let i = 0; i < lines.length; i++) {
     const l = lines[i];
     if (AIW_MARK.test(l)) { if (i + 1 < lines.length) lines[i + 1] = `${l} ${lines[i + 1]}`; continue; }
@@ -7966,6 +8000,24 @@ const aiwDraw = (el, t, old = 0) => {
   });
   el.replaceChildren(...nodes);
   return c;
+};
+// Task 309: a follow-up's checked table (/aiw tb = {c: column names, r: [[row name, [cell or null]]]}), in the compare
+// rows' look (SPEC.md The AI answer): 2 things = "a | fact | b" like the compare card, 3-4 = the fact first, then one
+// column each. Columns share the width (never wider than the box: no sideways scroll on a phone), words wrap; a cell the
+// check didn't back says "not found"
+const aiwTable = (tb) => {
+  const c = (tb && tb.c) || [], two = c.length === 2, g = mk("div", `ct-aiw-tb ct-cmp${two ? " ct-aiw-tb2" : ""}`);
+  g.setAttribute("role", "table");
+  g.style.setProperty("--ct-tb-n", String(c.length));
+  const row = (k, vs, head) => {
+    const r = mk("div", `ct-cmp-r${head ? " ct-aiw-tbh" : ""}`); r.setAttribute("role", "row");
+    const cell = (x, cls) => { const d = mk("div", `${cls}${x == null ? " ct-aiw-nf" : ""}`, x == null ? "not found" : String(x)); d.setAttribute("role", head ? "columnheader" : cls === "ct-cmp-k" ? "rowheader" : "cell"); return d; };
+    if (two) r.append(cell(vs[0], "ct-cmp-a"), cell(k, "ct-cmp-k"), cell(vs[1], "ct-cmp-b"));
+    else r.append(cell(k, "ct-cmp-k"), ...vs.map((v) => cell(v, "ct-cmp-b")));
+    return r;
+  };
+  g.append(row("", c, true), ...((tb && tb.r) || []).map(([k, vs]) => row(k, vs, false)));
+  return g;
 };
 const aiwWords = (t) => (String(t || "").match(/\S+/g) || []).length;
 const aiwFit = (w) => {
@@ -8027,17 +8079,28 @@ const aiwAsk = (w, el, b, then, fail) => {
   const step = () => bridge("aiw", {}, JSON.stringify({ ...b, n })).then((j) => {
     if (!live()) return;
     if (!j) return Date.now() - t0 < SLOT_MS ? setTimeout(step, 700) : fail();
+    if (j.tb && j.d) { el.classList.remove("ct-aiw-wait"); el.replaceChildren(aiwTable(j.tb)); aiwFit(w); return then(j.t || ""); }
     if (typeof j.t === "string" && j.t.length > n) {
       if (!n) { el.classList.remove("ct-aiw-wait"); if (el.classList.contains("ct-aiw-text")) spdMark("box"); }
       const was = words; words = aiwDraw(el, j.t, was); n = j.t.length; aiwFit(w);
     }
-    if (j.x && !n) return fail();
+    if (j.x && !n) return fail(j.g || 0);
     if (j.d) return then(j.t || "");
     if (!n && Date.now() - t0 > SLOT_MS) return fail();
     step();
   }, () => (live() && Date.now() - t0 < SLOT_MS ? setTimeout(step, 1000) : live() && fail()));
   step();
 };
+// task 257 (Alex 2026-12-26: "if the big one not available then just say on degoog it aint avialble"): while a game
+// runs the model is off the GPU (/aiw g: 1). One plain line in the box's own place and size: no Load again, no retries,
+// no smaller model; the next search after the game closes asks again
+const AIW_GAME = "AI is off while a game is running. It comes back when you close it.";
+// task 278: the 35B not running at all (/aiw g: 2): one plain line too, no smaller model in its place
+const AIW_OFF = "The AI isn't available right now.";
+// task 280: the model wrote an answer but the check dropped every sentence (/aiw g: 3): one plain line, no Load again (the
+// same words would get the same dropped text)
+const AIW_NB = "The results don't back an answer.";
+const aiwOffT = (g) => (g === 3 ? AIW_NB : g === 2 ? AIW_OFF : AIW_GAME);
 const aiwFail = (w, tx, retry) => {
   const why = AI_ON.model === false ? "Couldn't write an answer yet: the AI model is still loading." : "Couldn't write an answer yet.";
   const again = mk("button", "ct-aiw-again", "Load again");
@@ -8087,7 +8150,8 @@ const aiwOn = (box, go = true) => {
     w._go = null;
     w.classList.remove("ct-aiw-failed");
     tx.replaceChildren(...waitLines(sz.lines)); tx.classList.add("ct-aiw-wait");
-    aiwAsk(w, tx, { q, r: topRes(6) }, done, () => {
+    aiwAsk(w, tx, { q, r: topRes(6) }, done, (g) => {
+      if (g) { tx.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err ct-aiw-game", aiwOffT(g))); spdMark("box"); w._go = () => { w._go = null; run(); }; return; }
       aiwFail(w, tx, () => { tries = 0; run(); });
       // v404 (⚑ 1797711609111): switching to the AI again after a failure asks again (it used to show the old failure)
       w._go = () => { w._go = null; tries = 0; run(); };
@@ -8109,7 +8173,7 @@ const aiwFollow = (w, f) => {
   turn.append(mk("div", "ct-aiw-q", f), a);
   fu.append(turn);
   w.classList.add("ct-aiw-open"); aiwFit(w);
-  aiwAsk(w, a, { q, r: topRes(6), f, h, base: AWC.get(w._k) || (tx ? tx.textContent : "") }, (t) => { turn._a = t; }, () => { a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", "Couldn't answer that yet. Ask again in a moment.")); });
+  aiwAsk(w, a, { q, r: topRes(6), f, h, base: AWC.get(w._k) || (tx ? tx.textContent : "") }, (t) => { turn._a = t; }, (g) => { a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", g ? aiwOffT(g) : "Couldn't answer that yet. Ask again in a moment.")); });
 };
 // ===== Task 220: the facts box's "Ask a follow-up" (SPEC.md The card, The AI answer) =====
 // Alex 2026-12-23 ("yes i love d"): every facts box (text card, picture card, glance card) ends in the same field as the
@@ -8136,7 +8200,7 @@ const factsFollow = (w, f) => {
   a.append(...waitLines(2));
   turn.append(mk("div", "ct-aiw-q", f), a);
   log.append(turn);
-  const fail = () => { a.classList.remove("ct-aiw-wait"); a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", "Couldn't answer that yet. Ask again in a moment.")); };
+  const fail = (g) => { a.classList.remove("ct-aiw-wait"); a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", g ? aiwOffT(g) : "Couldn't answer that yet. Ask again in a moment.")); };
   aiwAsk(w, a, { q: curQ(), r: topRes(6), f, h: w._h.slice(-4), c: w._c }, (t) => { if (t.trim()) w._h.push([f, t.trim()]); else fail(); }, fail);
 };
 document.addEventListener("submit", (e) => {
@@ -8723,7 +8787,7 @@ const kpPass = () => {
   const gl = { ...CT.priceFill(CT.picFill(CT.kpGlance(kp, q, res), pj && pj.ld), pj && pj.v), ...(kp0.pk ? { pk: kp0.pk } : {}) }, bad = CT.cardUseful(gl, q, { off: kp0.off, res, at: kp0.at }); // task 240: the one gate (about it, 3+ useful facts, units, fresh, results agree)
   if (bad) { cardWhy(key, "kp", gl, bad); return; }
   if (late) { if (infoTop(gl, "kp")) spdMark("kpLate"); return; }
-  for (const i of m.wiki) rows[i].dataset.ctKp = "1"; // the card replaces that result
+  // task 287: the article's row keeps the place the engines gave it (the card no longer hides it: fold, never hide)
   // v172 ⚑ (one box on top, never a snippet and a card: "that snippet could be product info, song info, or ai
   // summary"): the card's data goes in the top box; the list card only when an answer holds the top
   const put = infoTop(gl, "kp");
@@ -9078,16 +9142,23 @@ else init();
   try { if (localStorage.getItem("ct-ddg-on")) return; } catch { return; }
   try {
     const open = indexedDB.open("degoog");
+    // A browser with no "degoog" database yet: opening without a version would create an empty one at version 1
+    // and, kept open, block degoog's own open (which upgrades it) for 30 s. Abort so nothing is created.
+    open.onupgradeneeded = () => { try { open.transaction.abort(); } catch {} };
     open.onsuccess = () => {
       const db = open.result;
-      if (!db.objectStoreNames.contains("settings")) return;
-      const tx = db.transaction("settings", "readwrite"), st = tx.objectStore("settings"), get = st.get("engines");
-      get.onsuccess = () => {
-        const m = get.result && typeof get.result === "object" ? { ...get.result } : null;
-        const id = m && Object.keys(m).find((k) => /(?:^|-)duckduckgo(?:-engine)?$/i.test(k));
-        if (id && m[id] !== true) { m[id] = true; st.put(m, "engines"); }
-        try { localStorage.setItem("ct-ddg-on", "1"); } catch {}
-      };
+      const done = () => { try { db.close(); } catch {} };
+      try {
+        if (!db.objectStoreNames.contains("settings")) return done();
+        const tx = db.transaction("settings", "readwrite"), st = tx.objectStore("settings"), get = st.get("engines");
+        tx.oncomplete = tx.onabort = tx.onerror = done;
+        get.onsuccess = () => {
+          const m = get.result && typeof get.result === "object" ? { ...get.result } : null;
+          const id = m && Object.keys(m).find((k) => /(?:^|-)duckduckgo(?:-engine)?$/i.test(k));
+          if (id && m[id] !== true) { m[id] = true; st.put(m, "engines"); }
+          try { localStorage.setItem("ct-ddg-on", "1"); } catch {}
+        };
+      } catch { done(); }
     };
   } catch {}
 })();

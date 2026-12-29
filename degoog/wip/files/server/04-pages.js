@@ -92,7 +92,7 @@ export const ldObjects = (html) => {
   return out;
 };
 // The quick view for one page's HTML: {kind, title, facts: [[label, value]], lists: [{label, items}], text: [...]}
-export const qvFrom = (html, base = "") => {
+export const qvFrom = (html, base = "", n = 4) => {
   const objs = ldObjects(html);
   const pick = ORDER.map((t) => objs.find((o) => ldTypes(o).some((x) => x === t || (t === "LocalBusiness" && LOCAL.test(x))))).find(Boolean);
   const facts = [], lists = []; let drink = false;
@@ -147,18 +147,19 @@ export const qvFrom = (html, base = "") => {
       fact("By", ldTxt(pick.author, 80)); fact("Published", ldDay(pick.datePublished)); fact("Reading time", words > 0 ? `${Math.max(1, Math.round(words / 230))} min` : "");
       if (pick.isAccessibleForFree === false || String(pick.isAccessibleForFree).toLowerCase() === "false") fact("Access", "Paywall");
     }
-    if (facts.length || lists.length) return { kind, title, facts, lists, drink, ...(ldImg(pick.image) ? { img: ldImg(pick.image) } : {}), text: kind === "article" ? mainText(html) : [] };
+    if (facts.length || lists.length) return { kind, title, facts, lists, drink, ...(ldImg(pick.image) ? { img: ldImg(pick.image) } : {}), text: kind === "article" ? mainText(html, n) : [] };
   }
-  const text = mainText(html);
+  const text = mainText(html, n);
   return text.length ? { kind: "page", title: "", facts, lists, text } : null;
 };
-// Readability-like: paragraphs of real sentences from <article>/<main> (else the whole body), the first few
-export const mainText = (html) => {
+// Readability-like: paragraphs of real sentences from <article>/<main> (else the whole body), the first few (n: 4 for
+// Quick view; task 308's AI follow-up reads more of the same page)
+export const mainText = (html, n = 4) => {
   const body = (/<article\b[\s\S]*?<\/article>/i.exec(html) || /<main\b[\s\S]*?<\/main>/i.exec(html) || [html])[0];
   const ps = [];
   const re = /<p\b[^>]*>([\s\S]*?)<\/p>/gi;
   let m;
-  while ((m = re.exec(body)) && ps.length < 4) { const t = ldStrip(m[1]).replace(/\s+/g, " "); if (t.length >= 80 && /[.!?]["')\]]?$/.test(t) && !/cookie|subscribe|sign up|javascript/i.test(t)) ps.push(t.length > 700 ? `${t.slice(0, 699).trimEnd()}…` : t); }
+  while ((m = re.exec(body)) && ps.length < n) { const t = ldStrip(m[1]).replace(/\s+/g, " "); if (t.length >= 80 && /[.!?]["')\]]?$/.test(t) && !/cookie|subscribe|sign up|javascript/i.test(t)) ps.push(t.length > 700 ? `${t.slice(0, 699).trimEnd()}…` : t); }
   return ps;
 };
 // Never fetch this server's own network: the bridge has no sign-in, so a quick view could otherwise be pointed at
@@ -227,8 +228,8 @@ export const hostMark = (h, blocked, now = Date.now()) => {
 };
 export const blkStatus = (now = Date.now()) => ({ pr: { alt: `${PBP.prod2}/${PBP.prod}`, altP: `${PBP.prodP2}/${PBP.prodP}`, base: `${PBP.base2}/${PBP.base}` }, hosts: [...BLK.values()].filter((b) => now < b.until).length, blocked: `${PB.blocked}/${PB.fetched}`, skipped: PB.skipped, alt: `${PB.prod2}/${PB.prod}`, altP: `${PB.prodP2}/${PB.prodP}`, base: `${PB.base2}/${PB.base}` });
 export const _blkReset = () => { BLK.clear(); PROD_H.clear(); for (const k in PB) PB[k] = 0; for (const k in PBP) PBP[k] = 0; };
-export const qvFor = async (u, check = publicUrl) => {
-  const key = createHash("sha256").update(`qv\n${u}`).digest("hex").slice(0, 24);
+export const qvFor = async (u, check = publicUrl, n = 4) => {
+  const key = createHash("sha256").update(`qv\n${n === 4 ? "" : `${n}\n`}${u}`).digest("hex").slice(0, 24);
   const hit = _qv.get(key);
   if (hit && Date.now() - hit.t < TTL) return hit.v;
   let v = null, at = u;
@@ -241,7 +242,7 @@ export const qvFor = async (u, check = publicUrl) => {
     const bl = pageBlocked(r.status, r.text);
     hostMark(h, bl);
     if (bl) why("qv", `site blocks servers (http ${r.status})`);
-    else if (r.status === 200 && r.text) { v = qvFrom(r.text, at); why("qv", v ? `ok (${v.kind})` : "page has nothing to show"); }
+    else if (r.status === 200 && r.text) { v = qvFrom(r.text, at, n); why("qv", v ? `ok (${v.kind})` : "page has nothing to show"); }
     else why("qv", r.status >= 300 && r.status < 400 ? "redirect without address" : r.status ? `page http ${r.status}` : "no answer");
     break;
   }

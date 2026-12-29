@@ -158,3 +158,22 @@ test("reply counts (task 167): engine text anywhere on a forum row, thread keys 
   expect(await S.ccFor([], ["https://www.reddit.com/r/x/comments/abc/y/"])).toEqual({});
   expect(S.ccStatus().rows.reddit[1]).toBeGreaterThanOrEqual(1);
 });
+
+test("reply counts (task 262): a failing Hacker News answer and the Reddit count field are recorded", async () => {
+  const st0 = S.ccStatus();
+  expect(st0.fld).toBeDefined();
+  S.ccProbe({ results: [{ url: "https://www.reddit.com/r/x/comments/zz1/y/", source: "probeeng", title: "t", snippet: "plain", description: "55 comments" }] });
+  expect(S.ccStatus().fld.probeeng).toEqual({ description: 1 });
+  const real = globalThis.fetch;
+  globalThis.fetch = async () => new Response("null", { status: 200 });
+  try { await S.ccFor(["https://news.ycombinator.com/item?id=987654"]); } finally { globalThis.fetch = real; }
+  const e = S.ccStatus().err.hn;
+  expect(e[e.length - 1]).toEqual({ s: 200, h: "null", j: false });
+});
+
+test("reply counts (task 281): a Reddit count set off by separators and ended with a full stop is read", () => {
+  const a = C.commentAny("Reddit · r/x · 5 yr ago · 45 comments. Some text after");
+  expect(a && a.n).toBe(45);
+  expect(C.commentAny("5 yr ago · 1,204 replies, 3 votes").n).toBe(1204);
+  expect(C.commentAny("We found 5 comments. Then more")).toBe(null);
+});

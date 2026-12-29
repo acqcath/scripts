@@ -22,6 +22,18 @@ const sleep = (n) => new Promise((r) => setTimeout(r, n));
 const part = (fn) => { const rs = []; const rw = (name, ok, note = "") => rs.push([name, ok === true ? "PASS" : ok === false ? "FAIL" : String(ok), note]);
   return fn(rw, rs).then(() => rs, (e) => [...rs, ["Self-check part", "FAIL", String(e && e.message || e).slice(0, 120)]]); };
 
+// task 299: wait until ct-vision's /health says ready ({ok, embed set}); polls every `step` ms for at most `max` ms.
+// ask() returns the /health json (or throws). -> {ok, h, waited, why}
+async function visionReady(ask, wait, max, step) {
+  let waited = 0, why = "no answer";
+  for (;;) {
+    try { const h = await ask(); if (h && h.ok && h.embed) return { ok: true, h, waited, why: "" }; why = h && h.ok ? "embed model not loaded" : "health says not ok"; }
+    catch (e) { why = `no answer (${String(e && e.message || e).slice(0, 40)})`; }
+    if (waited >= max) return { ok: false, h: null, waited, why };
+    await wait(step); waited += step;
+  }
+}
+
 (async () => {
   // task 141 (AUDIT 12: the self-check was 60 of an install's 74 s, every step one after another): four parts run at
   // once, each with its own rows, printed in this order. A keeps the bridge/Wikidata checks one at a time (no bursts),
@@ -198,32 +210,22 @@ const part = (fn) => { const rs = []; const rw = (name, ok, note = "") => rs.pus
         }
       } catch (e) { rows.push(["Wikipedia engine's own code, direct", "SKIP", String(e && e.message || e).slice(0, 120)]); }
     }
-    // Image AI (ct-vision next to degoog): running on the GPU?, how fast, and what it would fold on a test image search
+    // Text models (ct-vision next to degoog: /rank + /embed). task 299: right after a restart it answers late, so wait for
+    // /health to say ready (at most 2 min), then check once; never ready = FAIL with the reason.
     {
       const V = "http://ct-vision:8077";
-      let h = null;
-      try { h = await (await fetch(`${V}/health`, { signal: AbortSignal.timeout(5000) })).json(); } catch {}
-      if (!h) rows.push(["Image AI (ct-vision)", "INFO", "not answering yet: the first build downloads PyTorch + the model (a few GB, ~10 min) in the background"]);
+      const g = await visionReady(async () => (await fetch(`${V}/health`, { signal: AbortSignal.timeout(5000) })).json(), sleep, 120000, 3000);
+      if (!g.ok) rows.push(["Text models (ct-vision)", "FAIL", `not ready after ${Math.round(g.waited / 1000)} s: ${g.why}`]);
       else {
-        rows.push(["Image AI (ct-vision)", h.device === "cuda" ? "PASS" : "INFO", (h.device === "cuda" ? `GPU: ${h.gpu}` : "running on the CPU (GPU not available to Docker): slower") + (h.load_s != null ? `; models loaded in ${h.load_s} s at start` : "")]);
-        // v172: the AI box's own chat model (loads after start; the first start downloads it, ~8 GB)
-        rows.push(["AI summary model (ct-vision chat)", h.chat ? "PASS" : "INFO", h.chat ? h.chat : `not loaded: ${h.chat_state || "older ct-vision"}${h.chat_state === "loading" ? " (first start downloads it in the background)" : ""}`]);
+        const h = g.h;
+        rows.push(["Text models (ct-vision)", h.device === "cuda" ? "PASS" : "INFO", (h.device === "cuda" ? `GPU: ${h.gpu}` : "running on the CPU (GPU not available to Docker): slower") + `; ready after ${Math.round(g.waited / 1000)} s` + (h.load_s != null ? `, models loaded in ${h.load_s} s` : "")]);
+        const post = async (path, b) => { const t0 = Date.now(); const r = await fetch(V + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b), signal: AbortSignal.timeout(15000) }); return [await r.json(), Date.now() - t0]; };
         try {
-          const j = await (await fetch(`http://127.0.0.1:${PORT}/api/search?q=kalimba&type=images`, { signal: AbortSignal.timeout(20000) })).json();
-          const res = (j.results || []).filter((x) => x && x.thumbnail).slice(0, 60);
-          const orig = (t) => { try { const u = new URL(t, "http://x"); return /\/proxy\/image$/.test(u.pathname) ? u.searchParams.get("url") : u.href; } catch { return ""; } };
-          const urls = res.map((x) => orig(x.thumbnail));
-          const post = async (path, b) => { const t0 = Date.now(); const r = await (await fetch(V + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(b), signal: AbortSignal.timeout(15000) })).json(); return [r, Date.now() - t0]; };
-          const [a, cold] = await post("/score", { q: "kalimba", urls, budget: 3 });
-          const [, warm] = await post("/score", { q: "kalimba", urls, budget: 3 });
-          const [nr, nearMs] = await post("/near", { url: urls[0], urls: urls.slice(1) });
-          const ps = (a.p || []).map((p, i) => [p, res[i].title || ""]).filter(([p]) => typeof p === "number").sort((x, y) => x[0] - y[0]);
-          const med = ps.length ? ps[Math.floor(ps.length / 2)][0] : 0, low = Math.min(0.02, med * 0.05);
-          const folded = ps.filter(([p]) => p < low);
-          rows.push(["Image AI speed (60 pictures)", cold <= 2500 && warm <= 300 ? "PASS" : "INFO", `first ${cold} ms (fetch + AI), again ${warm} ms, alike ${nearMs} ms; ${ps.length}/${urls.length} pictures read`]);
-          rows.push(["Image AI on 'kalimba'", folded.length <= ps.length / 3 ? "PASS" : "INFO", `median ${med.toFixed(4)}, folds ${folded.length}: ${folded.slice(0, 4).map(([p, t]) => `${p.toFixed(5)} ${t.slice(0, 32)}`).join(" | ") || "none"}; top ${ps.slice(-2).map(([p, t]) => `${p.toFixed(3)} ${t.slice(0, 24)}`).join(" | ")}`]);
-          if (!Array.isArray(nr.sim)) rows.push(["Image AI alike", "FAIL", "no answer"]);
-        } catch (e) { rows.push(["Image AI test search", "INFO", `could not run: ${String(e && e.message || e).slice(0, 60)}`]); }
+          const [r, rm] = await post("/rank", { q: "kalimba", docs: ["The kalimba is an African thumb piano.", "Tax rules for 2026."] });
+          rows.push(["Text models: rank", Array.isArray(r.s) && r.s.length === 2 && r.s[0] > r.s[1] ? "PASS" : "FAIL", `${rm} ms, scores ${JSON.stringify(r.s || r.error || r)}`.slice(0, 120)]);
+          const [e, em] = await post("/embed", { q: ["kalimba"] });
+          rows.push(["Text models: embed", Array.isArray(e.v) && e.v.length === 1 && e.v[0] ? "PASS" : "FAIL", `${em} ms, dim ${e.dim}${e.error ? " " + e.error : ""}`.slice(0, 120)]);
+        } catch (e) { rows.push(["Text models: rank/embed", "FAIL", String(e && e.message || e).slice(0, 80)]); }
       }
     }
     // Answer AI in degoog's search step (results hook): every result scored, best sentence for the featured snippet

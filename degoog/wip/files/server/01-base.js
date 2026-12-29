@@ -188,10 +188,30 @@ export const mirrorTo = (sites) => queueSites(async () => {
   const dg = await degoog();
   if (dg) await showSites(dg, sites);
 });
+// Task 287 (Alex 2026-12-27: "we shouldnt have wikipedia completely blocked ... it was only bad because it took up
+// space in results where it did not belong"): Wikipedia is never hidden as a site and never lifted; it keeps the
+// place the engines gave it, and an off-point article folds like any other off-point row. The lists' text without
+// a plain wikipedia.org line (any subdomain, block and score lists); patterns and every other line untouched.
+const WIKI_SITE = /^(?:[a-z-]+\.)?(?:m\.)?wikipedia\.org$/;
+export const wikiBack = (block, score) => {
+  const keep = (l, host) => !WIKI_SITE.test(cleanSite(host(l)));
+  return { block: String(block || "").split("\n").filter((l) => keep(l, (x) => x)).join("\n"), score: String(score || "").split("\n").filter((l) => keep(l, (x) => x.split("|")[0])).join("\n") };
+};
+// Once per install (a marker in this plugin's folder): a Hide you give Wikipedia afterwards stays yours
+const wikiBackOnce = async (dg) => {
+  const mark = `${DIR}/wiki-back-287`;
+  if (fs.existsSync(mark)) return;
+  const lists = await dg.readDomainLists();
+  const next = wikiBack(lists.domainBlockList, lists.domainScoreList);
+  if (next.block !== String(lists.domainBlockList || "")) await dg.writeDomainList("domainBlockList", next.block);
+  if (next.score !== String(lists.domainScoreList || "")) await dg.writeDomainList("domainScoreList", next.score);
+  fs.writeFileSync(mark, "1");
+};
 // Each Settings value degoog hands the plugin (start-up and every save): your edits there go into the lists
 export const sitesFromSettings = (raw) => queueSites(async () => {
   const dg = await degoog();
   if (!dg) return;
+  await wikiBackOnce(dg).catch(() => {});
   const rows0 = sitesOfRows(raw), m0 = readMirror(), rows = rows0 && hideOnly(rows0), m = m0 && hideOnly(m0);
   if (rows && m && !sameSites(rows, m)) {
     const delta = {};

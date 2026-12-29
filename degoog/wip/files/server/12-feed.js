@@ -127,6 +127,8 @@ export const statusWhen = (now, s) => {
   return { post: false, at: s.at + STATUS_GAP - now };
 };
 const QUIET_429 = 3 * 3600e3; // ntfy's window rolls (task 59), so after a 429 try again in 3 h, not at 00:00 UTC
+export const FEED_HARD = 200;
+export const statusStatsFit = (used, n) => used + n + 24 <= FEED_DAY; // 24 = a day of check-ins kept free
 const statusPush = async (force) => {
   statusT = 0;
   if (!statusReal()) return { ok: false, why: "test" };
@@ -136,9 +138,11 @@ const statusPush = async (force) => {
     const s = await statusText(); txt = s.core; // first, also when nothing may be posted: it checks the waits
     if (statusPush.quiet && now < statusPush.quiet) return { ok: true, quiet: true, why: STATUS_ERR.why };
     if (NTFY.hit && now - NTFY.hit < QUIET_429) { statusPush.quiet = NTFY.hit + QUIET_429; return { ok: true, quiet: true, why: STATUS_ERR.why }; } // a picture met the 429
-    if (ntfyUsed(now) >= FEED_DAY) return { ok: true, quiet: true, why: `feed budget ${FEED_DAY}/24 h used (the rest is kept for pictures)` };
+    // task 282: the signed check-in (one message) may go until ntfy's own ~250 a day is nearly used; the -stats parts (up to ~50
+    // at once on 2026-12-26 = the whole feed budget, so no check-in could go for a day) only if they fit below FEED_DAY
+    if (ntfyUsed(now) >= FEED_HARD) return { ok: true, quiet: true, why: `feed budget ${FEED_HARD}/24 h used` };
     const parts = s.parts.join("\n"), age = now - NTFY.st;
-    if (parts && (age > 12 * 3600e3 || (age > 6 * 3600e3 && parts !== statusPush.stats))) {
+    if (parts && (age > 12 * 3600e3 || (age > 6 * 3600e3 && parts !== statusPush.stats)) && statusStatsFit(ntfyUsed(now), s.parts.length)) {
       for (const p of s.parts) await ntfy(`${STATUS_TOPIC}-stats`, p);
       statusPush.stats = parts; NTFY.st = now; ntfySave();
     }

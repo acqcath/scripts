@@ -87,6 +87,17 @@ html:root { --ct-desc-lh-phone: 22px; --ct-desc-lines: 2; } /* U12: one body siz
    tabs when nothing is above). Same on phones (8 px there). */
 #results-layout.media-mode :is(.image-grid, .skeleton-image-grid) { padding-top: 0 !important; }
 .image-column { gap: 16px !important; }
+/* Task 304 (Alex 2026-12-27: "sometimes images load in as four column rather than 2 on phone initially"): the number of
+   Images columns has one source, these rules, read at the width the list really has at that moment. degoog's grid
+   takes --ct-cols (inline.js patches its column count to read it); the loading tiles always carry 6 columns and these
+   rules hide the rest, so no script reads a width (an early ~980 px iPhone layout, a hidden tab, a page that narrows)
+   and the tiles can never show another count than the pictures. Steps = degoog's, on the list's width (= the grid's). */
+#results-list:has(> :is(.image-grid, .skeleton-image-grid)) { container: ct-img / inline-size; }
+@container ct-img (width > 1400px) { :is(.image-grid, .skeleton-image-grid) { --ct-cols: 6; } }
+@container ct-img (width <= 1400px) { :is(.image-grid, .skeleton-image-grid) { --ct-cols: 5; } .skeleton-image-grid > .image-column:nth-child(n + 6) { display: none !important; } }
+@container ct-img (width <= 1100px) { :is(.image-grid, .skeleton-image-grid) { --ct-cols: 4; } .skeleton-image-grid > .image-column:nth-child(n + 5) { display: none !important; } }
+@container ct-img (width <= 800px) { :is(.image-grid, .skeleton-image-grid) { --ct-cols: 3; } .skeleton-image-grid > .image-column:nth-child(n + 4) { display: none !important; } }
+@container ct-img (width <= 520px) { :is(.image-grid, .skeleton-image-grid) { --ct-cols: 2; } .skeleton-image-grid > .image-column:nth-child(n + 3) { display: none !important; } }
 :is(.image-card, .ct-skimg) { overflow: visible !important; border-radius: 0 !important; }
 .image-card:hover { opacity: 1 !important; }
 .image-thumb-wrap { border-radius: 14px; background: var(--bg-light); }
@@ -694,9 +705,10 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-flag-x { width: 32px; height: 32px; margin: -6px -8px -6px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--text-secondary); font-size: 22px; line-height: 1; cursor: pointer; }
 .ct-flag-x:hover { background: var(--bg-light); color: var(--text-primary); }
 #ct-flagbox label { display: grid; }
-#ct-flagbox textarea { box-sizing: border-box; width: 100%; font: inherit; font-size: 13.5px; color: var(--text-primary); background: var(--bg-light); border: 1px solid var(--border-light); border-radius: 10px; padding: 8px 10px; outline: none; resize: vertical; min-height: 4.2em; }
+/* task r1798504553398: every text box is one look: the AI follow-up pill's (page colour, 1px --border ring, round corners, --primary ring when typing) */
+#ct-flagbox textarea { box-sizing: border-box; width: 100%; font: inherit; font-size: 15px; color: var(--text-primary); background: var(--bg); border: 0; box-shadow: inset 0 0 0 1px var(--border); border-radius: 18px; padding: 10px 16px; outline: none; resize: vertical; min-height: 4.2em; }
 #ct-flagbox textarea::placeholder { color: var(--text-secondary); opacity: .8; }
-#ct-flagbox textarea:focus { border-color: var(--primary); }
+#ct-flagbox textarea:focus, .ct-aiw-ask:focus-within { box-shadow: inset 0 0 0 2px var(--primary); }
 /* eight short choices in an even two-column grid, the same on phone and PC (v117) */
 .ct-flag-cats { display: flex; gap: 6px; } /* task 153: three pills sized to their words (Loading or broken is the long one), filling the row */
 .ct-flag-cat { font: inherit; font-size: 13px; line-height: 18px; padding: 6px 12px; min-height: 32px; flex: 1 1 auto; min-width: 0; text-align: center; border-radius: 999px; border: 1px solid var(--border-light); background: none; color: var(--text-secondary); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1060,7 +1072,6 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* Knowledge panel (spec 3). degoog's own Wikipedia card is replaced by it, always (it also came after the results on
    phones, where the sidebar sits on top). The Wikipedia result the panel stands for is hidden before paint. */
 #results-sidebar > .sidebar-accordion:has(.wiki-card), #results-sidebar > :has(> .wiki-card) { display: none !important; }
-.result-item[data-ct-kp] { display: none !important; }
 .ct-kp { margin: 8px 0 20px; color: var(--text-primary); }
 .ct-kp-name { display: block; font-size: 20px; line-height: 26px; font-weight: 500; color: var(--text-primary) !important; text-decoration: none; overflow-wrap: anywhere; }
 .ct-kp-name:hover { text-decoration: underline; }
@@ -1370,6 +1381,17 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 .ct-aiw-text.ct-aiw-wait > .ct-ai-line:last-child { width: 62%; }
 .ct-aiw-p { margin: 0 0 10px; }
 .ct-aiw-p:last-child { margin-bottom: 0; }
+/* task 309: a follow-up's checked table, in the compare rows' look; columns share the box's width, words wrap (no sideways scroll) */
+.ct-aiw-tb { display: grid; grid-template-columns: fit-content(34%) repeat(var(--ct-tb-n, 3), minmax(0, 1fr)); column-gap: 12px; font-size: 15px; line-height: 22px; margin: 2px 0 4px; }
+.ct-aiw-tb.ct-aiw-tb2 { grid-template-columns: minmax(0, 1fr) fit-content(34%) minmax(0, 1fr); column-gap: 16px; }
+.ct-aiw-tb > .ct-cmp-r { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--border-light); }
+.ct-aiw-tb > .ct-cmp-r.ct-aiw-tbh { border-top: 0; padding-top: 0; }
+.ct-aiw-tb .ct-cmp-a, .ct-aiw-tb .ct-cmp-b, .ct-aiw-tb .ct-cmp-k { min-width: 0; white-space: normal; overflow-wrap: anywhere; color: var(--text-primary); }
+.ct-aiw-tb .ct-cmp-a { text-align: right; }
+.ct-aiw-tb .ct-cmp-k { color: var(--text-secondary); font-size: 14px; text-align: left; }
+.ct-aiw-tb.ct-aiw-tb2 .ct-cmp-k { text-align: center; }
+.ct-aiw-tbh > div { font-weight: 600; }
+.ct-aiw-tb .ct-aiw-nf { color: var(--text-secondary); font-style: italic; font-weight: 400; }
 .ct-aiw-ol, .ct-aiw-ul { margin: 0 0 10px; padding-left: 24px; }
 .ct-aiw-ol { list-style: decimal outside; }
 .ct-aiw-ul { list-style: disc outside; }
@@ -1395,6 +1417,9 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 .ct-aiw-in { flex: 1 1 auto; min-width: 0; height: 44px; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 15px; }
 .ct-aiw-in::placeholder { color: var(--text-secondary); }
 .ct-aiw-go { flex: none; width: 32px; height: 32px; border: 0; border-radius: 16px; background: var(--bg-light); color: var(--text-primary); font-size: 16px; cursor: pointer; }
+/* task 306: the arrow looks 32 px but its touch area is 44 x 44: out to the field's right and top and bottom edges, and into the 8 px gap before it (never over the text field) */
+.ct-aiw-go { position: relative; }
+.ct-aiw-go::before { content: ""; position: absolute; inset: -6px; }
 .ct-aiw-err { color: var(--text-secondary); }
 .ct-aiw-err::before { content: none !important; }
 .ct-aiw-again { margin-left: 4px; padding: 0; border: 0; background: none; color: var(--text-link); font: inherit; cursor: pointer; }

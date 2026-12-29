@@ -669,6 +669,8 @@ export default {
     if (!process.env.CT_NO_TIMERS) { aiSchedule(); fxSchedule(); trendSchedule(); evalSchedule(); seoListSchedule(); const t = setTimeout(() => ensureData(), 90000); if (t.unref) t.unref();
       // First search after a restart: read the typo fixer's word lists now (off the request path) instead of on it
       const p = setTimeout(() => { try { load(); } catch {} }, 500); if (p.unref) p.unref();
+      // task 290: count the kept Images thumbnails now, off the request path and without blocking (server/17)
+      const th = setTimeout(() => { thIndexLoad().catch(() => {}); }, 3000); if (th.unref) th.unref();
       // pc.json at start, so reports waiting from before a restart are sent
       const w = setTimeout(() => { try { pcListen(); pcWrite(); } catch {} }, 1000); if (w.unref) w.unref(); }
   },
