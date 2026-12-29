@@ -107,6 +107,26 @@ const cleanNames = new Map();
   addEventListener('popstate', mark); mark();
 })();
 
+/* Speed in the player bar (from Alex's old layout): "1x" opens a slider above it. It sets the video itself, so the app's own menu and keys stay in step. */
+const cleanSpeed = () => {
+  const row = document.querySelector('#player-controls > nav > nav:last-child'), v = document.querySelector('#player-container video');
+  if (!row?.firstElementChild || !v || row.querySelector('.clean-speed')) return;
+  const box = document.createElement('span'); box.className = 'clean-speed';
+  box.innerHTML = '<button type="button" aria-label="Playback speed"></button><input type="range" min="0.25" max="3" step="0.25" aria-label="Playback speed">';
+  const [b, range] = box.children, draw = () => {
+    b.textContent = v.playbackRate + 'x'; range.value = v.playbackRate; box.toggleAttribute('data-changed', v.playbackRate !== 1);
+    range.style.setProperty('--at', (range.value - range.min) / (range.max - range.min) * 100 + '%');
+  };
+  b.onclick = () => box.toggleAttribute('data-open');
+  range.oninput = () => { v.playbackRate = +range.value; };
+  range.onchange = () => range.blur();
+  v.addEventListener('ratechange', draw); draw();
+  // The player reads clicks on itself as play and pause.
+  for (const t of ['click', 'dblclick', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend']) box.addEventListener(t, e => e.stopPropagation(), { passive: true });
+  row.firstElementChild.after(box);
+};
+document.addEventListener('click', e => { const open = document.querySelector('.clean-speed[data-open]'); if (open && !open.contains(e.target)) open.removeAttribute('data-open'); }, true);
+
 /* Comments, tab names and the watch page's clicks. */
 (() => {
   const $ = s => document.querySelector(s), watch = () => /^\/watch\//.test(location.pathname);
@@ -157,7 +177,7 @@ const cleanNames = new Map();
     if (t && document.title !== t) document.title = t;
   };
   const tick = () => {
-    wait = 0; more(); name();
+    wait = 0; more(); name(); cleanSpeed();
     document.querySelectorAll('.comment-info > .author > .bold, .video-meta .author-text > .bold').forEach(b => {
       const full = cleanNames.get(b.closest('a')?.pathname.split('/')[2]), t = [...b.childNodes].find(n => n.nodeType === 3 && n.data.trim());
       if (full && t?.data.trim().endsWith('...')) t.data = full;
