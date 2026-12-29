@@ -510,3 +510,5 @@
 {"t":1798583842959,"k":"pc","id":"pc","busy":false,"ver":"v565","upd":"323"}
 {"t":1798584130301,"k":"end","id":"323","h":"a964626551","cost":0.4354,"turns":4,"refused":[],"did":"The sentence check now keeps \"lighter at 1.2 kg compared to 1.3 kg, and 15 hours versus 12 hours\" and \"15 grams lighter\" (results say \"172 g\"), and still drops a wrong pairing such as \"1.2 kg compared to 12 hours\".","more":[],"say":[],"see":"Search \"zorblax z5 vs quibble q2\": an AI answer saying \"15 g lighter\" or \"1.2 kg compared to 1.3 kg\" is no longer dropped.","out":"done","v":"v566","pr":1323,"worked":true,"min":23.6,"est":30}
 {"t":1798584134657,"k":"pc","id":"pc","busy":false,"ver":"v566"}
+{"t":1798584140586,"k":"start","id":"318","h":"46e552399e","m":"opus"}
+{"t":1798584140586,"k":"start","id":"324","h":"a0958cbc3a","m":"opus"}
