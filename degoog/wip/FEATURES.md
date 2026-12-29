@@ -249,3 +249,10 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Where: `files/page/11-init.js :: DuckDuckGo on, once`
 - Guard: `test/ddgidb.test.js :: task 290.1: DuckDuckGo-once closes degoog's database after use` `test/ddgidb.test.js :: task 290.1: DuckDuckGo-once creates no empty database in a fresh browser`
 - Gap: none
+
+### 29. His own chat app on the PC's model (Open WebUI, task 313)
+- Does: the installer (run by the PC job at each release) sets up Open WebUI (a pinned release, data in volume ct-chat-data) on the 35B through Basalt's API, served on the tailnet only at https://<the PC's tailnet name>:8445 (installable on iPhone, Mac and PC browsers). The model searches the web through degoog's /owui route when it needs to (degoog's results in SearXNG's shape; a probe search: never recorded, no AI box answer of its own), saves and recalls memories across chats with Open WebUI's own tools, and runs Python in his browser (pyodide) so sums are calculated. Sign-in stays on; the first visit makes his account.
+- Always true: listens on 127.0.0.1:3020 only; nothing goes to a hosted AI or phones home (Ollama, update checks, community sharing, tether, model downloads and telemetry off); the Basalt key goes in by a file deleted at once, never on a command line or in a log; no account or password is made for him.
+- Where: `files/server/11-aiw.js :: owuiSearch` `files/server/12-routes.js :: path: "/owui"` `../install.ps1 :: function Sync-ChatApp`
+- Guard: `test/chatapp.test.js :: task 313: the chat app's search gets degoog's results in SearXNG's shape, degoog's order kept` `test/chatapp.test.js :: task 313: the installer sets up Open WebUI pinned, on 127.0.0.1 and the tailnet only, on our model and search` `test/chatapp.test.js :: task 313: nothing phones home, sign-in stays his, the key never shows`
+- Gap: settings set here seed only its first start (Open WebUI keeps its own config after that); a later change of them needs the volume's config or his admin page.
