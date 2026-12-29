@@ -102,7 +102,12 @@
   // YouTube's exact comment total is in the same answer as the rounded one the app shows.
   const fix = t => {
     const total = t.match(/"commentsHeaderRenderer":\{"countText":\{"runs":\[\{"text":"([\d,]+)"/);
-    return total ? t.replace(/("commentsCount":\{"runs":\[\{"text":")[^"]*/, '$1' + total[1]) : t;
+    if (total) t = t.replace(/("commentsCount":\{"runs":\[\{"text":")[^"]*/, '$1' + total[1]);
+    // Replies: YouTube sends their link as "contents" and the replies bare; the app only knows "subThreads" and wrapped ones, so it showed none.
+    return t.includes('"commentRepliesRenderer":{') || t.includes('"commentViewModel":{') ? JSON.stringify(JSON.parse(t, (k, v) => {
+      if (k === 'commentRepliesRenderer' && !v.subThreads && v.contents?.[0]?.continuationItemRenderer) v.subThreads = v.contents;
+      return k === 'continuationItems' && Array.isArray(v) ? v.map(i => i.commentViewModel ? { commentThreadRenderer: { commentViewModel: { commentViewModel: i.commentViewModel } } } : i) : v;
+    })) : t;
   };
   // Like YouTube: comments are fetched at the first scroll, or at once if their place is already on screen.
   let done = '';
