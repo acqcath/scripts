@@ -59,3 +59,26 @@ h5:has(+ .video-meta) { cursor: copy; }
 h5[data-copied]::after { content: 'YouTube link copied'; margin-inline-start: 12px; font-size: 14px; color: var(--primary); }
 /* Video cards: a long channel name pushed the card's menu button past the edge. It wraps instead. */
 .author-details > nav > div { flex: 1 !important; min-width: 0; overflow-wrap: anywhere; }
+
+/* Trim after the YouTube comparison (2026-12-29): one-line title, likes as text, no sleep timer or share, sort beside the count, side list with the picture on the left. */
+h5:has(+ .video-meta) { font-size: 20px !important; line-height: 28px !important; font-weight: 700 !important; }
+.video-likes, .video-buttons > :is([aria-label="Sleep timer"], [aria-label="Share"]) { display: none !important; }
+#description nav > .max > span[data-likes]::after { content: attr(data-likes); }
+article.border:has(> details > #comment-section) { border: 0 !important; margin-block-start: 12px !important; padding-block-start: 12px !important; }
+details:has(> #comment-section) { position: relative; }
+#comment-section ~ button { position: absolute !important; right: 0; top: -46px; margin: 0 !important; }
+#comment-section > nav { margin-bottom: 20px !important; }
+.comment.border { margin-block-end: 20px !important; }
+.comment-actions, .comment-actions * { font-size: 12px !important; color: var(--on-surface-variant) !important; }
+.comment-actions i { font-size: 16px !important; }
+.recommended article { border: 0 !important; background: none !important; margin-block: 0 12px !important; }
+.recommended article > div { display: grid !important; grid-template-columns: 132px minmax(0, 1fr); gap: 10px; align-items: start; }
+.recommended article .thumbnail-image img { border-radius: 8px; }
+.recommended article .thumbnail-details { padding: 0 !important; min-width: 0; }
+.recommended article .thumbnail-details .bold { font-size: 13px; line-height: 18px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.recommended article .thumbnail-details nav > :is(img, button.secondary-container), .recommended article button.chip, .recommended article .small-space { display: none !important; }
+.recommended article .thumbnail-details nav { margin: 2px 0 0 !important; min-block-size: 0 !important; gap: 0 !important; }
+.recommended article .author-details { font-size: 12px; }
+.recommended article .author-details nav > div { flex: 1 !important; min-width: 0; }
+.recommended article .author-details button { inline-size: 28px !important; block-size: 28px !important; min-inline-size: 0 !important; padding: 0 !important; }
+.recommended article .thumbnail-corner { font-size: 11px !important; padding: 1px 3px !important; margin: 4px !important; border-radius: 4px !important; min-block-size: 0 !important; line-height: 16px !important; }
