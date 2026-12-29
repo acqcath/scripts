@@ -96,6 +96,13 @@
   };
 })();
 
+/* Marks the watch page before the app draws it, so its layout is there from the first moment. */
+(() => {
+  const mark = () => document.documentElement.toggleAttribute('data-watch', location.pathname.startsWith('/watch/'));
+  for (const f of ['pushState', 'replaceState']) { const real = history[f]; history[f] = function () { const r = real.apply(this, arguments); mark(); return r; }; }
+  addEventListener('popstate', mark); mark();
+})();
+
 /* Comments, tab names and the watch page's clicks. */
 (() => {
   const $ = s => document.querySelector(s), watch = () => /^\/watch\//.test(location.pathname);
