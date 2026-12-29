@@ -43,7 +43,7 @@ body > div > #player-container { width: 100vw !important; height: 100dvh !import
 #top-content .search-field input { block-size: 40px !important; min-block-size: 0 !important; }
 
 /* WATCH PAGE, built on YouTube's own measures (2026-12-29, SPEC.md): text is 20/28 for the title, 14/20 to read, 12/18 grey for facts;
-   space separates things, not boxes; Subscribe is the only filled button. html[data-watch] is set by clean.js before the page is drawn. */
+   space separates things, not boxes; nothing is a filled button. html[data-watch] is set by clean.js before the page is drawn. */
 html[data-watch] main > .grid { letter-spacing: normal; }
 html[data-watch] main > .grid :is(p, span, a, h5, div, button) { letter-spacing: normal !important; }
 
@@ -82,15 +82,28 @@ h5[data-copied]::after { content: 'YouTube link copied'; margin-inline-start: 12
 .video-meta { margin-block: 8px 0 !important; }
 .video-meta .author-text p { font-size: 12px !important; line-height: 18px !important; color: var(--on-surface-variant); }
 .video-meta .author-text p.bold { font-size: 16px !important; line-height: 22px !important; font-weight: 500 !important; color: var(--on-surface); }
-.video-meta .author .group button { block-size: 36px !important; min-block-size: 0 !important; border-radius: 18px !important; font-size: 14px !important; font-weight: 500 !important; }
+/* Subscribe is a badge on the channel's picture: "+", and a check once subscribed. Its name stays for screen readers and as the tooltip.
+   Category and favourite, which only exist for subscribed channels, show beside the name when it is pointed at. */
+.video-meta .author { position: relative; gap: 0 !important; }
+.video-meta .author .group { position: static !important; display: contents !important; }
+.video-meta .author .group button { margin: 0 !important; min-inline-size: 0 !important; min-block-size: 0 !important; padding: 0 !important; }
+.video-meta .author .group button:not(.circle) { position: absolute !important; inset: 30px auto auto 30px; display: grid !important; place-content: center; gap: 0 !important; box-sizing: border-box; inline-size: 20px !important; block-size: 20px !important; border: 2px solid var(--background) !important; border-radius: 50% !important; font-size: 0 !important; }
+.video-meta .author .group button:not(.circle)::before { content: '+'; position: static; inset: auto; inline-size: auto; block-size: auto; background: none; opacity: 1; font-size: 15px; line-height: 16px; font-weight: 700; }
+.video-meta .author .group button.surface-container-highest:not(.circle)::before { content: '✓'; font-size: 11px; }
+.video-meta .author .group button:not(.circle)::after { content: ''; position: absolute; inset: -8px; background: none; opacity: 1; }
+.video-meta .author .group button.circle { inline-size: 32px !important; block-size: 32px !important; margin-inline-start: 8px !important; background: none !important; color: var(--on-surface-variant) !important; }
+@media (hover: hover) { .video-meta .author:not(:hover, :focus-within) .group button.circle { opacity: 0; } }
 .video-likes, .video-buttons > [aria-label="Share"], .video-buttons > [aria-label="Sleep timer"].surface-container-highest { display: none !important; }
-.video-actions, .video-actions-row { max-inline-size: none !important; }
-.video-buttons { gap: 4px !important; flex-wrap: nowrap !important; max-inline-size: none !important; margin-inline-end: -8px; } /* the icons, not their round hover shape, line up with the video */
-.video-buttons > button { inline-size: 40px !important; block-size: 40px !important; min-inline-size: 0 !important; flex: 0 0 auto !important; padding: 0 !important; border-radius: 20px !important; }
-.video-buttons > button.primary { inline-size: auto !important; padding-inline: 12px !important; }
-.video-buttons > button.surface-container-highest { background: none !important; }
-.video-buttons > button:not(.surface-container-highest) { background: var(--surface-container-highest) !important; color: var(--on-surface) !important; }
-.video-buttons > button.surface-container-highest:hover { background: var(--surface-container) !important; }
+/* One button, "more", holds the rest: theatre mode, transcript, save. It is the app's own row, shown as a list with its own labels. */
+.video-actions, .video-actions-row { position: relative; inline-size: auto !important; max-inline-size: none !important; padding: 0 !important; margin-inline-start: auto; }
+.clean-menu { inline-size: 40px !important; block-size: 40px !important; min-inline-size: 0 !important; padding: 0 !important; margin: 0 -8px 0 0 !important; border-radius: 20px !important; background: none !important; color: var(--on-surface) !important; }
+.clean-menu:hover, [data-open] > .clean-menu { background: var(--surface-container) !important; }
+.video-buttons { position: absolute !important; inset: calc(100% + 4px) -8px auto auto; z-index: 20; visibility: hidden; display: grid !important; gap: 0 !important; inline-size: 200px !important; max-inline-size: none !important; padding: 8px 0; border-radius: 12px; background: var(--surface-container); box-shadow: 0 8px 24px #0008; }
+[data-open] > .video-buttons, .video-buttons dialog { visibility: visible; }
+.video-buttons > button { box-sizing: border-box !important; inline-size: 100% !important; block-size: 40px !important; min-inline-size: 0 !important; margin: 0 !important; padding: 0 16px !important; justify-content: flex-start !important; gap: 12px !important; border-radius: 0 !important; background: none !important; color: var(--on-surface) !important; font-size: 14px; font-weight: 500; }
+.video-buttons > button:hover, .video-buttons > button:not(.surface-container-highest) { background: var(--surface-container-highest) !important; }
+.video-buttons > button > .tooltip { position: static !important; inset: auto !important; transform: none !important; translate: none !important; opacity: 1 !important; visibility: inherit !important; padding: 0 !important; margin: 0 !important; background: none !important; box-shadow: none !important; color: inherit !important; font: inherit !important; }
+.video-buttons > button[aria-haspopup]:not([aria-label])::after { content: 'Save to playlist'; position: static; inset: auto; background: none; opacity: 1; inline-size: auto; block-size: auto; }
 
 /* No boxes under the video, not even while it loads. */
 html[data-watch] main > .grid > :first-child > article.border, .comment.border { border: 0 !important; background: none !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; }
@@ -101,18 +114,12 @@ details:has(> :is(#description, #comment-section)) > .space { display: none !imp
 
 html[data-watch] main > .grid > .l12 > article.border { max-inline-size: 960px; } /* theatre mode: lines stay readable */
 
-/* Description: views, date and likes, then its first two lines; one click opens the rest in place. Closed, blank lines are joined so both lines hold text. */
+/* Description: only views, date and likes. "more" opens the text under them. */
 #description { font-size: 14px !important; line-height: 20px !important; font-weight: 600 !important; }
 #description nav > .max > span[data-likes]::after { content: attr(data-likes); }
-details:has(> #description) { position: relative; }
-details:not([open], [data-short]):has(> #description)::after { content: '…more'; position: absolute; inset: auto 0 0 auto; padding-inline-start: 40px; background: linear-gradient(90deg, transparent, var(--background) 32px); font-size: 14px; line-height: 20px; font-weight: 600; pointer-events: none; }
-details[open] > #description nav > .max::after { content: 'less'; margin-inline-start: 10px; color: var(--on-surface-variant); }
+details:not([data-short]) > #description nav > .max::after { content: 'more'; margin-inline-start: 10px; color: var(--on-surface-variant); }
+details[open]:not([data-short]) > #description nav > .max::after { content: 'less'; }
 .description { max-height: none !important; overflow: visible !important; font-size: 14px !important; line-height: 20px !important; margin-block-start: 4px; }
-details:has(> #description)::details-content { display: block; content-visibility: visible; opacity: 1; transform: none; transition: none; }
-details:not([open]):has(> #description)::details-content { max-height: 44px; overflow: hidden; }
-details:not([open]) > .description { cursor: pointer; }
-details:not([open]) > .description > article { visibility: hidden; }
-details:not([open]) > .description, details:not([open]) > .description * { white-space: normal !important; }
 
 /* Comments: the sort stands beside the count, each comment is name and age, text, then likes and replies. */
 details:has(> #comment-section) { position: relative; }
@@ -129,6 +136,14 @@ details:has(> #comment-section) { position: relative; }
 .comment-actions i { font-size: 16px !important; inline-size: 16px !important; block-size: 16px !important; min-inline-size: 0 !important; }
 .comment-actions > p { display: flex; align-items: center; gap: 4px; }
 .comment-actions button { block-size: 24px !important; min-block-size: 0 !important; padding: 0 !important; gap: 4px !important; }
+/* The sort shows while the comments are pointed at, or always as a bare icon where nothing can point. */
+@media (hover: hover) { details:has(> #comment-section):not(:hover, :focus-within) > #comment-section ~ button { opacity: 0; } }
+@media (hover: none) { #comment-section ~ button > span { display: none; } }
+/* Opened replies stand under the comment's text, smaller. */
+.comment.border > .comment { margin: 12px 0 0 54px !important; padding: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+.comment.border > .comment .comment-header > :is(img, button) { flex: none; margin: 0 !important; padding: 0 !important; inline-size: 24px !important; block-size: 24px !important; min-inline-size: 0 !important; min-block-size: 0 !important; font-size: 12px; }
+.comment.border > .comment .comment-info { margin-inline-start: 10px !important; }
+.clean-more { align-self: flex-start; block-size: 28px !important; min-block-size: 0 !important; margin: 8px 0 0 54px !important; padding: 0 !important; background: none !important; color: var(--primary) !important; font-size: 12px !important; font-weight: 500; }
 /* Long ones stop at four lines; a click opens them. */
 .comment-info > p:not([data-open]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .comment-info > p[data-long]:not([data-open]) { cursor: pointer; }
@@ -147,7 +162,7 @@ details:has(> #comment-section) { position: relative; }
 .recommended a.video-title { padding: 0 !important; }
 .recommended .thumbnail-details nav { margin: 0 !important; min-block-size: 0 !important; gap: 0 !important; }
 .recommended .author-details nav > div { flex: 1 !important; min-inline-size: 0; }
-.recommended .author-details :is(a, span) { font-size: 12px !important; line-height: 17px !important; color: var(--on-surface-variant); }
+.recommended .author-details :is(a, p, span) { font-size: 12px !important; line-height: 17px !important; color: var(--on-surface-variant); }
 .recommended .thumbnail-details button:not(.secondary-container) { position: absolute !important; inset: auto 0 0 auto; inline-size: 28px !important; block-size: 28px !important; min-inline-size: 0 !important; min-block-size: 0 !important; padding: 0 !important; margin: 0 !important; background: var(--background) !important; }
 @media (hover: hover) { .recommended article:not(:hover, :focus-within) .thumbnail-details button:not(.secondary-container) { opacity: 0; } }
 .recommended .thumbnail-corner { margin: 4px !important; padding: 0 2px !important; border-radius: 4px !important; background: #000b !important; font-size: 12px !important; line-height: 18px !important; min-block-size: 0 !important; }

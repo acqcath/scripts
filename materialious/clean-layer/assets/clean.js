@@ -155,9 +155,61 @@ document.addEventListener('click', e => { const open = document.querySelector('.
     const b = typeof o?.body === 'string' ? o.body : '';
     if (!watch() || !String(u?.url || u).includes('youtubei%2Fv1%2Fnext') || !b.includes('"continuation"') || b.includes('"videoId"')) return real.apply(window, arguments);
     if (done !== location.pathname) await wanted(location.pathname);
+    const token = b.match(/"continuation":"([^"]+)"/)?.[1], kept = pages.get(token), json = { headers: { 'content-type': 'application/json' } };
+    if (kept) return new Response(kept.text(), json);
+    const at = asked; asked = null;
     const r = await real.apply(window, arguments);
+    if (r.ok && at) {
+      const page = replies(fix(await r.text())), all = { ...page, u, o, token, text() { page.list.splice(0, page.list.length, ...this.items); return JSON.stringify(page.j); } };
+      pages.set(token, all); threads.set(at, all);
+      return new Response(all.text(), json);
+    }
     return r.ok ? new Response(fix(await r.text()), { status: r.status, headers: { 'content-type': 'application/json' } }) : r;
   };
+  // The app opens only the first ten replies. "more replies" fetches the next page, then has the app draw the thread again from what is kept here.
+  const pages = new Map(), threads = new WeakMap(); let asked = null;
+  const replies = t => {
+    const j = JSON.parse(t), list = j.onResponseReceivedEndpoints?.map(e => e.appendContinuationItemsAction?.continuationItems).find(Boolean) || [];
+    const c = list.find(i => i.continuationItemRenderer)?.continuationItemRenderer, go = c?.button?.buttonRenderer?.command || c?.continuationEndpoint;
+    return { j, list, texts: j.frameworkUpdates?.entityBatchUpdate?.mutations || [], items: list.filter(i => !i.continuationItemRenderer), next: go?.continuationCommand?.token };
+  };
+  addEventListener('click', e => { const b = e.target.closest?.('.comment.border > .comment-header button.replies'); if (b && !b.closest('.comment').querySelector('.comment')) asked = b.closest('.comment'); }, true);
+  const moreReplies = () => document.querySelectorAll('.comment.border').forEach(c => {
+    const all = threads.get(c), old = c.querySelector(':scope > .clean-more'), open = c.querySelector(':scope > .comment');
+    if (!open || !all?.next) { old?.remove(); return; }
+    if (old) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'clean-more'; b.textContent = 'more replies';
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const r = await fetch(all.u, { ...all.o, body: all.o.body.replace(all.token, all.next) }); if (!r.ok) throw r.status;
+        const page = replies(await r.text()); all.items.push(...page.items); all.texts.push(...page.texts); all.next = page.next; // the texts travel apart from the list
+        const box = $('main.root'), y = box.scrollTop, press = () => c.querySelector(':scope > .comment-header button.replies').click();
+        press(); await new Promise(requestAnimationFrame); press();
+        for (let i = 0; i < 40 && !c.querySelector(':scope > .comment'); i++) await new Promise(requestAnimationFrame);
+        box.scrollTop = y;
+      } catch { b.textContent = 'could not load, try again'; b.disabled = false; }
+    };
+    c.append(b);
+  });
+  // One rule for every count: whole from 10 up, one decimal below ("20M", "1.9B", "433K"). The exact total stays in the tooltip.
+  const short = n => { let i = 0; while (n >= 999.5 && i < 3) { n /= 1e3; i++; } return (n < 9.95 ? Math.round(n * 10) / 10 : Math.round(n)) + ['', 'K', 'M', 'B'][i]; };
+  const counts = () => {
+    const main = $('main'), walk = main && document.createTreeWalker(main, NodeFilter.SHOW_TEXT);
+    for (let t; t = walk?.nextNode();) {
+      const m = /^(\s*)(\d[\d,]*(?:\.\d+)?)([KMB]?)(\s+(?:views|subscribers|likes|comments|videos|replies)\s*)?$/.exec(t.data);
+      if (!m || !(m[3] || (m[4] && m[2].length > 3)) || t.parentElement.closest('.description, .comment-info > p, h5, .video-title, .tooltip, #player-container, input')) continue;
+      const n = m[2].split(',').join('') * { '': 1, K: 1e3, M: 1e6, B: 1e9 }[m[3]], to = m[1] + short(n) + (m[4] || '');
+      if (to !== t.data) { if (m[2].includes(',')) t.parentElement.title = t.data.trim(); t.data = to; }
+    }
+  };
+  // The watch page's buttons live behind one "more" button; the app's own row becomes its menu.
+  const menu = () => {
+    const row = $('.video-actions-row'); if (!row || row.querySelector('.clean-menu')) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'clean-menu'; b.setAttribute('aria-label', 'More'); b.innerHTML = '<i>more_horiz</i>';
+    b.onclick = () => row.toggleAttribute('data-open'); row.append(b);
+  };
+  addEventListener('click', e => { if (!e.target.closest?.('.clean-menu')) $('.video-actions-row[data-open]')?.removeAttribute('data-open'); });
   // The next comments load before the end of the list is reached. A failed load leaves the app's own button.
   let list, count;
   const more = () => {
@@ -177,13 +229,15 @@ document.addEventListener('click', e => { const open = document.querySelector('.
     if (t && document.title !== t) document.title = t;
   };
   const tick = () => {
-    wait = 0; more(); name(); cleanSpeed();
+    wait = 0; more(); name(); cleanSpeed(); menu(); moreReplies(); counts();
     document.querySelectorAll('.comment-info > .author > .bold, .video-meta .author-text > .bold').forEach(b => {
       const full = cleanNames.get(b.closest('a')?.pathname.split('/')[2]), t = [...b.childNodes].find(n => n.nodeType === 3 && n.data.trim());
       if (full && t?.data.trim().endsWith('...')) t.data = full;
     });
-    const about = $('.description')?.closest('details:not([open])'); // nothing more to open: no "more"
-    if (about) about.toggleAttribute('data-short', $('.description').scrollHeight <= 42);
+    document.querySelectorAll('.recommended .thumbnail-details .bold:not([title])').forEach(b => { b.title = b.textContent.trim(); });
+    const sub = $('.video-meta .author .group > button:not(.circle)'); if (sub && sub.title !== sub.textContent.trim()) sub.title = sub.textContent.trim();
+    const about = $('.description'); // nothing to open: no "more"
+    about?.closest('details').toggleAttribute('data-short', !about.textContent.trim());
     // Emoji pictures come from youtube.com, which refuses them here (broken images). Their text is the emoji itself.
     document.querySelectorAll('.comment-info img[src*="/s/gaming/emoji/"], .description img[src*="/s/gaming/emoji/"]').forEach(i => i.replaceWith(i.alt));
     const likes = $('.video-likes span')?.textContent, date = $('#description nav > .max > span:last-of-type'); if (likes && date && date.dataset.likes !== ` • ${likes} likes`) date.dataset.likes = ` • ${likes} likes`;
@@ -193,14 +247,13 @@ document.addEventListener('click', e => { const open = document.querySelector('.
     document.querySelectorAll('.comment-actions > p:not([data-short])').forEach(p => {
       const text = p.parentElement.previousElementSibling; if (text?.scrollHeight > text?.clientHeight + 4) text.dataset.long = 1;
       p.dataset.short = 1; const x = p.lastChild, n = +x.data?.replace(/\D/g, '');
-      if (n >= 1e3) x.data = ' ' + Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
+      if (n >= 1e3) x.data = ' ' + short(n);
     });
   };
   addEventListener('click', e => {
     const t = e.target, p = t.closest?.('.comment-info')?.querySelector(':scope > p[data-long]'), title = t.closest?.('h5:has(+ .video-meta)');
     if (getSelection().toString() || t.closest?.('a, button')) return;
     if (p && (p.contains(t) || t === p.nextElementSibling)) p.dataset.open = 1;
-    else if (t.closest?.('details:not([open]) > .description')) $('#description').click();
     else if (title) navigator.clipboard?.writeText('https://www.youtube.com/watch?v=' + location.pathname.split('/')[2]).then(() => { title.dataset.copied = 1; setTimeout(() => delete title.dataset.copied, 1500); }, () => {});
   });
   let wait = 0;
