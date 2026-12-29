@@ -240,6 +240,7 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Always true: every fill and border colour in custom.css has some blue in it (saturation 0.2 or more); only black shadows and white ink are exempt.
 - Where: `files/custom.css :: --search-bar-bg`
 - Guard: `test/colors.test.js :: no control, fill or border keeps an odd gray` `test/colors.test.js :: the search bar and pills use the palette's tokens`
+- Guard: `test/textboxes1798504553398.test.js :: flag text box and AI follow-up box share ring, page colour and focus`
 - Gap: none
 
 ### 28. A fresh browser shows results at once (task 290.1)
