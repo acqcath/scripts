@@ -530,3 +530,4 @@
 {"t":1798587826208,"k":"pc","id":"pc","busy":false,"ver":"v569"}
 {"t":1798588373661,"k":"end","id":"328","h":"643052ecb7","cost":1.1064,"turns":32,"refused":[],"did":"When an \"X vs Y\" search's top 8 results never mention one of the two products, the server now moves the best result further down that does (preferring a page about both) up to 3rd place, with no extra engine calls.","more":["When the engines return no page about one product at all, the search could ask for that product alone in the background without making first results later."],"say":[],"see":"A comparison search now shows both products in the top 8. Try \"galaxy s24 ultra vs oneplus 12 battery\".","out":"done","v":"v570","pr":1328,"worked":true,"min":24.2,"est":45}
 {"t":1798588377350,"k":"start","id":"318","h":"5fb005a17a","m":"opus"}
+{"t":1798588508362,"k":"pc","id":"pc","busy":false,"ver":"v570"}
