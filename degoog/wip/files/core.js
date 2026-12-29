@@ -115,6 +115,8 @@ export const docKey = (raw) => {
     segs = segs.filter((s, i) => !(i < 2 && LOCALE_SEG.test(s) && !/^(kb|api|docs|en)$/i.test(s) || (i < 2 && /^(en|kb)$/i.test(s))));
     // Apple support: /kb/HT201295, /en-us/HT201295 and /HT201295 are one article
   }
+  // A site's home page in a region ("/en_us", "/en-gb", "/en") is its home page: the same document as "/"
+  if (segs.length === 1 && /^(?:en|[a-z]{2}[-_][a-z]{2,4})$/i.test(segs[0])) segs = [];
   let path = "/" + segs.join("/");
   path = path.replace(PAGE_TAIL, "").replace(/\.amp(?:\.html)?$|\/amp$/i, "").replace(/\/index\.(?:html?|php)$/i, "").replace(/\/+$/, "") || "/";
   const keep = [...u.searchParams].filter(([k]) => !DROP_PARAMS.test(k)).sort(([a], [b]) => (a < b ? -1 : 1));

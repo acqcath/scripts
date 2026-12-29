@@ -38,6 +38,11 @@ test("dedupe: short links and same title within site; different pages stay", () 
 test("pagination tail is not a real page", () => {
   expect(C.docKey("https://site.com/my-article/2")).toBe(C.docKey("https://site.com/my-article"));
   expect(C.docKey("https://site.com/2")).not.toBe(C.docKey("https://site.com/"));
+  // a site's regional home page is its home page (two home pages of one site showed in a row)
+  expect(C.docKey("https://brand.com/en_us")).toBe(C.docKey("https://brand.com"));
+  expect(C.docKey("https://www.brand.com/en-gb/")).toBe(C.docKey("https://brand.com/"));
+  expect(C.docKey("https://brand.com/ai")).not.toBe(C.docKey("https://brand.com/"));
+  expect(C.docKey("https://brand.com/en_us/shoes")).not.toBe(C.docKey("https://brand.com/"));
   expect(C.docKey("https://site.com/2024/11")).not.toBe(C.docKey("https://site.com/2024"));
 });
 test("site cap folds 3rd+, lifts when named", () => {
