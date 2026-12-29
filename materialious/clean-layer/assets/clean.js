@@ -166,12 +166,12 @@ document.addEventListener('click', e => { const open = document.querySelector('.
     }
     return r.ok ? new Response(fix(await r.text()), { status: r.status, headers: { 'content-type': 'application/json' } }) : r;
   };
-  // The app opens only the first ten replies. "more replies" fetches the next ten, then has the app draw the thread again from what is kept here.
+  // The app opens only the first ten replies. "more replies" fetches the next page, then has the app draw the thread again from what is kept here.
   const pages = new Map(), threads = new WeakMap(); let asked = null;
   const replies = t => {
     const j = JSON.parse(t), list = j.onResponseReceivedEndpoints?.map(e => e.appendContinuationItemsAction?.continuationItems).find(Boolean) || [];
     const c = list.find(i => i.continuationItemRenderer)?.continuationItemRenderer, go = c?.button?.buttonRenderer?.command || c?.continuationEndpoint;
-    return { j, list, items: list.filter(i => !i.continuationItemRenderer), next: go?.continuationCommand?.token };
+    return { j, list, texts: j.frameworkUpdates?.entityBatchUpdate?.mutations || [], items: list.filter(i => !i.continuationItemRenderer), next: go?.continuationCommand?.token };
   };
   addEventListener('click', e => { const b = e.target.closest?.('.comment.border > .comment-header button.replies'); if (b && !b.closest('.comment').querySelector('.comment')) asked = b.closest('.comment'); }, true);
   const moreReplies = () => document.querySelectorAll('.comment.border').forEach(c => {
@@ -183,7 +183,7 @@ document.addEventListener('click', e => { const open = document.querySelector('.
       b.disabled = true;
       try {
         const r = await fetch(all.u, { ...all.o, body: all.o.body.replace(all.token, all.next) }); if (!r.ok) throw r.status;
-        const page = replies(await r.text()); all.items.push(...page.items); all.next = page.next;
+        const page = replies(await r.text()); all.items.push(...page.items); all.texts.push(...page.texts); all.next = page.next; // the texts travel apart from the list
         const box = $('main.root'), y = box.scrollTop, press = () => c.querySelector(':scope > .comment-header button.replies').click();
         press(); await new Promise(requestAnimationFrame); press();
         for (let i = 0; i < 40 && !c.querySelector(':scope > .comment'); i++) await new Promise(requestAnimationFrame);

@@ -87,9 +87,9 @@ h5[data-copied]::after { content: 'YouTube link copied'; margin-inline-start: 12
 .video-meta .author { position: relative; gap: 0 !important; }
 .video-meta .author .group { position: static !important; display: contents !important; }
 .video-meta .author .group button { margin: 0 !important; min-inline-size: 0 !important; min-block-size: 0 !important; padding: 0 !important; }
-.video-meta .author .group button:not(.circle) { position: absolute !important; inset: 28px auto auto 28px; inline-size: 24px !important; block-size: 24px !important; border: 2px solid var(--background) !important; border-radius: 12px !important; font-size: 0 !important; }
-.video-meta .author .group button:not(.circle)::before { content: '+'; position: static; inset: auto; inline-size: auto; block-size: auto; background: none; opacity: 1; font-size: 18px; line-height: 20px; font-weight: 600; }
-.video-meta .author .group button.surface-container-highest:not(.circle)::before { content: '✓'; font-size: 13px; }
+.video-meta .author .group button:not(.circle) { position: absolute !important; inset: 30px auto auto 30px; display: grid !important; place-content: center; gap: 0 !important; box-sizing: border-box; inline-size: 20px !important; block-size: 20px !important; border: 2px solid var(--background) !important; border-radius: 50% !important; font-size: 0 !important; }
+.video-meta .author .group button:not(.circle)::before { content: '+'; position: static; inset: auto; inline-size: auto; block-size: auto; background: none; opacity: 1; font-size: 15px; line-height: 16px; font-weight: 700; }
+.video-meta .author .group button.surface-container-highest:not(.circle)::before { content: '✓'; font-size: 11px; }
 .video-meta .author .group button:not(.circle)::after { content: ''; position: absolute; inset: -8px; background: none; opacity: 1; }
 .video-meta .author .group button.circle { inline-size: 32px !important; block-size: 32px !important; margin-inline-start: 8px !important; background: none !important; color: var(--on-surface-variant) !important; }
 @media (hover: hover) { .video-meta .author:not(:hover, :focus-within) .group button.circle { opacity: 0; } }
