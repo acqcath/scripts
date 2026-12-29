@@ -70,3 +70,21 @@ test("task 320: a comparison's difference of two results' numbers (same unit) pa
   expect(S.aiwWhy("It weighs 172 g, while the Zorblax Z5 weighs 187 g, making the Q2 about 15 g lighter.", z)).toBe("");
   expect(S.aiwWhy("The Q2 is about 25 g lighter than the Zorblax Z5.", z)).toBe("n:25");
 });
+
+// task 323: a right comparison ("lighter at 1.2 kg compared to 1.3 kg, and ... 15 hours versus 12 hours") and a difference in
+// another unit word ("15 grams lighter" from "172 g") were dropped; a wrong pairing still is.
+test("task 323: a right comparison across two results is kept, a wrong pairing is not", () => {
+  const h = hayOf(LUMO, "lumo 4 or lumo 3");
+  expect(S.aiwWhy("The Lumo 4 is lighter at 1.2 kg compared to 1.3 kg, and lasts longer at 15 hours versus 12 hours.", h)).toBe("");
+  expect(S.aiwWhy("The Lumo 4 is lighter at 1.2 kg compared to 1.3 kg.", h)).toBe("");
+  expect(S.aiwWhy("The Lumo 4 is lighter at 1.2 kg compared to 12 hours.", h)).not.toBe("");
+  expect(S.aiwWhy("The Lumo 4 is lighter at 1.2 kg vs. 12 hours.", h)).not.toBe("");
+  expect(S.aiwWhy("The Lumo 4 is lighter at 1.2 kg compared to 1.5 kg.", h)).not.toBe("");
+});
+
+test("task 323: a difference written with a long unit word ('15 grams') matches the results' 'g'", () => {
+  const z = hayOf(ZQ, "which is lighter, the Zorblax Z5 or the Quibble Q2?");
+  expect(S.aiwWhy("The Quibble Q2 is 15 grams lighter than the Zorblax Z5.", z)).toBe("");
+  expect(S.aiwWhy("The Quibble Q2 is 25 grams lighter than the Zorblax Z5.", z)).toBe("n:25");
+  expect(S.aiwWhy("The Quibble Q2 is 15 hours lighter than the Zorblax Z5.", z)).toBe("n:15");
+});
