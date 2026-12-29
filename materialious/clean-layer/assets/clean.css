@@ -162,7 +162,7 @@ details:has(> #comment-section) { position: relative; }
 .recommended a.video-title { padding: 0 !important; }
 .recommended .thumbnail-details nav { margin: 0 !important; min-block-size: 0 !important; gap: 0 !important; }
 .recommended .author-details nav > div { flex: 1 !important; min-inline-size: 0; }
-.recommended .author-details :is(a, span) { font-size: 12px !important; line-height: 17px !important; color: var(--on-surface-variant); }
+.recommended .author-details :is(a, p, span) { font-size: 12px !important; line-height: 17px !important; color: var(--on-surface-variant); }
 .recommended .thumbnail-details button:not(.secondary-container) { position: absolute !important; inset: auto 0 0 auto; inline-size: 28px !important; block-size: 28px !important; min-inline-size: 0 !important; min-block-size: 0 !important; padding: 0 !important; margin: 0 !important; background: var(--background) !important; }
 @media (hover: hover) { .recommended article:not(:hover, :focus-within) .thumbnail-details button:not(.secondary-container) { opacity: 0; } }
 .recommended .thumbnail-corner { margin: 4px !important; padding: 0 2px !important; border-radius: 4px !important; background: #000b !important; font-size: 12px !important; line-height: 18px !important; min-block-size: 0 !important; }
