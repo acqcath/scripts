@@ -184,9 +184,9 @@ document.addEventListener('click', e => { const open = document.querySelector('.
       try {
         const r = await fetch(all.u, { ...all.o, body: all.o.body.replace(all.token, all.next) }); if (!r.ok) throw r.status;
         const page = replies(await r.text()); all.items.push(...page.items); all.texts.push(...page.texts); all.next = page.next; // the texts travel apart from the list
-        const box = $('main.root'), y = box.scrollTop, press = () => c.querySelector(':scope > .comment-header button.replies').click();
-        press(); await new Promise(requestAnimationFrame); press();
-        for (let i = 0; i < 40 && !c.querySelector(':scope > .comment'); i++) await new Promise(requestAnimationFrame);
+        const box = $('main.root'), y = box.scrollTop, nap = () => new Promise(go => setTimeout(go, 16)), press = () => c.querySelector(':scope > .comment-header button.replies').click();
+        press(); await nap(); press();
+        for (let i = 0; i < 100 && !c.querySelector(':scope > .comment'); i++) await nap();
         box.scrollTop = y;
       } catch { b.textContent = 'could not load, try again'; b.disabled = false; }
     };
