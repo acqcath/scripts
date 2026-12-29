@@ -8038,6 +8038,8 @@ const numIn = (raw, n) => { for (let i = raw.indexOf(n); i >= 0; i = raw.indexOf
 const AIW_NEG = new Set("not never no none nobody nothing neither nor cannot".split(" "));
 const AIW_STOP = new Set([...AIW_COMMON, ..."has have had was were is are be been being did does do will would can could with from into about than which who whom what where why how his her their them him our out only just more less very also still yet has been ever any all own one two new old per via may get got use let say said put set way too".split(" ")]);
 const aiwWs = (f) => f.replace(/[,;:()]/g, " | ").split(/[^\p{L}\p{N}'’|]+/u).filter(Boolean).map((w) => w.replace(/['’]s$/, "")); // "|" = a comma: a negation never reaches past it
+// task 323: the words split "1.2" into "1","2": a decimal is those two next to each other
+const aiwWsHas = (ws, n) => ws.includes(n) || (n.includes(".") && ws.some((w, i) => w === n.split(".")[0] && ws[i + 1] === n.split(".").slice(1).join(".")));
 const aiwNegAt = (ws, i) => { for (let j = i - 1; j >= Math.max(0, i - 4) && ws[j] !== "|"; j--) { const w = ws[j]; if ((AIW_NEG.has(w) && !(w === "no" && /^\d/.test(ws[j + 1] || ""))) || /n['’]t$/.test(w)) return true; } return false; };
 const aiwHasNeg = (ws) => ws.some((w, i) => (AIW_NEG.has(w) && !(w === "no" && /^\d/.test(ws[i + 1] || ""))) || /n['’]t$/.test(w));
 const aiwClauses = (f) => f.split(/[.;!?:]\s|\s[-–—]\s|,?\s(?:but|while|although|though|whereas|however)\s/).map(aiwWs).filter((x) => x.length);
@@ -8112,9 +8114,12 @@ const aiwNear = (s, hay) => s.replace(AIW_HEDGE, (all, h, n0, sc) => {
 // nothing backed. It stands for those two numbers when the sentence compares (more, lighter, than...) and two numbers of
 // the results with the same currency sign or unit word differ by exactly it; a number with no unit never does.
 const AIW_MORE = /\b(?:more|less|fewer|cheaper|pricier|costlier|lighter|heavier|higher|lower|longer|shorter|bigger|larger|smaller|faster|slower|than|difference|differ|differs|extra)\b/i;
+// task 323: a unit written long or short is one unit ("15 grams" = "172 g")
+const AIW_UNIT = { gram: "g", gramme: "g", kilogram: "kg", kilo: "kg", milligram: "mg", pound: "lb", ounce: "oz", meter: "m", metre: "m", kilometer: "km", kilometre: "km", centimeter: "cm", centimetre: "cm", millimeter: "mm", millimetre: "mm", mile: "mi", inch: "in", foot: "ft", feet: "ft", hour: "h", hr: "h", minute: "min", second: "sec", liter: "l", litre: "l", milliliter: "ml", millilitre: "ml", watt: "w", volt: "v", day: "d" };
+const AIW_CMPST = new Set("more less fewer cheaper pricier costlier lighter heavier higher lower longer shorter bigger larger smaller faster slower compared compare comparison versus".split(" ").map((w) => aiwStem(w)));
 const aiwQty = (t) => [...String(t).matchAll(/([$€£¥])?\s?(\d{1,3}(?:,\d{3})+(?!\d)|\d+)(\.\d+)?(?:\s?([\p{L}%]+))?/gu)].map((m) => {
   const u = (m[4] || "").toLowerCase().replace(/(?<=..)s$/, "");
-  return { c: m[1] || "", n: m[2].replace(/,/g, "") + (m[3] || ""), u: AIW_STOP.has(u) ? "" : u };
+  return { c: m[1] || "", n: m[2].replace(/,/g, "") + (m[3] || ""), u: AIW_STOP.has(u) ? "" : (AIW_UNIT[u] || u) };
 });
 const aiwDiffs = (s, hay) => {
   const out = new Set();
@@ -8174,13 +8179,23 @@ export const aiwWhy = (sent, hay, joined = false) => {
     const one = `1:${need.map((y) => y[1]).join("+").slice(0, 40)}`, parts = joined ? [] : s.split(AIW_JOIN);
     if (parts.length < 2) return one;
     const nm = new Set((s.match(/\p{Lu}[\p{L}'’-]*/gu) || []).map((w) => aiwStem(aiwFold(w)))), all = cls.flatMap((c) => c.st).filter((t) => !nm.has(t)); // a name alone ties nothing: a namesake has it too
+    // task 323: "1.2 kg compared to 12 hours" / "vs." sets two numbers side by side: they must be of one unit (or sign)
+    for (const m of s.matchAll(/(\d[\d,.]*\d|\d)\s?([\p{L}%]+)?[),]?\s+(?:vs\.?|versus|compared (?:to|with))\s+([$€£¥]?)\s?(\d[\d,.]*\d|\d)\s?([\p{L}%]+)?/giu)) {
+      const [a, b] = [aiwQty(`${m[1]} ${m[2] || ""}`)[0], aiwQty(`${m[3]}${m[4]} ${m[5] || ""}`)[0]];
+      if (a && b && (a.u !== b.u || (a.c && b.c && a.c !== b.c))) return one;
+    }
     const ok = parts.every((x) => {
       const ns = (x.match(/\d[\d,.]*\d|\d/g) || []).map((n) => n.replace(/,/g, "").replace(/\.$/, "")).filter((n) => n.length > 1 && !numIn(hay.qraw, n) && !dif.has(n));
       if (aiwWhy(`- . ${x}`, hay, true)) return false; // "." = its first word is checked as a name too
       // "to cars on May 28" leans on the sentence's verb; "traffic beginning on May 28" says its own thing and needs its own word
       const own = /^\s*(?:to|for|on|in|at|by)\s/i.test(x) ? [] : aiwWs(aiwFold(x)).filter((w) => w.length > 2 && !/^\d/.test(w) && !AIW_STOP.has(w) && !/^(?:beg[aiu]n|start)/.test(w)).map(aiwStem).filter((t) => !nm.has(t));
-      const tie = own.length ? own : all;
-      return !ns.length || hay.per.some((r) => r.sn.some((ws) => ns.every((n) => ws.includes(n)) && tie.some((t) => ws.some((w) => w.startsWith(t)))));
+      // task 323: "lighter at 1.2 kg compared to 1.3 kg": a comparing word ("lighter") is no word a result holds, so with no other
+      // content word the part is tied by its own unit word ("kg") sitting in the result's sentence next to its number
+      const cw = (t) => !AIW_CMPST.has(t);
+      const tie0 = (own.length ? own : all).filter(cw);
+      const unit = aiwQty(x).filter((q) => q.u).map((q) => q.u);
+      const tie = tie0.length ? tie0 : unit.length ? unit : (own.length ? own : all);
+      return !ns.length || hay.per.some((r) => r.sn.some((ws) => ns.every((n) => aiwWsHas(ws, n)) && tie.some((t) => ws.some((w) => w.startsWith(t)))));
     });
     return ok ? "" : one;
   }

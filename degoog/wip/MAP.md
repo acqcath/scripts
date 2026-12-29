@@ -557,72 +557,73 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (852 lines)
+## server/11-aiw.js (867 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwS` :29
   - `aiwTally` :34
   - `numIn` :41
   - `aiwWs` :52
-  - `aiwNegAt` :53
-  - `aiwHasNeg` :54
-  - `aiwClauses` :55
-  - `aiwStem` :56
-  - `aiwOpp` :85
-  - `aiwTitles` :87
-  - `aiwSents` :100
-  - `aiwNear` :111
-  - `aiwQty` :127
-  - `aiwDiffs` :131
-  - `aiwWhy` :143
-  - `aiwCheck` :242
-  - `aiwWho` :264
-  - `aiwClash` :278
-  - `aiwSplit` :287
-  - `aiwHay` :314
-  - `aiwCut` :328
-  - `aiwFeed` :342
-  - `aiwWake` :355
-  - `aiwOwn` :359
-- **Task 307: a follow-up may search the web (Gemini's way: the model calls search as a tool)** :368
-  - `aiwTool` :383
-  - `aiwTool0` :388
-  - `AIW_HEAD0` :390
-  - `aiwMust` :392
-  - `aiwPageSay` :395
-  - `aiwToolSay` :405
-  - `aiwToolSay0` :406
-  - `aiwToolQ` :412
-  - `aiwSearchSelf` :413
-  - `_setAiwSearch` :422
-  - `owuiSearch` :426
-  - `aiwOpens` :433
-  - `aiwPageText` :436
-  - `_setAiwRead` :444
-  - `aiwReadAll` :447
-  - `aiwCalls` :457
-  - `aiwTok` :458
-  - `aiwIsName` :461
-  - `aiwSq` :473
-  - `aiwSearchAll` :502
-- **Task 309: a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups)** :514
-  - `aiwList` :527
-  - `aiwNamed` :530
-  - `aiwShape` :532
-  - `aiwTblSay` :557
-  - `aiwTblParse` :564
-  - `aiwCw` :572
-  - `aiwCell` :575
-  - `aiwTblMake` :588
-  - `aiwTblEnd` :609
-  - `aiwMsgs` :625
-  - `aiwAsk` :644
-  - `aiwFresh` :684
-  - `aiwYield` :694
-  - `aiwRun` :705
-  - `aiwCard` :815
-  - `aiwJob` :821
-  - `aiwPoll` :841
-  - `aiwStatus` :851
+  - `aiwWsHas` :54
+  - `aiwNegAt` :55
+  - `aiwHasNeg` :56
+  - `aiwClauses` :57
+  - `aiwStem` :58
+  - `aiwOpp` :87
+  - `aiwTitles` :89
+  - `aiwSents` :102
+  - `aiwNear` :113
+  - `aiwQty` :132
+  - `aiwDiffs` :136
+  - `aiwWhy` :148
+  - `aiwCheck` :257
+  - `aiwWho` :279
+  - `aiwClash` :293
+  - `aiwSplit` :302
+  - `aiwHay` :329
+  - `aiwCut` :343
+  - `aiwFeed` :357
+  - `aiwWake` :370
+  - `aiwOwn` :374
+- **Task 307: a follow-up may search the web (Gemini's way: the model calls search as a tool)** :383
+  - `aiwTool` :398
+  - `aiwTool0` :403
+  - `AIW_HEAD0` :405
+  - `aiwMust` :407
+  - `aiwPageSay` :410
+  - `aiwToolSay` :420
+  - `aiwToolSay0` :421
+  - `aiwToolQ` :427
+  - `aiwSearchSelf` :428
+  - `_setAiwSearch` :437
+  - `owuiSearch` :441
+  - `aiwOpens` :448
+  - `aiwPageText` :451
+  - `_setAiwRead` :459
+  - `aiwReadAll` :462
+  - `aiwCalls` :472
+  - `aiwTok` :473
+  - `aiwIsName` :476
+  - `aiwSq` :488
+  - `aiwSearchAll` :517
+- **Task 309: a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups)** :529
+  - `aiwList` :542
+  - `aiwNamed` :545
+  - `aiwShape` :547
+  - `aiwTblSay` :572
+  - `aiwTblParse` :579
+  - `aiwCw` :587
+  - `aiwCell` :590
+  - `aiwTblMake` :603
+  - `aiwTblEnd` :624
+  - `aiwMsgs` :640
+  - `aiwAsk` :659
+  - `aiwFresh` :699
+  - `aiwYield` :709
+  - `aiwRun` :720
+  - `aiwCard` :830
+  - `aiwJob` :836
+  - `aiwPoll` :856
+  - `aiwStatus` :866
 
 ## server/11-rank.js (1085 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
