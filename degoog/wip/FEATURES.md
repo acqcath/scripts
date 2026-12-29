@@ -79,10 +79,10 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Gap: none
 
 ### 9. Local answers (math, units, cooking, tip, dates, patterns)
-- Does: answered on the page with no network.
-- Always true: look-alikes get nothing (checksums); same input, same answer.
-- Where: `files/answers/01-math.js :: ` `files/answers/02-units.js :: ` `files/answers/03-dates.js :: ` `files/answers/04-patterns.js :: ` `files/answers/10-expect.js :: ` `files/core.js :: `
-- Guard: `test/answers.test.js :: math` `test/answers.test.js :: patterns with checksums`
+- Does: answered on the page with no network. A search that names one day ("march 14", "2027-06-09", "when is easter", "thanksgiving 2027 date") gets the date card (weekday, day of the year, how far away; no year = the nearest one); every date card (that day, days until/since, N days from today, today) has a small month calendar right of its text: the day marked, today ringed, the days between tinted when today is in those 6 weeks (task 324).
+- Always true: look-alikes get nothing (checksums); same input, same answer; a month or a year alone, or a holiday's bare name, gets no date card or calendar; the calendar is always 6 weeks (one height) and drawn once with the card.
+- Where: `files/answers/01-math.js :: ` `files/answers/02-units.js :: ` `files/answers/03-dates.js :: ` `files/answers/04-patterns.js :: ` `files/answers/10-expect.js :: ` `files/core.js :: ` `files/page/09c-card.js :: calBody`
+- Guard: `test/answers.test.js :: math` `test/answers.test.js :: patterns with checksums` `test/page.test.js :: date card: a month calendar with the day marked; a month-only search draws none`
 - Gap: none
 
 ### 10. Converter and currency

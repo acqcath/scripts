@@ -141,6 +141,9 @@ The boards for the card, the meanings row and the AI answer were approved: "Appr
   or its kind = no card, the AI answer ("i agrre with c in d4").
 - Same search, same box: the first thing a search's box showed is what it shows again, on every device (server memo); what is
   shown is never replaced and never moves. A meaning tap is yours and isn't held to it.
+- Task 324 (Alex approved this look, from a ⚑ asking for more in the cards, like a calendar): a date answer (a day,
+  days until/since, a holiday's date) carries a small month calendar, the day or span marked, in the card's flat palette;
+  never for a month or a year alone; one fixed height (6 weeks), drawn once.
 
 ### Size and loading
 "shoudlnt they all bethe same size or nah" -> no: as tall as what it holds; same width, 24 px grid, same spots for name, action and the follow-up field;
