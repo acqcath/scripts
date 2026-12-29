@@ -54,6 +54,9 @@ export const REPLAY = [
     rs: [R("https://www.reddit.com/r/SkincareAddiction/comments/e1/sunscreen/", sp(0)), R("https://supergoop.com/products/mineral-shield", { startpage: 1, bing: 0 }, { title: "Mineral Shield SPF 50 Sunscreen", snippet: "Mineral sunscreen with zinc." }), R("https://www.allure.com/best-sunscreens", sp(2))] },
   { id: "task 279: the snippet supplies a topic word when the title has half (site scope)", q: "supergoop spf50 mineral sunscreen", want: "supergoop.com", top: 1,
     rs: [R("https://www.reddit.com/r/SkincareAddiction/comments/e2/sunscreen/", sp(0)), R("https://supergoop.com/products/shield", { startpage: 1, bing: 0 }, { title: "Mineral Shield Sunscreen", snippet: "Broad spectrum SPF 50 every day." }), R("https://www.allure.com/best-sunscreens", sp(2))] },
+  { id: "task 328: a comparison whose top 8 is one product's pages gets the page about both products in (two products)", q: "macbook air m3 vs dell xps 13 price and weight", want: "notebookcheck.net", top: 8,
+    rs: [...["apple.com/macbook-air", "apple.com/macbook-air/specs", "bestbuy.com/macbook-air-m3", "amazon.com/macbook-air-m3", "theverge.com/macbook-air-m3-review", "backmarket.com/macbook-air", "walmart.com/macbook-air-m3", "en.wikipedia.org/wiki/MacBook_Air"].map((u, k) => R(`https://www.${u}`, sp(k), { title: `MacBook Air M3 ${k}` })),
+      R("https://www.dell.com/xps-13-laptop", sp(9), { title: "XPS 13 Laptop | Dell" }), R("https://www.notebookcheck.net/MacBook-Air-M3-vs-Dell-XPS-13.html", { bing: 2 }, { title: "MacBook Air M3 vs Dell XPS 13 comparison" })] },
 ];
 const hostOf = (u) => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ""); } catch { return ""; } };
 export const hits = (row, ordered) => ordered.slice(0, row.top).some((r) => { const h = hostOf(r.url); return h === row.want || h.endsWith(`.${row.want}`); });

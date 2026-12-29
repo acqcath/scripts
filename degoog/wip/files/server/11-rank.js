@@ -505,7 +505,69 @@ export const leadScore = (rs, q = "", tab = "web") => {
     const sc = new Set(scopeHits(rs, q));
     ks.filter((x) => sc.has(x.i) && !x.listed).sort((a, b) => a.e - b.e || a.i - b.i).slice(0, SCOPE_MAX).forEach((x) => { x.e -= LEADW.scope; x.why.push("scope"); });
   }
+  if (!/^(images?|videos?)$/i.test(tab)) vsLift(ks, q);
   return ks;
+};
+// Task 328 (Alex, "macbook air m3 vs dell xps 13 price and weight": the top 8 were all Apple and store pages, no Dell page
+// and no comparison page): an X-vs-Y search whose top VS_TOP results never name one side gets that side in. The best
+// placed result further down that names it (a page naming every side first: the comparison) takes place VS_AT; nothing is
+// fetched, nothing leaves, an SEO-lowered result never moves, and a search whose top already names every side is untouched.
+// A side = the words next to "vs" (up to 4, cut at a joining word: "dell xps 13 price and weight" -> dell xps 13); a
+// result names it when its title, snippet or address has 2 in 3 of them (spacing and plurals ignored: "XPS13").
+const VS_TOP = 8, VS_AT = 3, VS_N = 4;
+const VS_SPLIT = /\s+(?:vs\.?|versus|v\.?)\s+/i;
+const VS_STOP = new Set("a an the and or with for of in on to at by from is are was which what who should i my your me better best worse which's vs versus v compared comparison compare review reviews".split(" "));
+export const vsSides = (q) => {
+  const parts = String(q || "").toLowerCase().split(VS_SPLIT);
+  if (parts.length < 2) return [];
+  const sides = parts.map((p, k) => {
+    const t = srcToks(p);
+    const out = [];
+    if (k === 0) { for (let i = t.length - 1; i >= 0 && out.length < VS_N; i--) { if (VS_STOP.has(t[i])) { if (out.length) break; continue; } out.unshift(t[i]); } }
+    else { for (let i = 0; i < t.length && out.length < VS_N; i++) { if (VS_STOP.has(t[i])) { if (out.length) break; continue; } out.push(t[i]); } }
+    return out;
+  });
+  if (sides.some((s) => !s.length || !s.some((w) => /\p{L}/u.test(w)))) return [];
+  const key = (s) => s.join(" ");
+  return new Set(sides.map(key)).size === sides.length ? sides : [];
+};
+const vsBag = (r) => {
+  let path = ""; try { const u = new URL(r.url); path = `${u.hostname} ${decodeURIComponent(u.pathname)}`; } catch {}
+  const bag = new Set();
+  for (const t of [r.title, r.snippet || r.description, path]) {
+    const l = srcToks(t);
+    l.forEach((w, k) => { bag.add(w); if (k + 1 < l.length) bag.add(w + l[k + 1]); });
+  }
+  return bag;
+};
+export const vsNames = (r, side, bag = vsBag(r)) => {
+  const has = (w) => bag.has(w) || bag.has(`${w}s`) || (w.endsWith("s") && bag.has(w.slice(0, -1))) || [...bag].some((b) => b.length > w.length && b.startsWith(w) && /^\d/.test(b.slice(w.length)));
+  const n = side.filter(has).length;
+  return n * 3 >= side.length * 2;
+};
+export const vsLift = (ks, q) => {
+  const sides = vsSides(q);
+  if (!sides.length) return 0;
+  const bags = new Map();
+  const names = (x, s) => { if (!bags.has(x)) bags.set(x, vsBag(x.r)); return vsNames(x.r, s, bags.get(x)); };
+  let moved = 0;
+  for (let k = 0; k < sides.length; k++) {
+    const order = ks.filter((x) => !x.r.visual && x.r.url).sort((a, b) => a.e - b.e || a.i - b.i);
+    if (order.length <= VS_TOP) return moved;
+    const top = order.slice(0, VS_TOP);
+    const miss = sides.find((s) => !top.some((x) => names(x, s)));
+    if (!miss) return moved;
+    const cands = order.slice(VS_TOP).filter((x) => !x.listed && names(x, miss));
+    if (!cands.length) return moved;
+    const both = cands.find((x) => sides.every((s) => names(x, s)));
+    const pick = both || cands[0];
+    const at = order[VS_AT - 1];
+    pick.e = at.e - 0.001; // just above the result now in place VS_AT (ties keep merge order: below the one before)
+    if (order[VS_AT - 2] && order[VS_AT - 2].e >= pick.e) pick.e = (order[VS_AT - 2].e + at.e) / 2;
+    pick.why.push("vs");
+    moved++;
+  }
+  return moved;
 };
 export const googleLead = (result, q = "", tab = "web") => {
   const rs = result && result.results;
