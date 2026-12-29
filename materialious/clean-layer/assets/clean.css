@@ -82,14 +82,17 @@ h5[data-copied]::after { content: 'YouTube link copied'; margin-inline-start: 12
 .video-meta { margin-block: 8px 0 !important; }
 .video-meta .author-text p { font-size: 12px !important; line-height: 18px !important; color: var(--on-surface-variant); }
 .video-meta .author-text p.bold { font-size: 16px !important; line-height: 22px !important; font-weight: 500 !important; color: var(--on-surface); }
-/* Subscribe is a word on the subscriber line, not a button: coloured until subscribed, grey after. Its touch area is larger than it looks. */
-.video-meta .author { gap: 0 !important; align-items: flex-end !important; }
-.video-meta .author .group { gap: 8px !important; margin: 0 0 2px !important; block-size: 18px; min-block-size: 0 !important; }
-.video-meta .author .group::before { content: '•'; margin-inline: 6px -2px; font-size: 12px; color: var(--on-surface-variant); }
-.video-meta .author .group button { inline-size: auto !important; block-size: 34px !important; min-inline-size: 0 !important; min-block-size: 0 !important; margin: -8px 0 !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; color: var(--on-surface-variant) !important; font-size: 12px !important; font-weight: 600 !important; }
-.video-meta .author .group button.primary:not(.circle) { color: var(--primary) !important; }
-.video-meta .author .group button:hover { text-decoration: underline; }
-.video-meta .author .group button i { font-size: 16px !important; inline-size: 16px !important; block-size: 16px !important; min-inline-size: 0 !important; }
+/* Subscribe is a badge on the channel's picture: "+", and a check once subscribed. Its name stays for screen readers and as the tooltip.
+   Category and favourite, which only exist for subscribed channels, show beside the name when it is pointed at. */
+.video-meta .author { position: relative; gap: 0 !important; }
+.video-meta .author .group { position: static !important; display: contents !important; }
+.video-meta .author .group button { margin: 0 !important; min-inline-size: 0 !important; min-block-size: 0 !important; padding: 0 !important; }
+.video-meta .author .group button:not(.circle) { position: absolute !important; inset: 28px auto auto 28px; inline-size: 24px !important; block-size: 24px !important; border: 2px solid var(--background) !important; border-radius: 12px !important; font-size: 0 !important; }
+.video-meta .author .group button:not(.circle)::before { content: '+'; position: static; inset: auto; inline-size: auto; block-size: auto; background: none; opacity: 1; font-size: 18px; line-height: 20px; font-weight: 600; }
+.video-meta .author .group button.surface-container-highest:not(.circle)::before { content: '✓'; font-size: 13px; }
+.video-meta .author .group button:not(.circle)::after { content: ''; position: absolute; inset: -8px; background: none; opacity: 1; }
+.video-meta .author .group button.circle { inline-size: 32px !important; block-size: 32px !important; margin-inline-start: 8px !important; background: none !important; color: var(--on-surface-variant) !important; }
+@media (hover: hover) { .video-meta .author:not(:hover, :focus-within) .group button.circle { opacity: 0; } }
 .video-likes, .video-buttons > [aria-label="Share"], .video-buttons > [aria-label="Sleep timer"].surface-container-highest { display: none !important; }
 /* One button, "more", holds the rest: theatre mode, transcript, save. It is the app's own row, shown as a list with its own labels. */
 .video-actions, .video-actions-row { position: relative; inline-size: auto !important; max-inline-size: none !important; padding: 0 !important; margin-inline-start: auto; }
