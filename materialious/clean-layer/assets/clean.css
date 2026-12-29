@@ -26,7 +26,7 @@ body > div > #player-container #player-controls > nav > nav:last-child > button:
 
 /* Watch page: no boxes, one centred column (ideas from the layout Alex worked out earlier, on the app's own controls). */
 main > .grid:has(.video-meta) { max-width: 1480px; margin-inline: auto !important; }
-article.border:has(> details > :is(#description, #comment-section, #chapter-section)), .comment.border, .recommended article.border { border: 0 !important; background: none !important; box-shadow: none !important; }
+article.border:has(> details > :is(#description, #comment-section, #chapter-section)), .comment.border, .video-meta ~ article[aria-busy] { border: 0 !important; background: none !important; box-shadow: none !important; }
 article.border:has(> details > :is(#description, #comment-section, #chapter-section)), .comment.border { padding: 0 !important; }
 article.border:has(> details > :is(#description, #chapter-section)) { margin-block: 16px 0 !important; }
 article.border:has(> details > #comment-section) { margin-block: 24px 0 !important; padding-block-start: 20px !important; border-block-start: 1px solid var(--surface-container-high) !important; border-radius: 0 !important; }
