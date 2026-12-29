@@ -50,9 +50,13 @@ test("every sentence dropped = one line that the results don't back an answer (g
   S._setBas(`http://127.0.0.1:${srv.port}`, "k");
   const b = { q: "who designed the golden gate bridge t286", r: [{ t: "Golden Gate Bridge", s: "The bridge opened in 1937.", u: "https://a.example.com/g" }] };
   const poll = async () => { let p = await S.aiwPoll({ ...b, n: 0 }); while (!p.d) p = await S.aiwPoll({ ...b, n: p.t.length }); return p; };
+  S._setAiwSearch(async () => []); // task 321: the first answer may search once before the line (here: nothing found)
   expect(await poll()).toMatchObject({ t: "", d: 1, x: 1, g: 3 });
+  const n = asks;
   expect(await poll()).toMatchObject({ t: "", d: 1, x: 1, g: 3 });
-  expect(asks).toBe(1);
+  expect(asks).toBe(n);
+  expect(n).toBeLessThanOrEqual(2);
+  S._setAiwSearch(null);
   srv.stop(true);
   const page = fs.readFileSync(new URL("../files/ct-page.js", import.meta.url), "utf8");
   expect(page).toContain("The results don't back an answer.");

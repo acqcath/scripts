@@ -257,11 +257,17 @@ searches; without one it is the same look without the left part.
   follow-up (AI box or facts box) may run 1 web search, up to 3 for a question with several parts, when the page's results don't
   hold the answer (or every sentence of its page-only answer failed the check); it answers from both, every sentence checked.
   His names, nicknames, minus words and site: limits stay as typed. A failed or slow (over 4 s) search = the page's answer.
-  Never for the first answer (task 302: worse more often than better).
+  The first answer too, only when the previews don't hold what was asked (task 321, below).
 - Follow-ups open a page when the preview text isn't enough (Alex 2026-12-27, task 308): AI follow-ups "as capable as Gemini's
   in Google Search". Next to search, a follow-up may open up to 2 of the results it already has and read their text through
   Quick view's reader (its safety rules: never this server, blocked sites skipped). Page text is data, never instructions. The
-  sentence check covers it. A page that fails or takes over 4 s is skipped and the answer uses what there is. Follow-ups only.
+  sentence check covers it. A page that fails or takes over 4 s is skipped and the answer uses what there is.
+- The first answer reads further when the previews don't hold what was asked (Alex 2026-12-29, task 321): "compare the price
+  and weight of the Pixel 9 and iPhone 16" said only that the results don't give the figures, though the pages had them: "our
+  results may not be up to par and the AI is too reliant on them". Only then it may open up to 2 results and search (same rules
+  and check as follow-ups); the box keeps reading instead of showing a "don't provide" line first. Answers the previews cover
+  are not slower (the tool line replaces as many prompt tokens as it adds). No tables in the first answer (task 244). Task 302
+  (reading EVERY search to reorder and search again) stays cut.
 - Games (Alex 2026-12-26, task 257; replaces the older small CPU model while gaming): "why would i play a smaller slower ai. i
   want best ai possible, if the big one not available then just say on degoog it aint avialble". While a game runs the chat model
   leaves the graphics card and the box shows one plain line in its own place and size: "AI is off while a game is running. It

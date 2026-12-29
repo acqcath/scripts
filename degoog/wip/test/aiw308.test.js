@@ -126,12 +126,8 @@ test("a planted line in the page changes nothing: it stays quoted data and can't
   expect(searched).toBe(0);
 });
 
-test("the first answer never opens a page; tool lines are read only within the results it has", async () => {
-  const asks = fake(() => "OPEN: 1");
-  const before = seen.length;
-  await poll({ q: "quibble buds 3 first", r: rs("p6") });
-  expect(asks.every((m) => !mayTool(m))).toBe(true);
-  expect(seen.length).toBe(before);
+// task 321: the first answer may open pages too (test/aiw321.test.js)
+test("tool lines are read only within the results it has", () => {
   expect(S.aiwOpens?.("OPEN: 2\nOPEN: 1\nOPEN: 2\nOPEN: 3", 5)).toEqual([2, 1]);
   expect(S.aiwOpens?.("OPEN: 7", 4)).toEqual([]);
   expect(S.aiwOpens?.("open: result 3", 4)).toEqual([3]);

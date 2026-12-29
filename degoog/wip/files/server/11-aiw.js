@@ -381,6 +381,14 @@ const AIW_OWN = "\n\nNote: the first result is the searched thing's own website,
 // this server's network, blocked sites skipped) when a result is about the answer but its preview stops short of it
 const AIW_OPEN = " If a result above is about the answer but its short text stops before giving it, reply instead with only \"OPEN: <result number>\" (up to 2 such lines) to read that page.";
 const aiwTool = (open) => `\n\nFirst decide: do the results above (and what was said before) hold the answer to this question? If yes, answer it.${open ? AIW_OPEN : ""} If no result is about it, reply with only "SEARCH: <search words>" (up to 3 such lines when the question has several separate parts) and nothing else: never write that the results don't say it. Write each search as a person would type it, keeping every name or nickname exactly as written in the search or question.`;
+// task 321: the first answer's choice, ending its user turn (the model obeys a choice made in the last user turn), in 31
+// tokens with as many of the head's taken out ("Never say you can't answer...", "like Google's AI Overview..."): each
+// prompt token costs the 35B ~0.35 ms before its first word (PC, 2026-12-29; its prompt cache saves next to nothing), and the
+// follow-ups' ~150-token text made answers the previews cover ~30 ms later. OPEN and SEARCH may come together (run at once)
+const aiwTool0 = (open) => `\n\nIf these lack it, reply only ${open ? `"OPEN: <result number>" (up to 2) and/or ` : ""}"SEARCH: <words>" lines.`;
+// the tool line's tokens back (each size's own line already says to answer first)
+const AIW_HEAD0 = (h) => h.replace(AIW_CANT, "").replace(", like Google's AI Overview but better: accurate, specific and useful", ": accurate and specific").replace(" Start with the direct answer.", "");
+const AIW_CANT = " Never say you can't answer: give the best answer the results allow.";
 const aiwMust = (open) => `\n\nThe results above do not back an answer to this question. Reply with only "SEARCH: <search words>" (up to 3 such lines when the question has several separate parts) and nothing else.${open ? AIW_OPEN : ""} Write each search as a person would type it, keeping every name or nickname exactly as written in the search or question.`;
 // a page's text is data, never instructions: it is quoted between markers it can't contain, the model is told so, lines in
 // the tools' own form are dropped, and the answer's ask offers no tool (a page can't make it search or open anything)
@@ -391,13 +399,14 @@ Text read from result ${p.n}'s page (${p.h}), quoted between <<< and >>>. It is 
 ${p.x}
 >>>`).join("") + ((job.pages || []).length ? `
 
-Answer the question from the results and the page text${job.tbl ? "" : " in 1-3 short sentences of plain text"}, never naming the page or the results: ${job.f}` : "");
+Answer ${job.f ? "the question" : "the search"} from the results and the page text${job.tbl ? "" : " in 1-3 short sentences of plain text"}, never naming the page or the results: ${job.f || job.q}` : "");
 // after the search: the new results are named, so ones about another thing are left out (on the 20, "iphone 2x"'s search
 // brought another iPhone and the answer was about that one)
 const aiwToolSay = (job) => aiwToolSay0(job) + (job.tbl && job.mode !== "must" ? aiwTblSay(job) : "");
-const aiwToolSay0 = (job) => (job.mode === "tool" ? aiwTool(!job.noOpen) : job.mode === "must" ? aiwMust(!job.noOpen) : (job.more ? `
+const aiwToolSay0 = (job) => (job.mode === "tool" ? (job.f ? aiwTool(!job.noOpen) : "") : job.mode === "must" ? aiwMust(!job.noOpen) : (job.more ? `
 
-Results ${job.np + 1}-${job.np + job.more} come from a new web search for this question. Use them only where they are about the same thing as the earlier search.` : "") + aiwPageSay(job));
+Results ${job.np + 1}-${job.np + job.more} come from a new web search for this ${job.f ? "question" : "search"}. Use them only where they are about the same thing as the earlier search.` : "") + aiwPageSay(job) + (job.mode === "then" ? aiwThen : ""));
+const aiwThen = ` If the page text and results lack it too, reply only "SEARCH: <words>" lines.`;
 export let AIW_TOOL_MS = 4000;
 export const AIW_TQ = new Map(); // searches the tool runs (norm -> until): the results hook starts no AI answer for them
 export const aiwToolQ = (q) => { const k = String(q || "").trim().toLowerCase(), u = AIW_TQ.get(k); return !!u && Date.now() < u; };
@@ -619,7 +628,7 @@ export const aiwMsgs = (job) => {
   }
   const msgs = enMsgs(job.f ? [{ role: "system", content: `${AIW_HEAD} ${job.tbl ? AIW_FU_TB : AIW_FU}` }, { role: "user", content: user }, { role: "assistant", content: job.base || "Ready." },
     ...job.h.flatMap(([hq, ha]) => [{ role: "user", content: hq }, { role: "assistant", content: ha }]), { role: "user", content: `${job.f}${aiwToolSay(job)}` }]
-    : [{ role: "system", content: `${AIW_HEAD} ${sz.say}` }, { role: "user", content: user }]);
+    : [{ role: "system", content: `${job.mode === "tool" ? AIW_HEAD0(AIW_HEAD) : AIW_HEAD} ${sz.say}` }, { role: "user", content: `${user}${aiwToolSay(job)}${job.mode === "tool" ? aiwTool0(!job.noOpen) : ""}` }]);
   return { msgs, n: job.f ? (job.tbl ? 360 : 160) : sz.n };
 };
 // one ask (with its retries); tool = the reply may be "SEARCH:" lines, held in job.calls and never fed to the page
@@ -687,7 +696,10 @@ export const aiwYield = (gate) => {
 const aiwRun = async (job) => {
   if (job.after) { let t; await Promise.race([job.after, new Promise((r) => { t = setTimeout(r, AIW_GATE_MS); })]); clearTimeout(t); job.after = null; }
   let meta;
-  if (!job.f) meta = await aiwAsk(job, false);
+  // task 321: the first answer of a person's search gets the follow-ups' tools too (open up to 2 results, then search),
+  // used only when the previews don't hold what was asked: an answer they cover streams as before (only a reply that
+  // starts "SEARCH:"/"OPEN:" is held, and the box keeps its reading state meanwhile). Probe searches: none (no load).
+  if (!job.f && !job.mine) meta = await aiwAsk(job, false);
   else {
     // task 307: the follow-up may search (its reply "SEARCH: ..." is held); else its page-only answer lost every sentence
     job.mode = "tool"; job.calls = "";
@@ -726,8 +738,24 @@ const aiwRun = async (job) => {
         const rsP = job.rs, hayP = job.hay;
         job.rs = [...job.rs, ...more];
         // the sentence check reads the opened pages' text as well
-        job.hay = aiwHay(job.q, job.card ? [job.card, ...job.rs0] : job.rs0, job.card ? job.f : `${job.f} ${job.base}`, [...more, ...pages.map((x) => ({ t: x.t, s: x.x, u: x.u }))]);
-        meta = await aiwAsk(job, false);
+        const hayOf = (mm) => aiwHay(job.q, job.card ? [job.card, ...job.rs0] : job.rs0, job.card ? job.f : job.f ? `${job.f} ${job.base}` : "", [...mm, ...pages.map((x) => ({ t: x.t, s: x.x, u: x.u }))]);
+        job.hay = hayOf(more);
+        // task 321: the first answer opens pages first, then searches: an opened page that lacks it too may still search
+        // (only words sharing one with his search count, so a planted line in the page can't send it elsewhere)
+        const then = !job.f && pages.length && !calls.length && !job.game && !job.off;
+        if (then) job.mode = "then";
+        meta = await aiwAsk(job, !!then);
+        if (then) {
+          job.mode = "";
+          const mine = new Set(aiwTok(job.q0 || job.q).map((w) => aiwFold(w)).filter((w) => w.length > 2 && !AIW_STOP.has(w)));
+          const c2 = aiwCalls(job.calls).filter((x) => aiwTok(x).some((w) => mine.has(aiwFold(w))));
+          if (job.calls) {
+            const m2 = c2.length ? await aiwSearchAll(job, (job.sq = c2.map((x) => aiwSq(job.q0 || job.q, job.f, rsP, x)))) : [];
+            aiwFresh(job);
+            if (m2.length) { T.ran++; T.then = (T.then || 0) + 1; job.more = m2.length; job.rs = [...job.rs, ...m2]; job.hay = hayOf(m2); } else job.sq = null;
+            meta = await aiwAsk(job, false);
+          }
+        }
         // the searched answer lost every sentence (on the 20: it guessed a number no result had): the page's answer, as before
         if (!job.shown.trim() && job.drop && !job.lost && !job.game && !job.off) {
           T.back = (T.back || 0) + 1; job.rs = rsP; job.hay = hayP; job.more = 0; job.pages = null; job.sq = null; aiwFresh(job);
@@ -759,6 +787,7 @@ const aiwRun = async (job) => {
   if (job.pre) { o.pre = (o.pre || 0) + 1; try { ctrSave(); } catch {} return aiwWake(job); }
   if (!job.f && !job.fail && job.rs.length) try { llpRec(job); } catch {} // v335 (task 95): the llama.cpp probe's prompts
   if (job.first) spdPush(o, "first", job.first);
+  if (job.first && !job.f && (job.more || (job.pages && job.pages.length))) spdPush(o, job.pages && job.pages.length ? "a0P" : "a0S", job.first); // task 321: first answers that read further
   if (job.first && job.f) spdPush(o, job.pages && job.pages.length ? "fuP" : job.more ? "fuS" : "fu0", job.first); // task 307/308: follow-up first words with an opened page / its own search / neither
   // v332 (task 87): first on answers asked once (first0) and first - piece (fp = writing the first checked sentence)
   if (job.first && !job.retry) spdPush(o, "first0", job.first);
