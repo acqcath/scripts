@@ -64,6 +64,9 @@
   };
 })();
 
+/* The app cuts names to 12 or 14 letters. YouTube's answers hold the full ones: channel id to name, used on the watch page. */
+const cleanNames = new Map();
+
 /* Languages: a video keeps its original voice and English, never another dub. Captions list only English; a video without any
    gets YouTube's own English translation of its captions. */
 (() => {
@@ -73,6 +76,7 @@
     if (!r.ok || !String(u?.url || u).includes('youtubei%2Fv1%2Fplayer')) return r;
     try {
       const j = await r.clone().json(), s = j.streamingData, c = j.captions?.playerCaptionsTracklistRenderer, all = c?.captionTracks || [];
+      if (j.videoDetails?.channelId) cleanNames.set(j.videoDetails.channelId, j.videoDetails.author);
       const own = a => a.audioIsDefault || /\boriginal\b/i.test(a.displayName);
       if (s?.adaptiveFormats?.some(f => f.audioTrack && own(f.audioTrack))) s.adaptiveFormats = s.adaptiveFormats.filter(f => !f.audioTrack || own(f.audioTrack) || en(f.audioTrack.id));
       if (all.length) {
@@ -96,7 +100,34 @@
   };
 })();
 
-/* Comments and tab names. */
+/* Marks the watch page before the app draws it, so its layout is there from the first moment. */
+(() => {
+  const mark = () => document.documentElement.toggleAttribute('data-watch', location.pathname.startsWith('/watch/'));
+  for (const f of ['pushState', 'replaceState']) { const real = history[f]; history[f] = function () { const r = real.apply(this, arguments); mark(); return r; }; }
+  addEventListener('popstate', mark); mark();
+})();
+
+/* Speed in the player bar (from Alex's old layout): "1x" opens a slider above it. It sets the video itself, so the app's own menu and keys stay in step. */
+const cleanSpeed = () => {
+  const row = document.querySelector('#player-controls > nav > nav:last-child'), v = document.querySelector('#player-container video');
+  if (!row?.firstElementChild || !v || row.querySelector('.clean-speed')) return;
+  const box = document.createElement('span'); box.className = 'clean-speed';
+  box.innerHTML = '<button type="button" aria-label="Playback speed"></button><input type="range" min="0.25" max="3" step="0.25" aria-label="Playback speed">';
+  const [b, range] = box.children, draw = () => {
+    b.textContent = v.playbackRate + 'x'; range.value = v.playbackRate; box.toggleAttribute('data-changed', v.playbackRate !== 1);
+    range.style.setProperty('--at', (range.value - range.min) / (range.max - range.min) * 100 + '%');
+  };
+  b.onclick = () => box.toggleAttribute('data-open');
+  range.oninput = () => { v.playbackRate = +range.value; };
+  range.onchange = () => range.blur();
+  v.addEventListener('ratechange', draw); draw();
+  // The player reads clicks on itself as play and pause.
+  for (const t of ['click', 'dblclick', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend']) box.addEventListener(t, e => e.stopPropagation(), { passive: true });
+  row.firstElementChild.after(box);
+};
+document.addEventListener('click', e => { const open = document.querySelector('.clean-speed[data-open]'); if (open && !open.contains(e.target)) open.removeAttribute('data-open'); }, true);
+
+/* Comments, tab names and the watch page's clicks. */
 (() => {
   const $ = s => document.querySelector(s), watch = () => /^\/watch\//.test(location.pathname);
   // YouTube's exact comment total is in the same answer as the rounded one the app shows.
@@ -105,6 +136,7 @@
     if (total) t = t.replace(/("commentsCount":\{"runs":\[\{"text":")[^"]*/, '$1' + total[1]);
     // Replies: YouTube sends their link as "contents" and the replies bare; the app only knows "subThreads" and wrapped ones, so it showed none.
     return t.includes('"commentRepliesRenderer":{') || t.includes('"commentViewModel":{') ? JSON.stringify(JSON.parse(t, (k, v) => {
+      if (k === 'author' && v.displayName && v.channelId) cleanNames.set(v.channelId, v.displayName);
       if (k === 'commentRepliesRenderer' && !v.subThreads && v.contents?.[0]?.continuationItemRenderer) v.subThreads = v.contents;
       return k === 'continuationItems' && Array.isArray(v) ? v.map(i => i.commentViewModel ? { commentThreadRenderer: { commentViewModel: { commentViewModel: i.commentViewModel } } } : i) : v;
     })) : t;
@@ -145,15 +177,32 @@
     if (t && document.title !== t) document.title = t;
   };
   const tick = () => {
-    wait = 0; more(); name();
+    wait = 0; more(); name(); cleanSpeed();
+    document.querySelectorAll('.comment-info > .author > .bold, .video-meta .author-text > .bold').forEach(b => {
+      const full = cleanNames.get(b.closest('a')?.pathname.split('/')[2]), t = [...b.childNodes].find(n => n.nodeType === 3 && n.data.trim());
+      if (full && t?.data.trim().endsWith('...')) t.data = full;
+    });
+    const about = $('.description')?.closest('details:not([open])'); // nothing more to open: no "more"
+    if (about) about.toggleAttribute('data-short', $('.description').scrollHeight <= 42);
+    // Emoji pictures come from youtube.com, which refuses them here (broken images). Their text is the emoji itself.
+    document.querySelectorAll('.comment-info img[src*="/s/gaming/emoji/"], .description img[src*="/s/gaming/emoji/"]').forEach(i => i.replaceWith(i.alt));
+    const likes = $('.video-likes span')?.textContent, date = $('#description nav > .max > span:last-of-type'); if (likes && date && date.dataset.likes !== ` • ${likes} likes`) date.dataset.likes = ` • ${likes} likes`;
     // The app never reads a playlist's length in lists and writes 0 on all of them.
     document.querySelectorAll('.thumbnail-corner').forEach(e => { e.style.display = /^\s*0\s/.test(e.textContent) ? 'none' : ''; });
     // 78000 is YouTube's rounded 78K, so show it that way.
     document.querySelectorAll('.comment-actions > p:not([data-short])').forEach(p => {
+      const text = p.parentElement.previousElementSibling; if (text?.scrollHeight > text?.clientHeight + 4) text.dataset.long = 1;
       p.dataset.short = 1; const x = p.lastChild, n = +x.data?.replace(/\D/g, '');
       if (n >= 1e3) x.data = ' ' + Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
     });
   };
+  addEventListener('click', e => {
+    const t = e.target, p = t.closest?.('.comment-info')?.querySelector(':scope > p[data-long]'), title = t.closest?.('h5:has(+ .video-meta)');
+    if (getSelection().toString() || t.closest?.('a, button')) return;
+    if (p && (p.contains(t) || t === p.nextElementSibling)) p.dataset.open = 1;
+    else if (t.closest?.('details:not([open]) > .description')) $('#description').click();
+    else if (title) navigator.clipboard?.writeText('https://www.youtube.com/watch?v=' + location.pathname.split('/')[2]).then(() => { title.dataset.copied = 1; setTimeout(() => delete title.dataset.copied, 1500); }, () => {});
+  });
   let wait = 0;
   new MutationObserver(() => { wait ||= setTimeout(tick, 100); }).observe(document, { childList: true, subtree: true });
 })();
