@@ -14,7 +14,8 @@ test("answers: math (safe parser, radians, implicit multiply, factorial)", () =>
   expect(A.answer("12 x 350", now).detail).toBe("12 × 350 = 4,200");
   expect(v("1/0")).toBe(null);
   expect(v("2x+3")).toBe(null);
-  for (const q of ["15-213", "412-268-3000", "15213-3890", "2026-11-23", "11/23/2026", "1.2.3", "10-3", "python", "e", "2024"]) expect([q, v(q)]).toEqual([q, null]);
+  for (const q of ["2026-11-23", "11/23/2026"]) expect([q, A.answer(q, now).kind]).toEqual([q, "date"]); // task 324: a date is a date card, never a sum
+  for (const q of ["15-213", "412-268-3000", "15213-3890", "1.2.3", "10-3", "python", "e", "2024"]) expect([q, v(q)]).toEqual([q, null]);
 });
 test("answers: units, temperature and cooking (US cups)", () => {
   expect(v("5 mi in km")).toBe("8.04672 km");

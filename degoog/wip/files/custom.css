@@ -820,6 +820,17 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-snip-more:not(.ct-snip-load) .ct-snip { cursor: pointer; }
 .ct-snip > .ct-tb-sum.ct-tb-clamp { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .ct-ans-detail { margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+/* Task 324: the date card's month calendar (page/09c calBody): 8 rows of 18 px = 6 lines of 24, 7 columns of 22 px; right of the text */
+.ct-ans.ct-has-cal { display: flow-root; min-height: 144px; }
+.ct-has-cal > .ct-ans-detail { white-space: normal; }
+.ct-cal { float: right; width: 154px; margin: 2px 0 0 16px; font-size: 12px; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; color: var(--text-primary); }
+.ct-cal-h { height: 18px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; }
+.ct-cal-g { display: grid; grid-template-columns: repeat(7, 22px); grid-auto-rows: 18px; }
+.ct-cal-wd { color: var(--text-secondary); }
+.ct-cal-o { color: var(--text-secondary); opacity: .5; }
+.ct-cal-in { background: var(--bg-light); }
+.ct-cal-now { box-shadow: inset 0 0 0 1px var(--text-secondary); border-radius: 4px; }
+.ct-cal-on { background: var(--text-link); color: var(--bg); border-radius: 4px; font-weight: 600; }
 @media (hover: hover) { .ct-ans[data-copy]:hover .ct-ans-label::after { content: "⧉"; margin-left: 6px; font-size: 12px; color: var(--text-secondary); } }
 @media (max-width: 767px) and (pointer: coarse) { .ct-ans-title { min-height: 44px; display: flex; align-items: center; } }
 

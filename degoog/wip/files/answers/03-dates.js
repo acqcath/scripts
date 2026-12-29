@@ -55,6 +55,10 @@ const HOLIDAYS = {
   "fathers day": [(y) => nthWeekday(y, 5, 0, 3), "Father's Day"], "father's day": [(y) => nthWeekday(y, 5, 0, 3), "Father's Day"],
   "labor day": [(y) => nthWeekday(y, 8, 1, 1), "Labor Day"], "memorial day": [(y) => { const d = new Date(y, 5, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }, "Memorial Day"],
 };
+// Task 324: the small month calendar under a date answer (page/09c calBody): the day the answer lands on, and the span
+// from today when the answer counts days. Local ISO days, never UTC (toISOString would shift a day west of Greenwich).
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const calOf = (d, from) => (from && dayDiff(from, d) ? { d: isoDay(d), from: isoDay(day0(from)) } : { d: isoDay(d) });
 const longDate = (d) => d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
 const realDay = (y, mo, d, yy) => { const x = new Date(y, mo, d); return x.getMonth() === mo && x.getDate() === d ? { d: x, y: yy } : null; }; // "feb 31" would roll into March: reject
 const parseDay = (s, now) => {
@@ -73,7 +77,7 @@ export const dateMath = (q, nowMs = Date.now()) => {
   let m;
   // task 240: today's date
   if (/^(?:what(?:'s| is) (?:the |todays |today's )?date(?: today| now)?|whats (?:the )?date(?: today)?|what day is (?:it|today)(?: today)?|todays date|today's date|date today)$/.test(s))
-    return { kind: "date", label: "Today", value: now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }), detail: "", copy: now.toLocaleDateString("en-CA") };
+    return { kind: "date", label: "Today", value: now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }), detail: "", copy: now.toLocaleDateString("en-CA"), cal: calOf(now) };
   // "days until christmas", "days till dec 25", "weeks until 2027-01-01"
   if ((m = /^(days|weeks) (?:until|till|til|to|before) (.+)$/.exec(s))) {
     const p = parseDay(m[2], now);
@@ -84,7 +88,7 @@ export const dateMath = (q, nowMs = Date.now()) => {
     if (n < 0) return null;
     const what = p.name || p.d.toLocaleDateString("en-US", { month: "long", day: "numeric" });
     const v = m[1] === "weeks" ? `${fmtNum(n / 7, 3)} weeks` : n === 0 ? "Today" : `${n.toLocaleString("en-US")} ${n === 1 ? "day" : "days"}`;
-    return { kind: "date", label: `Until ${what}`, value: v, detail: `${longDate(p.d)}${m[1] === "weeks" ? ` · ${n} days` : n >= 14 ? ` · ${Math.floor(n / 7)} weeks ${n % 7 ? `${n % 7} ${n % 7 === 1 ? "day" : "days"}` : ""}`.trimEnd() : ""}`, copy: String(m[1] === "weeks" ? Number((n / 7).toFixed(2)) : n) };
+    return { kind: "date", label: `Until ${what}`, value: v, detail: `${longDate(p.d)}${m[1] === "weeks" ? ` · ${n} days` : n >= 14 ? ` · ${Math.floor(n / 7)} weeks ${n % 7 ? `${n % 7} ${n % 7 === 1 ? "day" : "days"}` : ""}`.trimEnd() : ""}`, copy: String(m[1] === "weeks" ? Number((n / 7).toFixed(2)) : n), cal: calOf(p.d, now) };
   }
   // "days since jan 1", "days since 2020-03-11"
   if ((m = /^days since (.+)$/.exec(s))) {
@@ -93,7 +97,7 @@ export const dateMath = (q, nowMs = Date.now()) => {
     if (!p.y && dayDiff(p.d, now) < 0) p.d = p.f ? p.f(now.getFullYear() - 1) : new Date(p.d.getFullYear() - 1, p.d.getMonth(), p.d.getDate());
     const n = dayDiff(p.d, now);
     if (n < 0) return null;
-    return { kind: "date", label: `Since ${p.name || p.d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`, value: `${n.toLocaleString("en-US")} ${n === 1 ? "day" : "days"}`, detail: longDate(p.d), copy: String(n) };
+    return { kind: "date", label: `Since ${p.name || p.d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`, value: `${n.toLocaleString("en-US")} ${n === 1 ? "day" : "days"}`, detail: longDate(p.d), copy: String(n), cal: calOf(p.d, now) };
   }
   // "30 days from today", "2 weeks from now", "90 days ago", "6 months from today"
   if ((m = /^(?:what (?:is|day is) |what date is )?(\d{1,5}) (days?|weeks?|months?|years?) (from (?:today|now)|ago|from now)$/.exec(s))) {
@@ -104,7 +108,21 @@ export const dateMath = (q, nowMs = Date.now()) => {
     else if (u === "month") d.setMonth(d.getMonth() + sign * n);
     else d.setFullYear(d.getFullYear() + sign * n);
     if (isNaN(d)) return null;
-    return { kind: "date", label: `${n} ${n === 1 ? u : `${u}s`} ${sign < 0 ? "ago" : "from today"}`, value: d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }), detail: longDate(d), copy: d.toLocaleDateString("en-CA") };
+    return { kind: "date", label: `${n} ${n === 1 ? u : `${u}s`} ${sign < 0 ? "ago" : "from today"}`, value: d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }), detail: longDate(d), copy: d.toLocaleDateString("en-CA"), cal: calOf(d, now) };
+  }
+  // Task 324: a search that IS one day ("jan 3", "3rd of march 2027", "2027-01-03", "what day is may 5", "when is
+  // easter", "thanksgiving 2027 date"): the day itself, its weekday and how far it is. A holiday's bare name stays with
+  // its wiki card or the AI (it needs "when is", "date" or a year); a month or a year alone names no day.
+  if ((m = /^(?:(when|what day|what date|which day)(?: of the week)? (?:is|was|will be|does|did) )?(?:the )?(.+?)(?: (\d{4}))?( date| fall| land| fall on| land on| day of (?:the )?week)?$/.exec(s))) {
+    const yr = m[3] ? +m[3] : 0, asked = !!(m[1] || m[4] || yr);
+    let p = parseDay(yr && !HOLIDAYS[m[2].replace(/^the /, "")] ? `${m[2]} ${yr}` : m[2], now);
+    if (!p || isNaN(p.d) || (p.name && !asked)) return null;
+    if (p.f && yr) p = { ...p, d: p.f(yr), y: true };
+    // no year: the nearest one ("jan 3" on Dec 29 is the coming one, not 360 days ago)
+    if (!p.y) for (const k of [-1, 1]) { const y = p.d.getFullYear() + k, o = p.f ? p.f(y) : realDay(y, p.d.getMonth(), p.d.getDate()); const d = o && (o.d || o); if (d && Math.abs(dayDiff(now, d)) < Math.abs(dayDiff(now, p.d))) p = { ...p, d }; }
+    const n = dayDiff(now, p.d), y0 = new Date(p.d.getFullYear(), 0, 1), yd = dayDiff(y0, p.d) + 1, yl = dayDiff(y0, new Date(p.d.getFullYear() + 1, 0, 1));
+    const rel = n === 0 ? "today" : n === 1 ? "tomorrow" : n === -1 ? "yesterday" : n > 0 ? `in ${n.toLocaleString("en-US")} days` : `${(-n).toLocaleString("en-US")} days ago`;
+    return { kind: "date", label: p.name || "Date", value: longDate(p.d), detail: `Day ${yd} of ${yl} · ${rel}`, copy: isoDay(p.d), cal: calOf(p.d, now) };
   }
   return null;
 };

@@ -1918,3 +1918,24 @@ test("page task 265: the Discussions box is 2 rows when wanted and absent when n
     expect(no.document.querySelector(".ct-forum")).toBeNull();
   }
 });
+
+// Task 324: a search that names a day gets the date card with a small month calendar, that day marked; a search that
+// names only a month (or a year) gets no calendar at all
+test("date card: a month calendar with the day marked; a month-only search draws none", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Spring fair schedule ${i + 1}`, url: `https://fair${i}.example.com/day-${i}`, snippet: "Everything on at the spring fair this year." }));
+  let { document, errors } = await run("march 14 2031", { res });
+  expect(errors).toEqual([]);
+  const card = document.querySelector('#at-a-glance > .ct-ans[data-kind="date"]');
+  expect(card?.querySelector(".ct-ans-value")?.textContent).toBe("Friday, March 14, 2031");
+  const cal = card.querySelector(".ct-cal");
+  expect(cal.querySelector(".ct-cal-h").textContent).toBe("March 2031");
+  expect(cal.querySelectorAll(".ct-cal-d").length).toBe(42); // always 6 weeks: every date card the same height
+  expect([...cal.querySelectorAll(".ct-cal-on")].map((x) => x.textContent)).toEqual(["14"]);
+  expect(cal.querySelectorAll(".ct-cal-in").length).toBe(0); // years away: only its day, no tinted month
+  expect(cal.querySelectorAll(".ct-cal-wd")[5].textContent).toBe("F");
+  expect([...cal.querySelector(".ct-cal-g").children].indexOf(cal.querySelector(".ct-cal-on")) % 7).toBe(5); // under F(riday)
+  ({ document, errors } = await run("march 2031", { res }));
+  expect(errors).toEqual([]);
+  expect(document.querySelector(".ct-cal")).toBeNull();
+  expect(document.querySelector('#at-a-glance > .ct-ans[data-kind="date"]')).toBeNull();
+});

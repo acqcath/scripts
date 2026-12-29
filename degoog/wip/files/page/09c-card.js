@@ -47,6 +47,7 @@ const ansCard = (a) => {
     box.append(v);
   }
   if (a.detail && !a.cv && a.kind !== "sports" && a.kind !== "nosnip") box.append(mk("div", "ct-ans-detail", a.detail));
+  if (a.cal && a.kind === "date") calBody(box, a.cal);
   if (a.kind === "sports") spBody(box, a);
   if (a.kind === "cmu") {
     // Facts line: "12 units · 14.3 hrs/wk · 4.0 ★★★★☆ · prereq 15-122"; people line: "Spring 2026 · Railing 4.3 · +N"
@@ -77,4 +78,34 @@ const fitLine = (line) => {
   if (more) more.hidden = true;
   let hid = 0;
   while (line.scrollWidth > line.clientWidth + 1 && hid < its.length - 1) { its[its.length - 1 - hid].hidden = true; hid++; if (more) { more.hidden = false; more.textContent = `+${hid}`; } }
+};
+// Task 324 (Alex approved: a small month calendar in the top box for date searches): the month of the answer's day,
+// that day marked, the days from today to it tinted (when today is in those weeks), today ringed. Always 6 weeks (8 rows of 18 px = 6 lines of 24),
+// so every date card is the same height whatever the month; drawn with the card, never redrawn. Floats right of
+// the card's text (CSS .ct-has-cal), which wraps beside it on a phone.
+const calBody = (box, c) => {
+  const day = (t) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(t || "")); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+  const d = day(c.d);
+  if (!d) return;
+  const f = day(c.from), lo = f && f < d ? f : d, hi = f && f > d ? f : d, today = new Date(), t0 = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+  const cal = mk("div", "ct-cal");
+  cal.setAttribute("role", "img");
+  cal.setAttribute("aria-label", `Calendar, ${d.toLocaleDateString("en-US", { month: "long", year: "numeric" })}`);
+  cal.append(mk("div", "ct-cal-h", d.toLocaleDateString("en-US", { month: "long", year: "numeric" })));
+  const g = mk("div", "ct-cal-g");
+  for (const w of ["S", "M", "T", "W", "T", "F", "S"]) g.append(mk("span", "ct-cal-wd", w));
+  const x = new Date(d.getFullYear(), d.getMonth(), 1 - new Date(d.getFullYear(), d.getMonth(), 1).getDay());
+  // the span is tinted only when it starts in these 6 weeks: a day months away is just its day (no month-wide wash)
+  const span = f && f >= x && f < new Date(x.getFullYear(), x.getMonth(), x.getDate() + 42);
+  for (let i = 0; i < 42; i++, x.setDate(x.getDate() + 1)) {
+    const el = mk("span", "ct-cal-d", String(x.getDate())), v = x.getTime();
+    if (x.getMonth() !== d.getMonth()) el.classList.add("ct-cal-o");
+    if (span && v >= lo.getTime() && v <= hi.getTime()) el.classList.add("ct-cal-in");
+    if (v === d.getTime()) el.classList.add("ct-cal-on");
+    if (v === t0.getTime()) el.classList.add("ct-cal-now");
+    g.append(el);
+  }
+  cal.append(g);
+  box.classList.add("ct-has-cal");
+  box.prepend(cal);
 };
