@@ -140,8 +140,8 @@ details:has(> #comment-section) { position: relative; }
 @media (hover: hover) { details:has(> #comment-section):not(:hover, :focus-within) > #comment-section ~ button { opacity: 0; } }
 @media (hover: none) { #comment-section ~ button > span { display: none; } }
 /* Opened replies stand under the comment's text, smaller. */
-.comment.border > .comment { margin: 12px 0 0 54px !important; }
-.comment.border > .comment .comment-header > :is(img, button) { inline-size: 24px !important; block-size: 24px !important; min-inline-size: 0 !important; min-block-size: 0 !important; font-size: 12px; }
+.comment.border > .comment { margin: 12px 0 0 54px !important; padding: 0 !important; border-radius: 0 !important; background: none !important; box-shadow: none !important; }
+.comment.border > .comment .comment-header > :is(img, button) { flex: none; margin: 0 !important; padding: 0 !important; inline-size: 24px !important; block-size: 24px !important; min-inline-size: 0 !important; min-block-size: 0 !important; font-size: 12px; }
 .comment.border > .comment .comment-info { margin-inline-start: 10px !important; }
 .clean-more { align-self: flex-start; block-size: 28px !important; min-block-size: 0 !important; margin: 8px 0 0 54px !important; padding: 0 !important; background: none !important; color: var(--primary) !important; font-size: 12px !important; font-weight: 500; }
 /* Long ones stop at four lines; a click opens them. */

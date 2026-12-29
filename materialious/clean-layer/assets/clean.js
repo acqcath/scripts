@@ -234,6 +234,7 @@ document.addEventListener('click', e => { const open = document.querySelector('.
       const full = cleanNames.get(b.closest('a')?.pathname.split('/')[2]), t = [...b.childNodes].find(n => n.nodeType === 3 && n.data.trim());
       if (full && t?.data.trim().endsWith('...')) t.data = full;
     });
+    document.querySelectorAll('.recommended .thumbnail-details .bold:not([title])').forEach(b => { b.title = b.textContent.trim(); });
     const sub = $('.video-meta .author .group > button:not(.circle)'); if (sub && sub.title !== sub.textContent.trim()) sub.title = sub.textContent.trim();
     const about = $('.description'); // nothing to open: no "more"
     about?.closest('details').toggleAttribute('data-short', !about.textContent.trim());
