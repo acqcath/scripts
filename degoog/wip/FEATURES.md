@@ -150,8 +150,9 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 ### 16. Quick view and archived copy
 - Does: tap "Quick view" to read a result under it; "Open archived copy" looks up archives.
 - Always true: asked only on your tap; quick view never fetches this server; JS-only pages give nothing; a tap opens/closes it.
+- The AI's page read (task 327) uses the same reader, deeper: a paragraph ends at </p> or the next block tag (pages that never close <p>), and for the AI only: tables one row per line, the page text next to a Product/FAQ block, a first <article> under 500 characters giving way to <main> or the page, and a page whose HTML gives under 500 characters adds the sentences in its embedded JSON (script-built pages). Quick view itself still shows paragraphs only.
 - Where: `files/server/04-pages.js :: `
-- Guard: `test/server.test.js :: quick view: never fetches this server` `test/server.test.js :: archived copy`
+- Guard: `test/server.test.js :: quick view: never fetches this server` `test/server.test.js :: archived copy` `test/qv327.test.js :: a page whose <p> are never closed (pcmag) is read paragraph by paragraph, in Quick view too` `test/qv327.test.js :: a spec table page (gsmarena) gives the AI one line per row; Quick view still shows no table` `test/qv327.test.js :: a script-built page (rtings' data-props) gives the AI its sentences; Quick view keeps it a link` `test/qv327.test.js :: through the reader: the table reaches the AI's read; blocked and private pages stay unread`
 - Gap: quick view opening and closing on tap (recorded-search test removed)
 
 ### 17. Blocked sites
