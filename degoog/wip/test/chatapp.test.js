@@ -1,6 +1,6 @@
 // Task 313 (Alex 2026-12-28): his own chat app (Open WebUI) on the PC's model, with web search through degoog and memory.
 // Its search is degoog's /owui route (SearXNG's JSON shape, a probe search with no AI answer of its own); the installer
-// (run by the PC job at each release) sets the container up (static checks on ../install.ps1: PowerShell can't run here). Searches here are made up.
+// (run by the PC job at each release; its block is files/chatapp.ps1) sets the container up (static checks on ../install.ps1: PowerShell can't run here). Searches here are made up.
 import { test, expect, afterAll } from "bun:test";
 import { readFileSync } from "fs";
 import { join } from "path";
@@ -37,6 +37,10 @@ const val = (k) => (env.match(new RegExp("(?:^|[ ;])" + k + " = '([^']*)'", "m")
 
 test("task 313: the installer sets up Open WebUI pinned, on 127.0.0.1 and the tailnet only, on our model and search", () => {
   expect(fn).toBeTruthy();
+  // the block is plain installer PowerShell from files/chatapp.ps1, copied in whole by patch_installer.py (install.ps1 is generated)
+  const chat = readFileSync(join(import.meta.dir, "..", "files", "chatapp.ps1"), "utf8").replace(/\r\n/g, "\n").replace(/\n+$/, "");
+  expect(ps.split(chat).length).toBe(2);
+  expect(chat).toContain(fn.trim());
   const img = (ps.match(/\n\$chatImg = '([^']+)'/) || [])[1];
   expect(img).toMatch(/^ghcr\.io\/open-webui\/open-webui:v\d+\.\d+\.\d+$/); // a pinned release, never latest/main
   expect(fn).toMatch(/-p 127\.0\.0\.1:3020:8080 /);
