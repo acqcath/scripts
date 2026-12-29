@@ -744,3 +744,8 @@ test("status feed (task 282): a burst of -stats parts never leaves the signed ch
   expect(src).toContain("ntfyUsed(now) >= FEED_HARD");
   expect(src).not.toContain("ntfyUsed(now) >= FEED_DAY");
 });
+
+test("task 324.2: fixed.json is written the same way every time (2 spaces, one entry a line, final newline)", () => {
+  const raw = require("fs").readFileSync(new URL("../files/fixed.json", import.meta.url), "utf8");
+  expect(raw).toBe(JSON.stringify(JSON.parse(raw), null, 2) + "\n");
+});
