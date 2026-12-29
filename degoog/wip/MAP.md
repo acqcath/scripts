@@ -557,7 +557,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (814 lines)
+## server/11-aiw.js (823 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer)** :2
   - `aiwS` :29
   - `aiwTally` :34
@@ -592,34 +592,35 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwToolQ` :403
   - `aiwSearchSelf` :404
   - `_setAiwSearch` :413
-  - `aiwOpens` :415
-  - `aiwPageText` :418
-  - `_setAiwRead` :426
-  - `aiwReadAll` :429
-  - `aiwCalls` :439
-  - `aiwTok` :440
-  - `aiwIsName` :443
-  - `aiwSq` :455
-  - `aiwSearchAll` :484
-- **Task 309: a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups)** :496
-  - `aiwList` :509
-  - `aiwNamed` :512
-  - `aiwShape` :514
-  - `aiwTblSay` :539
-  - `aiwTblParse` :546
-  - `aiwCw` :554
-  - `aiwCell` :557
-  - `aiwTblMake` :570
-  - `aiwTblEnd` :591
-  - `aiwMsgs` :607
-  - `aiwAsk` :626
-  - `aiwFresh` :666
-  - `aiwYield` :676
-  - `aiwRun` :687
-  - `aiwCard` :777
-  - `aiwJob` :783
-  - `aiwPoll` :803
-  - `aiwStatus` :813
+  - `owuiSearch` :417
+  - `aiwOpens` :424
+  - `aiwPageText` :427
+  - `_setAiwRead` :435
+  - `aiwReadAll` :438
+  - `aiwCalls` :448
+  - `aiwTok` :449
+  - `aiwIsName` :452
+  - `aiwSq` :464
+  - `aiwSearchAll` :493
+- **Task 309: a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups)** :505
+  - `aiwList` :518
+  - `aiwNamed` :521
+  - `aiwShape` :523
+  - `aiwTblSay` :548
+  - `aiwTblParse` :555
+  - `aiwCw` :563
+  - `aiwCell` :566
+  - `aiwTblMake` :579
+  - `aiwTblEnd` :600
+  - `aiwMsgs` :616
+  - `aiwAsk` :635
+  - `aiwFresh` :675
+  - `aiwYield` :685
+  - `aiwRun` :696
+  - `aiwCard` :786
+  - `aiwJob` :792
+  - `aiwPoll` :812
+  - `aiwStatus` :822
 
 ## server/11-rank.js (1085 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
@@ -740,7 +741,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :167
   - `globalThis.__ctStatusSoon` :168
 
-## server/12-routes.js (699 lines)
+## server/12-routes.js (705 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `relayPathOk` :16
@@ -753,51 +754,52 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - route `/needs` :140
   - route `/seen` :153
   - route `/aiw` :161
-  - route `/speed` :167
-  - route `/cut` :173
-  - route `/rank` :179
-  - route `/near` :189
-  - route `/fix` :198
-  - route `/qs` :211
-  - route `/relay` :225
-  - route `/sites` :245
-  - route `/why` :263
-  - route `/wd` :268
-  - route `/product` :277
-  - route `/qv` :293
-  - route `/qvs` :301
-  - route `/arch` :310
-  - route `/rel` :319
-  - route `/ch` :328
-  - route `/cc` :336
-  - route `/kp` :344
-  - route `/kpvs` :354
-  - route `/ctx` :365
-  - route `/sports` :376
-  - route `/wx` :385
-  - route `/pkg` :394
-  - route `/flt` :403
-  - route `/dict` :412
-  - route `/dicta` :421
-  - route `/fxh` :430
-  - route `/stk` :443
-  - route `/cmu` :451
-  - route `/eol` :459
-  - route `/aiimg` :469
-  - route `/seo` :479
-  - route `/history` :490
-  - route `/gallery` :496
-  - route `/import` :506
-  - route `/delete` :512
-  - route `/refind` :518
-  - route `/rec` :524
-  - route `/prefs` :529
-  - route `/spd` :535
-  - route `/rkp` :541
-  - route `/perf` :547
-  - route `/learn` :563
-  - route `/yt` :576
-  - route `/hd` :586
+  - route `/owui` :167
+  - route `/speed` :173
+  - route `/cut` :179
+  - route `/rank` :185
+  - route `/near` :195
+  - route `/fix` :204
+  - route `/qs` :217
+  - route `/relay` :231
+  - route `/sites` :251
+  - route `/why` :269
+  - route `/wd` :274
+  - route `/product` :283
+  - route `/qv` :299
+  - route `/qvs` :307
+  - route `/arch` :316
+  - route `/rel` :325
+  - route `/ch` :334
+  - route `/cc` :342
+  - route `/kp` :350
+  - route `/kpvs` :360
+  - route `/ctx` :371
+  - route `/sports` :382
+  - route `/wx` :391
+  - route `/pkg` :400
+  - route `/flt` :409
+  - route `/dict` :418
+  - route `/dicta` :427
+  - route `/fxh` :436
+  - route `/stk` :449
+  - route `/cmu` :457
+  - route `/eol` :465
+  - route `/aiimg` :475
+  - route `/seo` :485
+  - route `/history` :496
+  - route `/gallery` :502
+  - route `/import` :512
+  - route `/delete` :518
+  - route `/refind` :524
+  - route `/rec` :530
+  - route `/prefs` :535
+  - route `/spd` :541
+  - route `/rkp` :547
+  - route `/perf` :553
+  - route `/learn` :569
+  - route `/yt` :582
+  - route `/hd` :592
 
 ## server/13-eval.js (218 lines)
   - `_evalUrls` :23
