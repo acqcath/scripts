@@ -23,7 +23,7 @@ body > div > #player-container { width: 100vw !important; height: 100dvh !import
 .clean-speed { position: relative; display: block; flex: none; }
 .clean-speed button { inline-size: 44px; block-size: 40px; min-inline-size: 0; min-block-size: 0; margin: 0; padding: 0; background: none; box-shadow: none; color: #fff; font-size: 14px; font-weight: 600; text-shadow: 0 1px 3px #000c; }
 .clean-speed[data-changed] button { color: var(--primary); }
-.clean-speed input { position: absolute; inset: auto auto 44px 50%; translate: -50% 0; display: none; appearance: none; box-sizing: border-box; inline-size: 200px; block-size: 32px; margin: 0; padding: 0 14px; border: 0; border-radius: 16px; background: linear-gradient(90deg, var(--primary) var(--at), #fff4 0) center / calc(100% - 28px) 4px no-repeat, #000b; cursor: pointer; opacity: 1; }
+.clean-speed input { position: absolute; inset: auto auto 68px 50%; translate: -50% 0; display: none; appearance: none; box-sizing: border-box; inline-size: 200px; block-size: 32px; margin: 0; padding: 0 14px; border: 0; border-radius: 16px; background: linear-gradient(90deg, var(--primary) var(--at), #fff4 0) center / calc(100% - 28px) 4px no-repeat, #000c; cursor: pointer; opacity: 1; }
 .clean-speed[data-open] input { display: block; }
 .clean-speed input::-webkit-slider-runnable-track { block-size: 12px; background: none; }
 .clean-speed input::-moz-range-track { block-size: 12px; background: none; }
