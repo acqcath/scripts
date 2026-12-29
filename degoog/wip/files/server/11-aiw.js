@@ -420,6 +420,15 @@ const aiwSearchSelf = async (q, ms) => {
 };
 let aiwSearch = aiwSearchSelf;
 export const _setAiwSearch = (f, ms) => { aiwSearch = f || aiwSearchSelf; if (ms) AIW_TOOL_MS = ms; else AIW_TOOL_MS = 4000; }; // tests
+// Task 313: the chat app's web search (Open WebUI, its "searxng" engine: GET ?q=&format=json -> {results: [{url, title,
+// content, score}]}, sorted by score) from degoog's own search, run like a follow-up's (a probe: never recorded, no AI
+// answer of its own, so a chat's search never queues the 35B twice); degoog's order kept by a falling score
+export const owuiSearch = async (q, ms = 8000) => {
+  const s = String(q || "").trim().slice(0, 300);
+  let rs = [];
+  if (s) try { rs = await aiwSearch(s, ms); } catch {}
+  return { query: s, results: (Array.isArray(rs) ? rs : []).filter((r) => r && r.t && /^https?:\/\//.test(String(r.u || ""))).slice(0, 10).map((r, i) => ({ url: String(r.u), title: String(r.t), content: String(r.s || ""), score: 10 - i })) };
+};
 // task 308: the model's held reply -> the result numbers it opens (at most 2, distinct, of the n it has)
 export const aiwOpens = (t, n) => [...new Set(String(t || "").split("\n").map((l) => Number((l.match(/^\s*open:\s*(?:result\s*)?#?(\d{1,2})\b/i) || [])[1])).filter((x) => x >= 1 && x <= n))].slice(0, 2);
 // Quick view's answer {title, facts, lists, text} -> plain text for the model (3000 characters at most); the tools' own

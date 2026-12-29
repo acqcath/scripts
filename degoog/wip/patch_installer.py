@@ -47,6 +47,17 @@ for tgt, f in vision.items():
 vtag = hashlib.sha256(''.join(src(f'files/vision/{n}') for n in sorted(['Dockerfile', 'app.py', 'setup.sh'])).encode()).hexdigest()[:12]
 out, n = re.subn(r'(\[IO\.File\]::WriteAllText\("\$vd\\tag", ")[0-9a-f]+("\))', lambda m: m.group(1) + vtag + m.group(2), out)
 assert n == 1
+# Task 313: plain installer PowerShell from a source file (files/chatapp.ps1, between its own first and last marker lines):
+# replaced where it already is, else put in once right after the self-check's timing line (degoog is up and checked by then)
+chat = src('files/chatapp.ps1').rstrip('\n')
+assert '\r' not in chat
+c0, c1 = chat.split('\n')[0], chat.split('\n')[-1]
+cpat = re.compile(re.escape(c0) + r'\n.*?\n' + re.escape(c1), re.S)
+if cpat.search(out): out = cpat.sub(lambda m: chat, out, count=1)
+else:
+    anchor = "\n$ctT['check'] = $ctSw.Elapsed.TotalSeconds; $p0 = 0\n"
+    assert out.count(anchor) == 1, 'chat app anchor'
+    out = out.replace(anchor, anchor + chat + '\n', 1)
 out = out.replace(f'should be {old_ver})', f'should be {ver})')
 open(path, 'w', encoding='utf-8', newline='\n').write(out)
 # Round trip: every embedded file in the written installer equals its source
@@ -57,4 +68,5 @@ for tgt, f in embeds.items():
 for tgt, f in vision.items():
     m = re.search(r'\[IO\.File\]::WriteAllText\("' + re.escape(tgt) + r'", \(@\'\n(.*?)\n\'@\)\.Replace', chk, re.S)
     assert m and m.group(1) == src(f), 'round trip: ' + tgt
+assert chk.count(chat) == 1 and len(cpat.findall(chk)) == 1, 'round trip: files/chatapp.ps1'
 print(f'{path}: {old_ver} -> {ver}, ct-vision tag {vtag}, {len(chk)} chars')
