@@ -21,6 +21,21 @@ what's 45 times 12
 -2 x 4 lumber
 -101 dalmatians
 -route 66
+255 in hex
+is 97 prime
+average of 4 8 15
+area of a circle radius 5
+mortgage 300000 at 6.5% 30 years
+bmi 70kg 175cm
+1994 in roman numerals
+-prime video
+-mean girls
+-roman empire
+-mortgage rates
+-bmi calculator
+-life of pi
+-circle k
+-hex key
 # units
 5 mi in km
 100 f to c

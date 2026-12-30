@@ -127,6 +127,13 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Guard: `test/answers.test.js :: timers: timer, stopwatch, countdown and metronome intents` `test/page.test.js :: timers card` `test/snip.test.js :: snip rows: every type the words decide`
 - Gap: none
 
+### 11e. More calculator words: bases, roman numerals, primes, statistics, constants, geometry, loans, BMI (task 336)
+- Does: "255 in hex", "1994 in roman numerals", "123 in words", "is 97 prime", "prime factors of 360", "gcd of 12 and 18", "10 choose 3", "average of 4 8 15", "area of a circle radius 5", "mortgage 300000 at 6.5% 30 years", "bmi 70kg 175cm", "5k in 25 minutes pace", "due date lmp oct 1 2026" are worked out on the page from the search's own numbers and shown in the calculator card (value, how it was worked out under it). "speed of light", "planck constant" and other physical constants show NIST's CODATA value, looked up live by the server (only NIST's one listing file is asked for, nothing of the search), the card naming NIST; NIST down = no box.
+- Always true: exact wording only ("prime video", "mean girls", "roman empire", "mortgage rates", "bmi calculator", "life of pi" get nothing); no constant's value is stored in the code (only the words people type for NIST's name of it).
+- Where: `files/answers/12c-calc.js :: moreCalc` `files/answers/12c-calc.js :: cstAnswer` `files/server/05-cst.js :: cstFor`
+- Guard: `test/calc336.test.js :: calculator words: the examples give the right answer` `test/calc336.test.js :: calculator words: ordinary searches get no new box` `test/calc336.test.js :: constants: NIST's value, named, and nothing of the search goes out`
+- Gap: none
+
 ### 12. Glance card, knowledge, release cycles, CMU, film and recipe facts
 - Does: a top result that is a repo, package, paper, film, recipe, product or entity gets a card from Wikidata/Wikipedia, endoflife.date, CMU courses or the page itself; film, show and album whose pictures passed the PC's picture probe (m175) get the picture card with its sheet (task 175); every other wiki kind is one facts look, with or without its picture: name 21 px, what it is, the kind's buttons, then up to 4 facts always showing in an aligned list, no sheet (task 221), the same for data that lands after the results are drawn (it takes the room already there) and for a field question the fact answer has no answer to (task 228).
 - Always true: Wikidata is sent only the subject; the current preferred claim wins; missing data = no card.

@@ -249,7 +249,10 @@ const earlyStart = () => {
     // browser's day and its time zone (a sun search without a place is for the time zone's city) go to the server
     const caq = SHOW.ans !== false && !eq && !fdq && CT.calQuery(q);
     if (caq) { const n = new Date(); ask("cal", key, { q, d: `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`, tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } })() }); }
-    const wq = SHOW.ans !== false && !eq && !fdq && !caq && !CT.answer(q, Date.now(), { fx: FX }) && CT.wdQuery(q);
+    // Physical constants (task 336): only the search's words go to the server, which reads NIST's CODATA listing
+    const csq = SHOW.ans !== false && !eq && !fdq && !caq && CT.cstQuery(q);
+    if (csq) ask("cst", key, { q });
+    const wq = SHOW.ans !== false && !eq && !fdq && !caq && !csq && !CT.answer(q, Date.now(), { fx: FX }) && CT.wdQuery(q);
     if (wq) ask("wd", key, { f: wq.fact, s: wq.s, ...(wq.s2 ? { s2: wq.s2 } : {}) });
     // CMU course card: "15-213" (and "15213", which the server answers only if that course exists: it's also a ZIP)
     const cq = SHOW.ans !== false && cmuQ(q);

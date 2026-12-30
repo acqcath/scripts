@@ -425,6 +425,15 @@ export const routes = [
     },
   },
   {
+    // Physical constants (task 336): the search's words only; the value is NIST's CODATA listing's (server/05-cst)
+    method: "get",
+    path: "/cst",
+    async handler(req) {
+      const cq = cstQuery(new URL(req.url).searchParams.get("q") || "");
+      return jsonOut(cxSend({ c: cq ? await cstFor(cq) : null }));
+    },
+  },
+  {
     // Round 5 flight card (task 85): the flight number only, with the key from Settings (server/05-flt)
     method: "get",
     path: "/flt",

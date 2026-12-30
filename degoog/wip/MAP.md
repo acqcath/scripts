@@ -176,6 +176,11 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `calFor` :27
   - `_calReset` :92
 
+## server/05-cst.js (33 lines)
+  - `cstParse` :11
+  - `cstFor` :21
+  - `_cstReset` :32
+
 ## server/05-dict.js (125 lines)
   - `dictText` :10
   - `dictDefs` :16
@@ -777,7 +782,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :167
   - `globalThis.__ctStatusSoon` :168
 
-## server/12-routes.js (726 lines)
+## server/12-routes.js (735 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `relayPathOk` :16
@@ -816,28 +821,29 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - route `/pkg` :400
   - route `/food` :409
   - route `/cal` :421
-  - route `/flt` :430
-  - route `/dict` :439
-  - route `/dicta` :448
-  - route `/fxh` :457
-  - route `/stk` :470
-  - route `/cmu` :478
-  - route `/eol` :486
-  - route `/aiimg` :496
-  - route `/seo` :506
-  - route `/history` :517
-  - route `/gallery` :523
-  - route `/import` :533
-  - route `/delete` :539
-  - route `/refind` :545
-  - route `/rec` :551
-  - route `/prefs` :556
-  - route `/spd` :562
-  - route `/rkp` :568
-  - route `/perf` :574
-  - route `/learn` :590
-  - route `/yt` :603
-  - route `/hd` :613
+  - route `/cst` :430
+  - route `/flt` :439
+  - route `/dict` :448
+  - route `/dicta` :457
+  - route `/fxh` :466
+  - route `/stk` :479
+  - route `/cmu` :487
+  - route `/eol` :495
+  - route `/aiimg` :505
+  - route `/seo` :515
+  - route `/history` :526
+  - route `/gallery` :532
+  - route `/import` :542
+  - route `/delete` :548
+  - route `/refind` :554
+  - route `/rec` :560
+  - route `/prefs` :565
+  - route `/spd` :571
+  - route `/rkp` :577
+  - route `/perf` :583
+  - route `/learn` :599
+  - route `/yt` :612
+  - route `/hd` :622
 
 ## server/13-eval.js (218 lines)
   - `_evalUrls` :23
@@ -1003,25 +1009,25 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `smCard` :10
   - `smLook` :47
 
-## server/21d-exam.js (810 lines)
-  - `cxParse` :674
-  - `_cxSet` :686
-  - `cxSnap` :687
-  - `cxPut` :688
-  - `cxOf` :689
-  - `cxWrong` :690
-  - `cxOff` :692
-  - `cxSend` :696
-  - `cxCode` :699
-  - `cxWants` :723
-  - `cxLive` :724
-  - `cxOne` :731
-  - `cxDue` :744
-  - `cxRun` :745
-  - `cxProg` :772
-  - `cxStatus` :773
-  - `cxEntry` :797
-  - `cxPost` :801
+## server/21d-exam.js (833 lines)
+  - `cxParse` :696
+  - `_cxSet` :708
+  - `cxSnap` :709
+  - `cxPut` :710
+  - `cxOf` :711
+  - `cxWrong` :712
+  - `cxOff` :714
+  - `cxSend` :718
+  - `cxCode` :721
+  - `cxWants` :746
+  - `cxLive` :747
+  - `cxOne` :754
+  - `cxDue` :767
+  - `cxRun` :768
+  - `cxProg` :795
+  - `cxStatus` :796
+  - `cxEntry` :820
+  - `cxPost` :824
 
 ## server/21d-means.js (100 lines)
   - `mnNew` :17
@@ -1226,7 +1232,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `handle` :472
   - `scan` :481
 
-## page/04-early.js (463 lines)
+## page/04-early.js (466 lines)
   - `bangFor` :7
   - `markDrawn` :28
 - **Speed, measured where Alex waits (v213, NEXT task 19)** :36
@@ -1246,10 +1252,10 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `imPre` :211
   - `ready` :218
   - `earlyStart` :220
-  - `nearWord` :338
-  - `lower` :349
-  - `wordsOf` :350
-  - `extras` :352
+  - `nearWord` :341
+  - `lower` :352
+  - `wordsOf` :353
+  - `extras` :355
 
 ## page/05-sites-tools.js (364 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -1489,11 +1495,11 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `factsAsk` :253
   - `factsFollow` :264
 
-## page/09n-place.js (110 lines)
+## page/09n-place.js (113 lines)
   - `endOf` :7
   - `ansPass` :12
-  - `within` :98
-  - `ansCopy` :100
+  - `within` :101
+  - `ansCopy` :103
 
 ## page/09o-only.js (28 lines)
   - `onlyPass` :6
@@ -1928,20 +1934,58 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `c5ymd` :295
   - `calAnswer` :297
 
-## answers/13-snip.js (218 lines)
-  - `snipTypeOf` :40
-  - `wxQuery` :53
-  - `snipWord` :64
-  - `ufWords` :109
-  - `ufLev1` :110
-  - `ufNear` :120
-  - `ufAbout` :121
-  - `ufText` :129
-  - `ufDisagree` :131
-  - `ufVal` :145
-  - `ufGlance` :146
-  - `ufAnswer` :174
-  - `cardUseful` :207
+## answers/12c-calc.js (404 lines)
+  - `mcN` :10
+  - `mcCard` :11
+  - `mcInt` :12
+  - `mcBaseOf` :17
+  - `mcParseIn` :18
+  - `mcShowBase` :30
+  - `mcBases` :31
+  - `mcToRoman` :44
+  - `mcFromRoman` :46
+  - `mcUnder1000` :50
+  - `mcWords` :51
+  - `mcRoman` :57
+  - `mcFactor` :80
+  - `mcIsPrime` :81
+  - `MC_SUP` :82
+  - `mcPow` :83
+  - `mcGcd` :84
+  - `mcInts` :86
+  - `mcTheory` :87
+  - `mcStats` :140
+  - `mcMathConst` :159
+  - `mcGeo` :171
+  - `mcAmt` :260
+  - `mcMoney` :261
+  - `mcLoan` :262
+  - `mcBmiCat` :289
+  - `mcBmi` :290
+  - `mcClock` :305
+  - `mcMS` :310
+  - `mcPace` :311
+  - `mcDue` :324
+  - `moreCalc` :337
+  - `cstQuery` :370
+  - `mcNist` :377
+  - `mcUnit` :385
+  - `cstAnswer` :397
+
+## answers/13-snip.js (220 lines)
+  - `snipTypeOf` :41
+  - `wxQuery` :54
+  - `snipWord` :65
+  - `ufWords` :111
+  - `ufLev1` :112
+  - `ufNear` :122
+  - `ufAbout` :123
+  - `ufText` :131
+  - `ufDisagree` :133
+  - `ufVal` :147
+  - `ufGlance` :148
+  - `ufAnswer` :176
+  - `cardUseful` :209
 
 ## answers/14-timers.js (54 lines)
   - `tmDur` :9
