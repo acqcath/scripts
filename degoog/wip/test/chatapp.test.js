@@ -4,6 +4,7 @@
 import { test, expect, afterAll } from "bun:test";
 import { readFileSync } from "fs";
 import { join } from "path";
+import { python } from "./winenv.js";
 const S = await import("../files/index.js");
 const route = (p) => S.routes.find((x) => x.path === p);
 afterAll(() => S._setAiwSearch(null));
@@ -77,11 +78,55 @@ test("task 316: the model list gets normal (thinking off) and think harder (low 
   expect(seed).toContain("select id from user where role='admin'");
   expect(seed).toContain("print('no account yet'); raise SystemExit");
   expect(seed).toContain('"reasoning_effort": "none"');
-  expect(seed).toMatch(/'qwen4-think', 'qwen4', 'Qwen, think harder', \{"reasoning_effort": "low", "temperature": 1\.0, "top_p": 0\.95, "top_k": 20, "max_tokens": 16000\}/);
+  expect(seed).toMatch(/'qwen4-think', 'qwen4', 'Qwen Thinking', \{"reasoning_effort": "low", "temperature": 1\.0, "top_p": 0\.95, "top_k": 20, "max_tokens": 16000\}/);
   expect(seed).toContain('select 1 from model where id=?'); // a row that is there is never touched
   expect(seed).toContain("'model', i, 'user', '*', 'read'");
   const fn2 = (ps.match(/\nfunction Sync-ChatModels \{[\s\S]*?\n\}\n/) || [""])[0];
   expect(fn2).toContain("docker exec -i ct-chat python3 -");
   expect(ps).toMatch(/\nSync-ChatApp\nSync-ChatModels\n/);
   expect(fn).not.toContain("Sync-ChatModels"); // the app's own setup is unchanged
+});
+
+// Task 338 (Alex 2026-12-30, "does it have to have such a dumb name"): the thinking entry is "Qwen Thinking" with a plain
+// description; the id stays (his chats keep working), an entry added under the old name is renamed once, his own name stays.
+test("task 338: 'Qwen Thinking' replaces 'Qwen, think harder' once; a name he chose is left alone", () => {
+  const seed = (ps.match(/\n\$chatSeed = @'\n([\s\S]*?)\n'@\n/) || ["", ""])[1];
+  expect(seed).not.toBe("");
+  const fs = require("fs"), os = require("os");
+  const d = fs.mkdtempSync(join(os.tmpdir(), "ct338-"));
+  const db = join(d, "webui.db").replace(/\\/g, "/");
+  const py = (code) => {
+    const r = Bun.spawnSync([python(), "-I", "-c", code], { stdout: "pipe", stderr: "pipe" });
+    if (r.exitCode !== 0) throw new Error(r.stderr.toString());
+    return r.stdout.toString().replace(/\r\n/g, "\n").trim();
+  };
+  const make = `import sqlite3,json
+c=sqlite3.connect(${JSON.stringify(db)})
+c.execute("create table user (id,role,created_at)"); c.execute("insert into user values ('u1','admin',1)")
+c.execute("create table model (id,user_id,base_model_id,name,params,meta,updated_at,created_at,is_active,version_id)")
+c.execute("create table access_grant (id,resource_type,resource_id,principal_type,principal_id,permission,created_at)")
+c.commit()`;
+  const run = () => py(seed.replace("/app/backend/data/webui.db", db));
+  const rows = () => JSON.parse(py(`import sqlite3,json
+c=sqlite3.connect(${JSON.stringify(db)})
+print(json.dumps({r[0]:[r[1],json.loads(r[2]).get("description")] for r in c.execute("select id,name,meta from model")}))`));
+  try {
+    py(make);
+    expect(run()).toBe("added 2"); // a new install gets the new name at once
+    expect(rows()["qwen4-think"]).toEqual(["Qwen Thinking", "Thinks first, then answers: for maths, logic and code."]);
+    expect(rows()["qwen4"][0]).toBe("Qwen");
+    // an install that has 316's row: renamed once (description too), then left alone
+    py(`import sqlite3
+c=sqlite3.connect(${JSON.stringify(db)})
+c.execute("update model set name='Qwen, think harder', meta='{\\"description\\": \\"old\\", \\"voice\\": null}' where id='qwen4-think'"); c.commit()`);
+    expect(run()).toBe("renamed\nadded 0");
+    expect(rows()["qwen4-think"]).toEqual(["Qwen Thinking", "Thinks first, then answers: for maths, logic and code."]);
+    expect(run()).toBe("added 0");
+    // a name he chose himself is never touched
+    py(`import sqlite3
+c=sqlite3.connect(${JSON.stringify(db)})
+c.execute("update model set name='My thinker' where id='qwen4-think'"); c.commit()`);
+    expect(run()).toBe("added 0");
+    expect(rows()["qwen4-think"][0]).toBe("My thinker");
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });

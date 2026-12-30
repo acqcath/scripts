@@ -39,7 +39,7 @@ function Sync-ChatApp {
   try { if (-not ((& tailscale.exe serve status 2>&1 | Out-String) -match ':8445\b')) { & tailscale.exe serve --bg --https=8445 http://127.0.0.1:3020 2>&1 | Out-Null } } catch {}
 }
 # Task 316 (Alex 2026-12-28): the one loaded model offered two ways, picked in the model list: "Qwen" (thinking off, as the AI box
-# uses it) and "Qwen, think harder" (thinking on at Basalt's reasoning_effort "low": on 64 made-up questions with known answers
+# uses it) and "Qwen Thinking" (task 338's name; 316 called it "Qwen, think harder") (thinking on at Basalt's reasoning_effort "low": on 64 made-up questions with known answers
 # low got 64 right in 107 s, high 64 in 156 s, off 55 in 160 s; room for the thought: 16000 answer tokens, the model's own
 # temperature 1.0 / top_p 0.95 / top_k 20). Same model, nothing more loaded. Open WebUI keeps these as model settings in its own
 # database (no env var for them), so this adds the two rows once his account exists (the first visit makes it; until then it
@@ -55,9 +55,14 @@ now = int(time.time())
 meta = {"profile_image_url": None, "background_image_url": None, "i18n": None, "knowledge": None, "subagents": None, "voice": None, "voice_avatar": None, "capabilities": {}}
 rows = [
   ('qwen4', None, 'Qwen', {"reasoning_effort": "none"}, 'Answers at once, no thinking (as the AI box does).'),
-  ('qwen4-think', 'qwen4', 'Qwen, think harder', {"reasoning_effort": "low", "temperature": 1.0, "top_p": 0.95, "top_k": 20, "max_tokens": 16000}, 'The same model, thinking first: slower, for hard questions (sums, logic, code).'),
+  ('qwen4-think', 'qwen4', 'Qwen Thinking', {"reasoning_effort": "low", "temperature": 1.0, "top_p": 0.95, "top_k": 20, "max_tokens": 16000}, 'Thinks first, then answers: for maths, logic and code.'),
 ]
 n = 0
+# task 338: the entry added by task 316 under its old name gets the new name and description once; a name he chose stays
+for r in c.execute("select meta from model where id='qwen4-think' and name='Qwen, think harder'").fetchall():
+    m = json.loads(r[0] or '{}'); m["description"] = rows[1][4]
+    c.execute("update model set name=?, meta=?, updated_at=? where id='qwen4-think' and name='Qwen, think harder'", (rows[1][2], json.dumps(m), now))
+    print('renamed')
 for i, b, name, params, d in rows:
     if c.execute("select 1 from model where id=?", (i,)).fetchone(): continue
     m = dict(meta); m["description"] = d
@@ -71,7 +76,8 @@ c.commit(); print('added %d' % n)
 function Sync-ChatModels {
   try {
     $r = ($chatSeed | docker exec -i ct-chat python3 - 2>&1 | Out-String).Trim()
-    if ($r -match 'added [1-9]') { "chat app: the two ways to ask (normal, think harder) added to the model list" }
+    if ($r -match 'added [1-9]') { "chat app: the two ways to ask (normal, thinking) added to the model list" }
+    if ($r -match 'renamed') { "chat app: 'Qwen, think harder' is now 'Qwen Thinking'" }
   } catch {}
 }
 Sync-ChatApp

@@ -529,6 +529,21 @@ public static class Game {
     }
   }
 }
+// Task 338 (Alex 2026-12-30, after task 314's numbers: refused 0 of 30 touchy questions against 2-3, right on 39 of 40 normal
+// ones against 40, same speed): the 35B is the uncensored pack, svpak/Qwen4-35B-A3B-Uncensored-STQ-12GB-16GB-Basalt @ d224cd61
+// (sha256 62982666..., benthecarman's v2 edit of 100 attention tensors; no newer 3-bit STQ Basalt pack on 2026-12-30). The API's
+// name stays qwen4. stq3.basalt stays on disk: a missing new file, or one that failed to load (failed = the mark it left: the
+// same file, by size, is not tried again; a new download is), starts the old one, and the log says so.
+public static class ModelRule {
+  public const string Want = @"models\Qwen4-35B-A3B-Uncensored-STQ-3.000bpw-16GB.basalt", Old = @"models\stq3.basalt";
+  public static string Mark(long size) { return Want + " " + size; }
+  public static string Pick(bool wantThere, long wantSize, string failed) { return wantThere && failed != Mark(wantSize) ? Want : Old; }
+  // Task 318.1 found a watcher that adopts a running Basalt never applied a changed config. running = the config the running
+  // one was started with (null = unknown: started before this rule): a different one restarts it once, when no answer is
+  // being written (in flight 0) and no game holds the card (paused)
+  public static bool Stale(string running, string cfg) { return running != cfg; }
+  public static bool RestartNow(bool stale, int inFlight, bool paused) { return stale && inFlight == 0 && !paused; }
+}
 // Task 278: the 35B (Qwen4, STQ 3-bit, Basalt v0.11.0, found/271.md) as degoog's AI and Alex's own chat. ONE Basalt
 // process, started here (this watcher starts at logon, so a PC restart brings it back) and started again when it ends
 // (its Exited event: no timer; 3 quick ends in 10 min = left off, logged). API on 127.0.0.1:18095, its chat page on
@@ -542,7 +557,7 @@ public static class Basalt {
   // `uv sync --frozen` first (v0.12.0 refuses to start without it); if that fails, the older one that is installed stays.
   public const string Ver = "v0.11.0", Base = "v0.11.0", Api = "http://127.0.0.1:18095", Web = "http://127.0.0.1:18096";
   static string dir, eng = "podman.exe", log, key = "", lastC = "";
-  static Process proc; static DateTime started; static readonly System.Collections.Generic.List<DateTime> ends = new System.Collections.Generic.List<DateTime>();
+  static Process proc; static DateTime started; static string model = "", cfg = ""; static bool stale, loadedOnce; static readonly System.Collections.Generic.List<DateTime> ends = new System.Collections.Generic.List<DateTime>();
   static readonly object gate = new object(); static bool off;
   public static string Last = "";
   static void Log(string t) { Last = t; if (log == null) return; try { File.AppendAllText(log, DateTime.Now.ToString("s") + " " + t + Environment.NewLine); } catch {} }
@@ -553,7 +568,7 @@ public static class Basalt {
   static string Bin { get { return BinOf(use); } }
   // the version to run: Ver once its packages are in (marker synced.txt in its folder); else the older installed one
   public static string Choose() {
-    if (Ver == Base) return Ver;
+    if (string.Equals(Ver, Base)) return Ver; // not Ver == Base: equal constants make the rest unreachable, a warning Add-Type treats as an error (the whole watch then failed, 2026-12-30)
     var marker = Path.Combine(Root(Ver), "synced.txt");
     if (File.Exists(BinOf(Ver))) {
       if (File.Exists(marker)) return Ver;
@@ -585,17 +600,60 @@ public static class Basalt {
     } catch (Exception e) { LastExit = -1; return "error: " + e.Message; }
   }
   static void Boot() {
-    var model = B(@"models\stq3.basalt");
+    var w = B(ModelRule.Want); var fm = B("model-failed.txt");
+    long ws = File.Exists(w) ? new FileInfo(w).Length : 0; var failed = File.Exists(fm) ? File.ReadAllText(fm).Trim() : "";
+    model = B(ModelRule.Pick(File.Exists(w), ws, failed));
+    if (model != w) Log((File.Exists(w) ? ModelRule.Want + " failed to load before (" + failed + ")" : ModelRule.Want + " is missing") + ": starting " + ModelRule.Old);
+    else Log("model: " + ModelRule.Want);
     use = Choose();
     if (!File.Exists(Bin) || !File.Exists(model)) { Log("not on this PC: " + Bin); return; }
     var kf = B("key.txt");
     if (!File.Exists(kf)) { var b = new byte[24]; using (var g = System.Security.Cryptography.RandomNumberGenerator.Create()) g.GetBytes(b); File.WriteAllText(kf, BitConverter.ToString(b).Replace("-", "").ToLowerInvariant()); }
     key = File.ReadAllText(kf).Trim();
-    File.WriteAllText(B("degoog.json"), Config(model));
+    cfg = Config(model); File.WriteAllText(B("degoog.json"), cfg);
     // the text models first (at most 5 min: a ct-vision that never comes doesn't keep the AI off)
     for (int i = 0; i < 60; i++) { if (Run(eng, "exec ct-vision python3 -c \"import urllib.request as u;u.urlopen('http://127.0.0.1:8077/health',timeout=3)\"").Trim() == "") break; Thread.Sleep(5000); }
     if (!Adopt()) Launch();
+    else {
+      var rf = B("running.json");
+      stale = ModelRule.Stale(File.Exists(rf) ? File.ReadAllText(rf) : null, cfg);
+      if (stale) Log("the running Basalt was started with another config: restarting it once no answer is being written");
+    }
     Serve();
+    new Thread(Mind) { IsBackground = true, Name = "ct-basalt-mind" }.Start();
+  }
+  // task 338: every 10 s: a changed config restarts an adopted Basalt once it is idle; the new pack failing to load (its load
+  // asked for gives an error, or Basalt ends before it ever loaded it: Ended) falls back to the old one
+  static void Mind() {
+    while (true) {
+      Thread.Sleep(10000);
+      try {
+        if (off || key == "") continue;
+        var st = Get("/v1/status"); if (st == null) continue;
+        bool paused = Flag(st, "asleep") || Flag(st, "external_sleep"); var h = Health(); if (h != null) paused = paused || Flag(h, "paused");
+        if (Flag(st, "loaded")) loadedOnce = true;
+        else if (!loadedOnce && !paused && !Flag(st, "loading") && model == B(ModelRule.Want)) {
+          try { Post("/v1/load", "{}"); }
+          catch (WebException e) { if (e.Response != null && !Body(e).Contains("busy")) { Fail("load: " + e.Message + " " + Body(e)); continue; } }
+        }
+        if (stale) {
+          var m = System.Text.RegularExpressions.Regex.Match(st, "\"in_flight\":\\s*(\\d+)");
+          int inFlight = m.Success ? int.Parse(m.Groups[1].Value) : 1;
+          if (ModelRule.RestartNow(stale, inFlight, paused)) { stale = false; Restart("config changed"); }
+        }
+      } catch (Exception e) { Log("mind: " + e.Message); }
+    }
+  }
+  static string Body(WebException e) { try { using (var rd = new StreamReader(e.Response.GetResponseStream())) return rd.ReadToEnd(); } catch { return ""; } }
+  static string Get(string path) {
+    try { var r = (HttpWebRequest)WebRequest.Create(Api + path); r.Timeout = 5000; r.Headers["Authorization"] = "Bearer " + key; using (var x = r.GetResponse()) using (var rd = new StreamReader(x.GetResponseStream())) return rd.ReadToEnd(); } catch { return null; }
+  }
+  // the new pack failed: mark it (by size), write the old one's config and start Basalt fresh on it
+  static void Fail(string why) {
+    var w = B(ModelRule.Want);
+    try { File.WriteAllText(B("model-failed.txt"), ModelRule.Mark(File.Exists(w) ? new FileInfo(w).Length : 0)); } catch {}
+    model = B(ModelRule.Old); cfg = Config(model); File.WriteAllText(B("degoog.json"), cfg); stale = false;
+    Restart(ModelRule.Want + " failed to load (" + why.Trim() + "): starting " + ModelRule.Old);
   }
   // already serving (this watcher restarted for a release): watch the one started first, the launcher (basalt.exe ->
   // its Python server -> the engine, also basalt.exe, which ends and comes back on a wake)
@@ -611,6 +669,8 @@ public static class Basalt {
   static void Launch() {
     lock (gate) {
       if (off) return;
+      try { File.Copy(B("degoog.json"), B("running.json"), true); } catch {} // task 338: the config this Basalt starts with
+      loadedOnce = false;
       var sl = B("serve.log"); try { if (File.Exists(sl) && new FileInfo(sl).Length > 5000000) File.Delete(sl); } catch {}
       // task 296: Basalt writes its log to the file itself (cmd's >>), never through a pipe of this watcher: a watcher
       // restarted for a release left the adopted Basalt with a dead pipe, and every wake then died on its first print
@@ -633,6 +693,9 @@ public static class Basalt {
     lock (gate) {
       if (p != proc) return;
       int code = -1; try { code = p.ExitCode; } catch {}
+      if (!loadedOnce && model == B(ModelRule.Want) && (DateTime.Now - started).TotalMinutes < 15) {
+        new Thread(() => Fail("Basalt ended (exit " + code + ") before it loaded the model")) { IsBackground = true }.Start(); return;
+      }
       var now = DateTime.Now; ends.Add(now); ends.RemoveAll(t => (now - t).TotalMinutes > 10);
       if (ends.Count >= 3) { off = true; Log("ended " + ends.Count + " times in 10 min (exit " + code + "): left off until the watcher starts again; see basalt\\serve.log"); return; }
       Log("ended (exit " + code + "): starting again");
