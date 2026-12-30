@@ -187,7 +187,7 @@ const cleanBar = (() => {
   const rungs = [360, 480, 720, 1080, 1440, 2160];
   const rung = (h, v) => { const r = v.videoWidth / v.videoHeight || 16 / 9, n = r > 16 / 9 ? h * r * 9 / 16 : r < 1 ? h * r : h; return rungs.reduce((a, b) => Math.abs(Math.log(b / n)) < Math.abs(Math.log(a / n)) ? b : a); };
   const heights = list => list().map(b => [+/^\s*(\d+)p\s*$/.exec(b.querySelector('.label')?.textContent)?.[1], b]).filter(x => x[0]);
-  const openQuality = async (list, flush) => { const b = list().find(b => icon(b) === 'high_quality'), now = +/(\d+)p/.exec(b?.querySelector('.value')?.textContent)?.[1] || 0; b?.click(); await flush(); return now; };
+  const openQuality = async (list, flush) => { list().find(b => icon(b) === 'high_quality')?.click(); await flush(); };
 
   // The app's "Auto" hands the player `abr: true` where `abr: { enabled: true }` is meant, so it is refused: Auto never comes back on, and a picked quality never turns it off.
   // The player lists the keys of what it gets before it reads them; for this one click that is where the right value goes in.
@@ -203,12 +203,15 @@ const cleanBar = (() => {
     const speeds = [.25, .5, 1, 1.5, 2];
     const speed = wheel('speed', 'Playback speed', 'x', true, x => { v.playbackRate = +x; });
     // Keys can land between the stops (1.25x): that value then stands in the list as long as it is on.
-    const drawSpeed = () => { const r = v.playbackRate, L = speeds.includes(r) ? speeds : [...speeds, r].sort((a, b) => a - b), one = L.indexOf(1); speed.set(L.map(String), L.indexOf(r), one, one, L.indexOf(1.5)); };
+    // The player holds a loading video at speed 0: that is no speed anyone picked.
+    let rate = 1;
+    const drawSpeed = () => { const r = rate = v.playbackRate || rate, L = speeds.includes(r) ? speeds : [...speeds, r].sort((a, b) => a - b), one = L.indexOf(1); speed.set(L.map(String), L.indexOf(r), one, one, L.indexOf(1.5)); };
     v.addEventListener('ratechange', drawSpeed); drawSpeed();
 
-    let first = '', busy = false;
+    // What is on: the default from the settings until something is picked. The app's own label can't say it: it names the track that plays, also on Auto, and keeps the last video's.
+    let first = '', now = '', busy = false;
     const quality = wheel('quality', 'Quality', '', false, async x => {
-      busy = true;
+      busy = true; now = x;
       await inMenu(settings(), async (list, flush) => {
         await openQuality(list, flush);
         adapt(list()[0], x === 'Auto');
@@ -221,17 +224,18 @@ const cleanBar = (() => {
     });
     const read = async () => {
       if (busy) return;
-      const got = await inMenu(settings(), async (list, flush) => { const now = await openQuality(list, flush); return { now, all: heights(list).map(x => x[0]) }; }).catch(() => {});
-      if (!got || busy) return;
-      let use = got.all.filter(h => h * Math.min(1, v.videoWidth / v.videoHeight || 1) >= 300 && rung(h, v) * 1.5 > h * Math.min(1, v.videoWidth / v.videoHeight || 1));
-      const names = use.length ? [...new Set(use.map(h => String(rung(h, v))))] : got.all.slice(0, 1).map(String);
-      const L = [...names.sort((a, b) => a - b), 'Auto'], auto = L.length - 1, now = got.now ? L.indexOf(use.length ? String(rung(got.now, v)) : names[0]) : auto, at = now < 0 ? auto : now;
-      first ||= L[at];
-      quality.set(L, at, Math.max(0, L.indexOf(first)), auto, at !== auto ? at : Math.max(0, auto - 1));
+      const all = await inMenu(settings(), async (list, flush) => { await openQuality(list, flush); return heights(list).map(x => x[0]); }).catch(() => {});
+      if (!all?.length || busy) return;
+      const use = all.filter(h => h * Math.min(1, v.videoWidth / v.videoHeight || 1) >= 300 && rung(h, v) * 1.5 > h * Math.min(1, v.videoWidth / v.videoHeight || 1));
+      const names = use.length ? [...new Set(use.map(h => String(rung(h, v))))] : all.slice(0, 1).map(String);
+      const L = [...names.sort((a, b) => a - b), 'Auto'], auto = L.length - 1;
+      if (!now) { let d; try { d = +JSON.parse(localStorage.getItem('defaultQuality')); } catch {} now = d ? names.findLast(n => +n <= d) || names[0] : 'Auto'; first = now; }
+      const at = L.includes(now) ? L.indexOf(now) : auto;
+      quality.set(L, at, Math.max(0, L.indexOf(first)), auto, at !== auto ? at : L.includes('1080') ? L.indexOf('1080') : Math.max(0, auto - 1));
     };
     quality.set(['Auto'], 0, 0, 0, 0);
-    v.addEventListener('emptied', () => { first = ''; });
-    v.addEventListener('canplay', () => { if (!first) read(); }); // once per video, not after every jump
+    v.addEventListener('emptied', () => { now = ''; });
+    v.addEventListener('canplay', () => { if (!now) read(); }); // once per video, not after every jump
     quality.addEventListener('wanted', read); if (v.readyState > 2) read();
 
     const cc = own(document.createElement('button')); cc.type = 'button'; cc.className = 'clean-cc'; cc.innerHTML = '<span>CC</span>'; cc.setAttribute('aria-label', 'Captions');
