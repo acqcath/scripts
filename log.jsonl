@@ -599,3 +599,4 @@
 {"t":1798670732766,"k":"start","id":"330.1","h":"37c5a29812","m":"sonnet","auto":1,"fu":"330"}
 {"t":1798670925490,"k":"pc","id":"pc","busy":false,"ver":"v587"}
 {"t":1798670999779,"k":"end","id":"330.1","h":"37c5a29812","cost":0.1689,"turns":15,"refused":[],"did":"The job now rewrites watcher.ps1 before it runs the installer, not only at the end of the job, so a watcher restarted during the install no longer starts from the old file.","more":[],"say":[],"out":"failed","why":"it changed degoog/autoupdate-job.ps1, which a task may not","worked":true,"auto":1,"fu":"330","min":4.5,"est":60,"kept":"kept/330.1-37c5"}
+{"t":1798671007819,"k":"start","id":"330.1","h":"37c5a29812","m":"sonnet","auto":1,"rep":1,"fu":"330"}
