@@ -99,3 +99,21 @@ test("task 318: the watcher's Basalt config has 65536 tokens of context and keep
   expect(cfg.models[0]["expert-profile-save"]).toBeUndefined();
   expect(job).toContain('public const string Ver = "v0.11.0"');
 });
+
+// Task 318.1: a newer engine gets its Python packages (`uv sync --frozen`) before the watcher switches to it; a failed sync keeps the old one.
+test("task 318.1: a version bump installs packages before switching, and keeps the old version if that fails", () => {
+  const job = fs.readFileSync(new URL("../../autoupdate-job.ps1", import.meta.url), "utf8");
+  const f = job.slice(job.indexOf("public static string Choose()"));
+  const body = f.slice(0, f.indexOf("static int LastExit"));
+  const iSync = body.indexOf('"sync --frozen --project');
+  const iMark = body.indexOf("File.WriteAllText(marker");
+  expect(iSync).toBeGreaterThan(-1);
+  expect(iMark).toBeGreaterThan(iSync); // the marker (and the switch to Ver) only after the sync
+  expect(body).toContain("if (LastExit == 0)"); // only a clean exit switches
+  expect(body.slice(body.indexOf("LastExit == 0"))).toMatch(/keeping " \+ Base[\s\S]*return Base;/); // failure: the old one, logged
+  // Boot picks the version before it looks for basalt.exe / writes the config / launches
+  const boot = job.slice(job.indexOf("static void Boot()"));
+  expect(boot.indexOf("use = Choose();")).toBeGreaterThan(-1);
+  expect(boot.indexOf("use = Choose();")).toBeLessThan(boot.indexOf("File.Exists(Bin)"));
+  expect(job).toContain("static string Bin { get { return BinOf(use); } }");
+});
