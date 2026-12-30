@@ -39,6 +39,10 @@ Then: "ok tell me how u would design that given the previous ideas we used but u
 - Comments: version 2. Theatre mode, save and the "..." gone.
 - Rule for all of it: drive the app's own working parts, never a copy of them; that is what broke in the old one (its quality button only showed a message, its likes and subscribe were saved nowhere).
 
+### His answer to that picture (2026-12-29)
+"maybe we gotta rethink entirely how views date and likes are shown. give me some ideas. also description and transcript have to be figured out somehow rn this  isjust pretty crap. also likes and replies in comments should be more normal i dont like thow it is currently placed". So out: likes and replies beside the name (comment version 2), Description and Transcript as words on the views line. Comments: thumb and bubble with numbers under the text.
+Shown next, NOT BUILT. Facts: 1 (pick) = pairs at the right of the channel line, number over word (20M/likes, 1.9B/views, 2009/Oct 25), thumb purple; 2 = icon and number in a row under the title; 3 = views and date small under the title, likes big at the right. Text: A (pick) = the side column gets a switch Videos | About | Transcript; B = an arrow after the title opens description and transcript side by side; C = one grey line of the description, a click opens it, transcript in the captions menu. On a phone A needs the switch under the channel line, since the side column is below the comments there.
+
 ## Old layout ideas (worked out with ChatGPT, its chats are gone; read from commit 705a722 on 2026-12-26)
 He said: "i dont want tit like chat mde it but i want u to see the ideas we came up wwith and bring them back into the discussionf or layout and ui".
 - In the pick shown 2026-12-26: description without a box; Description | Transcript tabs (replaces the transcript button); comments without boxes, long ones cut with "more"; plain icons instead of filled buttons; page centred, 1480 px at most; click the title to copy the YouTube link.
