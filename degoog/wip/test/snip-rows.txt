@@ -136,6 +136,31 @@ roll the dice
 -d20 tattoo
 -heads or tails game show
 -toss a salad
+# timers
+timer 5 minutes
+stopwatch
+countdown to jan 1
+metronome 120
+set a timer for 10 minutes
+5 minute timer
+online stopwatch
+christmas countdown
+timer 1 hour 30 minutes
+metronome 90 bpm
+countdown to new years
+-timer switch
+-kitchen timer
+-egg timer amazon
+-countdown tv show
+-the final countdown
+-metronome app
+-stopwatch watch
+-timer resolution windows
+-countdown clock widget
+-metronome gnome
+-apple watch stopwatch
+-sleep timer iphone
+-5 minutes
 # tracking
 1Z999AA10123456784
 1z999aa10123456784

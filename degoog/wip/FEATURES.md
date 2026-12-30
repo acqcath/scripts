@@ -113,6 +113,13 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Guard: `test/answers.test.js :: chance: coin, dice and random number intents` `test/page.test.js :: chance card`
 - Gap: none
 
+### 11c. Timer, stopwatch, countdown and metronome card (task 333)
+- Does: "timer 5 minutes", "stopwatch", "countdown to jan 1", "metronome 120" give a flat card at the top in the chance card's look: the time or tempo in value size, its pill buttons (Start/Pause/Resume, Reset; metronome slower/faster) at the right, one line under it; the timer beeps at the end and the metronome clicks each beat (Web Audio, started by the Start tap); the countdown ticks to that day's local midnight. No AI, nothing sent anywhere.
+- Always true: exact wording only (a topic like "kitchen timer", "the final countdown", "metronome app" gets nothing); the card keeps its size while it runs; a card that left the page stops its clock and sound.
+- Where: `files/answers/14-timers.js :: timers` `files/page/09r-timers.js :: tmBody`
+- Guard: `test/answers.test.js :: timers: timer, stopwatch, countdown and metronome intents` `test/page.test.js :: timers card` `test/snip.test.js :: snip rows: every type the words decide`
+- Gap: none
+
 ### 12. Glance card, knowledge, release cycles, CMU, film and recipe facts
 - Does: a top result that is a repo, package, paper, film, recipe, product or entity gets a card from Wikidata/Wikipedia, endoflife.date, CMU courses or the page itself; film, show and album whose pictures passed the PC's picture probe (m175) get the picture card with its sheet (task 175); every other wiki kind is one facts look, with or without its picture: name 21 px, what it is, the kind's buttons, then up to 4 facts always showing in an aligned list, no sheet (task 221), the same for data that lands after the results are drawn (it takes the room already there) and for a field question the fact answer has no answer to (task 228).
 - Always true: Wikidata is sent only the subject; the current preferred claim wins; missing data = no card.

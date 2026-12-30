@@ -13,6 +13,7 @@ export const SNIP_TYPES = [
   { t: "dates", k: ["date"], how: "words" },
   { t: "time", k: ["tz", "clock"], how: "words" },
   { t: "chance", k: ["chance"], how: "words" },
+  { t: "timers", k: ["timer"], how: "words" }, // task 333: timer, stopwatch, countdown, metronome (on the page)
   { t: "tracking", k: ["tracking"], how: "words" },
   { t: "patterns", k: ["pattern"], how: "words" },
   { t: "weather", k: ["wx"], how: "live", gate: 1 },
