@@ -20,6 +20,7 @@
     });
     // Runs before the app starts (nginx loads it without defer), so the first visit needs no reload.
     if (!has('backendInUse', '"yt"') && !/https?:/.test(s.getItem('invidiousInstance') || '')) s.setItem('backendInUse', '"yt"');
+    s.setItem('theatreModeByDefault', 'false'); // it hides the side column, and its button is gone
     // Set once: a theme picked later in Settings stays.
     if (s.getItem('clean-theme') !== '1') { s.setItem('advancedTheming', JSON.stringify(t)); s.setItem('clean-theme', '1'); }
     // SponsorBlock is on by default with no categories, so it skips nothing. Set once, in the app's own saved form.
@@ -107,25 +108,195 @@ const cleanNames = new Map();
   addEventListener('popstate', mark); mark();
 })();
 
-/* Speed in the player bar (from Alex's old layout): "1x" opens a slider above it. It sets the video itself, so the app's own menu and keys stay in step. */
-const cleanSpeed = () => {
-  const row = document.querySelector('#player-controls > nav > nav:last-child'), v = document.querySelector('#player-container video');
-  if (!row?.firstElementChild || !v || row.querySelector('.clean-speed')) return;
-  const box = document.createElement('span'); box.className = 'clean-speed';
-  box.innerHTML = '<button type="button" aria-label="Playback speed"></button><input type="range" min="0.25" max="3" step="0.25" aria-label="Playback speed">';
-  const [b, range] = box.children, draw = () => {
-    b.textContent = v.playbackRate + 'x'; range.value = v.playbackRate; box.toggleAttribute('data-changed', v.playbackRate !== 1);
-    range.style.setProperty('--at', (range.value - range.min) / (range.max - range.min) * 100 + '%');
-  };
-  b.onclick = () => box.toggleAttribute('data-open');
-  range.oninput = () => { v.playbackRate = +range.value; };
-  range.onchange = () => range.blur();
-  v.addEventListener('ratechange', draw); draw();
+/* Player bar (SPEC.md 2026-12-30): play, sound, time | speed, quality, CC, fullscreen. Speed and quality are small wheels, CC a plain switch.
+   They work the app's own controls: speed is the video's own, quality and captions press the buttons of the app's menus, which stay closed to the eye. */
+const cleanBar = (() => {
+  const clamp = (x, a, b) => Math.min(b, Math.max(a, x)), still = matchMedia('(prefers-reduced-motion: reduce)');
   // The player reads clicks on itself as play and pause.
-  for (const t of ['click', 'dblclick', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend']) box.addEventListener(t, e => e.stopPropagation(), { passive: true });
-  row.firstElementChild.after(box);
-};
-document.addEventListener('click', e => { const open = document.querySelector('.clean-speed[data-open]'); if (open && !open.contains(e.target)) open.removeAttribute('data-open'); }, true);
+  const own = el => { for (const t of ['click', 'dblclick', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend']) el.addEventListener(t, e => e.stopPropagation(), { passive: true }); return el; };
+
+  // Highest on top; pulled down or scrolled up = higher; a click goes to `rest` (1x, Auto) and back to the last one.
+  const wheel = (cls, label, unit, live, pick) => {
+    const el = own(document.createElement('span')); el.className = 'clean-wheel ' + cls; el.tabIndex = 0;
+    for (const [k, v] of [['role', 'slider'], ['aria-label', label], ['aria-orientation', 'vertical'], ['aria-valuemin', 0]]) el.setAttribute(k, v);
+    let L = [], items = [], home = 0, rest = 0, last = 0, pos = 0, to = 0, v = 0, y = null, from = 0, pulled = false, near = 0, want = 0, run = 0, time = 0, roll = 0;
+    const draw = () => {
+      const i = clamp(Math.round(pos), 0, L.length - 1);
+      el.setAttribute('aria-valuenow', i); el.setAttribute('aria-valuetext', L[i] + unit); el.toggleAttribute('data-changed', pulled || to !== home);
+      items.forEach((s, j) => { const d = pos - j, a = Math.abs(d); s.style.transform = `translateY(${d * 20}px) scale(${Math.max(.7, 1 - a * .2)})`; s.style.opacity = a < 1 ? 1 - a * (1 - .5 * near) : Math.max(0, .5 * near * (2 - a)); });
+    };
+    // Settles without overshoot, at the same speed on every screen (steps of 1/120 s).
+    const loop = t => {
+      for (let n = clamp(Math.round((t - time) / 8.333), 1, 6); n--;) { near += (want - near) * .11; if (y === null) { v = (v + (to - pos) * .0358) * .7071; pos += v; } }
+      time = t;
+      if (Math.abs(want - near) < .01) near = want;
+      const done = y === null && near === want && Math.abs(to - pos) < .002 && Math.abs(v) < .002;
+      if (done) { pos = to; v = 0; }
+      draw(); run = done ? 0 : requestAnimationFrame(loop);
+    };
+    const wake = () => { if (still.matches || document.hidden) { if (y === null) pos = to; near = want; draw(); } else if (!run) { time = performance.now(); run = requestAnimationFrame(loop); } };
+    const go = (i, send = true) => { i = clamp(Math.round(i), 0, L.length - 1); const moved = i !== to; to = i; if (to !== rest) last = to; if (send && moved) pick(L[to]); wake(); };
+    const over = e => { const r = el.getBoundingClientRect(); return e.pointerType === 'mouse' && e.clientX > r.left && e.clientX < r.right && e.clientY > r.top && e.clientY < r.bottom; };
+    el.onpointerenter = () => { want = 1; el.dispatchEvent(new Event('wanted')); wake(); };
+    el.onpointerleave = () => { if (y === null) { want = 0; wake(); } };
+    el.onpointerdown = e => { if (e.button) return; y = e.clientY; from = pos; v = 0; pulled = false; want = 1; el.setPointerCapture(e.pointerId); wake(); };
+    el.onpointermove = e => {
+      if (y === null) return;
+      let d = e.clientY - y;
+      if (!pulled && Math.abs(d) > 4) { pulled = true; y += Math.sign(d) * 4; d = e.clientY - y; }
+      if (!pulled) return;
+      pos = clamp(from + d / 20, 0, L.length - 1); if (live) go(pos); wake();
+    };
+    el.onpointerup = el.onpointercancel = e => {
+      if (y === null) return;
+      y = null; if (!over(e)) want = 0;
+      const was = pulled; pulled = false;
+      if (was || e.type !== 'pointerup') go(pos); else go(to === rest ? last : rest);
+      el.blur(); // or the next Space would land here instead of pausing
+    };
+    el.addEventListener('wheel', e => { e.preventDefault(); e.stopPropagation(); roll += e.deltaY * (e.deltaMode ? 20 : 1); if (Math.abs(roll) >= 40) { go(to - Math.sign(roll)); roll = 0; } }, { passive: false });
+    el.onkeydown = e => {
+      const d = { ArrowUp: 1, ArrowDown: -1 }[e.key];
+      if (!d && e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault(); e.stopPropagation(); go(d ? to + d : to === rest ? last : rest);
+    };
+    el.set = (list, at, homeAt, restAt, lastAt) => {
+      if (list.join() !== L.join()) {
+        L = list; el.setAttribute('aria-valuemax', L.length - 1);
+        el.replaceChildren(...(unit ? [Object.assign(document.createElement('b'), { textContent: unit, ariaHidden: true })] : []), ...(items = L.map(t => Object.assign(document.createElement('span'), { textContent: t }))));
+        pos = at; v = 0; last = lastAt;
+      }
+      home = homeAt; rest = restAt; if (y === null) { to = at; if (to !== rest) last = to; } wake();
+    };
+    return el;
+  };
+
+  // A menu of the app, worked without being seen: opened in place (no focus, no backdrop), used, closed.
+  const nav = '#player-controls > nav > nav:last-child', icon = b => b.querySelector(':scope > i')?.textContent.trim();
+  const inMenu = async (b, use) => {
+    const d = b?.nextElementSibling; if (d?.localName !== 'dialog' || d.open) return;
+    const flush = async () => { for (let i = 0; i < 12; i++) await 0; };
+    d.dataset.quiet = ''; d.showModal = () => d.setAttribute('open', ''); d.focus = () => {};
+    try { b.click(); await flush(); return await use(() => [...d.querySelectorAll('.popup-body button')], flush); }
+    finally { d.close(); delete d.showModal; delete d.focus; setTimeout(() => delete d.dataset.quiet, 400); }
+  };
+  const settings = () => [...document.querySelectorAll(nav + ' > button')].find(b => icon(b) === 'settings');
+  const caps = () => [...document.querySelectorAll(nav + ' > button[aria-haspopup]')].find(b => b.dataset.b === 'closed_caption');
+
+  // Quality: the app names a track by its height. Films are lower than their class (800 is a 1080 one), upright videos higher (1920 is a 1080 one).
+  const rungs = [360, 480, 720, 1080, 1440, 2160];
+  const rung = (h, v) => { const r = v.videoWidth / v.videoHeight || 16 / 9, n = r > 16 / 9 ? h * r * 9 / 16 : r < 1 ? h * r : h; return rungs.reduce((a, b) => Math.abs(Math.log(b / n)) < Math.abs(Math.log(a / n)) ? b : a); };
+  const heights = list => list().map(b => [+/^\s*(\d+)p\s*$/.exec(b.querySelector('.label')?.textContent)?.[1], b]).filter(x => x[0]);
+  const openQuality = async (list, flush) => { const b = list().find(b => icon(b) === 'high_quality'), now = +/(\d+)p/.exec(b?.querySelector('.value')?.textContent)?.[1] || 0; b?.click(); await flush(); return now; };
+
+  // The app's "Auto" hands the player `abr: true` where `abr: { enabled: true }` is meant, so it is refused: Auto never comes back on, and a picked quality never turns it off.
+  // The player lists the keys of what it gets before it reads them; for this one click that is where the right value goes in.
+  const adapt = (b, on) => {
+    const keys = Object.keys;
+    Object.keys = o => { if (o?.abr === true) o.abr = { enabled: on }; return keys(o); };
+    try { b?.click(); } finally { Object.keys = keys; }
+  };
+
+  const build = () => {
+    const row = document.querySelector(nav), v = document.querySelector('#player-container video');
+    if (!row || !v || row.querySelector('.clean-wheel') || !settings()) return;
+    const speeds = [.25, .5, 1, 1.5, 2];
+    const speed = wheel('speed', 'Playback speed', 'x', true, x => { v.playbackRate = +x; });
+    // Keys can land between the stops (1.25x): that value then stands in the list as long as it is on.
+    const drawSpeed = () => { const r = v.playbackRate, L = speeds.includes(r) ? speeds : [...speeds, r].sort((a, b) => a - b), one = L.indexOf(1); speed.set(L.map(String), L.indexOf(r), one, one, L.indexOf(1.5)); };
+    v.addEventListener('ratechange', drawSpeed); drawSpeed();
+
+    let first = '', busy = false;
+    const quality = wheel('quality', 'Quality', '', false, async x => {
+      busy = true;
+      await inMenu(settings(), async (list, flush) => {
+        await openQuality(list, flush);
+        adapt(list()[0], x === 'Auto');
+        if (x === 'Auto') return;
+        await flush(); await openQuality(list, flush);
+        const at = heights(list);
+        (at.find(([h]) => String(rung(h, v)) === x) || at[0])?.[1].click();
+      }).catch(() => {});
+      busy = false;
+    });
+    const read = async () => {
+      if (busy) return;
+      const got = await inMenu(settings(), async (list, flush) => { const now = await openQuality(list, flush); return { now, all: heights(list).map(x => x[0]) }; }).catch(() => {});
+      if (!got || busy) return;
+      let use = got.all.filter(h => h * Math.min(1, v.videoWidth / v.videoHeight || 1) >= 300 && rung(h, v) * 1.5 > h * Math.min(1, v.videoWidth / v.videoHeight || 1));
+      const names = use.length ? [...new Set(use.map(h => String(rung(h, v))))] : got.all.slice(0, 1).map(String);
+      const L = [...names.sort((a, b) => a - b), 'Auto'], auto = L.length - 1, now = got.now ? L.indexOf(use.length ? String(rung(got.now, v)) : names[0]) : auto, at = now < 0 ? auto : now;
+      first ||= L[at];
+      quality.set(L, at, Math.max(0, L.indexOf(first)), auto, at !== auto ? at : Math.max(0, auto - 1));
+    };
+    quality.set(['Auto'], 0, 0, 0, 0);
+    v.addEventListener('emptied', () => { first = ''; });
+    v.addEventListener('canplay', () => { if (!first) read(); }); // once per video, not after every jump
+    quality.addEventListener('wanted', read); if (v.readyState > 2) read();
+
+    const cc = own(document.createElement('button')); cc.type = 'button'; cc.className = 'clean-cc'; cc.innerHTML = '<span>CC</span>'; cc.setAttribute('aria-label', 'Captions');
+    const layer = document.querySelector('#captions'), drawCc = () => { cc.hidden = !caps(); cc.setAttribute('aria-pressed', !layer?.classList.contains('hide')); };
+    cc.onclick = () => { const on = cc.getAttribute('aria-pressed') === 'true'; inMenu(caps(), async list => { const all = list().filter(b => !b.querySelector(':scope > i:first-child') || icon(b) === 'check'); all[on ? 0 : 1]?.click(); }); cc.blur(); };
+    if (layer) new MutationObserver(drawCc).observe(layer, { attributes: true, attributeFilter: ['class'] });
+
+    // The sound icon mutes; its slider slides out while pointed at.
+    const box = document.querySelector('#player-controls .volume-control'), horn = box?.querySelector('i');
+    const drawSound = () => box?.toggleAttribute('data-muted', v.muted || !v.volume);
+    if (horn) { own(horn).addEventListener('click', () => { v.muted = !v.muted; }); let loud = v.volume; v.addEventListener('volumechange', () => { if (v.muted && v.volume !== loud) v.muted = false; loud = v.volume; drawSound(); }); drawSound(); }
+
+    // Names the app's icons, so that clean.css can draw them all in one style.
+    const bar = row.parentElement, name = () => { bar.querySelectorAll(':scope > nav i').forEach(i => { if (i.closest('dialog')) return; const n = i.textContent.trim(); i.dataset.i = n; const b = i.parentElement; if (b.localName === 'button') b.dataset.b = n; }); bar.querySelectorAll('button:has(> progress)').forEach(b => { b.dataset.b = 'closed_caption'; }); drawCc(); };
+    row.append(speed, quality, cc); name();
+    new MutationObserver(name).observe(bar, { childList: true, subtree: true, characterData: true });
+  };
+
+  // + and - make the captions bigger or smaller, on top of the size that fits the player. Remembered.
+  const root = document.documentElement; let size = 1;
+  try { size = clamp(+localStorage.getItem('clean-cc') || 1, .5, 2); } catch {}
+  root.style.setProperty('--clean-cc', size);
+  addEventListener('keydown', e => {
+    const d = { '+': 1, '=': 1, '-': -1, _: -1 }[e.key];
+    if (!d || e.ctrlKey || e.metaKey || e.altKey || !document.querySelector('#captions:not(.hide)') || e.target.isContentEditable || e.target.closest?.('input, textarea, select, dialog')) return;
+    e.preventDefault(); size = clamp(Math.round((size + d * .1) * 10) / 10, .5, 2); root.style.setProperty('--clean-cc', size);
+    try { localStorage.setItem('clean-cc', size); } catch {}
+  }, true);
+  return build;
+})();
+
+/* Beside the video: Videos, About (date and description) and Transcript. On narrow pages the last two open under the channel line.
+   About is a copy of the app's description; the transcript is the app's own. */
+const cleanSide = (() => {
+  const root = document.documentElement, $ = s => document.querySelector(s), names = { '': 'Videos', about: 'About', transcript: 'Transcript' };
+  let side = '', page = '', pressed = 0;
+  const choose = s => { side = s; draw(); };
+  const draw = () => {
+    if (page !== location.pathname) { page = location.pathname; side = ''; }
+    root.toggleAttribute('data-side', !!side); if (side) root.setAttribute('data-side', side);
+    const box = $('main > .grid > .recommended'); if (!box) return;
+    let tabs = box.querySelector(':scope > .clean-tabs');
+    if (!tabs) {
+      tabs = document.createElement('div'); tabs.className = 'clean-tabs'; tabs.setAttribute('role', 'tablist');
+      for (const k in names) { const b = document.createElement('button'); b.type = 'button'; b.dataset.k = k; b.textContent = names[k]; b.setAttribute('role', 'tab'); b.onclick = () => choose(side === k && innerWidth < 994 ? '' : k); tabs.append(b); }
+      box.prepend(tabs);
+    }
+    for (const b of tabs.children) { const on = String(b.dataset.k === side); if (b.getAttribute('aria-selected') !== on) b.setAttribute('aria-selected', on); }
+    const text = $('.description > div'), date = $('#description nav > .max > span:last-of-type')?.firstChild?.data?.trim() || '';
+    let about = box.querySelector(':scope > .clean-about');
+    if (side === 'about' && text) {
+      if (!about) { about = document.createElement('div'); about.className = 'clean-about'; about.innerHTML = '<p></p><div></div>'; tabs.after(about); }
+      const [p, d] = about.children; if (p.textContent !== date) p.textContent = date;
+      if (about.from !== text.innerHTML) { about.from = text.innerHTML; d.innerHTML = text.innerHTML; }
+    } else about?.remove();
+    const open = !!box.querySelector('.transcript-panel'), b = [...document.querySelectorAll('.video-buttons > button')].find(b => b.querySelector('i')?.textContent.trim() === 'description');
+    if (b && open !== (side === 'transcript') && performance.now() - pressed > 200) { pressed = performance.now(); b.click(); }
+    // One language is left (clean.js keeps English): no need to ask for it.
+    const pick = box.querySelector('.transcript-panel:not([data-picked])'), options = pick?.querySelectorAll('[role="option"]');
+    if (options?.length > 1) { pick.dataset.picked = options.length; options[1].click(); }
+    // A video without captions has no transcript.
+    if ($('#player-controls button[data-b="settings"]')) root.toggleAttribute('data-no-cc', !$('#player-controls button[data-b="closed_caption"]'));
+  };
+  return draw;
+})();
 
 /* Comments, tab names and the watch page's clicks. */
 (() => {
@@ -203,13 +374,19 @@ document.addEventListener('click', e => { const open = document.querySelector('.
       if (to !== t.data) { if (m[2].includes(',')) t.parentElement.title = t.data.trim(); t.data = to; }
     }
   };
-  // The watch page's buttons live behind one "more" button; the app's own row becomes its menu.
-  const menu = () => {
-    const row = $('.video-actions-row'); if (!row || row.querySelector('.clean-menu')) return;
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'clean-menu'; b.setAttribute('aria-label', 'More'); b.innerHTML = '<i>more_horiz</i>';
-    b.onclick = () => row.toggleAttribute('data-open'); row.append(b);
+  // Views stand with the likes, as an icon and a number. The exact count is in the tooltip.
+  const views = () => {
+    const row = $('.video-actions-row'), all = row && /[\d,.\s]*\d/.exec($('#description .tooltip')?.textContent)?.[0].trim(); if (!all) return;
+    let el = row.querySelector('.clean-views');
+    if (!el) { el = document.createElement('span'); el.className = 'clean-views'; el.innerHTML = '<i></i><b></b>'; row.append(el); }
+    const n = short(+all.replace(/\D/g, '')); if (el.title !== all + ' views') { el.title = all + ' views'; el.lastChild.textContent = n; }
   };
-  addEventListener('click', e => { if (!e.target.closest?.('.clean-menu')) $('.video-actions-row[data-open]')?.removeAttribute('data-open'); });
+  // Replies: a bubble and the number; the app drops the number while they are open.
+  const bubbles = () => document.querySelectorAll('.comment-actions > .replies').forEach(b => {
+    const c = b.closest('.comment'), n = /\d[\d.,]*[KMB]?/.exec(b.textContent)?.[0], open = !n; if (n) c.dataset.replies = n;
+    const all = c.dataset.replies || ''; if (b.dataset.n !== all) { b.dataset.n = all; b.setAttribute('aria-label', all + ' replies'); }
+    if (b.getAttribute('aria-expanded') !== String(open)) b.setAttribute('aria-expanded', open);
+  });
   // The next comments load before the end of the list is reached. A failed load leaves the app's own button.
   let list, count;
   const more = () => {
@@ -229,18 +406,15 @@ document.addEventListener('click', e => { const open = document.querySelector('.
     if (t && document.title !== t) document.title = t;
   };
   const tick = () => {
-    wait = 0; more(); name(); cleanSpeed(); menu(); moreReplies(); counts();
+    wait = 0; more(); name(); cleanBar(); cleanSide(); views(); moreReplies(); counts(); bubbles();
     document.querySelectorAll('.comment-info > .author > .bold, .video-meta .author-text > .bold').forEach(b => {
       const full = cleanNames.get(b.closest('a')?.pathname.split('/')[2]), t = [...b.childNodes].find(n => n.nodeType === 3 && n.data.trim());
       if (full && t?.data.trim().endsWith('...')) t.data = full;
     });
     document.querySelectorAll('.recommended .thumbnail-details .bold:not([title])').forEach(b => { b.title = b.textContent.trim(); });
     const sub = $('.video-meta .author .group > button:not(.circle)'); if (sub && sub.title !== sub.textContent.trim()) sub.title = sub.textContent.trim();
-    const about = $('.description'); // nothing to open: no "more"
-    about?.closest('details').toggleAttribute('data-short', !about.textContent.trim());
     // Emoji pictures come from youtube.com, which refuses them here (broken images). Their text is the emoji itself.
     document.querySelectorAll('.comment-info img[src*="/s/gaming/emoji/"], .description img[src*="/s/gaming/emoji/"]').forEach(i => i.replaceWith(i.alt));
-    const likes = $('.video-likes span')?.textContent, date = $('#description nav > .max > span:last-of-type'); if (likes && date && date.dataset.likes !== ` • ${likes} likes`) date.dataset.likes = ` • ${likes} likes`;
     // The app never reads a playlist's length in lists and writes 0 on all of them.
     document.querySelectorAll('.thumbnail-corner').forEach(e => { e.style.display = /^\s*0\s/.test(e.textContent) ? 'none' : ''; });
     // 78000 is YouTube's rounded 78K, so show it that way.
@@ -257,7 +431,7 @@ document.addEventListener('click', e => { const open = document.querySelector('.
     else if (title) navigator.clipboard?.writeText('https://www.youtube.com/watch?v=' + location.pathname.split('/')[2]).then(() => { title.dataset.copied = 1; setTimeout(() => delete title.dataset.copied, 1500); }, () => {});
   });
   let wait = 0;
-  new MutationObserver(() => { wait ||= setTimeout(tick, 100); }).observe(document, { childList: true, subtree: true });
+  new MutationObserver(() => { wait ||= setTimeout(tick, 100); if ($('main > .grid > .recommended:not(:has(> .clean-tabs))')) cleanSide(); }).observe(document, { childList: true, subtree: true });
 })();
 
 /* Jumping in a video. The app's arrow keys pause, seek to an already old clock time and resume, so a tap stutters and goes nowhere;

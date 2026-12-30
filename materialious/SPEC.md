@@ -102,6 +102,8 @@ His answer (2026-12-29): "how does it size itself", then "can u acutally make it
 His answer (2026-12-30): "idk just do whats best", then "?". Decided: captions size themselves, 4% of the shorter side, never under 16 px, 43 px in fullscreen on a 1080p screen; no size control in the bar, + and - change it and are remembered; CC is plain text, on/off. This replaces every earlier captions sizing idea.
 Left open by him and settled with my pick at his "?" (2026-12-30): description and transcript = the side column switch Videos | About | Transcript, under the channel line on phones; loop and audio only are not brought back. The design is complete, nothing of it is built; "nah u dont gotta build those rn lets figure out designs first" holds until he says to build.
 
+He tapped "Build all of it" (2026-12-30). BUILT as decided: player bar, likes and views, replies as a bubble, captions that size themselves, side switch. Differences from the demo: the app's clock stays one colour ("00:20 / 03:33"); AirPlay stays where the browser has it; "purple" at the quality means "not what this video started with", so his default 1440 is white; picture in picture left the bar.
+
 ## Old layout ideas (worked out with ChatGPT, its chats are gone; read from commit 705a722 on 2026-12-26)
 He said: "i dont want tit like chat mde it but i want u to see the ideas we came up wwith and bring them back into the discussionf or layout and ui".
 - In the pick shown 2026-12-26: description without a box; Description | Transcript tabs (replaces the transcript button); comments without boxes, long ones cut with "more"; plain icons instead of filled buttons; page centred, 1480 px at most; click the title to copy the YouTube link.
