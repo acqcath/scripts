@@ -85,6 +85,8 @@ His answer (2026-12-29): "ok yeah but now the icon also looks like crap, good ch
 
 His question about the bare "4.5M" under the channel name (2026-12-29): "why it got no text". The no-words rule is for numbers with an icon (likes, views, replies); a number without an icon keeps its word: "4.5M subscribers". Demo fixed.
 
+His answer (2026-12-29): "so many things about this box is just so goofy, ealso the transntions as well. figure out best way to fix the flaws i see". Five drawings compared at real size: letters in a 24 px box read as "00" at 1x however drawn. So no box: plain CC in the bar's own font next to "1x" and "Auto", white when on, grey with a level line when off, nothing in it moves. Then: "explain the list under auto. also mayb theres as better way for the cc to be represented for siizing". Shown: size left the bar altogether; the caption on the video is its own handle: pull it up or scroll up over it = bigger, no steps (75 to 160%), thin ring while pointed at, purple while pulled; CC is a plain click. All wheels use the up-down cursor instead of the hand, which covered the control. Known gap: resizing needs a caption on screen. To check when building: media-captions' overlay may ignore the pointer.
+
 ## Old layout ideas (worked out with ChatGPT, its chats are gone; read from commit 705a722 on 2026-12-26)
 He said: "i dont want tit like chat mde it but i want u to see the ideas we came up wwith and bring them back into the discussionf or layout and ui".
 - In the pick shown 2026-12-26: description without a box; Description | Transcript tabs (replaces the transcript button); comments without boxes, long ones cut with "more"; plain icons instead of filled buttons; page centred, 1480 px at most; click the title to copy the YouTube link.
