@@ -71,3 +71,17 @@ test("task 313: nothing phones home, sign-in stays his, the key never shows", ()
   expect(fn).not.toMatch(/-e OPENAI_API_KEY|Write-Host|\$r = [^\n]*(\$kf|\$lines|OPENAI_API_KEY)/);
   expect(env).not.toMatch(/OPENAI_API_KEY/);
 });
+
+test("task 316: the model list gets normal (thinking off) and think harder (low effort, room for the thought), once, only after his account exists", () => {
+  const seed = (ps.match(/\n\$chatSeed = @'\n([\s\S]*?)\n'@\n/) || ["", ""])[1];
+  expect(seed).toContain("select id from user where role='admin'");
+  expect(seed).toContain("print('no account yet'); raise SystemExit");
+  expect(seed).toContain('"reasoning_effort": "none"');
+  expect(seed).toMatch(/'qwen4-think', 'qwen4', 'Qwen, think harder', \{"reasoning_effort": "low", "temperature": 1\.0, "top_p": 0\.95, "top_k": 20, "max_tokens": 16000\}/);
+  expect(seed).toContain('select 1 from model where id=?'); // a row that is there is never touched
+  expect(seed).toContain("'model', i, 'user', '*', 'read'");
+  const fn2 = (ps.match(/\nfunction Sync-ChatModels \{[\s\S]*?\n\}\n/) || [""])[0];
+  expect(fn2).toContain("docker exec -i ct-chat python3 -");
+  expect(ps).toMatch(/\nSync-ChatApp\nSync-ChatModels\n/);
+  expect(fn).not.toContain("Sync-ChatModels"); // the app's own setup is unchanged
+});
