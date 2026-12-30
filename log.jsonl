@@ -583,3 +583,4 @@
 {"t":1798667268993,"k":"pc","id":"pc","busy":false,"ver":"v582"}
 {"t":1798667268993,"k":"start","id":"336","h":"557d721f40","m":"opus"}
 {"t":1798667654324,"k":"end","id":"330","h":"1aa01873ee","cost":0.9576,"turns":61,"refused":[],"did":"The watcher's Basalt config now sets \"vision\": \"dynamic\" (a key of the model entry in v0.11.0, not of server), and the chat app's \"Qwen\" and \"Qwen Thinking\" are marked as taking pictures (existing rows get that once).","more":["The live watcher.ps1 stays stale until the next job run rewrites it; a watcher restart in between fails to start Basalt, so check that the job regenerates it after each release."],"say":[],"see":"After the next release, paste a screenshot into the chat app's Qwen and ask about it; try an error-message screenshot and \"What is the error code?\".","out":"done","v":"v583","pr":1374,"worked":true,"min":51.8,"est":60}
+{"t":1798667659194,"k":"start","id":"341","h":"56fb62455f","m":"opus"}
