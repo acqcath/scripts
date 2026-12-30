@@ -29,6 +29,11 @@
 - Watch page with the middle side list and the number table (2026-12-29): "yup seems good". Kept.
 - Watch page (2026-12-29), after seeing today next to the pick: "show comparison to youtubes layout. point out things we can remove fruther or move around".
 
+## Old layout: ideas only (2026-12-29)
+He: "look at what gpt did with all the things inside the player, not in terms of copying code or anything nbut just how it looks and feels. also outside the video as well, just tyr to guage what i want dont actually build shit encesarily", then "dont use the old lyaouts code at all  i dont like it at all. i just want u to see the work i did with gpt and get some inspriation just for the ideas". So: none of its code, none of its look; only what it chose to show and hide.
+What it chose: player bar = play, mute, time, then speed, captions (one click on and off), one settings panel, fullscreen; no volume slider, theatre, fit or save. Speed slider on the seek bar's own line. Settings panel lists each setting with its current value. Under the video: likes with an icon right after the channel; Description | Transcript as two words; no theatre, transcript, sleep, share or save buttons.
+Proposed from it, not built: volume slider only while the speaker is pointed at; likes right after the channel name; "description" and "transcript" as words on the views line, both closed at first, instead of "more"; theatre mode and save gone; comments as version 2 (START.md).
+
 ## Old layout ideas (worked out with ChatGPT, its chats are gone; read from commit 705a722 on 2026-12-26)
 He said: "i dont want tit like chat mde it but i want u to see the ideas we came up wwith and bring them back into the discussionf or layout and ui".
 - In the pick shown 2026-12-26: description without a box; Description | Transcript tabs (replaces the transcript button); comments without boxes, long ones cut with "more"; plain icons instead of filled buttons; page centred, 1480 px at most; click the title to copy the YouTube link.
