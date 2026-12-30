@@ -306,3 +306,10 @@ test("the runner runs as its own copy of bun (ct-runner.exe), never as bun.exe a
   expect(b).toMatch(/Start-Process \$exe -ArgumentList "`"\$liveF`"", 'run'/);
   expect(b).not.toMatch(/Start-Process \$bun /);
 });
+
+// task 330.1: the installer takes minutes and restarts things; the watcher's file must already be the new one before it runs
+test("the job rewrites watcher.ps1 before the installer runs, not only after it", () => {
+  const i = src.indexOf("Setup-Watcher\n", src.indexOf("task 330.1")), j = src.indexOf("& ([scriptblock]::Create($code))");
+  expect(src.indexOf("task 330.1")).toBeGreaterThan(0);
+  expect(i).toBeGreaterThan(0); expect(i).toBeLessThan(j);
+});

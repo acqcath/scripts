@@ -1276,6 +1276,9 @@ try {
       Finish-Wake; return
     }
   }
+  # task 330.1: the watcher's file is rewritten BEFORE the installer runs (minutes, and it restarts degoog and Basalt), not only at the
+  # end: a watcher restarted meanwhile would start from the old file
+  Setup-Watcher
   $clip = $null; try { $clip = Get-Clipboard -Raw -ErrorAction Stop } catch {}
   $out = ''
   try { $out = & ([scriptblock]::Create($code)) *>&1 | Out-String -Width 200 } catch { $out = "installer error: $($_.Exception.Message)" }
