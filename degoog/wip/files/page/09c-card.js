@@ -50,7 +50,7 @@ const ansCard = (a) => {
   if (a.detail && !a.cv && a.kind !== "sports" && a.kind !== "nosnip" && a.kind !== "timer") box.append(mk("div", "ct-ans-detail", a.detail));
   if (a.cal && a.kind === "date") calBody(box, a.cal);
   // task 332: the food card's facts line (portion, per 100 g, the other nutrients, USDA's entry), whole items only
-  if (a.kind === "food" && Array.isArray(a.parts)) { const l = mk("div", "ct-ans-detail ct-fit ct-fit-drop"); a.parts.forEach((x) => l.append(mk("span", "ct-it", x))); box.append(l); }
+  if ((a.kind === "food" || a.kind === "cal") && Array.isArray(a.parts) && a.parts.length) { const l = mk("div", "ct-ans-detail ct-fit ct-fit-drop"); a.parts.forEach((x) => l.append(mk("span", "ct-it", x))); box.append(l); }
   if (a.kind === "sports") spBody(box, a);
   if (a.kind === "cmu") {
     // Facts line: "12 units · 14.3 hrs/wk · 4.0 ★★★★☆ · prereq 15-122"; people line: "Spring 2026 · Railing 4.3 · +N"
