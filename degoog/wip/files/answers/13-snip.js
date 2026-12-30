@@ -22,6 +22,7 @@ export const SNIP_TYPES = [
   { t: "versions", k: ["version"], how: "live", gate: 1 },
   { t: "facts", k: ["fact"], how: "live", gate: 1 },
   { t: "course", k: ["cmu"], how: "live", gate: 1 },
+  { t: "food", k: ["food"], how: "live", gate: 1 }, // task 332: USDA FoodData Central
   { t: "compare", k: ["compare"], how: "live" }, // "alien vs predator" is a film: only its results can tell
   { t: "sports", k: ["sports"], how: "live" },
   { t: "picture", k: ["pic"], how: "live" },
@@ -68,6 +69,7 @@ export const snipWord = (q, now = Date.now(), fx = null) => {
   if (a) return snipTypeOf(a.kind, a);
   if (/^\d{2}-?\d{3}$/.test(s)) return "course";
   if (eolQuery(s)) return "versions";
+  if (foodQuery(s)) return "food";
   if (wxQuery(s)) return "weather";
   if (stkQuery(s)) return "stocks";
   if (dictQuery(s)) return "dictionary";
@@ -209,4 +211,4 @@ export const cardUseful = (c, q = "", o = {}) => {
 };
 // The server's copy of these rules (task 240): build.py shares only the names on its list, and cardGood is one of them,
 // so the one gate and the live types' word and answer rules ride along on it (server/01-base.js unpacks them).
-cardGood.live = { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer };
+cardGood.live = { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS };

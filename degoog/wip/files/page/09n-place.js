@@ -33,8 +33,11 @@ const ansPass = () => {
   if (!ansVal && drawnFor !== key && document.querySelector("#results-list .result-item")) {
     let q = "";
     try { q = keyURL(key).searchParams.get("q") || ""; } catch {}
-    const j = ready("eol", key), w = ready("wd", key), cm = ready("cmu", key);
-    if (j && j.cycles) ansVal = CT.eolAnswer(CT.eolQuery(q), j.cycles);
+    const j = ready("eol", key), w = ready("wd", key), cm = ready("cmu", key), fd = ready("food", key);
+    // task 332: food calories and nutrients, only when USDA had the exact food by the time the results draw (none = no box)
+    const fa = fd && fd.f && webTab && page <= 1 && SHOW.ans !== false ? CT.foodAnswer(CT.foodQuery(q), fd) : null;
+    if (fa) ansVal = fa;
+    else if (j && j.cycles) ansVal = CT.eolAnswer(CT.eolQuery(q), j.cycles);
     else if (w && w.d) ansVal = CT.wdAnswer(CT.wdQuery(q), w.d);
     else if (cm && cm.c) ansVal = CT.cmuAnswer(cmuQ(q), cm.c.course, cm.c.fces);
     else if (ready("dict", key)?.d) { const dq = CT.dictQuery(q); ansVal = CT.dictAnswer(ready("dict", key).d, dq ? dq.mode : "def"); }

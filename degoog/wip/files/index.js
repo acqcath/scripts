@@ -2790,6 +2790,68 @@ var dictAnswer = (d, mode = "def") => {
     copy: `${d.w}${d.ipa ? ` ${d.ipa}` : ""}: ${groups[0].items[0].t}`
   };
 };
+var FOOD_NUT = { cal: ["208", "calories", "kcal"], protein: ["203", "protein", "g"], carbs: ["205", "carbs", "g"], fat: ["204", "fat", "g"], fiber: ["291", "fiber", "g"], sugar: ["269", "sugar", "g"], satfat: ["606", "saturated fat", "g"], sodium: ["307", "sodium", "mg"], potassium: ["306", "potassium", "mg"], calcium: ["301", "calcium", "mg"], iron: ["303", "iron", "mg"], vitc: ["401", "vitamin C", "mg"], chol: ["601", "cholesterol", "mg"] };
+var FOOD_NUT_NUMS = Object.values(FOOD_NUT).map((x) => x[0]);
+var FOOD_SAY = { calories: "cal", calorie: "cal", kcal: "cal", cals: "cal", protein: "protein", carbs: "carbs", carb: "carbs", carbohydrates: "carbs", carbohydrate: "carbs", fat: "fat", "total fat": "fat", fiber: "fiber", fibre: "fiber", sugar: "sugar", sugars: "sugar", "saturated fat": "satfat", sodium: "sodium", potassium: "potassium", calcium: "calcium", iron: "iron", "vitamin c": "vitc", cholesterol: "chol", nutrition: "all", "nutrition facts": "all", "nutritional value": "all", "nutrition info": "all", nutrients: "all" };
+var FOOD_NW = Object.keys(FOOD_SAY).sort((a, b) => b.length - a.length).join("|");
+var FOOD_W = "([a-z][a-z'-]*(?: [a-z][a-z'-]*){0,2})";
+var FOOD_NOT = /\b(?:burn|burns|burned|burnt|burning|lose|loss|need|needs|day|daily|week|diet|deficit|calculator|calc|calculate|counter|chart|app|list|pound|pounds|lb|lbs|kg|kilo|gram|grams|mile|miles|km|step|steps|hour|hours|minute|minutes|walk|walking|run|running|sleep|sleeping|workout|exercise|body|my|your|urine|blood|diet|shake|powder|bar|bars|supplement|supplements|pill|pills|deficiency|foods|food|vegetables|fruits|meals|meal|per|serving|this|that|it|me|you|of|the|and|vs|or|cup|cups|tbsp|tsp|oz|ounce|ounces|slice|slices)\b/;
+var foodQuery = (q) => {
+  const s = String(q || "").trim().toLowerCase().replace(/[?!.]+$/, "").replace(/\s+/g, " ");
+  if (!s || s.length > 80)
+    return null;
+  const food = (x) => {
+    const w = String(x || "").replace(/^(?:a|an|one|1|the) /, "").trim();
+    return w && w.split(" ").length <= 3 && !FOOD_NOT.test(w) && !/^(?:a|an|one)$/.test(w) ? w : "";
+  };
+  const pats = [
+    [new RegExp(`^(?:how (?:many|much) )?(${FOOD_NW}) (?:(?:are|is|does) )?(?:there )?(?:in|of) (?:a |an |one |1 )?${FOOD_W}(?: have)?$`), 1, [2]],
+    [new RegExp(`^${FOOD_W} (calories|calorie|kcal|nutrition facts|nutrition|nutritional value|nutrition info)$`), 2, [1]],
+    [new RegExp(`^(nutrition facts|nutritional value|nutrition info)(?: of| in| for)? (?:a |an )?${FOOD_W}$`), 1, [2]],
+    [new RegExp(`^(nutrition|nutrients) (?:of|in|for) (?:a |an )?${FOOD_W}$`), 1, [2]],
+    [new RegExp(`^${FOOD_W} (?:vs.?|versus) ${FOOD_W} (${FOOD_NW})$`), 3, [1, 2]],
+    [new RegExp(`^(${FOOD_NW}) (?:in )?${FOOD_W} (?:vs.?|versus) ${FOOD_W}$`), 1, [2, 3]]
+  ];
+  for (const [re, ni, fi] of pats) {
+    const m = re.exec(s);
+    if (!m)
+      continue;
+    const foods = fi.map((i) => food(m[i]));
+    if (foods.some((f) => !f) || foods.length === 2 && foods[0] === foods[1])
+      continue;
+    const one = foods.length === 1 && /^(?:how (?:many|much) )?\S.*? (?:in|of) (?:a|an|one|1) /.test(s);
+    return { n: FOOD_SAY[m[ni]], foods, one };
+  }
+  return null;
+};
+var foodShort = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+var foodFmt = (v, unit) => {
+  const x = unit === "kcal" || v >= 100 ? Math.round(v) : Math.round(v * 10) / 10;
+  return x.toLocaleString("en-US");
+};
+var foodSay = (k, v) => {
+  const [, word, unit] = FOOD_NUT[k];
+  return unit === "kcal" ? `${foodFmt(v, unit)} calories` : `${foodFmt(v, unit)} ${unit} ${word}`;
+};
+var foodAnswer = (fq, d) => {
+  const fs = d && Array.isArray(d.f) ? d.f : [];
+  if (!fq || fs.length !== fq.foods.length || fs.some((f) => !f || !f.d || !f.n || typeof f.n !== "object"))
+    return null;
+  const k = fq.n === "all" ? "cal" : fq.n, num = FOOD_NUT[k][0];
+  if (fs.some((f) => typeof f.n[num] !== "number"))
+    return null;
+  const src = "USDA FoodData Central";
+  if (fs.length === 2) {
+    const [a, b] = fs, [na, nb] = fq.foods.map(foodShort);
+    const value = `${na} ${foodFmt(a.n[num], FOOD_NUT[k][2])} \xB7 ${nb} ${foodFmt(b.n[num], FOOD_NUT[k][2])} ${FOOD_NUT[k][2] === "kcal" ? "calories" : `${FOOD_NUT[k][2]} ${FOOD_NUT[k][1]}`}`;
+    return { kind: "food", label: `${na} vs ${fq.foods[1]}, raw`, src, value, parts: ["per 100 g", a.d, b.d], copy: `${value} per 100 g` };
+  }
+  const f = fs[0], p = fq.one && f.p && f.p.g > 0 ? f.p : null, per = (v) => p ? v * p.g / 100 : v;
+  const others = (fq.n === "all" ? ["protein", "carbs", "fat", "fiber", "sugar"] : k === "cal" ? ["protein", "carbs", "fat"] : ["cal"]).filter((x) => typeof f.n[FOOD_NUT[x][0]] === "number").map((x) => x === "cal" ? foodSay(x, per(f.n[FOOD_NUT[x][0]])) : `${FOOD_NUT[x][1]} ${foodFmt(per(f.n[FOOD_NUT[x][0]]), FOOD_NUT[x][2])} ${FOOD_NUT[x][2]}`);
+  const value = foodSay(k, per(f.n[num]));
+  const parts = [p ? `${p.t} (${foodFmt(p.g, "g")} g)` : "per 100 g", p ? `${foodFmt(f.n[num], FOOD_NUT[k][2])} per 100 g` : "", ...others, f.d].filter(Boolean);
+  return { kind: "food", label: `${foodShort(fq.foods[0])}, raw`, src, value, parts, copy: `${f.d}: ${value}${p ? ` (${p.t})` : " per 100 g"}` };
+};
 var chance = (q) => {
   const s = String(q || "").trim().toLowerCase().replace(/[?!.]+$/, "").replace(/\s+/g, " ");
   let m;
@@ -2825,6 +2887,7 @@ var SNIP_TYPES = [
   { t: "versions", k: ["version"], how: "live", gate: 1 },
   { t: "facts", k: ["fact"], how: "live", gate: 1 },
   { t: "course", k: ["cmu"], how: "live", gate: 1 },
+  { t: "food", k: ["food"], how: "live", gate: 1 },
   { t: "compare", k: ["compare"], how: "live" },
   { t: "sports", k: ["sports"], how: "live" },
   { t: "picture", k: ["pic"], how: "live" },
@@ -2869,6 +2932,8 @@ var snipWord = (q, now = Date.now(), fx = null) => {
     return "course";
   if (eolQuery(s))
     return "versions";
+  if (foodQuery(s))
+    return "food";
   if (wxQuery(s))
     return "weather";
   if (stkQuery(s))
@@ -3053,7 +3118,7 @@ var cardUseful = (c, q = "", o = {}) => {
   const W = glance ? ufGlance(c, String(q || ""), o, now) : ufAnswer(c, String(q || ""), o, now);
   return W;
 };
-cardGood.live = { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer };
+cardGood.live = { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS };
 return { FLAG_KINDS, PAYWALL_SITES, SCHOLAR, aiSize, betaAbove, betaDraw, betaGreater, cardGood, cardKind, chipText, commentCut, dictAsk, dictOff, filterSite, glanceClean, glanceKind, kindFacts, kindHost, kpAgree, kpCompare, kpFromResults, kpGlance, kpMatch, kpQuery, kpSongAsk, ldGlance, matchShare, meanLead, meanOther, meanWords, meaningRow, meaningSwitch, median, minusOf, namesIt, navDist, navName, prim, prodGlance, prodShow, pubStamp, qOnly, qPlus, quantile, regDomain, relWords, sameMeaning, seoSigns, seoVerdict, shapeOf, srcGlance, txtFold, txtWords, vsQuery };
 })();
 // ----- server/01-base.js: setup: degoog's engines and plugin settings, the page-part check, Sites in Settings -----
@@ -3063,7 +3128,7 @@ import { lookup } from "node:dns/promises";
 import { createServer as netServer } from "node:net";
 
 // task 240: the one card gate and the live types' rules, shared with the page (answers/13-snip.js puts them on cardGood)
-export const { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer } = cardGood.live;
+export const { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS } = cardGood.live;
 
 const INFO_HTML =
   `<div class="command-result"><p>Tidies result titles and loads sharper news/video thumbnails on every search page.</p></div>`;
@@ -4807,6 +4872,97 @@ export const fltFor = async (number, now = Date.now()) => {
   _flt.set(n, { until: now + (v.dep ? (/^(Arrived|Canceled)$/.test(v.status) ? 6 * 3600000 : 180000) : v.nf ? 600000 : 60000), v });
   return v;
 };
+// ----- server/05-food.js: food calories and nutrients (task 332): USDA FoodData Central, looked up live -----
+// Alex 2026-12-29: no fact tables in the code; a fact is looked up live at a named official source when searched and the
+// box names it; source down = no box. Only the food's words go out (with the public DEMO_KEY), one SR Legacy search a food
+// (+ its portions when one food is asked about). Only an exact generic food is answered: the entry's name starts with the
+// searched food (no other food's name before it), holds every searched word, and is the raw food, not a dish, brand,
+// baby food or a dried/canned/cooked form. DEMO_KEY allows few asks (USDA: 30 an hour, 50 a day; the reply's header said
+// 10 an hour on 2026-12-30), so answers are kept 30 days (USDA's SR Legacy no longer changes), "no such food" 7 days,
+// asks are counted under both caps, and a refusal (429) stops asking for an hour. Counted in WHY.food.
+const FDC = "https://api.nal.usda.gov/fdc/v1", FDC_KEY = "DEMO_KEY";
+const _food = new Lru(400), FDST = { n: 0, ok: 0, nf: 0 }, FDQ = { h: [], d: [], stop: 0 };
+const fdcSing = (w) => w.replace(/ies$/, "y").replace(/(ch|sh|ss|x|o)es$/, "$1").replace(/([^s])s$/, "$1");
+const fdcWords = (s) => String(s || "").toLowerCase().replace(/\([^)]*\)/g, " ").split(/[^a-z]+/).filter(Boolean).map(fdcSing);
+// a form of the food that is not the plain food itself (a word of the search itself never counts against it)
+const FDC_FORM = /^(?:babyfood|dried|dehydrated|canned|frozen|juice|juiced|sweetened|breaded|added|fried|stewed|boiled|microwave|microwaved|braised|cooked|roasted|grilled|baked|without|powder|mix|prepared|enriched|salted|pickled|candied|cured|smoked|solution|chip|sauce|spread|drink|beverage|dessert|pie|fast|imitation|substitute)$/;
+// a segment naming only a part people don't mean by the food ("Potatoes, raw, skin"), or the plain food itself
+const FDC_PART = /^(?:skin|skin only|peel|seeds?|separable fat|giblets|leaves|stems?)$/, FDC_PLAIN = /^(?:raw|whole|fresh|all .*)$/;
+// The search's food words + USDA's search rows -> the one exact generic entry, or null
+export const foodPick = (name, foods) => {
+  const q = fdcWords(name);
+  if (!q.length) return null;
+  const qs = new Set(q);
+  let best = null;
+  for (const f of Array.isArray(foods) ? foods : []) {
+    if (!f || typeof f.description !== "string" || (f.dataType && f.dataType !== "SR Legacy")) continue;
+    const segs = f.description.replace(/\([^)]*\)/g, " ").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+    if (!segs.length || !segs.includes("raw")) continue;
+    const head = fdcWords(segs[0]), all = segs.flatMap(fdcWords);
+    if (!head.length || head.some((w) => !qs.has(w)) || q.some((w) => !all.includes(w))) continue;
+    if (all.some((w) => !qs.has(w) && FDC_FORM.test(w)) || segs.some((x) => FDC_PART.test(x))) continue;
+    // one word right after the food's name is its kind ("Pepper, banana", "Peppers, sweet"): another food than the plain one
+    if (segs[1] && !/\s/.test(segs[1]) && !FDC_PLAIN.test(segs[1]) && !fdcWords(segs[1]).every((w) => qs.has(w))) continue;
+    // fewest extra qualifiers ("raw", "whole" and "all ..." are the plain food); for a cut of meat USDA's plain one is "meat only"
+    const extra = segs.slice(1).filter((x) => !FDC_PLAIN.test(x) && !fdcWords(x).every((w) => qs.has(w))).length - (segs.includes("meat only") ? 10 : 0);
+    if (!best || extra < best.extra || (extra === best.extra && f.description.length < best.f.description.length)) best = { f, extra };
+  }
+  return best ? best.f : null;
+};
+// the entry's name as the box shows it: USDA's words, without its program notes and "broilers or fryers"
+export const foodName = (d) => String(d || "").replace(/\s*\([^)]*\)/g, "").split(",").map((x) => x.trim()).filter((x) => x && !/^broilers? or fryers$/i.test(x)).join(", ");
+// per 100 g, from a search row (nutrientNumber) or a food's details (nutrient.number)
+export const foodNutr = (f) => {
+  const n = {};
+  for (const x of (f && f.foodNutrients) || []) {
+    const num = String(x.nutrientNumber || (x.nutrient && x.nutrient.number) || ""), v = x.value != null ? x.value : x.amount, u = String(x.unitName || (x.nutrient && x.nutrient.unitName) || "").toLowerCase();
+    if (FOOD_NUT_NUMS.includes(num) && typeof v === "number" && Number.isFinite(v) && !(num in n) && (num !== "208" || u === "kcal")) n[num] = v;
+  }
+  return n;
+};
+// a food's portions -> the one a person means by "a banana": "medium", else one named by the food's own word ("breast")
+export const foodPortion = (portions, name) => {
+  const q = fdcWords(name), ps = (Array.isArray(portions) ? portions : []).filter((p) => p && p.gramWeight > 0 && p.amount > 0 && typeof p.modifier === "string");
+  const t = (p) => p.modifier.replace(/\s*\([^)]*\)/g, "").replace(/\s*\d+(?:-\d+\/\d+)?"[^,]*/g, "").split(",")[0].trim();
+  const p = ps.find((x) => /^medium\b/i.test(x.modifier)) || ps.find((x) => fdcWords(t(x)).some((w) => q.includes(w)) && fdcWords(t(x)).length <= 2);
+  return p ? { t: `${+p.amount.toFixed(2)} ${t(p)}`, g: +p.gramWeight.toFixed(1) } : null;
+};
+const fdcOk = (now) => {
+  FDQ.h = FDQ.h.filter((t) => now - t < 3600000); FDQ.d = FDQ.d.filter((t) => now - t < 86400000);
+  return now >= FDQ.stop && FDQ.h.length < 10 && FDQ.d.length < 50;
+};
+const fdcGet = async (path, now) => {
+  if (!fdcOk(now)) return { status: -1 };
+  FDQ.h.push(now); FDQ.d.push(now);
+  const r = await net(`${FDC}${path}${path.includes("?") ? "&" : "?"}api_key=${FDC_KEY}`, { timeout: 5000, max: 3_000_000, accept: "application/json", headers: WD_UA }).catch(() => null);
+  const status = (r && r.status) || 0;
+  if (status === 429) FDQ.stop = now + 3600000;
+  try { return { status, j: status === 200 ? JSON.parse(r.text) : null }; } catch { return { status: 0 }; }
+};
+// -> { d (USDA's name), id, n (per 100 g by nutrient number), p (portion) }, { nf } (no exact generic food), or null
+// (USDA didn't answer or the asks are used up: no box, asked again next time)
+export const foodFor = async (name, portion = false, now = Date.now()) => {
+  const w = String(name || "").toLowerCase().replace(/\s+/g, " ").trim();
+  if (!/^[a-z][a-z' -]{1,40}$/.test(w)) return null;
+  const c = _food.get(w);
+  if (c && now < c.until && (!portion || c.v.nf || c.v.p !== undefined)) return c.v;
+  let v = c && now < c.until ? c.v : null, status = 0;
+  if (!v) {
+    const r = await fdcGet(`/foods/search?query=${encodeURIComponent(`${w} raw`)}&dataType=${encodeURIComponent("SR Legacy")}&pageSize=25`, now);
+    status = r.status;
+    if (r.j) { const f = foodPick(w, r.j.foods); v = f ? { d: foodName(f.description), id: f.fdcId, n: foodNutr(f) } : { nf: true }; if (v.n && !("208" in v.n)) v = { nf: true }; }
+  }
+  if (v && !v.nf && portion && v.p === undefined) {
+    const r = await fdcGet(`/food/${Number(v.id)}?${FOOD_NUT_NUMS.map((x) => `nutrients=${x}`).join("&")}`, now);
+    if (r.status && r.status !== -1) v = { ...v, p: r.j ? foodPortion(r.j.foodPortions, w) : null };
+  }
+  FDST.n++; if (v && !v.nf) FDST.ok++; if (v && v.nf) FDST.nf++;
+  why("food", `ok ${FDST.ok}/${FDST.n} · no such food ${FDST.nf}${v ? "" : ` · last: ${status === -1 ? "asks used up" : status || "no answer"}`}`);
+  if (!v) return null;
+  _food.set(w, { until: now + (v.nf ? 7 : 30) * 86400000, v });
+  return v;
+};
+export const _foodReset = () => { _food.clear(); FDQ.h = []; FDQ.d = []; FDQ.stop = 0; };
 // ----- server/05-pkg.js: software package card data (Round 5 5.1.14b, task 85): npm, PyPI, crates.io -----
 // Only the package name goes out, at submit, cached 1 h (no keys). npm: /name/latest decides it exists; the registry
 // search gives the release date and weekly downloads. PyPI: its JSON; weekly downloads from pypistats (left out if it
@@ -10907,6 +11063,17 @@ export const routes = [
     },
   },
   {
+    // Food calories and nutrients (task 332): the food words only (one or two foods); USDA FoodData Central (server/05-food)
+    method: "get",
+    path: "/food",
+    async handler(req) {
+      const p = new URL(req.url).searchParams, fq = foodQuery(p.get("q") || "");
+      if (!fq) return jsonOut(cxSend({ f: null }));
+      const f = await Promise.all(fq.foods.map((w) => foodFor(w, fq.one && fq.foods.length === 1)));
+      return jsonOut(cxSend({ f: f.every((x) => x && !x.nf) ? f : null }));
+    },
+  },
+  {
     // Round 5 flight card (task 85): the flight number only, with the key from Settings (server/05-flt)
     method: "get",
     path: "/flt",
@@ -12879,6 +13046,27 @@ track ek 215
 -emirates stadium
 -jetblue 2026 schedule
 -flight simulator 2024
+# food
+calories in a banana
+how much protein in an egg
+apple calories
+nutrition facts avocado
+fiber in broccoli
+how many carbs in a potato
+banana vs orange calories
+sugar in a mango
+-calories burned walking
+-calories in a pound
+-protein powder
+-calorie calculator
+-banana republic
+-apple watch calories burned
+-how many calories should i eat a day
+-chicken breast recipes
+-protein in urine
+-low calorie foods
+-nutrition degree
+-iron man
 # versions
 latest version of python
 python latest version
@@ -13006,6 +13194,7 @@ const CX_DATA = {
   flights: async (q) => { const f = fltQuery(q), a = f ? fltAnswer(f, await fltFor(f.n)) : null; return a && a.ok ? a : null; },
   versions: async (q) => { const e = eolQuery(q), j = e ? await eolFor(e.slug) : null; return j && j.cycles ? eolAnswer(e, j.cycles) : null; },
   facts: async (q) => { const w = wdQuery(q), d = w ? await wdFor(w.fact, w.s, w.s2) : null; return d ? wdAnswer(w, d) : null; },
+  food: async (q) => { const f = foodQuery(q), d = f ? await Promise.all(f.foods.map((w) => foodFor(w, f.one && f.foods.length === 1))) : null; return d && d.every((x) => x && !x.nf) ? foodAnswer(f, { f: d }) : null; },
   course: async (q) => { const id = String(q).trim().replace(/^(\d{2})-?(\d{3})$/, "$1-$2"), c = await cmuFor(id); return c && c.course ? cmuAnswer({ id }, c.course, c.fces) : null; },
   sports: async (q) => { const g = await sportsFor(q); return g ? sportsAnswer(g) : null; },
 };

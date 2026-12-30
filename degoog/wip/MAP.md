@@ -187,6 +187,18 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `fltPick` :15
   - `fltFor` :26
 
+## server/05-food.js (92 lines)
+  - `fdcSing` :11
+  - `fdcWords` :12
+  - `foodPick` :18
+  - `foodName` :39
+  - `foodNutr` :41
+  - `foodPortion` :50
+  - `fdcOk` :56
+  - `fdcGet` :60
+  - `foodFor` :70
+  - `_foodReset` :91
+
 ## server/05-pkg.js (57 lines)
   - `pkgRepo` :7
   - `pkgFrom` :14
@@ -758,7 +770,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :167
   - `globalThis.__ctStatusSoon` :168
 
-## server/12-routes.js (705 lines)
+## server/12-routes.js (716 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `relayPathOk` :16
@@ -795,28 +807,29 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - route `/sports` :382
   - route `/wx` :391
   - route `/pkg` :400
-  - route `/flt` :409
-  - route `/dict` :418
-  - route `/dicta` :427
-  - route `/fxh` :436
-  - route `/stk` :449
-  - route `/cmu` :457
-  - route `/eol` :465
-  - route `/aiimg` :475
-  - route `/seo` :485
-  - route `/history` :496
-  - route `/gallery` :502
-  - route `/import` :512
-  - route `/delete` :518
-  - route `/refind` :524
-  - route `/rec` :530
-  - route `/prefs` :535
-  - route `/spd` :541
-  - route `/rkp` :547
-  - route `/perf` :553
-  - route `/learn` :569
-  - route `/yt` :582
-  - route `/hd` :592
+  - route `/food` :409
+  - route `/flt` :420
+  - route `/dict` :429
+  - route `/dicta` :438
+  - route `/fxh` :447
+  - route `/stk` :460
+  - route `/cmu` :468
+  - route `/eol` :476
+  - route `/aiimg` :486
+  - route `/seo` :496
+  - route `/history` :507
+  - route `/gallery` :513
+  - route `/import` :523
+  - route `/delete` :529
+  - route `/refind` :535
+  - route `/rec` :541
+  - route `/prefs` :546
+  - route `/spd` :552
+  - route `/rkp` :558
+  - route `/perf` :564
+  - route `/learn` :580
+  - route `/yt` :593
+  - route `/hd` :603
 
 ## server/13-eval.js (218 lines)
   - `_evalUrls` :23
@@ -982,25 +995,25 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `smCard` :10
   - `smLook` :47
 
-## server/21d-exam.js (764 lines)
-  - `cxParse` :630
-  - `_cxSet` :642
-  - `cxSnap` :643
-  - `cxPut` :644
-  - `cxOf` :645
-  - `cxWrong` :646
-  - `cxOff` :648
-  - `cxSend` :652
-  - `cxCode` :655
-  - `cxWants` :677
-  - `cxLive` :678
-  - `cxOne` :685
-  - `cxDue` :698
-  - `cxRun` :699
-  - `cxProg` :726
-  - `cxStatus` :727
-  - `cxEntry` :751
-  - `cxPost` :755
+## server/21d-exam.js (786 lines)
+  - `cxParse` :651
+  - `_cxSet` :663
+  - `cxSnap` :664
+  - `cxPut` :665
+  - `cxOf` :666
+  - `cxWrong` :667
+  - `cxOff` :669
+  - `cxSend` :673
+  - `cxCode` :676
+  - `cxWants` :699
+  - `cxLive` :700
+  - `cxOne` :707
+  - `cxDue` :720
+  - `cxRun` :721
+  - `cxProg` :748
+  - `cxStatus` :749
+  - `cxEntry` :773
+  - `cxPost` :777
 
 ## server/21d-means.js (100 lines)
   - `mnNew` :17
@@ -1205,7 +1218,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `handle` :472
   - `scan` :481
 
-## page/04-early.js (456 lines)
+## page/04-early.js (459 lines)
   - `bangFor` :7
   - `markDrawn` :28
 - **Speed, measured where Alex waits (v213, NEXT task 19)** :36
@@ -1225,10 +1238,10 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `imPre` :211
   - `ready` :218
   - `earlyStart` :220
-  - `nearWord` :331
-  - `lower` :342
-  - `wordsOf` :343
-  - `extras` :345
+  - `nearWord` :334
+  - `lower` :345
+  - `wordsOf` :346
+  - `extras` :348
 
 ## page/05-sites-tools.js (364 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -1364,10 +1377,10 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiBox` :32
   - `aiPass` :38
 
-## page/09c-card.js (112 lines)
+## page/09c-card.js (114 lines)
   - `ansCard` :2
-  - `fitLine` :74
-  - `calBody` :86
+  - `fitLine` :76
+  - `calBody` :88
 
 ## page/09d-convert.js (145 lines)
 - **Converter card (Round 5 5.1.4/5/7, task 85; SPEC.md Category cards: value size, flat card, one piece = the converter)** :2
@@ -1468,11 +1481,11 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `factsAsk` :253
   - `factsFollow` :264
 
-## page/09n-place.js (104 lines)
+## page/09n-place.js (107 lines)
   - `endOf` :7
   - `ansPass` :12
-  - `within` :92
-  - `ansCopy` :94
+  - `within` :95
+  - `ansCopy` :97
 
 ## page/09o-only.js (28 lines)
   - `onlyPass` :6
@@ -1841,7 +1854,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `predClass` :10
   - `predPick` :20
 
-## answers/11-live.js (162 lines)
+## answers/11-live.js (221 lines)
   - `dictQuery` :28
   - `pkgQuery` :52
   - `pkgAgo` :66
@@ -1853,24 +1866,29 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `fltAnswer` :108
   - `recipesAnswer` :140
   - `dictAnswer` :150
+  - `foodQuery` :173
+  - `foodShort` :196
+  - `foodFmt` :197
+  - `foodSay` :198
+  - `foodAnswer` :201
 
 ## answers/12-chance.js (21 lines)
   - `chance` :5
 
-## answers/13-snip.js (213 lines)
-  - `snipTypeOf` :37
-  - `wxQuery` :50
-  - `snipWord` :61
-  - `ufWords` :104
-  - `ufLev1` :105
-  - `ufNear` :115
-  - `ufAbout` :116
-  - `ufText` :124
-  - `ufDisagree` :126
-  - `ufVal` :140
-  - `ufGlance` :141
-  - `ufAnswer` :169
-  - `cardUseful` :202
+## answers/13-snip.js (215 lines)
+  - `snipTypeOf` :38
+  - `wxQuery` :51
+  - `snipWord` :62
+  - `ufWords` :106
+  - `ufLev1` :107
+  - `ufNear` :117
+  - `ufAbout` :118
+  - `ufText` :126
+  - `ufDisagree` :128
+  - `ufVal` :142
+  - `ufGlance` :143
+  - `ufAnswer` :171
+  - `cardUseful` :204
 
 ## ctcheck.js (305 lines)
   - `row` :8

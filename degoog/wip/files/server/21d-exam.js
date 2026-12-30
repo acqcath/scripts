@@ -542,6 +542,27 @@ track ek 215
 -emirates stadium
 -jetblue 2026 schedule
 -flight simulator 2024
+# food
+calories in a banana
+how much protein in an egg
+apple calories
+nutrition facts avocado
+fiber in broccoli
+how many carbs in a potato
+banana vs orange calories
+sugar in a mango
+-calories burned walking
+-calories in a pound
+-protein powder
+-calorie calculator
+-banana republic
+-apple watch calories burned
+-how many calories should i eat a day
+-chicken breast recipes
+-protein in urine
+-low calorie foods
+-nutrition degree
+-iron man
 # versions
 latest version of python
 python latest version
@@ -669,6 +690,7 @@ const CX_DATA = {
   flights: async (q) => { const f = fltQuery(q), a = f ? fltAnswer(f, await fltFor(f.n)) : null; return a && a.ok ? a : null; },
   versions: async (q) => { const e = eolQuery(q), j = e ? await eolFor(e.slug) : null; return j && j.cycles ? eolAnswer(e, j.cycles) : null; },
   facts: async (q) => { const w = wdQuery(q), d = w ? await wdFor(w.fact, w.s, w.s2) : null; return d ? wdAnswer(w, d) : null; },
+  food: async (q) => { const f = foodQuery(q), d = f ? await Promise.all(f.foods.map((w) => foodFor(w, f.one && f.foods.length === 1))) : null; return d && d.every((x) => x && !x.nf) ? foodAnswer(f, { f: d }) : null; },
   course: async (q) => { const id = String(q).trim().replace(/^(\d{2})-?(\d{3})$/, "$1-$2"), c = await cmuFor(id); return c && c.course ? cmuAnswer({ id }, c.course, c.fces) : null; },
   sports: async (q) => { const g = await sportsFor(q); return g ? sportsAnswer(g) : null; },
 };
