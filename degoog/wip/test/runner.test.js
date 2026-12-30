@@ -50,6 +50,8 @@ if (act === "budget") out({ is_error: true, subtype: "error_max_budget_usd" });
 if (act === "limit") out({ is_error: true, result: "You've hit your session limit · resets 3am" });
 if (act === "signedout") out({ is_error: true, result: "Not logged in · Please run /login" });
 if (act === "lock") { fs.writeFileSync("degoog/runner.js", "mine now"); form({}); }
+if (act === "lost" && !fs.existsSync("${T}/lost-once")) { fs.writeFileSync("${T}/lost-once", ""); fs.unlinkSync(mem); process.exit(1); }
+if (act === "lost") { put(); form({}); }
 if (act === "die") { put(); process.exit(1); }
 if (act === "hang") { put(); setInterval(() => {}, 1000); }
 if (act === "chatty") out({ result: "All done!" });
@@ -217,6 +219,13 @@ test("runner: a cut-off chat Claude won't resume is started again from the begin
   fs.writeFileSync(`${T}/mem-${sid}`, "ACT work"); fs.writeFileSync(`${T}/mem-${sid}-nomark`, "");
   await cmd(["run"]);
   expect(ends("s3")[0].out).toBe("done"); expect(calls().map((x) => x.res)).toEqual([false]);
+}, 60000);
+
+// task 329.2: the crash retry resumes too; a chat that died before Claude saved it ("No conversation found") failed the task
+test("runner: a first chat that crashed and left nothing to resume is started again, not failed", async () => {
+  reset(); fs.rmSync(`${T}/lost-once`, { force: true }); await add("s4", "lost");
+  await cmd(["run"]);
+  expect(ends("s4")[0].out).toBe("done"); expect(calls().map((x) => x.res)).toEqual([false, false]); // the crashed first chat, then the new one (no resume that could fail)
 }, 60000);
 
 test("runner: a task held before its chat began starts a new chat, not one that never existed", async () => {

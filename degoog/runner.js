@@ -581,6 +581,8 @@ const copy = (t) => {
   if (fs.existsSync(path.join(w, "degoog/wip/package.json"))) spawnSync(process.execPath, ["install"], { cwd: path.join(w, "degoog/wip"), windowsHide: true, timeout: 300000 });
   return clash;
 };
+const NOCHAT = /No conversation found|No deferred tool marker/;
+export const nochat = (why) => NOCHAT.test(why || "");
 const runTask = async (t, log) => {
   const rf = path.join(cfg.home, "runs", `${t.id}.json`), save = (x) => { fs.mkdirSync(path.dirname(rf), { recursive: true }); fs.writeFileSync(rf, JSON.stringify(x)); };
   let run = {}; try { run = JSON.parse(read(rf)); } catch {}
@@ -631,9 +633,13 @@ const runTask = async (t, log) => {
 The kept work you go on from clashes with main: ${held.join(", ")} hold${held.length > 1 ? "" : "s"} both versions between <<<<<<< and >>>>>>> marks in your copy. Keep what both sides meant and remove the marks.` : ""), !!again);
     // Claude has no such chat (it died before saving anything, 267 on 2026-12-26), or won't go on in it ("No deferred tool marker":
     // 317, cut by the PC turning off on 2026-12-30, used up its one repair on that): the same task from its start, in a new one
-    if (again && !run.claim && /No conversation found|No deferred tool marker/.test(r.why || "")) { copy(t); run.sid = crypto.randomUUID(); run.tries = 0; r = await go(brief(t), false); }
+    if (again && !run.claim && NOCHAT.test(r.why || "")) { copy(t); run.sid = crypto.randomUUID(); run.tries = 0; r = await go(brief(t), false); }
+    // every later resume (crash retry, join with main, "Not accepted") can meet the same: its work stays, a new chat gets the brief and the words
+    const more = async (text) => { const x = await go(text, true); if (!NOCHAT.test(x.why || "")) return x; run.sid = crypto.randomUUID(); return go(`${brief(t)}
+
+A first chat already worked on this; its work is in your copy. ${text}`, false); };
     for (let refusedPr = 0, joined = false, clash = held, fixes = 0; ; ) {
-      if (r.out === "crash" && run.tries < 2) { r = await go(CUT, true); continue; }
+      if (r.out === "crash" && run.tries < 2) { r = await more(CUT); continue; }
       if (r.out === "crash") return end({ out: "failed", why: r.why });
       if (r.out !== "claims") return end(r);
       // its word is a claim: the checks below decide
@@ -650,7 +656,7 @@ The kept work you go on from clashes with main: ${held.join(", ")} hold${held.le
         if (clash.length) bad = `${clash.join(", ")} still holds <<<<<<< or >>>>>>> marks`;
         else if ((clash = joinMain(w, gen)).length && !joined) {
           joined = true; // main moved on while it worked (175's $6 of work was refused for that, 2026-12-23): its own chat joins the two, no repair used up
-          r = await go(`Other work was released meanwhile and touches the same lines. It is now in your copy; ${clash.join(", ")} hold${clash.length > 1 ? "" : "s"} both versions between <<<<<<< and >>>>>>> marks. Keep what both sides meant, remove the marks, run every test again, then fill in the result form (did = your whole change, as before).`, true);
+          r = await more(`Other work was released meanwhile and touches the same lines. It is now in your copy; ${clash.join(", ")} hold${clash.length > 1 ? "" : "s"} both versions between <<<<<<< and >>>>>>> marks. Keep what both sides meant, remove the marks, run every test again, then fill in the result form (did = your whole change, as before).`);
           continue;
         }
         const files = git(w, ["diff", "--name-only", "refs/remotes/origin/main...HEAD"]).split("\n").filter(Boolean);
@@ -666,7 +672,7 @@ The kept work you go on from clashes with main: ${held.join(", ")} hold${held.le
         }
       }
       if (fixes++ >= 1) return end({ ...r, out: "failed", why: refusedPr ? `${gist(bad)}; its work is kept on PR #${refusedPr}` : short(bad, 900), ...(refusedPr ? { pr: refusedPr } : {}) }); // one try to repair, at once (later it would re-read the whole chat)
-      r = await go(`Not accepted. ${bad}\nFix the cause (not the check), verify it, then fill in the result form.`, true);
+      r = await more(`Not accepted. ${bad}\nFix the cause (not the check), verify it, then fill in the result form.`);
     }
   } catch (e) {
     // GitHub or the network away: the work stays, tried again in 10 min, 6 times
