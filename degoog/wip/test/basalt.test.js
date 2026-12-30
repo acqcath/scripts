@@ -134,7 +134,7 @@ test("task 338: the watcher runs the uncensored pack, falls back to stq3, and ap
   expect(boot).not.toContain('B(@"models\\stq3.basalt")'); // no hard-coded old pack
   expect(boot).toMatch(/model = B\(ModelRule\.Pick\(File\.Exists\(w\), ws, failed\)\);/);
   expect(boot).toContain('": starting " + ModelRule.Old);'); // the fallback is logged
-  expect(boot).toMatch(/if \(!Adopt\(\)\) Launch\(\);\n\s*else \{[\s\S]*stale = ModelRule\.Stale\(/);
+  expect(boot).toMatch(/if \(!Adopt\(\)\) Launch\(\);\n\s*else adopted = true;/); // task 344: Mind decides, from Basalt's own start
   // a failed load marks the file and starts the old one; Basalt ending before it ever loaded the new one is a failed load
   expect(job).toMatch(/static void Fail\(string why\) \{[\s\S]*model-failed\.txt[\s\S]*model = B\(ModelRule\.Old\); cfg = Config\(model\); File\.WriteAllText\(B\("degoog\.json"\), cfg\);[\s\S]*Restart\(/);
   expect(job).toMatch(/if \(!loadedOnce && model == B\(ModelRule\.Want\) && \(DateTime\.Now - started\)\.TotalMinutes < 15\) \{\n\s*new Thread\(\(\) => Fail\(/);
@@ -147,7 +147,41 @@ test("task 338: the watcher runs the uncensored pack, falls back to stq3, and ap
   const ps1 = `$s = [IO.File]::ReadAllText($env:CT_JOB); $a = $s.IndexOf('$gameCs = @"'); $b = $s.IndexOf("\`n" + '"@', $a)
 Invoke-Expression ($s.Substring($a, $b - $a + 3)); Add-Type -TypeDefinition $gameCs -ErrorAction Stop
 $w = [Ct.ModelRule]::Want
-@(([Ct.ModelRule]::Pick($true, 7, '') -eq $w), ([Ct.ModelRule]::Pick($false, 0, '') -eq [Ct.ModelRule]::Old), ([Ct.ModelRule]::Pick($true, 7, [Ct.ModelRule]::Mark(7)) -eq [Ct.ModelRule]::Old), ([Ct.ModelRule]::Pick($true, 8, [Ct.ModelRule]::Mark(7)) -eq $w), ([Ct.ModelRule]::Stale($null, 'x')), (-not [Ct.ModelRule]::Stale('x', 'x')), ([Ct.ModelRule]::RestartNow($true, 0, $false)), (-not [Ct.ModelRule]::RestartNow($true, 1, $false)), (-not [Ct.ModelRule]::RestartNow($true, 0, $true)), (-not [Ct.ModelRule]::RestartNow($false, 0, $false))) -join ','`;
+@(([Ct.ModelRule]::Pick($true, 7, '') -eq $w), ([Ct.ModelRule]::Pick($false, 0, '') -eq [Ct.ModelRule]::Old), ([Ct.ModelRule]::Pick($true, 7, [Ct.ModelRule]::Mark(7)) -eq [Ct.ModelRule]::Old), ([Ct.ModelRule]::Pick($true, 8, [Ct.ModelRule]::Mark(7)) -eq $w), ([Ct.ModelRule]::Stale($null, 'x', '5', '5')), (-not [Ct.ModelRule]::Stale('x', 'x', '5', '5')), ([Ct.ModelRule]::RestartNow($true, 0, $false)), (-not [Ct.ModelRule]::RestartNow($true, 1, $false)), (-not [Ct.ModelRule]::RestartNow($true, 0, $true)), (-not [Ct.ModelRule]::RestartNow($false, 0, $false))) -join ','`;
   const r = Bun.spawnSync(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps1], { env: { ...process.env, CT_JOB: fileURLToPath(new URL("../../autoupdate-job.ps1", import.meta.url)) }, stdout: "pipe", stderr: "pipe" });
   expect(r.stderr.toString() + r.stdout.toString().trim()).toBe(Array(10).fill("True").join(","));
+}, 120000);
+
+// Task 344 (2026-12-30 16:35): a Basalt relaunched by an older watcher ran stq3.basalt while running.json (written at 15:37 for
+// another Basalt) named the new pack, so the next watcher saw "same config" and never restarted it. running.json now counts only
+// for the Basalt whose start (/v1/status "started") the launching watcher recorded; the feed names a loaded file that differs
+// from the config; and an install writes the new watcher.ps1 before the installer runs.
+test("task 344: an adopted Basalt another watcher started is restarted, and the feed names a wrong loaded file", () => {
+  const jobF = fileURLToPath(new URL("../../autoupdate-job.ps1", import.meta.url));
+  const job = fs.readFileSync(jobF, "utf8").replace(/\r\n/g, "\n");
+  const mind = job.slice(job.indexOf("static void Mind()"), job.indexOf("static string Body("));
+  expect(mind).toContain('if (fresh && now != "") { fresh = false; try { File.WriteAllText(af, now); }');
+  expect(mind).toContain("stale = ModelRule.Stale(File.Exists(rf) ? File.ReadAllText(rf) : null, cfg, File.Exists(af) ? File.ReadAllText(af).Trim() : null, now);");
+  expect(job).toMatch(/File\.Copy\(B\("degoog\.json"\), B\("running\.json"\), true\); File\.Delete\(B\("running-at\.txt"\)\);[^\n]*\n\s*loadedOnce = false; fresh = true;/);
+  const inst = job.lastIndexOf("$clip = $null");
+  expect(job.slice(inst - 400, inst)).toMatch(/\n {2}Setup-Watcher\n\s*$/);
+  expect(job).toMatch(/function Finish-Wake \{\n {2}Check-Signin\n {2}Check-Basalt\n/);
+  if (process.platform !== "win32") return;
+  const ps1 = String.raw`$s = [IO.File]::ReadAllText($env:CT_JOB); $a = $s.IndexOf('$gameCs = @"'); $b = $s.IndexOf([string][char]10 + '"@', $a)
+Invoke-Expression ($s.Substring($a, $b - $a + 3)); Add-Type -TypeDefinition $gameCs -ErrorAction Stop
+$a = $s.IndexOf('function Basalt-Mismatch'); $b = $s.IndexOf('function Check-Basalt', $a); Invoke-Expression $s.Substring($a, $b - $a)
+$cfg = '{ "version": 2, "models": [{ "model": "C:/x/basalt/models/Qwen4-35B-A3B-Uncensored-STQ-3.000bpw-16GB.basalt", "alias": "qwen4" }] }'
+$st = '{"service": "basalt", "loaded": true, "started": 1798666510, "uptime_s": 6093}'
+@(
+  ([Ct.ModelRule]::StartedOf($st) -eq '1798666510'),
+  ([Ct.ModelRule]::Stale('c', 'c', '1798631820', [Ct.ModelRule]::StartedOf($st))),
+  ([Ct.ModelRule]::Stale('c', 'c', $null, '1798666510')),
+  (-not [Ct.ModelRule]::Stale('c', 'c', '1798666510', '1798666510')),
+  ([Ct.ModelRule]::Stale('c', 'd', '1798666510', '1798666510')),
+  ((Basalt-Mismatch @('basalt.exe serve --config "C:\x\degoog.json"', 'C:\x\bin\basalt.exe --serve --model C:\x\basalt\models\stq3.basalt --kv int8') $cfg) -match 'stq3\.basalt loaded but its config names Qwen4-35B'),
+  ((Basalt-Mismatch @('C:\x\bin\basalt.exe --serve --model C:\x\basalt\models\Qwen4-35B-A3B-Uncensored-STQ-3.000bpw-16GB.basalt --vision') $cfg) -eq ''),
+  ((Basalt-Mismatch @('basalt.exe serve --config "C:\x\degoog.json"') $cfg) -eq '')
+) -join ','`;
+  const r = Bun.spawnSync(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps1], { env: { ...process.env, CT_JOB: jobF }, stdout: "pipe", stderr: "pipe" });
+  expect(r.stderr.toString() + r.stdout.toString().trim()).toBe(Array(8).fill("True").join(","));
 }, 120000);
