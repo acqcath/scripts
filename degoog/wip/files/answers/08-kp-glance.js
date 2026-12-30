@@ -269,8 +269,12 @@ const SRC_KIND = { GitHub: "repo", npm: "package", PyPI: "package", OpenAlex: "p
 export const glanceKind = (g, kind0) => cardKind(kind0 || (g && g.kind)) || (g && g.src && SRC_KIND[g.src.t]) || (/\bproduct$/.test((g && g.what) || "") ? "product" : "");
 // "" = good, else why not (for the feed and the tests): "asks Price" / "no Hours" / "off song"
 // off (task 170): the kinds the PC's card exam saw a wrong card of (server/21d cxOff, on the card data): none is drawn
+// task 241 (Alex: "weed those out and let the ai do the work instead"): the types the v488 exam (580 rows) found useful
+// on under 60% of their must-show rows, or no better than the AI answer for a quick look: never drawn, the AI keeps the box
+export const SNIP_CUT = ["place", "company", "show", "song", "album", "book", "software", "medication", "product", "business", "package", "paper", "picture", "compare", "flights"];
 export const cardGood = (g, q, kind0, off) => {
   if (!g || !g.name) return "no card";
+  if (SNIP_CUT.includes(glanceKind(g, kind0))) return `cut ${glanceKind(g, kind0)}`;
   const has = new Set([...(g.facts || []), ...(Array.isArray(g.more) ? g.more : [])].filter((f) => f && f.k && f.v).map((f) => f.k));
   for (const ls of cardAsks(q, g)) if (!ls.some((l) => has.has(l))) return `asks ${ls[0]}`;
   const kind = glanceKind(g, kind0);
@@ -431,7 +435,7 @@ export const ldGlance = (d, q) => {
 export const PIC_KINDS = ["film", "show", "album", "song", "book", "game", "person", "place", "business", "product"];
 export const PIC_GROUP = { business: "place" }; // a business is judged with the places
 export const picShape = (k) => (["film", "show", "book", "game"].includes(k) ? "tall" : "sq");
-export const picOn = (kind, pk) => PIC_KINDS.includes(kind) && Array.isArray(pk) && pk.includes(PIC_GROUP[kind] || kind);
+export const picOn = (kind, pk) => !SNIP_CUT.includes("picture") && PIC_KINDS.includes(kind) && Array.isArray(pk) && pk.includes(PIC_GROUP[kind] || kind);
 const picYear = (v) => { const m = /\b(1[89]\d\d|2[01]\d\d)\b/.exec(String(v || "")); return m ? m[1] : ""; };
 // "8.1 IMDb · 93% RT · 74 Metacritic" -> [{n: "8.1", t: "IMDb"}, ...]
 export const picScores = (v) => String(v || "").split(" · ").map((x) => /^(\S+)\s+(.+)$/.exec(x.trim())).filter(Boolean).map((m) => ({ n: m[1], t: m[2] })).slice(0, 3);

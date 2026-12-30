@@ -51,7 +51,7 @@ test("picture card: lines, scores and only the buttons the results hold; a place
   expect(A.picButtons(shop, [])).toEqual([{ t: "Directions", u: "https://maps.apple.com/?q=Brindle%20Supply%2C%201%20Main%20St%2C%20Portland" }, { t: "Call", u: "tel:5032284651" }]);
   expect(A.picLines(shop)).toMatchObject({ lines: ["Place", "Open until 9 PM"], open: true });
   // a kind gets the card only once its pictures passed (a business is judged with the places)
-  expect([A.picOn("film", ["film"]), A.picOn("film", []), A.picOn("film", undefined), A.picOn("business", ["place"]), A.picOn("recipe", ["recipe"])]).toEqual([true, false, false, true, false]);
+  expect([A.picOn("film", ["film"]), A.picOn("film", []), A.picOn("film", undefined), A.picOn("business", ["place"]), A.picOn("recipe", ["recipe"])]).toEqual([false, false, false, false, false]); // task 241: the picture card is cut
   expect([A.picShape("film"), A.picShape("book"), A.picShape("album"), A.picShape("person")]).toEqual(["tall", "tall", "sq", "sq"]);
 });
 
@@ -80,7 +80,13 @@ test("probe m175: per kind, how often the right card had a picture that loads; >
     const kp = { qid: "Q1", title: n, name: n, type: alb ? "album" : "film", desc: alb ? "album by The Quills" : "film", p18: true, photo: p, facts: alb ? [{ k: "Artist", v: "The Quills" }, { k: "Released", v: "2024" }, { k: "Label", v: "Quill Records" }] : [{ k: "Released", v: "2031" }, { k: "Director", v: "A. Isles" }, { k: "Length", v: "2 hr 1 min" }] };
     return { all: at(n), kp, prod: null, vs: null };
   };
-  S._pcSet({ reset: 1, set: SET, look, gap: 0, sign, load: async (u) => (u.includes("/ok/") ? { data: new Uint8Array(1), type: "image/jpeg" } : null) });
+  // task 241: the picture card is cut (answers/08 SNIP_CUT): the probe asks nothing and no kind gets the card
+  let asked = 0;
+  S._pcSet({ reset: 1, set: SET, look: async (q) => { asked++; return look(q); }, gap: 0, sign, load: async (u) => (u.includes("/ok/") ? { data: new Uint8Array(1), type: "image/jpeg" } : null) });
+  await S.pcRun();
+  expect(asked).toBe(0); expect(S.pcOn()).toEqual([]); expect(S.cxSend({ kp: 1 }).pk).toBeUndefined();
+  S._pcSet({ reset: 1, set: SET, sign: null }); S.ctrWrite();
+  if (A.SNIP_CUT.includes("picture")) return;
   await S.pcRun();
   const st = S.pcStatus();
   expect(st).toMatchObject({ st: "done", n: "9/9", on: ["film"], k: { film: "pic 3/5 none 2 nocard 0", album: "pic 1/4 none 3 nocard 0" } });
