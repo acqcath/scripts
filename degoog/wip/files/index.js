@@ -2599,7 +2599,7 @@ var answer = (q, now = Date.now(), data = {}) => {
     return null;
   if (/^\d{2}-\d{3}\b/.test(s))
     return null;
-  return chance(s) || pattern(s) || toolLink(s) || uuidAnswer(s) || convert(s) || ovenGas(s) || paperSize(s) || tireSize(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || dateMath(s, now) || calc(s);
+  return chance(s) || timers(s, now) || pattern(s) || toolLink(s) || uuidAnswer(s) || convert(s) || ovenGas(s) || paperSize(s) || tireSize(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || dateMath(s, now) || calc(s);
 };
 var QA_STOP = new Set("the and for with that this from your you my his her its our their they them about into over than then there what when where which while who why how are was were does did can could should would will have has had been being not too very so it is am be do of in on at to by or an a me i we us get got feel feels".split(" "));
 var DICT_PATS = [
@@ -2878,6 +2878,7 @@ var SNIP_TYPES = [
   { t: "dates", k: ["date"], how: "words" },
   { t: "time", k: ["tz", "clock"], how: "words" },
   { t: "chance", k: ["chance"], how: "words" },
+  { t: "timers", k: ["timer"], how: "words" },
   { t: "tracking", k: ["tracking"], how: "words" },
   { t: "patterns", k: ["pattern"], how: "words" },
   { t: "weather", k: ["wx"], how: "live", gate: 1 },
@@ -3119,6 +3120,68 @@ var cardUseful = (c, q = "", o = {}) => {
   return W;
 };
 cardGood.live = { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS };
+var TM_UNIT = { h: 3600, hr: 3600, hrs: 3600, hour: 3600, hours: 3600, m: 60, min: 60, mins: 60, minute: 60, minutes: 60, s: 1, sec: 1, secs: 1, second: 1, seconds: 1 };
+var TM_PART = /(\d{1,3}(?:\.\d+)?|an?|half an?) ?(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?![a-z])/g;
+var tmDur = (s) => {
+  const t = String(s || "").trim().replace(/\band\b|,/g, " ").replace(/\s+/g, " ");
+  if (!t)
+    return null;
+  let sec = 0, rest = t.replace(TM_PART, (_, n, u) => {
+    sec += (/^half/.test(n) ? 0.5 : /^an?$/.test(n) ? 1 : +n) * TM_UNIT[u];
+    return " ";
+  });
+  if (rest.trim() || !sec)
+    return null;
+  sec = Math.round(sec);
+  return sec >= 1 && sec <= 100 * 3600 ? sec : null;
+};
+var tmClock = (sec) => {
+  sec = Math.max(0, Math.ceil(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60, p = (x) => String(x).padStart(2, "0");
+  return h ? `${h}:${p(m)}:${p(s)}` : `${m}:${p(s)}`;
+};
+var tmSay = (sec) => [[3600, "hour"], [60, "minute"], [1, "second"]].reduce((o, [u, w]) => {
+  const n = Math.floor(sec / u);
+  sec -= n * u;
+  if (n)
+    o.push(`${n} ${w}${n === 1 ? "" : "s"}`);
+  return o;
+}, []).join(" ");
+var cdLeft = (ms) => {
+  const sec = Math.max(0, Math.ceil(ms / 1000)), d = Math.floor(sec / 86400), r = sec % 86400;
+  const h = Math.floor(r / 3600), m = Math.floor(r % 3600 / 60), s = r % 60, p = (x) => String(x).padStart(2, "0");
+  return d ? `${d.toLocaleString("en-US")} ${d === 1 ? "day" : "days"} ${p(h)}:${p(m)}:${p(s)}` : `${h}:${p(m)}:${p(s)}`;
+};
+var timers = (q, nowMs = Date.now()) => {
+  const s = String(q || "").trim().toLowerCase().replace(/[?!.]+$/, "").replace(/\s+/g, " ");
+  let m, sec;
+  if (/^(?:(?:online|start|start a|open)(?: an?)? )?stop ?watch(?: online)?$/.test(s))
+    return { kind: "timer", t: "watch", label: "Stopwatch", src: "", value: "0:00.0" };
+  if (/^(?:(?:online|set an?|start an?|set|start) )?(?:countdown )?timer(?: online)?$/.test(s))
+    sec = 300;
+  else if ((m = /^(?:(?:set|start)(?: an?)? )?(?:countdown )?(?:timer|countdown)(?: for)? (.+)$/.exec(s)) || (m = /^(?:set (?:an? )?)?(.+?) (?:countdown )?timer$/.exec(s)))
+    sec = tmDur(m[1].replace(/^(\d+)-/, "$1 "));
+  if (sec)
+    return { kind: "timer", t: "timer", sec, label: "Timer", src: tmSay(sec), value: tmClock(sec) };
+  if ((m = /^(?:countdown|count down|time left|how long) (?:to|until|till|til) (.+)$/.exec(s)) || (m = /^(.+?) count ?down$/.exec(s))) {
+    const now = new Date(nowMs), p = parseDay(m[1].replace(/^the /, ""), now);
+    if (!p || isNaN(p.d))
+      return null;
+    if (!p.y && p.d.getTime() <= nowMs)
+      p.d = p.f ? p.f(now.getFullYear() + 1) : new Date(p.d.getFullYear() + 1, p.d.getMonth(), p.d.getDate());
+    const at = new Date(p.d.getFullYear(), p.d.getMonth(), p.d.getDate()).getTime();
+    if (at <= nowMs)
+      return null;
+    return { kind: "timer", t: "count", at, label: `Countdown to ${p.name || p.d.toLocaleDateString("en-US", { month: "long", day: "numeric" })}`, src: "", value: cdLeft(at - nowMs), detail: `${longDate(p.d)} \xB7 12:00 AM your time` };
+  }
+  if ((m = /^(?:online )?metronome(?: online)?(?:(?: at)? (\d{2,3})(?: ?bpm)?)?$/.exec(s)) || (m = /^(\d{2,3}) ?bpm metronome$/.exec(s))) {
+    const bpm = m[1] ? +m[1] : 100;
+    if (bpm < 20 || bpm > 300)
+      return null;
+    return { kind: "timer", t: "metro", bpm, label: "Metronome", src: "4/4", value: `${bpm} BPM` };
+  }
+  return null;
+};
 return { FLAG_KINDS, PAYWALL_SITES, SCHOLAR, aiSize, betaAbove, betaDraw, betaGreater, cardGood, cardKind, chipText, commentCut, dictAsk, dictOff, filterSite, glanceClean, glanceKind, kindFacts, kindHost, kpAgree, kpCompare, kpFromResults, kpGlance, kpMatch, kpQuery, kpSongAsk, ldGlance, matchShare, meanLead, meanOther, meanWords, meaningRow, meaningSwitch, median, minusOf, namesIt, navDist, navName, prim, prodGlance, prodShow, pubStamp, qOnly, qPlus, quantile, regDomain, relWords, sameMeaning, seoSigns, seoVerdict, shapeOf, srcGlance, txtFold, txtWords, vsQuery };
 })();
 // ----- server/01-base.js: setup: degoog's engines and plugin settings, the page-part check, Sites in Settings -----

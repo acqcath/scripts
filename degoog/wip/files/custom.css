@@ -987,6 +987,11 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-ch-again { flex: none; height: 32px; padding: 0 14px; border: 1px solid var(--border, var(--bg-light)); border-radius: 16px; background: transparent; color: var(--text-link); font: inherit; font-size: 15px; line-height: 30px; cursor: pointer; }
 .ct-ch-again:hover { background: var(--bg-light); }
 .ct-ch-d { height: 20px; margin-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; line-height: 20px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+/* Task 333 (Alex 2026-12-29: the existing answer card look): timer, stopwatch, countdown and metronome use the chance
+   card's rows and pills; their pills sit side by side at the value row's right. */
+.ct-ans[data-kind=timer] { cursor: default; }
+.ct-tm-bs { flex: none; display: flex; gap: 8px; }
+.ct-tm-up, .ct-tm-dn { min-width: 36px; padding: 0 10px; }
 @media (max-width: 767px) {
   .ct-wx-big { width: 36px; height: 36px; }
   .ct-wx-now { height: 44px; }

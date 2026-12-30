@@ -1207,6 +1207,66 @@ test("chance card: dice and coin on top, same size after again, no AI, result ke
   expect(g.querySelector(".ct-wx-src").textContent).toBe("1 to 50");
 });
 
+// task 333: timer, stopwatch, countdown and metronome: the chance card's look, run on the page, no AI, same size throughout
+test("timers card: timer counts down and ends, stopwatch runs and resets, countdown ticks, metronome tempo; no AI", async () => {
+  const res = Array.from({ length: 8 }, (_, i) => ({ title: `Timer page ${i}`, url: `https://timer${i}.com/p`, snippet: "x", engines: ["a"] }));
+  const card = (d) => d.querySelector("#at-a-glance > .ct-ans[data-kind=timer]");
+  const { document } = await run("timer 2 seconds", { res, engines: 5 });
+  await until(() => card(document));
+  const t = card(document), val = () => t.querySelector(".ct-ch-v").textContent, line = () => t.querySelector(".ct-ch-d").textContent;
+  expect(document.querySelector("#at-a-glance .ct-ai")).toBe(null);
+  expect(t.querySelector(".ct-ans-l").textContent).toBe("Timer");
+  expect(t.querySelector(".ct-wx-src").textContent).toBe("2 seconds");
+  expect([val(), line(), t.querySelector(".ct-tm-go").textContent]).toEqual(["0:02", "2 seconds", "Start"]);
+  const kids = t.children.length;
+  t.querySelector(".ct-tm-go").click();
+  expect(t.querySelector(".ct-tm-go").textContent).toBe("Pause");
+  expect(line()).toMatch(/^Ends at /);
+  await until(() => line() === "Time's up", 4000);
+  expect([val(), line(), t.querySelector(".ct-tm-go").textContent]).toEqual(["0:00", "Time's up", "Start"]);
+  t.querySelector(".ct-tm-re").click();
+  expect([val(), line()]).toEqual(["0:02", "2 seconds"]);
+  expect(t.children.length).toBe(kids);
+  const w = await run("stopwatch", { res, engines: 5 });
+  await until(() => card(w.document));
+  const sw = card(w.document), sv = () => sw.querySelector(".ct-ch-v").textContent;
+  expect(sv()).toBe("0:00.0");
+  sw.querySelector(".ct-tm-go").click();
+  await until(() => sv() >= "0:00.3");
+  sw.querySelector(".ct-tm-go").click();
+  const held = sv();
+  expect(held >= "0:00.3").toBe(true);
+  await new Promise((r) => setTimeout(r, 150));
+  expect(sv()).toBe(held);
+  expect(sw.querySelector(".ct-tm-go").textContent).toBe("Resume");
+  sw.querySelector(".ct-tm-re").click();
+  expect(sv()).toBe("0:00.0");
+  const c = await run("countdown to jan 1", { res, engines: 5 });
+  await until(() => card(c.document));
+  const cd = card(c.document);
+  expect(cd.querySelector(".ct-ans-l").textContent).toBe("Countdown to January 1");
+  expect(cd.querySelector(".ct-tm-go")).toBe(null);
+  const first = cd.querySelector(".ct-ch-v").textContent;
+  expect(first).toMatch(/^(?:\d[\d,]* days? )?\d{1,2}:\d{2}:\d{2}$/);
+  await until(() => cd.querySelector(".ct-ch-v").textContent !== first, 2500);
+  expect(cd.querySelector(".ct-ch-v").textContent).not.toBe(first);
+  expect(cd.querySelector(".ct-ch-d").textContent).toContain("January 1");
+  const m = await run("metronome 120", { res, engines: 5 });
+  await until(() => card(m.document));
+  const mt = card(m.document);
+  expect(mt.querySelector(".ct-ch-v").textContent).toBe("120 BPM");
+  mt.querySelector(".ct-tm-up").click(); mt.querySelector(".ct-tm-up").click(); mt.querySelector(".ct-tm-dn").click();
+  expect(mt.querySelector(".ct-ch-v").textContent).toBe("121 BPM");
+  mt.querySelector(".ct-tm-go").click();
+  expect(mt.querySelector(".ct-tm-go").textContent).toBe("Stop");
+  mt.querySelector(".ct-tm-go").click();
+  expect(mt.querySelector(".ct-tm-go").textContent).toBe("Start");
+  // an ordinary search gets no timer card
+  const o = await run("kitchen timer", { res, engines: 5 });
+  await new Promise((r) => setTimeout(r, 40));
+  expect(card(o.document)).toBe(null);
+});
+
 // Round 5 stock card (task 85): our own card from /stk in the results' pass (only the words are sent); a slower quote
 // gets its slot reserved and is filled in place; a range chip redraws the chart in place; nothing for the words -> no card.
 const stkS = () => {

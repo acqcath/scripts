@@ -1377,10 +1377,10 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiBox` :32
   - `aiPass` :38
 
-## page/09c-card.js (114 lines)
+## page/09c-card.js (115 lines)
   - `ansCard` :2
-  - `fitLine` :76
-  - `calBody` :88
+  - `fitLine` :77
+  - `calBody` :89
 
 ## page/09d-convert.js (145 lines)
 - **Converter card (Round 5 5.1.4/5/7, task 85; SPEC.md Category cards: value size, flat card, one piece = the converter)** :2
@@ -1505,6 +1505,19 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `picCard` :34
 - **task 221 (SPEC.md The card, Alex 2026-12-24 "go"): one look for every facts box, its facts always showing** :67
   - `factCard` :72
+
+## page/09r-timers.js (118 lines)
+  - `tmCtx` :8
+  - `tmBeep` :14
+  - `tmHm` :22
+  - `tmWatch` :23
+  - `tmBtn` :24
+  - `tmSet` :27
+  - `tmDraw` :29
+  - `tmTick` :50
+  - `tmEvery` :68
+  - `tmBody` :69
+  - `tmOf` :91
 
 ## page/10-panels.js (434 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
@@ -1875,20 +1888,27 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 ## answers/12-chance.js (21 lines)
   - `chance` :5
 
-## answers/13-snip.js (215 lines)
-  - `snipTypeOf` :38
-  - `wxQuery` :51
-  - `snipWord` :62
-  - `ufWords` :106
-  - `ufLev1` :107
-  - `ufNear` :117
-  - `ufAbout` :118
-  - `ufText` :126
-  - `ufDisagree` :128
-  - `ufVal` :142
-  - `ufGlance` :143
-  - `ufAnswer` :171
-  - `cardUseful` :204
+## answers/13-snip.js (216 lines)
+  - `snipTypeOf` :39
+  - `wxQuery` :52
+  - `snipWord` :63
+  - `ufWords` :107
+  - `ufLev1` :108
+  - `ufNear` :118
+  - `ufAbout` :119
+  - `ufText` :127
+  - `ufDisagree` :129
+  - `ufVal` :143
+  - `ufGlance` :144
+  - `ufAnswer` :172
+  - `cardUseful` :205
+
+## answers/14-timers.js (54 lines)
+  - `tmDur` :9
+  - `tmClock` :17
+  - `tmSay` :22
+  - `cdLeft` :24
+  - `timers` :29
 
 ## ctcheck.js (305 lines)
   - `row` :8
@@ -1932,7 +1952,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 
 ## demo.js (217 lines)
 
-## custom.css (1574 lines)
+## custom.css (1579 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :23
 - Lines a description may use (every tab, results and answer blocks) :24
@@ -2026,70 +2046,71 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - Round 5 "Top recipes" (task 85) :928
 - ===== Weather card (Round 5 5 :947
 - ===== Chance card (task 148; Alex 2026-12-19) :982
-- ===== Stock card (Round 5 5 :1004
-- ===== Converter card (Round 5 5 :1054
-- Knowledge panel (spec 3) :1083
-- Glance card (v104) :1090
-- Same-shape results (spec 8) :1111
-- "Only reddit :1113
-- "Open archived copy" :1116
-- Images row (spec 12) :1120
-- v-next (task 60 ⚑ "images tab seems a bit small no?" :1122
-- Quick view :1132
-- Meaning switcher (v105) :1145
-- the glance card's meanings (v135) :1151
-- Site icons are back (user, 2026-11-23) :1157
-- Menu lines are tap targets :1160
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :1163
-- Line breaks, the middle ground (v146 ⚑) :1176
-- Phones :1187
-- Image/video preview :1193
-- Preview (v108, every tab with one, phone and PC) :1197
-- PC :1202
-- Image AI :1206
-- v132 :1208
-- CJK opening bracket first in a title or snippet :1213
-- Loading placeholders in the shape of what comes (script :1217
-- v258 (task 50, ⚑ 1796781129661 :1220
-- v237 ⚑ "loading screens not unified across all tabs" :1228
-- Task 157 :1236
-- A picture tile's frame until its picture arrives (v269 :1243
-- v249 (task 55; Alex :1245
-- "Fixed" note (page/06 fixedNote) :1253
-- The tab row and the Tools fields under it always sit above the results for taps :1264
-- v161 :1267
-- v187 ⚑ (the user :1272
-- Settings page (v206, NEXT task 12) :1278
-- ===== v210 (NEXT task 13, Alex 2026-12-07 :1283
-- Top box :1286
-- v288 (task 24) :1294
-- task 85 :1297
-- Facts :1310
-- Meaning chips :1319
-- Box headings ("More from <site>", Discussions, Videos :1326
-- v249 (task 55, Google-style left; re-landed v261, task 61) :1332
-- v212 (SPEC :1340
-- v222 :1345
-- ===== v229 (SPEC :1352
-- headings :1361
-- titles :1363
-- the name line :1366
-- body :1369
-- meta :1373
-- ===== The AI answer box (v282, NEXT task 42; SPEC :1376
-- a card that is not the AI answer never shows an AI box (task 220 :1383
-- task 309 :1395
-- task 306 :1431
-- v282 (task 42, SPEC :1437
-- Round 5 package card (task 85) :1440
-- Round 5 flight card (task 85) :1457
-- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1478
-- Task 139 (e) ⚑ "AI request failed" on a site :1493
-- (task 139 a) the quiet Show more has no fill :1497
-- task 179 :1500
-- task 175 :1506
-- ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1547
-- task 221 (SPEC :1563
+- Task 333 (Alex 2026-12-29 :990
+- ===== Stock card (Round 5 5 :1009
+- ===== Converter card (Round 5 5 :1059
+- Knowledge panel (spec 3) :1088
+- Glance card (v104) :1095
+- Same-shape results (spec 8) :1116
+- "Only reddit :1118
+- "Open archived copy" :1121
+- Images row (spec 12) :1125
+- v-next (task 60 ⚑ "images tab seems a bit small no?" :1127
+- Quick view :1137
+- Meaning switcher (v105) :1150
+- the glance card's meanings (v135) :1156
+- Site icons are back (user, 2026-11-23) :1162
+- Menu lines are tap targets :1165
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :1168
+- Line breaks, the middle ground (v146 ⚑) :1181
+- Phones :1192
+- Image/video preview :1198
+- Preview (v108, every tab with one, phone and PC) :1202
+- PC :1207
+- Image AI :1211
+- v132 :1213
+- CJK opening bracket first in a title or snippet :1218
+- Loading placeholders in the shape of what comes (script :1222
+- v258 (task 50, ⚑ 1796781129661 :1225
+- v237 ⚑ "loading screens not unified across all tabs" :1233
+- Task 157 :1241
+- A picture tile's frame until its picture arrives (v269 :1248
+- v249 (task 55; Alex :1250
+- "Fixed" note (page/06 fixedNote) :1258
+- The tab row and the Tools fields under it always sit above the results for taps :1269
+- v161 :1272
+- v187 ⚑ (the user :1277
+- Settings page (v206, NEXT task 12) :1283
+- ===== v210 (NEXT task 13, Alex 2026-12-07 :1288
+- Top box :1291
+- v288 (task 24) :1299
+- task 85 :1302
+- Facts :1315
+- Meaning chips :1324
+- Box headings ("More from <site>", Discussions, Videos :1331
+- v249 (task 55, Google-style left; re-landed v261, task 61) :1337
+- v212 (SPEC :1345
+- v222 :1350
+- ===== v229 (SPEC :1357
+- headings :1366
+- titles :1368
+- the name line :1371
+- body :1374
+- meta :1378
+- ===== The AI answer box (v282, NEXT task 42; SPEC :1381
+- a card that is not the AI answer never shows an AI box (task 220 :1388
+- task 309 :1400
+- task 306 :1436
+- v282 (task 42, SPEC :1442
+- Round 5 package card (task 85) :1445
+- Round 5 flight card (task 85) :1462
+- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1483
+- Task 139 (e) ⚑ "AI request failed" on a site :1498
+- (task 139 a) the quiet Show more has no fill :1502
+- task 179 :1505
+- task 175 :1511
+- ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1552
+- task 221 (SPEC :1568
 
 ## vision/app.py (177 lines)
   - `load` :20
