@@ -38,7 +38,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (695 lines)
+## server/03-data.js (727 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -52,56 +52,61 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `fxFile` :76
   - `readFx` :78
   - `fxRefresh` :79
-  - `parseEcbHist` :93
-  - `fxhFile` :104
-  - `readFxh` :106
-  - `fxHist` :107
-  - `fxSeries` :130
-  - `fxSchedule` :145
-- **Release cycles from endoflife.date, for the answer card ("latest ios", "is windows 10 supported")** :151
-  - `TTL` :154
-  - `day` :157
-  - `eolCycles` :159
-  - `eolFor` :168
-- **Wikidata facts for the answer card** :184
-  - `why` :189
-  - `wdSlot` :197
-  - `wdFree` :198
-  - `wdGet` :199
-  - `wdBest` :215
-  - `wdValue` :220
-  - `wdOne` :229
-  - `wdFor` :256
-- **CMU course data (ScottyLabs' public CMU Courses API, no login)** :273
-  - `semStart` :277
-  - `cmuFor` :279
-- **Knowledge panel data (Wikidata + Wikipedia), server part** :299
-  - `kpRows` :344
-  - `kpLate` :363
-  - `kpDesc` :366
-  - `kpPlan` :371
-  - `ibDate` :394
-  - `ibTpl` :400
-  - `ibClean` :413
-  - `kpInfobox` :423
-  - `hostOf` :452
-  - `kpText` :455
-  - `fillAdd` :480
-  - `fillStatus` :487
-  - `fdaUrl` :497
-  - `fdaStr` :502
-  - `fdaSide` :503
-  - `fdaPurpose` :516
-  - `fdaFacts` :521
-  - `kpCard` :535
-  - `kpById` :598
-  - `kpSeed` :613
-  - `kpPeek` :614
-  - `kpFor` :622
-  - `kpByTitle` :635
-  - `wdIds` :655
-  - `islandOf` :656
-  - `kpRun` :662
+  - `parseEra` :92
+  - `fxoFile` :100
+  - `readFxo` :102
+  - `fxoRefresh` :103
+  - `fxPage` :114
+  - `parseEcbHist` :125
+  - `fxhFile` :136
+  - `readFxh` :138
+  - `fxHist` :139
+  - `fxSeries` :162
+  - `fxSchedule` :177
+- **Release cycles from endoflife.date, for the answer card ("latest ios", "is windows 10 supported")** :183
+  - `TTL` :186
+  - `day` :189
+  - `eolCycles` :191
+  - `eolFor` :200
+- **Wikidata facts for the answer card** :216
+  - `why` :221
+  - `wdSlot` :229
+  - `wdFree` :230
+  - `wdGet` :231
+  - `wdBest` :247
+  - `wdValue` :252
+  - `wdOne` :261
+  - `wdFor` :288
+- **CMU course data (ScottyLabs' public CMU Courses API, no login)** :305
+  - `semStart` :309
+  - `cmuFor` :311
+- **Knowledge panel data (Wikidata + Wikipedia), server part** :331
+  - `kpRows` :376
+  - `kpLate` :395
+  - `kpDesc` :398
+  - `kpPlan` :403
+  - `ibDate` :426
+  - `ibTpl` :432
+  - `ibClean` :445
+  - `kpInfobox` :455
+  - `hostOf` :484
+  - `kpText` :487
+  - `fillAdd` :512
+  - `fillStatus` :519
+  - `fdaUrl` :529
+  - `fdaStr` :534
+  - `fdaSide` :535
+  - `fdaPurpose` :548
+  - `fdaFacts` :553
+  - `kpCard` :567
+  - `kpById` :630
+  - `kpSeed` :645
+  - `kpPeek` :646
+  - `kpFor` :654
+  - `kpByTitle` :667
+  - `wdIds` :687
+  - `islandOf` :688
+  - `kpRun` :694
 
 ## server/04-pages.js (588 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
@@ -1674,16 +1679,23 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `parse` :51
   - `calc` :82
 
-## answers/02-units.js (133 lines)
+## answers/02-units.js (321 lines)
   - `longest` :5
   - `unit` :6
-  - `toK` :72
-  - `fromK` :73
-  - `unitShow` :76
-  - `cap1` :85
-  - `cvRule` :90
-  - `cvUnits` :92
-  - `convert` :98
+  - `ukey` :15
+  - `toK` :185
+  - `fromK` :186
+  - `unitShow` :189
+  - `cap1` :198
+  - `cvRule` :203
+  - `withU` :209
+  - `unitVal` :210
+  - `cvUnits` :212
+  - `convert` :218
+  - `gasMark` :267
+  - `ovenGas` :268
+  - `paperSize` :289
+  - `tireSize` :310
 
 ## answers/03-dates.js (130 lines)
   - `percent` :3
@@ -1708,20 +1720,23 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `fltUrl` :31
   - `pattern` :32
 
-## answers/05-currency-time.js (131 lines)
-  - `money` :13
-  - `curName` :21
-  - `cvCurrencies` :22
-  - `currency` :23
-  - `tzParts` :56
-  - `tzOff` :57
-  - `tzAbbr` :63
-  - `hm` :68
-  - `tzConvert` :69
-  - `CITY` :92
-  - `clockAnswer` :101
-  - `uuidAnswer` :117
-  - `toolLink` :124
+## answers/05-currency-time.js (160 lines)
+  - `curDigits` :17
+  - `money` :18
+  - `intlCur` :31
+  - `curName` :32
+  - `fxSource` :36
+  - `cvCurrencies` :43
+  - `currency` :48
+  - `tzParts` :85
+  - `tzOff` :86
+  - `tzAbbr` :92
+  - `hm` :97
+  - `tzConvert` :98
+  - `CITY` :121
+  - `clockAnswer` :130
+  - `uuidAnswer` :146
+  - `toolLink` :153
 
 ## answers/06-facts.js (135 lines)
   - `eolOf` :14

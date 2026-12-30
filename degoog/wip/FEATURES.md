@@ -86,10 +86,10 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Gap: none
 
 ### 10. Converter and currency
-- Does: units, temperature, time zones and currency (ECB reference rates, with history).
-- Always true: no rates, no currency answer; the card is flat with a big value.
-- Where: `files/server/03-data.js :: fxRefresh` `files/page/09d-convert.js :: ` `files/answers/05-currency-time.js :: `
-- Guard: `test/cv.test.js :: currency names, ECB source, pickers` `test/cv.test.js :: fx history`
+- Does: units, temperature, time zones and currency (ECB reference rates, with history). Task 331: also energy, power, pressure, force, frequency, angle, fuel economy (mpg <-> L/100 km), data rate, electric, light and radiation units; fun units with no amount meaning one ("marathon in km", "olympic pool in liters", "a dozen" = 12); oven gas marks, ISO/US paper sizes and tire sizes worked out from their definitions (a plain answer card); any currency ExchangeRate-API's open daily rates have (open.er-api.com, no key, fetched by the server after its own next-update time, fxo.json), named "ExchangeRate-API" on the card; the ECB stays the source when it has both currencies.
+- Always true: no rates, no currency answer; the other source's rates over 3 days old = no answer; the card is flat with a big value; every unit factor is a definition, no fact table; a bare unit or count word alone ("score", "dozen roses", "a4 paper") gets nothing.
+- Where: `files/server/03-data.js :: fxRefresh` `files/server/03-data.js :: fxoRefresh` `files/page/09d-convert.js :: ` `files/answers/05-currency-time.js :: ` `files/answers/02-units.js :: ovenGas`
+- Guard: `test/cv.test.js :: currency names, ECB source, pickers` `test/cv.test.js :: fx history` `test/units-more.test.js :: units: energy, fuel, pressure, power, angle and data-rate families` `test/units-more.test.js :: units: fun units and counts, with no amount meaning one` `test/units-more.test.js :: units: gas marks, paper sizes and tire sizes` `test/units-more.test.js :: units: every converter key leads back to its own unit (the card redoes the sum with it)` `test/units-more.test.js :: units: ordinary searches get no new box` `test/units-more.test.js :: currency: codes the ECB lacks come from ExchangeRate-API's rates, the ECB stays first` `test/units-more.test.js :: server: ExchangeRate-API rates: shape check, asked again only after its next update, kept on failure`
 - Gap: none
 
 ### 11. Weather, stocks, sports, dictionary, package, flight cards
