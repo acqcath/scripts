@@ -233,6 +233,22 @@ torvalds/linux
 -ac/dc
 -tcp/ip
 -hex key set
+md5 hello
+base64 encode hello
+chmod 755
+10.0.0.0/8
+cidr 192.168.1.0/24
+rgb(255,0,0)
+unix timestamp 1700000000
+cron 0 5 * * 1
+-md5 vs sha256
+-binary options
+-ascii art
+-lorem ipsum
+-nato summit
+-chmod
+-resistor color code
+-strong password
 # ai
 why is the sky blue
 how to tie a tie

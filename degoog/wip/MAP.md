@@ -1391,10 +1391,10 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiBox` :32
   - `aiPass` :38
 
-## page/09c-card.js (115 lines)
+## page/09c-card.js (116 lines)
   - `ansCard` :2
-  - `fitLine` :77
-  - `calBody` :89
+  - `fitLine` :78
+  - `calBody` :90
 
 ## page/09d-convert.js (145 lines)
 - **Converter card (Round 5 5.1.4/5/7, task 85; SPEC.md Category cards: value size, flat card, one piece = the converter)** :2
@@ -1709,7 +1709,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **The AI answer's size (v282, NEXT task 42; SPEC.md AI answer: "really be logical here")** :923
   - `aiSize` :933
 
-## answers/01-math.js (106 lines)
+## answers/01-math.js (107 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :3
   - `fmtNum` :12
   - `exact` :25
@@ -1717,7 +1717,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `num` :27
   - `tokenize` :33
   - `parse` :51
-  - `calc` :82
+  - `calc` :83
 
 ## answers/02-units.js (321 lines)
   - `longest` :5
@@ -1971,6 +1971,69 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `mcNist` :377
   - `mcUnit` :385
   - `cstAnswer` :397
+
+## answers/12d-dev.js (535 lines)
+  - `dvCard` :8
+  - `dvRest` :9
+  - `dvUnq` :10
+  - `dvFmt` :11
+  - `dvRnd` :14
+  - `dvPick` :16
+  - `dvPassword` :17
+  - `dvRandom` :20
+  - `dvUtf8` :52
+  - `dvHex` :53
+  - `dvPad` :54
+  - `dvMd5` :61
+  - `dvBE` :80
+  - `dvRotr` :81
+  - `dvSha1` :82
+  - `dvPrimes` :99
+  - `dvSha256` :100
+  - `dvSha512` :121
+  - `dvHash` :145
+  - `dvB64e` :161
+  - `dvTxt` :162
+  - `dvB64d` :163
+  - `dvHtmlE` :165
+  - `dvHtmlD` :166
+  - `dvRot` :172
+  - `dvMorseE` :176
+  - `dvMorseD` :177
+  - `dvNato` :181
+  - `dvBits` :182
+  - `dvHexT` :183
+  - `dvFromBits` :184
+  - `dvFromHex` :185
+  - `dvU` :186
+  - `dvEncode` :190
+  - `dvLoremText` :274
+  - `dvLorem` :284
+  - `dvUnix` :297
+  - `dvRwx` :319
+  - `dvSay` :320
+  - `dvChmod` :321
+  - `dvField` :346
+  - `dvList` :360
+  - `dvCronSay` :361
+  - `dvCron` :378
+  - `dvIp` :399
+  - `dvMaskOf` :400
+  - `dvSubnetBody` :401
+  - `dvSubnet` :402
+  - `dvCssUnit` :429
+  - `dvRes` :440
+  - `dvScreen` :441
+  - `dvHexOf` :460
+  - `dvHsl2rgb` :461
+  - `dvHsv2rgb` :462
+  - `dvAll` :463
+  - `dvNamed` :473
+  - `dvColorIn` :483
+  - `dvColor` :496
+  - `dvOhm` :512
+  - `dvResistor` :513
+  - `devTools` :526
 
 ## answers/13-snip.js (220 lines)
   - `snipTypeOf` :41
