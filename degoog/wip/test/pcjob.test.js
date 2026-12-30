@@ -286,3 +286,23 @@ test("Materialious' clean layer follows main by itself, before the busy and paus
   expect(call).toBeGreaterThan(0);
   expect(call).toBeLessThan(src.indexOf("if ($env:CT_BUSY) { Finish-Wake; return }"));
 });
+
+// task 329 (2026-12-29): a wake at 21:18 never came back (no "job ran", no 30-min stop) while task 317's chat had stopped every bun.exe,
+// the runner with them; nothing started the runner again for 15 h. Every program the watcher waits on now has a time limit, and the
+// runner runs as its own copy of bun, which a stop by the name bun.exe doesn't reach.
+test("watcher: every outside program it waits on after a wake is stopped after a time limit", () => {
+  expect(body(watcher, "Timed")).toMatch(/WaitForExit\(\$sec \* 1000\)/);
+  expect(body(watcher, "Timed")).toMatch(/Kill\(\)/);
+  expect(body(watcher, "Main-Sha")).toMatch(/Timed \$g '-c credential\.helper= ls-remote /);
+  expect(body(watcher, "Main-Sha")).not.toMatch(/& \$g [^\n]*ls-remote/);
+  expect(body(watcher, "Rev")).toMatch(/Timed \$ENG "exec \$c cat /);
+  expect(body(watcher, "Fetch")).toMatch(/\$r = Timed \$g "-C [^\n]*fetch -q --depth 1 origin \$ref" 120/);
+});
+
+test("the runner runs as its own copy of bun (ct-runner.exe), never as bun.exe a chat might stop by name", () => {
+  const b = body(src, "Start-Runner");
+  expect(b).toMatch(/Copy-Item \$bun \$rb/);
+  expect(b).toMatch(/\$rb = Join-Path \$home2 'ct-runner\.exe'/);
+  expect(b).toMatch(/Start-Process \$exe -ArgumentList "`"\$liveF`"", 'run'/);
+  expect(b).not.toMatch(/Start-Process \$bun /);
+});

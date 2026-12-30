@@ -297,7 +297,7 @@ repo; the code is in degoog/wip (map: degoog/wip/MAP.md line ranges, how to buil
 Your job is the change itself. The script does the rest, so never push, open a pull request, release, schedule, add a repo, or touch
 a version number.
 Before you finish: build, then run every test (bun test --isolate in degoog/wip), not only your own tests (a new file needs its place in FEATURES.md).
-Here, podman commands from Bash need MSYS_NO_PATHCONV=1 in front.
+Here, podman commands from Bash need MSYS_NO_PATHCONV=1 in front. Stop only programs you started, by their PID: never by name (taskkill /IM, Stop-Process -Name, pkill), which also stops the task runner and other tasks.
 ${t.kind === "fix" || t.kind === "add" ? "Bring a new or changed test in degoog/wip/test/*.test.js that fails without your change and passes with it (the release check proves both).\n" : ""}${t.kind === "find" ? "This task only finds things out: change no code; put the full findings (markdown) in `found`.\n" : "Before you finish: python3 build.py, then bun test --isolate for the tests you touched (both in degoog/wip).\n"}If a command is refused, or something is missing that you can't work around honestly, stop there: done=false and in \`needs\` the exact thing, in one
 sentence a person can act on. Never say done unless "Done when" is true and you checked it.
 Result form: done; did = one plain sentence on what changed; see = what Alex will notice on his screen, at most 20 plain words, with a made-up
@@ -398,6 +398,7 @@ export const UPDATE_WAIT = 30 * MIN;
 export const holdsForUpdate = (newer, running, now) => newer && running.length > 0 && running.every((at) => now - at < UPDATE_WAIT);
 const stopping = new Set();
 const killTree = (p) => { try { if (WIN) spawnSync("taskkill", ["/T", "/F", "/PID", String(p)], { windowsHide: true }); else process.kill(-p, "SIGKILL"); } catch {} };
+export const promptFile = (t, sid, text) => { const d = path.join(cfg.home, "runs"); fs.mkdirSync(d, { recursive: true }); const f = path.join(d, `${t.id}-${String(sid).slice(0, 8)}.in`); fs.writeFileSync(f, text); return f; };
 const chat = (t, dir, text, o) => new Promise((done) => {
   const drill = t.kind === "drill", late = Math.max(10, Math.round(t.min * 3));
   const a = ["-p", "--output-format", "json", "--json-schema", JSON.stringify(SCHEMA), "--model", t.model || "sonnet", "--strict-mcp-config", "--setting-sources", "project",
@@ -408,17 +409,21 @@ const chat = (t, dir, text, o) => new Promise((done) => {
   const env = { ...bare(E), GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never", GIT_CONFIG_GLOBAL: gitFile("git-chat", NOHELP), GH_CONFIG_DIR: path.join(cfg.home, "no-gh") };
   for (const k of Object.keys(env)) if (/^(?:GH_|GITHUB_).*TOKEN$|^CTR_|^CT_/.test(k)) delete env[k];
   env.GH_TOKEN = "none";
+  env.CT_TASK = "1"; // its tests may leave out what only checks files it didn't change (runner.test.js: 5 of the 6.3 min, task 329); GitHub runs them all
   if (drill && t.signout) env.CLAUDE_CONFIG_DIR = path.join(cfg.home, "no-claude");
-  const p = spawn(cfg.claude, a, { cwd: dir, env, windowsHide: true, detached: !WIN, stdio: ["pipe", "pipe", "pipe"] });
+  // the words go in from a file, all there at once: a pipe is written only when this process is free, and a task copy made right
+  // after (copy() blocks) kept them from Claude for over 3 s, which ends the chat at once ("no stdin data received in 3s", task 329)
+  const inF = promptFile(t, o.sid, text), fd = fs.openSync(inF, "r");
+  const p = spawn(cfg.claude, a, { cwd: dir, env, windowsHide: true, detached: !WIN, stdio: [fd, "pipe", "pipe"] });
+  fs.closeSync(fd);
   let out = "", err = "", over = 0;
-  p.stdout.on("data", (b) => (out += b)); p.stderr.on("data", (b) => (err += b)); p.stdin.on("error", () => {});
-  p.stdin.end(text);
+  p.stdout.on("data", (b) => (out += b)); p.stderr.on("data", (b) => (err += b));
   const lid = setTimeout(() => { over = late; killTree(p.pid); }, (o.left ?? (Number(E.CTR_LATE_MS) || late * MIN)));
   const cut = drill && t.killat && !o.resume ? setInterval(() => { if (fs.existsSync(path.join(dir, t.killat))) { clearInterval(cut); killTree(p.pid); } }, 50) : 0;
   o.pid?.(p.pid);
   let ended = false;
   const end = (code, e) => {
-    if (ended) return; ended = true; clearTimeout(lid); clearInterval(cut);
+    if (ended) return; ended = true; clearTimeout(lid); clearInterval(cut); fs.rmSync(inF, { force: true });
     let json = null; try { json = JSON.parse(out.trim().split("\n").filter((l) => l.startsWith("{")).at(-1)); } catch {}
     fs.mkdirSync(path.join(cfg.home, "logs"), { recursive: true }); fs.writeFileSync(path.join(cfg.home, "logs", `${t.id}-${o.sid.slice(0, 8)}${o.n || ""}.txt`), `${out}\n${err}`);
     done(classify({ code, json, err: e || err, late: over }));
@@ -805,8 +810,10 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
   const S = { need: [], fail: [], see: [], now: [], next: [], talk: [], pc: [] }, waits = [], name = (t) => `${t.id} ${t.title.replace(/^\w+: /, "")}`;
   const usd = (r) => (r.cost == null ? "cost unknown" : `$${r.cost.toFixed(2)}`);
   const pcRow = log.filter((r) => r.k === "pc").at(-1), busy = pcRow?.busy ? pcRow.t : 0;
-  // something could start, nothing runs and the queue hasn't moved for 15 min: say so, never "starts ~now" for ever
-  const stuck = !paused && !busy && hold <= now && moved && now - moved > 15 * MIN && !tasks.some((t) => stateOf(t, log).st === "running") && plan({ tasks, log, feed: f.st, now, paused: "", hold }).start.length;
+  // something could start beside what runs and the queue hasn't moved for 15 min: say so, never "starts ~now" for ever. A running task
+  // doesn't excuse it (task 329: 317 "ran" from 9:18 PM, its runner was gone, and 318.1 slid "starts ~now" through two wakes)
+  const running = tasks.filter((t) => stateOf(t, log).st === "running");
+  const stuck = !paused && !busy && hold <= now && moved && now - moved > 15 * MIN && plan({ tasks: tasks.filter((t) => !running.includes(t)), all: tasks, log, feed: f.st, now, paused: "", hold, busy: running }).start.length;
   // what it waits for: its own number, or that of the task it comes after (never "undefined")
   const waitsFor = (t, seen = []) => {
     if (t.when) return `waits for ${t.when}, until ${t.by} at the latest`;
@@ -816,7 +823,7 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
   const g = guardOf(paused, tasks, log), gEnd = g && tm[g.id]?.end;
   const gate = g ? `${g.id} ends` : paused ? "you say go" : busy ? "the full-screen app on the PC closes" : "";
   if (busy) S.pc.push(`a full-screen app is open since ${at(busy)}: tasks start by themselves when it closes`);
-  if (stuck) S.fail.push(`the PC has started nothing since ${at(moved)}: ${short((f.st.job?.lanes || []).filter((l) => / runner: /.test(l)).at(-1) || "it sent no reason", 220)}`);
+  if (stuck) S.fail.push(`STALLED: the PC has started nothing since ${at(moved)}: ${short((f.st.job?.lanes || []).filter((l) => / runner: /.test(l)).at(-1) || "it sent no reason", 220)} (a slot is free: wake; if it stays, the PC's runner or job is stuck)`);
   for (const t of tasks) {
     const s = stateOf(t, log), e = tm[t.id];
     if (t.ask) S.need.push(`not answered yet: ${t.ask} (${t.id})`);
@@ -824,6 +831,7 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
     else if (s.st === "needs") s.ask ? S.need.push(`${name(t)}: ${s.ask.q} [${s.ask.options.join(" | ")}]`) : S.fail.push(`${name(t)} stopped: ${s.why}${s.kept ? ` (work kept: from: ${s.kept})` : ""}`);
     else if (s.st === "failed" && repairable(t, s, log) && !/^weekly guard/.test(pw[t.id] || "")) S.now.push(`${name(t)}: repairing itself, starts ${pw[t.id] ? `when free (${pw[t.id]})` : "next"} (it failed: ${short(s.why, 160)})`);
     else if (s.st === "failed") S.fail.push(`${name(t)} failed: ${s.why} (${at(s.t)}, ${usd(s)}${s.kept ? `, work kept: from: ${s.kept}` : ""})${repairable(t, s, log) ? ` (no repair yet: ${pw[t.id]})` : s.rep ? " (after its one repair)" : ""}`);
+    else if (s.st === "running" && stuck) S.now.push(`${name(t)}: ${s.rep ? "repairing itself " : ""}since ${at(s.at)}, no word from the PC since ${at(moved)} (stalled, see above)`);
     else if (s.st === "running") S.now.push(`${name(t)}: ${s.rep ? "repairing itself " : ""}since ${at(s.at)}, done ~${at(e.end)}${e.late ? ` (was due ${at(e.late)})` : ""}${now - s.at > Math.max(10, t.min * 3) * 2 * MIN ? ": NO OUTCOME, far past its limit: is the PC's script running?" : ""}`);
     else if (s.st !== "done") {
       const bad = lint(t); if (bad) { S.fail.push(`${name(t)}: can't start, ${bad}`); continue; }
@@ -862,7 +870,7 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
   for (const [m, w] of Object.entries(f.st.prog?.say || {})) if (/^failed/.test(w)) S.fail.push(`measuring ${m}: ${short(w.replace(/^failed: /, ""), 160)}`);
   if (wk.length) S.pc.push(`last 7 days: ${good.length} finished $${sum(good).toFixed(2)}, ${bad.length} not $${sum(bad).toFixed(2)}${wk.some((r) => r.cost == null && r.out !== "held") ? " (some costs unknown)" : ""}`);
   if (!all && S.talk.length > 1) S.talk.splice(1, S.talk.length, `+${S.talk.length - 1} more (--all)`);
-  const H = { need: "Alex decides", fail: "Yours, before you answer", see: "He will notice", now: "Running", next: "Next", talk: "To bring up", pc: "PC" };
+  const H = { need: "Alex decides", fail: "Yours, settle after you answer", see: "He will notice", now: "Running", next: "Next", talk: "To bring up", pc: "PC" };
   const head = !paused ? "" : !g ? `  PAUSED: ${paused}` : g.over ? `  PAUSED for ${g.id}, which has ended: lifts at the PC's next look` : `  PAUSED for ${g.id} (${g.why}): only it runs, no release or install, until it ends${gEnd ? ` ~${at(gEnd)}` : ""}`;
   // the answer's first line is decided here: a chat once said "nothing needs you" over a question it had asked him twice (2026-12-27)
   const first = S.need.length ? `HIS FIRST LINE: ${S.need.length} quick decision${S.need.length > 1 ? "s" : ""}, never "nothing needs you"` : 'HIS FIRST LINE: "nothing needs you" only if this chat has no unanswered question either; it has one = add it as `ask:` now';

@@ -14,6 +14,7 @@
 #            resize, background, double tap). A missing browser is a FAILURE (it installs playwright-core itself; never skipped)
 # Positive control: test/check_control.sh breaks four things and needs this to fail for each. Time is printed (about 3 min).
 cd "$(dirname "$0")" || exit 1
+unset CT_TASK # a task chat's quick mode (task 329): the check always runs every test
 T0=$(date +%s); L=$(mktemp -d); trap 'rm -rf "$L"' EXIT; fails=
 v=$1
 [ -n "$v" ] || { m=$(git show origin/main:degoog/install.ps1 2>/dev/null | sed -n 's|^// clean-titles v\([0-9]*\)$|\1|p' | head -1); v="v$(( ${m:-0} + 1 ))"; }
