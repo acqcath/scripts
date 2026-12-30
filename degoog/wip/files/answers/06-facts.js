@@ -64,9 +64,41 @@ const WD_RULES = [
   [/^(?:who is (?:the )?)?ceo of (.+)$/, "ceo"], [/^(.+?) ceo$/, "ceo"],
   [/^when (?:was|did) (.+?) (?:released|come out)$/, "released"], [/^(.+?) release date$/, "released"],
 ];
+// Task 334 (Alex 2026-12-29, "first seven groups"): more facts, each looked up live at a named source when searched
+// (Wikidata's current claim; PubChem for molar mass; NASA for moon counts), no fact tables here; source down = no box.
+// Look-ups by a code or number ("dial code 44", "airport code jfk", "element 26"): the server finds the item holding it.
+const WD_MORE = [
+  [/^(?:what is the )?capital (?:city )?of (.+)$/, "capital"], [/^(?:what is the )?currency (?:of|in|used in) (.+)$/, "currency"],
+  [/^(?:who is (?:the )?)?(?:current )?president of (.+)$/, "president"], [/^(?:who is (?:the )?)?(?:current )?prime minister of (.+)$/, "pm"],
+  [/^(?:what is the )?(?:total )?area of (.+)$/, "area"], [/^(?:what )?(?:are the |is the )?(?:official )?languages? (?:of|spoken in) (.+)$/, "languages"],
+  [/^(?:who (?:is the )?)?director of (.+)$/, "director"], [/^who directed (.+)$/, "director"],
+  [/^(?:what is the )?(?:runtime|run time|running time) of (.+)$/, "runtime"],
+  [/^how long is (?:the )?(?!a |an |it |my |your )([a-z]+(?: [a-z]+){0,2})$/, "length"], [/^(?:what is the )?length of (?:the )?(.+)$/, "length"],
+  [/^(?:what is the )?(latitude|longitude|coordinates|gps coordinates) of (.+)$/, "coords"],
+  [/^(?:what is the )?(?:iso )?country code (?:of |for )?(.+)$/, "ccode"], [/^(?:what is the )?iso (?:language )?code (?:of |for )(.+)$/, "iso"],
+  [/^(?:what is the )?(?:dial(?:ing)?|calling|phone) code (?:of |for )?(.+)$/, "callcode"],
+  [/^(?:what is the )?(?:chemical )?symbol (?:of|for) (.+)$/, "symbol"], [/^(?:what is the )?atomic (?:mass|weight) of (.+)$/, "amass"],
+  [/^(?:what is the )?atomic number of (.+)$/, "anum"], [/^(?:what is the )?mass of (.+)$/, "mass"],
+  [/^(?:what is the )?(?:molar mass|molecular weight|molecular mass|molar weight) of (.+)$/, "molar"],
+  [/^(?:how many )?moons (?:of|does) (.+?)(?: have)?$/, "moons"], [/^how many moons does (.+?) have$/, "moons"],
+];
+const WD_NOT = /(?:^|\s)(?:my|i|me|your|you|our|we|this|that|it|a|an)(?:\s|$)/;
 export const wdQuery = (q) => {
   const s = String(q || "").trim().toLowerCase().replace(/\s+/g, " ").replace(/[?!.]+$/, "");
-  let m = /^(?:distance|how far is it|how far) (?:between|from) (.+?) (?:and|to) (.+)$/.exec(s) || /^how far is (.+?) from (.+)$/.exec(s);
+  let m = /^(?:what is the )?(?:distance|how far is it|how far) (?:between |from )?(?:the )?earth (?:and|to|from) (?:the )?([a-z]+)$/.exec(s) || /^how far (?:away )?is (?:the )?([a-z]+) from (?:the )?earth$/.exec(s);
+  if (m && m[1] !== "earth") return { fact: "fromearth", s: m[1] };
+  if ((m = /^(?:what (?:country|place) (?:is|has) )?(?:(?:international )?(?:dial(?:ing)?|calling|phone|country) code )?\+(\d{1,4})$/.exec(s) || /^(?:(?:international )?(?:dial(?:ing)?|calling|phone|country) code) \+?(\d{1,4})$/.exec(s))) return { fact: "dial", s: m[1] };
+  if ((m = /^(?:airport|iata|iata airport) code (?:for )?([a-z]{3})$/.exec(s) || /^([a-z]{3}) (?:airport code|iata code)$/.exec(s))) return { fact: "iata", s: m[1].toUpperCase() };
+  if ((m = /^(?:element|element number|atomic number) (\d{1,3})$/.exec(s)) && +m[1] >= 1 && +m[1] <= 140) return { fact: "elemn", s: String(+m[1]) };
+  if ((m = /^(?:what is (?:the )?)?(\.[a-z]{2,3})(?: (?:domain|tld|top level domain|top-level domain))?$/.exec(s) || /^(?:domain|tld) (\.[a-z]{2,3})$/.exec(s))) return { fact: "tld", s: m[1] };
+  for (const [re, fact] of WD_MORE) {
+    if (!(m = re.exec(s))) continue;
+    const subj = m[m.length - 1].replace(/^the /, "").trim(), sub = fact === "coords" ? m[1].replace("gps ", "") : undefined;
+    if (WD_NOT.test(subj) || subj.length < 2 || subj.split(" ").length > (fact === "molar" ? 3 : 5) || /\d/.test(subj) && fact !== "molar") return null;
+    if (fact === "molar" && !/^[a-z0-9() -]+$/.test(subj)) return null;
+    return sub ? { fact, s: subj, sub } : { fact, s: subj };
+  }
+  m = /^(?:distance|how far is it|how far) (?:between|from) (.+?) (?:and|to) (.+)$/.exec(s) || /^how far is (.+?) from (.+)$/.exec(s);
   if (m) return { fact: "distance", s: m[1].replace(/^the /, ""), s2: m[2].replace(/^the /, "") };
   for (const [re, fact] of WD_RULES) if ((m = re.exec(s))) { const subj = m[1].replace(/^the /, "").trim(); if (/(?:^|\s)(?:my|i|me|your|you|our|we)(?:\s|$)|^(?:too|this|that|it)(?:\s|$)/.test(subj)) return null; /* task 240: "how old is my house" */ if (subj.length >= 2 && subj.split(" ").length <= 6) return { fact, s: subj }; }
   return null;
@@ -128,6 +160,74 @@ export const wdAnswer = (w, d, now = Date.now()) => {
     if (!b || !b.label || !Array.isArray(b.v) || !b.v.length || !Number.isFinite(v.lat) || !Number.isFinite(b.v[0].lat)) return null;
     const km = hav(v, b.v[0]), mi = km / 1.609344;
     return { kind: "fact", label: `${who} to ${b.label} · straight line`, value: `${fmtNum(km, 3)} km`, detail: `${Math.round(mi).toLocaleString("en-US")} mi as the crow flies`, copy: `${Math.round(km)} km`, src };
+  }
+  return wdMore(w, d, who, desc, d.src || src);
+};
+// ----- Task 334: the newer facts (server/03-data wdFor: d.v = the asked property's current values, d.x = a few more) -----
+// Units by Wikidata item: [kind, factor to the base unit] (km², km, kg, minutes, u = dalton)
+const WD_U = { Q712226: ["area", 1], Q232291: ["area", 2.589988110336], Q35852: ["area", 0.01], Q25343: ["area", 1e-6], Q828224: ["len", 1], Q11573: ["len", 0.001], Q253276: ["len", 1.609344], Q11570: ["kg", 1], Q41803: ["kg", 0.001], Q613726: ["kg", 1e21], Q11574: ["min", 1 / 60], Q7727: ["min", 1], Q25235: ["min", 60], Q483261: ["u", 1], Q4859: ["u", 1], "g/mol": ["gmol", 1] };
+const wdQty = (vs, kind) => { for (const v of vs || []) { const u = v && WD_U[v.unit], a = v ? Number(v.amount) : NaN; if (u && u[0] === kind && Number.isFinite(a) && a > 0) return a * u[1]; } return null; };
+const big = (x) => (x >= 1e15 ? fmtNum(x, 4).replace(/\^(−?\d+)/, (_, e) => [...e].map((c) => "⁰¹²³⁴⁵⁶⁷⁸⁹"["0123456789".indexOf(c)] || "⁻").join("")) : x >= 1e6 && x < 1e15 ? `${fmtNum(x / 10 ** (3 * Math.floor(Math.log10(x) / 3)), 4)} ${["million", "billion", "trillion"][Math.floor(Math.log10(x) / 3) - 2]}` : fmtNum(x, 6));
+const deg = (x, pos, neg) => `${fmtNum(Math.abs(x), 6)}° ${x >= 0 ? pos : neg}`;
+const names = (vs, n) => (vs || []).map((v) => v && v.label).filter(Boolean).slice(0, n);
+const wdMore = (w, d, who0, desc, src) => {
+  const who = who0.charAt(0).toUpperCase() + who0.slice(1);
+  const v = d.v[0], x = d.x || {}, one = (k, label, value, detail, copy) => ({ kind: "fact", label: `${who} · ${label}`, value, detail: detail || desc.slice(3), copy: copy || value, src });
+  switch (w.fact) {
+    case "capital": case "currency": case "president": case "pm": {
+      if (!v.label) return null;
+      return one(0, { capital: "capital", currency: "currency", president: "head of state", pm: "head of government" }[w.fact], v.label, d.v.length > 1 ? `also ${names(d.v.slice(1), 3).join(", ")}` : "");
+    }
+    case "languages": case "director": {
+      const ns = names(d.v, w.fact === "director" ? 3 : 6);
+      if (!ns.length) return null;
+      return one(0, w.fact === "director" ? (ns.length > 1 ? "directors" : "director") : (ns.length > 1 ? "official languages" : "official language"), ns.join(", "));
+    }
+    case "area": { const a = wdQty(d.v, "area"); return a ? one(0, "area", `${fmtNum(a, 6)} km²`, `${fmtNum(a / 2.589988110336, 6)} sq mi${desc}`, `${plain(a)} km²`) : null; }
+    case "length": { const a = wdQty(d.v, "len"); return a ? one(0, "length", `${fmtNum(a, 6)} km`, `${fmtNum(a / 1.609344, 6)} mi${desc}`, `${plain(a)} km`) : null; }
+    case "runtime": { const a = wdQty(d.v, "min"); if (!a) return null; const h = Math.floor(Math.round(a) / 60), mn = Math.round(a) % 60; return one(0, "runtime", h ? `${h} h ${mn} min` : `${mn} min`, `${Math.round(a)} minutes${desc}`, `${Math.round(a)} min`); }
+    case "coords": {
+      if (!Number.isFinite(v.lat) || !Number.isFinite(v.lon)) return null;
+      const la = deg(v.lat, "N", "S"), lo = deg(v.lon, "E", "W");
+      if (w.sub === "latitude") return one(0, "latitude", la, `longitude ${lo}${desc}`);
+      if (w.sub === "longitude") return one(0, "longitude", lo, `latitude ${la}${desc}`);
+      return one(0, "coordinates", `${la}, ${lo}`, desc.slice(3), `${v.lat}, ${v.lon}`);
+    }
+    case "ccode": case "callcode": case "iso": {
+      if (typeof v !== "string") return null;
+      const more = [x.P298 && `ISO alpha-3 ${x.P298}`, x.P220 && `ISO 639-3 ${x.P220}`, x.P297 && `ISO ${x.P297}`, w.fact !== "callcode" && x.P474 && `calling code ${x.P474}`, x.P78 && `domain ${x.P78}`].filter(Boolean);
+      return one(0, w.fact === "callcode" ? "calling code" : d.p === "P218" ? "ISO 639-1 code" : "ISO country code", v, more.join(" · ") || desc.slice(3));
+    }
+    case "dial": case "iata": case "elemn": case "tld": {
+      if (!v.label) return null;
+      const what = { dial: `Calling code +${w.s}`, iata: `Airport code ${w.s}`, elemn: `Element ${w.s}`, tld: `Domain ${w.s}` }[w.fact];
+      const more = [x.P246 && `symbol ${x.P246}`, x.P2067 && wdQty([x.P2067], "u") && `atomic mass ${fmtNum(wdQty([x.P2067], "u"), 8)} u`, w.fact !== "elemn" && (v.desc || d.desc)].filter(Boolean);
+      const val = w.fact === "elemn" ? v.label.charAt(0).toUpperCase() + v.label.slice(1) : v.label;
+      return { kind: "fact", label: what, value: val, detail: more.join(" · "), copy: val, src };
+    }
+    case "symbol": case "amass": case "anum": {
+      const sym = w.fact === "symbol" ? v : x.P246, am = wdQty(w.fact === "amass" ? d.v : [x.P2067], "u"), an = w.fact === "anum" ? Number(v.amount) : x.P1086 ? Number(x.P1086.amount) : NaN;
+      const head = w.fact === "symbol" ? sym : w.fact === "amass" ? (am ? `${fmtNum(am, 8)} u` : "") : Number.isFinite(an) ? String(an) : "";
+      if (!head || typeof head !== "string") return null;
+      const more = [w.fact !== "symbol" && typeof sym === "string" && `symbol ${sym}`, w.fact !== "anum" && Number.isFinite(an) && `atomic number ${an}`, w.fact !== "amass" && am && `atomic mass ${fmtNum(am, 8)} u`].filter(Boolean);
+      return one(0, { symbol: "symbol", amass: "atomic mass", anum: "atomic number" }[w.fact], head, more.join(" · "));
+    }
+    case "mass": {
+      const kg = wdQty(d.v, "kg"), u = wdQty(d.v, "u");
+      if (u && !kg) return one(0, "atomic mass", `${fmtNum(u, 8)} u`);
+      return kg ? one(0, "mass", `${big(kg)} kg`, desc.slice(3), `${kg} kg`) : null;
+    }
+    case "fromearth": {
+      const ks = d.v.map((q) => wdQty([q], "len")).filter(Boolean).sort((a, b) => a - b);
+      if (!ks.length) return null;
+      const lo = ks[0], hi = ks[ks.length - 1], mi = (k) => big(k / 1.609344);
+      return { kind: "fact", label: `${who} · distance from Earth`, value: lo === hi ? `${big(lo)} km` : `${big(lo)} to ${big(hi)} km`, detail: lo === hi ? `${mi(lo)} mi` : `closest to farthest · ${mi(lo)} to ${mi(hi)} mi`, copy: `${lo === hi ? plain(lo) : `${plain(lo)}-${plain(hi)}`} km`, src };
+    }
+    case "molar": {
+      const g = wdQty(d.v, "gmol");
+      return g ? one(0, "molar mass", `${fmtNum(g, 8)} g/mol`, [v.f && `formula ${v.f}`, desc.slice(3)].filter(Boolean).join(" · ")) : null;
+    }
+    case "moons": return v.n ? one(0, "moons", v.n, d.desc || "") : null;
   }
   return null;
 };

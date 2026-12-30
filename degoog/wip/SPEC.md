@@ -358,6 +358,10 @@ Per category:
     computed locally; sunrise/sunset (Open-Meteo), moon phases and solar eclipses (U.S. Naval Observatory), a country's public
     holidays (Nager.Date) and on this day (Wikipedia) looked up live when searched, the source named; source down = no box. No
     fact tables in the code; the existing answer card look.
+19. Facts: countries, codes, elements, molar mass, planets (task 334, Alex 2026-12-29, "first seven groups"): each fact looked up
+    live when searched at a named source shown in the card's head (Wikidata's current claim only; PubChem for molar mass; NASA
+    for moon counts); no fact tables in the code; source down = no box. Balancing an equation is math, done locally. The
+    existing answer card look (value + one detail line), no new style.
 
 ## 8. Dictionary-like things
 "how about definitions  or anything related never appear anywhere unless i explicitly say definition or some equivalent thing or related thing"
