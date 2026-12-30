@@ -87,3 +87,15 @@ test("basalt: the PC watcher runs one Basalt on 127.0.0.1, pauses it for games, 
   const app = fs.readFileSync(new URL("../files/vision/app.py", import.meta.url), "utf8");
   for (const gone of ['"/chat"', '"/chat/game"', '"/score"', '"/near"', "CHAT_SMALL"]) expect(app).not.toContain(gone);
 });
+
+// Task 318 (2026-12-29): the 35B's serve settings, each tried alone against the start three times (queue/found/318.md).
+// Only a longer context won (65536 tokens for long chats and the coding agent, no cost measured); the rest stayed as they were.
+test("task 318: the watcher's Basalt config has 65536 tokens of context and keeps the settings that won", () => {
+  const job = fs.readFileSync(new URL("../../autoupdate-job.ps1", import.meta.url), "utf8");
+  const m = job.match(/public static string Config\(string model\) \{\s*return (.*);\s*\}/);
+  expect(m).not.toBeNull();
+  const cfg = JSON.parse((0, eval)(m[1].replace('model.Replace("\\\\", "/")', '"C:/m/stq3.basalt"')));
+  expect(cfg.models[0]).toMatchObject({ model: "C:/m/stq3.basalt", kv: "int8", "max-context": 65536, drafter: "dflash2", "max-running": 2, "ram-reserve-mib": 2048, "checkpoint-pool-mib": 1024 });
+  expect(cfg.models[0]["expert-profile-save"]).toBeUndefined();
+  expect(job).toContain('public const string Ver = "v0.11.0"');
+});
