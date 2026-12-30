@@ -73,6 +73,8 @@ Still open: captions A, B or C; side switch; loop and audio only.
 
 Captions, mixing (2026-12-29): "feels like its gotta be some ideas from a and some ideas from b, make creative and best smoothest comhboes". Shown: 1 (pick) = CC stands still and only L, M, S rolls beside it, as the x does at the speed; off = the letter rolls away, CC moves to the middle and a line is drawn through it; 2 = only CC at rest, while pulling it fades into the words Large, Mid, Small, Off, each written in its own size, and back to CC 0.65 s after letting go; 3 = CC itself grows and shrinks, the word rolls under it while pointed at. In all: large on top, a click flips between off and the last size, the caption follows live.
 
+"actually nah get rid of 3" (2026-12-29, sent right as the three captions combinations appeared): captions combination 3 is out. It could also mean the 3x speed he had asked for just before; asked him, 3x stays in the list until he answers.
+
 ## Old layout ideas (worked out with ChatGPT, its chats are gone; read from commit 705a722 on 2026-12-26)
 He said: "i dont want tit like chat mde it but i want u to see the ideas we came up wwith and bring them back into the discussionf or layout and ui".
 - In the pick shown 2026-12-26: description without a box; Description | Transcript tabs (replaces the transcript button); comments without boxes, long ones cut with "more"; plain icons instead of filled buttons; page centred, 1480 px at most; click the title to copy the YouTube link.
