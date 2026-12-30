@@ -38,6 +38,43 @@ function Sync-ChatApp {
   }
   try { if (-not ((& tailscale.exe serve status 2>&1 | Out-String) -match ':8445\b')) { & tailscale.exe serve --bg --https=8445 http://127.0.0.1:3020 2>&1 | Out-Null } } catch {}
 }
+# Task 316 (Alex 2026-12-28): the one loaded model offered two ways, picked in the model list: "Qwen" (thinking off, as the AI box
+# uses it) and "Qwen, think harder" (thinking on at Basalt's reasoning_effort "low": on 64 made-up questions with known answers
+# low got 64 right in 107 s, high 64 in 156 s, off 55 in 160 s; room for the thought: 16000 answer tokens, the model's own
+# temperature 1.0 / top_p 0.95 / top_k 20). Same model, nothing more loaded. Open WebUI keeps these as model settings in its own
+# database (no env var for them), so this adds the two rows once his account exists (the first visit makes it; until then it
+# does nothing and a later run does it). A row already there is never touched: his own edits of them stay.
+$chatSeed = @'
+import sqlite3, json, time, uuid
+c = sqlite3.connect('/app/backend/data/webui.db', timeout=20)
+u = c.execute("select id from user where role='admin' order by created_at limit 1").fetchone()
+if not u:
+    print('no account yet'); raise SystemExit
+bid = c.execute("select id from model where id='qwen4'").fetchone()
+now = int(time.time())
+meta = {"profile_image_url": None, "background_image_url": None, "i18n": None, "knowledge": None, "subagents": None, "voice": None, "voice_avatar": None, "capabilities": {}}
+rows = [
+  ('qwen4', None, 'Qwen', {"reasoning_effort": "none"}, 'Answers at once, no thinking (as the AI box does).'),
+  ('qwen4-think', 'qwen4', 'Qwen, think harder', {"reasoning_effort": "low", "temperature": 1.0, "top_p": 0.95, "top_k": 20, "max_tokens": 16000}, 'The same model, thinking first: slower, for hard questions (sums, logic, code).'),
+]
+n = 0
+for i, b, name, params, d in rows:
+    if c.execute("select 1 from model where id=?", (i,)).fetchone(): continue
+    m = dict(meta); m["description"] = d
+    c.execute("insert into model (id,user_id,base_model_id,name,params,meta,updated_at,created_at,is_active,version_id) values (?,?,?,?,?,?,?,?,1,?)",
+              (i, u[0], b, name, json.dumps(params), json.dumps(m), now, now, str(uuid.uuid4())))
+    c.execute("insert into access_grant (id,resource_type,resource_id,principal_type,principal_id,permission,created_at) values (?,?,?,?,?,?,?)",
+              (str(uuid.uuid4()), 'model', i, 'user', '*', 'read', now))
+    n += 1
+c.commit(); print('added %d' % n)
+'@
+function Sync-ChatModels {
+  try {
+    $r = ($chatSeed | docker exec -i ct-chat python3 - 2>&1 | Out-String).Trim()
+    if ($r -match 'added [1-9]') { "chat app: the two ways to ask (normal, think harder) added to the model list" }
+  } catch {}
+}
 Sync-ChatApp
+Sync-ChatModels
 $ctT['chat'] = $ctSw.Elapsed.TotalSeconds
 # ----- end chat app -----
