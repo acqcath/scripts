@@ -541,7 +541,12 @@ public static class ModelRule {
   // Task 318.1 found a watcher that adopts a running Basalt never applied a changed config. running = the config the running
   // one was started with (null = unknown: started before this rule): a different one restarts it once, when no answer is
   // being written (in flight 0) and no game holds the card (paused)
-  public static bool Stale(string running, string cfg) { return running != cfg; }
+  // Task 344: running.json alone was trusted, but a Basalt can be started by code that never writes it (an older watcher
+  // relaunching it during a release: 2026-12-30 16:35 ran stq3.basalt while running.json named the new pack). So running.json
+  // counts only for the Basalt it was written for: ranAt = the "started" Basalt's /v1/status gave the watcher that launched
+  // it (running-at.txt), now = what the running one says. Unknown or another start = stale.
+  public static bool Stale(string running, string cfg, string ranAt, string now) { return running != cfg || string.IsNullOrEmpty(ranAt) || ranAt != now; }
+  public static string StartedOf(string status) { var m = System.Text.RegularExpressions.Regex.Match(status ?? "", "\"started\":\\s*(\\d+)"); return m.Success ? m.Groups[1].Value : ""; }
   public static bool RestartNow(bool stale, int inFlight, bool paused) { return stale && inFlight == 0 && !paused; }
 }
 // Task 278: the 35B (Qwen4, STQ 3-bit, Basalt v0.11.0, found/271.md) as degoog's AI and Alex's own chat. ONE Basalt
@@ -557,7 +562,7 @@ public static class Basalt {
   // `uv sync --frozen` first (v0.12.0 refuses to start without it); if that fails, the older one that is installed stays.
   public const string Ver = "v0.11.0", Base = "v0.11.0", Api = "http://127.0.0.1:18095", Web = "http://127.0.0.1:18096";
   static string dir, eng = "podman.exe", log, key = "", lastC = "";
-  static Process proc; static DateTime started; static string model = "", cfg = ""; static bool stale, loadedOnce; static readonly System.Collections.Generic.List<DateTime> ends = new System.Collections.Generic.List<DateTime>();
+  static Process proc; static DateTime started; static string model = "", cfg = ""; static bool stale, loadedOnce, adopted, fresh; static readonly System.Collections.Generic.List<DateTime> ends = new System.Collections.Generic.List<DateTime>();
   static readonly object gate = new object(); static bool off;
   public static string Last = "";
   static void Log(string t) { Last = t; if (log == null) return; try { File.AppendAllText(log, DateTime.Now.ToString("s") + " " + t + Environment.NewLine); } catch {} }
@@ -615,11 +620,7 @@ public static class Basalt {
     // the text models first (at most 5 min: a ct-vision that never comes doesn't keep the AI off)
     for (int i = 0; i < 60; i++) { if (Run(eng, "exec ct-vision python3 -c \"import urllib.request as u;u.urlopen('http://127.0.0.1:8077/health',timeout=3)\"").Trim() == "") break; Thread.Sleep(5000); }
     if (!Adopt()) Launch();
-    else {
-      var rf = B("running.json");
-      stale = ModelRule.Stale(File.Exists(rf) ? File.ReadAllText(rf) : null, cfg);
-      if (stale) Log("the running Basalt was started with another config: restarting it once no answer is being written");
-    }
+    else adopted = true; // Mind's first status read decides whether it runs this config (task 344)
     Serve();
     new Thread(Mind) { IsBackground = true, Name = "ct-basalt-mind" }.Start();
   }
@@ -631,6 +632,14 @@ public static class Basalt {
       try {
         if (off || key == "") continue;
         var st = Get("/v1/status"); if (st == null) continue;
+        var now = ModelRule.StartedOf(st); var af = B("running-at.txt");
+        if (fresh && now != "") { fresh = false; try { File.WriteAllText(af, now); } catch {} } // the one this watcher launched
+        if (adopted && now != "") {
+          adopted = false; var rf = B("running.json");
+          stale = ModelRule.Stale(File.Exists(rf) ? File.ReadAllText(rf) : null, cfg, File.Exists(af) ? File.ReadAllText(af).Trim() : null, now);
+          if (stale) Log("the running Basalt was not started with this config (" + B("degoog.json") + "): restarting it once no answer is being written");
+          else Log("the running Basalt runs this config");
+        }
         bool paused = Flag(st, "asleep") || Flag(st, "external_sleep"); var h = Health(); if (h != null) paused = paused || Flag(h, "paused");
         if (Flag(st, "loaded")) loadedOnce = true;
         else if (!loadedOnce && !paused && !Flag(st, "loading") && model == B(ModelRule.Want)) {
@@ -670,8 +679,8 @@ public static class Basalt {
   static void Launch() {
     lock (gate) {
       if (off) return;
-      try { File.Copy(B("degoog.json"), B("running.json"), true); } catch {} // task 338: the config this Basalt starts with
-      loadedOnce = false;
+      try { File.Copy(B("degoog.json"), B("running.json"), true); File.Delete(B("running-at.txt")); } catch {} // task 338: the config this Basalt starts with
+      loadedOnce = false; fresh = true; adopted = false; // task 344: Mind records this Basalt's start (running-at.txt)
       var sl = B("serve.log"); try { if (File.Exists(sl) && new FileInfo(sl).Length > 5000000) File.Delete(sl); } catch {}
       // task 296: Basalt writes its log to the file itself (cmd's >>), never through a pipe of this watcher: a watcher
       // restarted for a release left the adopted Basalt with a dead pipe, and every wake then died on its first print
@@ -1207,8 +1216,30 @@ function Start-Runner {
     } finally { foreach ($k in $old.Keys) { [Environment]::SetEnvironmentVariable($k, $old[$k], 'Process') } }
   } catch { Stop-Log 'runner' "not started: $(Short $_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"; Wake-At (Get-Date).AddMinutes(31) }
 }
+# Task 344: the model file the running 35B really has loaded (its engine's --model; no engine = unloaded, nothing to say)
+# against the one its config names: a difference is a job.lanes line on the status feed, once, until they match again
+function Basalt-Mismatch($cmdLines, $cfgText) {
+  $want = $null; try { $want = (($cfgText | ConvertFrom-Json).models | Select-Object -First 1).model } catch {}
+  if (-not $want) { return '' }
+  foreach ($l in @($cmdLines)) {
+    if ([string]$l -match '--model\s+("([^"]+)"|(\S+))') {
+      $got = if ($Matches[2]) { $Matches[2] } else { $Matches[3] }
+      if ((($got -replace '\\', '/').ToLower()) -ne (($want -replace '\\', '/').ToLower())) { return "the 35B has $(Split-Path $got -Leaf) loaded but its config names $(Split-Path $want -Leaf) (the watcher restarts it when idle)" }
+    }
+  }
+  return ''
+}
+function Check-Basalt {
+  try {
+    $cf = Join-Path $dir 'basalt\degoog.json'; if (-not (Test-Path $cf)) { return }
+    $cl = @(Get-CimInstance Win32_Process -Filter "Name='basalt.exe'" -ErrorAction Stop | ForEach-Object { $_.CommandLine })
+    $why = Basalt-Mismatch $cl ([IO.File]::ReadAllText($cf))
+    if ($why) { Stop-Log 'basalt' $why } else { Clear-Stop 'basalt' }
+  } catch {}
+}
 function Finish-Wake {
   Check-Signin
+  Check-Basalt
   Start-Runner
   Setup-Watcher; Push-Needs; PostStatus
 }
@@ -1276,6 +1307,10 @@ try {
       Finish-Wake; return
     }
   }
+  # task 344 (330.1's leftover): this version's watcher.ps1 is on disk before the installer runs, so the watcher restarts into
+  # it even when the install never returns (2026-12-30 17:17 and 17:47: stopped after 30 min, Finish-Wake never ran, the
+  # PC kept the 16:35 watcher without task 330's vision config)
+  Setup-Watcher
   $clip = $null; try { $clip = Get-Clipboard -Raw -ErrorAction Stop } catch {}
   $out = ''
   try { $out = & ([scriptblock]::Create($code)) *>&1 | Out-String -Width 200 } catch { $out = "installer error: $($_.Exception.Message)" }

@@ -178,7 +178,7 @@ test("a test's fake server answers this computer only, so Windows never asks", (
 });
 
 test("every wake starts the runner, hands over the waits and posts; a new runner must pass its own test first", () => {
-  expect(body(src, "Finish-Wake").replace(/\s+/g, " ")).toMatch(/Check-Signin Start-Runner Setup-Watcher; Push-Needs; PostStatus/);
+  expect(body(src, "Finish-Wake").replace(/\s+/g, " ")).toMatch(/Check-Signin Check-Basalt Start-Runner Setup-Watcher; Push-Needs; PostStatus/);
   const r = body(src, "Start-Runner");
   expect(r.indexOf("selftest ok")).toBeLessThan(r.indexOf("Move-Item $newF $liveF")); expect(r).toMatch(/liveF`" check"/); expect(r).toMatch(/error\.txt/);
   expect(body(src, "Push-Needs")).toMatch(/runner\\waits\.json/);
