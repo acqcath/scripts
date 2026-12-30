@@ -98,6 +98,9 @@ test("task 318: the watcher's Basalt config has 65536 tokens of context and keep
   const cfg = JSON.parse((0, eval)(m[1].replace('model.Replace("\\\\", "/")', '"C:/m/stq3.basalt"')));
   expect(cfg.models[0]).toMatchObject({ model: "C:/m/stq3.basalt", kv: "int8", "max-context": 65536, drafter: "dflash2", "max-running": 2, "ram-reserve-mib": 2048, "checkpoint-pool-mib": 1024 });
   expect(cfg.models[0]["expert-profile-save"]).toBeUndefined();
+  // task 330: pictures (a pasted screenshot, OpenWhispr's screen context) need vision on; dynamic = no card memory at rest
+  expect(cfg.models[0].vision).toBe("dynamic");
+  expect(cfg.server.vision).toBeUndefined();
   expect(job).toContain('public const string Ver = "v0.11.0"');
 });
 

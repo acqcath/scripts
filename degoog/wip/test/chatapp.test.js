@@ -110,11 +110,16 @@ c.commit()`;
   const rows = () => JSON.parse(py(`import sqlite3,json
 c=sqlite3.connect(${JSON.stringify(db)})
 print(json.dumps({r[0]:[r[1],json.loads(r[2]).get("description")] for r in c.execute("select id,name,meta from model")}))`));
+  const vis = () => JSON.parse(py(`import sqlite3,json
+c=sqlite3.connect(${JSON.stringify(db)})
+print(json.dumps({r[0]:json.loads(r[1]).get("capabilities") for r in c.execute("select id,meta from model")}))`));
   try {
     py(make);
     expect(run()).toBe("added 2"); // a new install gets the new name at once
     expect(rows()["qwen4-think"]).toEqual(["Qwen Thinking", "Thinks first, then answers: for maths, logic and code."]);
     expect(rows()["qwen4"][0]).toBe("Qwen");
+    // task 330: both can take a pasted picture (Basalt reads them now)
+    expect(vis()).toEqual({ qwen4: { vision: true }, "qwen4-think": { vision: true } });
     // an install that has 316's row: renamed once (description too), then left alone
     py(`import sqlite3
 c=sqlite3.connect(${JSON.stringify(db)})

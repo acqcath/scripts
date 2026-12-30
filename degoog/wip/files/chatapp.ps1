@@ -52,7 +52,7 @@ if not u:
     print('no account yet'); raise SystemExit
 bid = c.execute("select id from model where id='qwen4'").fetchone()
 now = int(time.time())
-meta = {"profile_image_url": None, "background_image_url": None, "i18n": None, "knowledge": None, "subagents": None, "voice": None, "voice_avatar": None, "capabilities": {}}
+meta = {"profile_image_url": None, "background_image_url": None, "i18n": None, "knowledge": None, "subagents": None, "voice": None, "voice_avatar": None, "capabilities": {"vision": True}}
 rows = [
   ('qwen4', None, 'Qwen', {"reasoning_effort": "none"}, 'Answers at once, no thinking (as the AI box does).'),
   ('qwen4-think', 'qwen4', 'Qwen Thinking', {"reasoning_effort": "low", "temperature": 1.0, "top_p": 0.95, "top_k": 20, "max_tokens": 16000}, 'Thinks first, then answers: for maths, logic and code.'),
@@ -64,7 +64,14 @@ for r in c.execute("select meta from model where id='qwen4-think' and name='Qwen
     c.execute("update model set name=?, meta=?, updated_at=? where id='qwen4-think' and name='Qwen, think harder'", (rows[1][2], json.dumps(m), now))
     print('renamed')
 for i, b, name, params, d in rows:
-    if c.execute("select 1 from model where id=?", (i,)).fetchone(): continue
+    if c.execute("select 1 from model where id=?", (i,)).fetchone():
+        ex = c.execute("select meta from model where id=?", (i,)).fetchone()
+        # task 330: Basalt reads pictures now; a row made before that gets the picture button once (his other edits stay)
+        m = json.loads(ex[0] or '{}'); cp = m.get("capabilities") or {}
+        if "vision" not in cp:
+            cp["vision"] = True; m["capabilities"] = cp
+            c.execute("update model set meta=?, updated_at=? where id=?", (json.dumps(m), now, i))
+        continue
     m = dict(meta); m["description"] = d
     c.execute("insert into model (id,user_id,base_model_id,name,params,meta,updated_at,created_at,is_active,version_id) values (?,?,?,?,?,?,?,?,1,?)",
               (i, u[0], b, name, json.dumps(params), json.dumps(m), now, now, str(uuid.uuid4())))
