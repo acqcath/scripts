@@ -77,8 +77,9 @@ const parse = (toks) => {
   if (i !== toks.length) throw 0;
   return v;
 };
-// Things that look like sums but aren't: phone numbers, dates, ZIP+4, course numbers, version numbers, ranges
-const NOT_MATH = /^24\/7$|^\d{2}-\d{3}$|^\d{3}-\d{3}-\d{4}$|^\d{5}-\d{4}$|^\d{4}-\d{1,2}-\d{1,2}$|^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$|^\d+(?:\.\d+){2,}$|^\d+-\d+$/;
+// Things that look like sums but aren't: phone numbers, dates, ZIP+4, course numbers, version numbers, ranges; a number
+// with two dots anywhere is an address or a version, never a number ("10.0.0.0/8" read as 1000 ÷ 8, task 337)
+const NOT_MATH = /^24\/7$|^\d{2}-\d{3}$|^\d{3}-\d{3}-\d{4}$|^\d{5}-\d{4}$|^\d{4}-\d{1,2}-\d{1,2}$|^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$|^\d+(?:\.\d+){2,}$|^\d+-\d+$|\d\.\d+\.\d/;
 export const calc = (q) => {
   const low = String(q).trim().toLowerCase(), asked = /^(?:what(?:'s| is)|whats|calculate|calc|compute|solve)\s/.test(low);
   let s = low.replace(/^(?:what(?:'s| is)|whats|calculate|calc|compute|solve)\s+/, "").replace(/\s*=\s*\??$|\?$/, "").trim();
