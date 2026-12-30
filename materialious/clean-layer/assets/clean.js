@@ -107,6 +107,21 @@ const cleanNames = new Map();
   addEventListener('popstate', mark); mark();
 })();
 
+/* The player reads clicks on itself as play and pause: our own controls keep theirs. */
+const cleanQuiet = box => { for (const t of ['click', 'dblclick', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend']) box.addEventListener(t, e => e.stopPropagation(), { passive: true }); };
+
+/* Theatre mode in the player bar, before fullscreen. It presses the app's own button, which is hidden under the video. */
+const cleanWide = () => {
+  const row = document.querySelector('#player-controls > nav > nav:last-child'), own = document.querySelector('.video-buttons > button.m.l');
+  let box = row?.querySelector('.clean-wide');
+  if (row && own && !box) {
+    box = document.createElement('span'); box.className = 'clean-wide'; box.innerHTML = '<button type="button" title="Theatre mode" aria-label="Theatre mode"><i>width_wide</i></button>';
+    box.firstChild.onclick = () => document.querySelector('.video-buttons > button.m.l')?.click();
+    cleanQuiet(box); row.querySelector(':scope > button:last-of-type').before(box);
+  }
+  box?.toggleAttribute('data-on', !!own && !own.classList.contains('surface-container-highest'));
+};
+
 /* Speed in the player bar (from Alex's old layout): "1x" opens a slider above it. It sets the video itself, so the app's own menu and keys stay in step. */
 const cleanSpeed = () => {
   const row = document.querySelector('#player-controls > nav > nav:last-child'), v = document.querySelector('#player-container video');
@@ -121,8 +136,7 @@ const cleanSpeed = () => {
   range.oninput = () => { v.playbackRate = +range.value; };
   range.onchange = () => range.blur();
   v.addEventListener('ratechange', draw); draw();
-  // The player reads clicks on itself as play and pause.
-  for (const t of ['click', 'dblclick', 'pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend']) box.addEventListener(t, e => e.stopPropagation(), { passive: true });
+  cleanQuiet(box);
   row.firstElementChild.after(box);
 };
 document.addEventListener('click', e => { const open = document.querySelector('.clean-speed[data-open]'); if (open && !open.contains(e.target)) open.removeAttribute('data-open'); }, true);
@@ -203,13 +217,6 @@ document.addEventListener('click', e => { const open = document.querySelector('.
       if (to !== t.data) { if (m[2].includes(',')) t.parentElement.title = t.data.trim(); t.data = to; }
     }
   };
-  // The watch page's buttons live behind one "more" button; the app's own row becomes its menu.
-  const menu = () => {
-    const row = $('.video-actions-row'); if (!row || row.querySelector('.clean-menu')) return;
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'clean-menu'; b.setAttribute('aria-label', 'More'); b.innerHTML = '<i>more_horiz</i>';
-    b.onclick = () => row.toggleAttribute('data-open'); row.append(b);
-  };
-  addEventListener('click', e => { if (!e.target.closest?.('.clean-menu')) $('.video-actions-row[data-open]')?.removeAttribute('data-open'); });
   // The next comments load before the end of the list is reached. A failed load leaves the app's own button.
   let list, count;
   const more = () => {
@@ -229,7 +236,7 @@ document.addEventListener('click', e => { const open = document.querySelector('.
     if (t && document.title !== t) document.title = t;
   };
   const tick = () => {
-    wait = 0; more(); name(); cleanSpeed(); menu(); moreReplies(); counts();
+    wait = 0; more(); name(); cleanSpeed(); cleanWide(); moreReplies(); counts();
     document.querySelectorAll('.comment-info > .author > .bold, .video-meta .author-text > .bold').forEach(b => {
       const full = cleanNames.get(b.closest('a')?.pathname.split('/')[2]), t = [...b.childNodes].find(n => n.nodeType === 3 && n.data.trim());
       if (full && t?.data.trim().endsWith('...')) t.data = full;

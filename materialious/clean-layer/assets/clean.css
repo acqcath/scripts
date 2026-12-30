@@ -20,6 +20,11 @@ body > div > #player-container { width: 100vw !important; height: 100dvh !import
 #player-controls .volume-control { padding-inline: 8px !important; }
 #player-controls .player-slider.volume { width: 80px !important; }
 #player-controls > nav > nav:last-child > button:nth-last-of-type(2):not(.primary) { display: none !important; } /* "fit to window": theatre mode and fullscreen cover it, and an embed already fills its window */
+.clean-wide { display: block; flex: none; }
+.clean-wide button { inline-size: 40px; block-size: 40px; min-inline-size: 0; min-block-size: 0; margin: 0; padding: 0; background: none; box-shadow: none; color: #fff; text-shadow: 0 1px 3px #000c; }
+.clean-wide[data-on] button { color: var(--primary); }
+:fullscreen .clean-wide, .full-window .clean-wide { display: none; }
+@media (max-width: 600px) { .clean-wide { display: none; } }
 .clean-speed { position: relative; display: block; flex: none; }
 .clean-speed button { inline-size: 44px; block-size: 40px; min-inline-size: 0; min-block-size: 0; margin: 0; padding: 0; background: none; box-shadow: none; color: #fff; font-size: 14px; font-weight: 600; text-shadow: 0 1px 3px #000c; }
 .clean-speed[data-changed] button { color: var(--primary); }
@@ -94,21 +99,24 @@ h5[data-copied]::after { content: 'YouTube link copied'; margin-inline-start: 12
 .video-meta .author .group button.circle { inline-size: 32px !important; block-size: 32px !important; margin-inline-start: 8px !important; background: none !important; color: var(--on-surface-variant) !important; }
 @media (hover: hover) { .video-meta .author:not(:hover, :focus-within) .group button.circle { opacity: 0; } }
 .video-buttons > [aria-label="Share"], .video-buttons > [aria-label="Sleep timer"].surface-container-highest { display: none !important; }
-/* One button, "more", holds the rest: theatre mode, transcript, save. It is the app's own row, shown as a list with its own labels. */
-.video-actions, .video-actions-row { position: relative; inline-size: auto !important; max-inline-size: none !important; padding: 0 !important; margin-inline-start: auto; }
-/* Likes: the icon and the count, large, beside the menu. Not a button here, so nothing about it looks or acts like one. */
+/* Transcript and save stand on top of the opened description. They stay the app's own buttons, so their windows open where they should. */
+.video-meta { position: relative; }
+.video-actions, .video-actions-row { inline-size: auto !important; max-inline-size: none !important; padding: 0 !important; margin-inline-start: auto; }
+.video-buttons { display: none !important; position: absolute !important; inset: calc(100% + 48px) auto auto 0; gap: 8px !important; inline-size: auto !important; max-inline-size: none !important; }
+.video-meta:has(~ article > details[open] > #description) .video-buttons { display: flex !important; }
+details[open] > #description ~ .description { padding-block-start: 44px !important; }
+.video-buttons > button { box-sizing: border-box !important; block-size: 32px !important; min-block-size: 0 !important; min-inline-size: 0 !important; margin: 0 !important; padding: 0 12px !important; gap: 6px !important; border-radius: 16px !important; background: var(--surface-container) !important; color: var(--on-surface) !important; font-size: 13px; font-weight: 500; }
+.video-buttons > button:hover, .video-buttons > button:not(.surface-container-highest) { background: var(--surface-container-highest) !important; }
+.video-buttons > button.m.l { display: none !important; } /* theatre mode: in the player bar */
+.video-buttons > button > i { font-size: 18px !important; inline-size: 18px !important; block-size: 18px !important; min-inline-size: 0 !important; }
+.video-buttons > button > .tooltip { position: static !important; inset: auto !important; transform: none !important; translate: none !important; opacity: 1 !important; visibility: inherit !important; padding: 0 !important; margin: 0 !important; background: none !important; box-shadow: none !important; color: inherit !important; font: inherit !important; }
+.video-buttons > button[aria-haspopup]:not([aria-label])::after { content: 'Save to playlist'; position: static; inset: auto; background: none; opacity: 1; inline-size: auto; block-size: auto; }
+
+/* Likes: the icon and the count, large, at the end of the channel line. Not a button here, so nothing about it looks or acts like one. */
 .video-actions-row { display: flex !important; flex-wrap: nowrap !important; align-items: center; gap: 12px !important; }
 .video-likes { flex: none; pointer-events: none; }
 .video-likes button { block-size: 40px !important; min-block-size: 0 !important; min-inline-size: 0 !important; margin: 0 !important; padding: 0 !important; gap: 8px !important; background: none !important; color: var(--on-surface) !important; font-size: 16px !important; font-weight: 600 !important; }
 .video-likes i { inline-size: 24px !important; block-size: 24px !important; min-inline-size: 0 !important; font-size: 24px !important; color: var(--primary) !important; }
-.clean-menu { inline-size: 40px !important; block-size: 40px !important; min-inline-size: 0 !important; padding: 0 !important; margin: 0 -8px 0 0 !important; border-radius: 20px !important; background: none !important; color: var(--on-surface) !important; }
-.clean-menu:hover, [data-open] > .clean-menu { background: var(--surface-container) !important; }
-.video-buttons { position: absolute !important; inset: calc(100% + 4px) -8px auto auto; z-index: 20; visibility: hidden; display: grid !important; gap: 0 !important; inline-size: 200px !important; max-inline-size: none !important; padding: 8px 0; border-radius: 12px; background: var(--surface-container); box-shadow: 0 8px 24px #0008; }
-[data-open] > .video-buttons, .video-buttons dialog { visibility: visible; }
-.video-buttons > button { box-sizing: border-box !important; inline-size: 100% !important; block-size: 40px !important; min-inline-size: 0 !important; margin: 0 !important; padding: 0 16px !important; justify-content: flex-start !important; gap: 12px !important; border-radius: 0 !important; background: none !important; color: var(--on-surface) !important; font-size: 14px; font-weight: 500; }
-.video-buttons > button:hover, .video-buttons > button:not(.surface-container-highest) { background: var(--surface-container-highest) !important; }
-.video-buttons > button > .tooltip { position: static !important; inset: auto !important; transform: none !important; translate: none !important; opacity: 1 !important; visibility: inherit !important; padding: 0 !important; margin: 0 !important; background: none !important; box-shadow: none !important; color: inherit !important; font: inherit !important; }
-.video-buttons > button[aria-haspopup]:not([aria-label])::after { content: 'Save to playlist'; position: static; inset: auto; background: none; opacity: 1; inline-size: auto; block-size: auto; }
 
 /* No boxes under the video, not even while it loads. */
 html[data-watch] main > .grid > :first-child > article.border, .comment.border { border: 0 !important; background: none !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; }
