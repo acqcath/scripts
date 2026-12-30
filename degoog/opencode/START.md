@@ -1,13 +1,14 @@
 # OpenCode on the local 35B (tasks 317, 317.9)
 
 A coding agent that runs only on Basalt (the same 35B as degoog's AI), as a normal desktop app. No hosted model, no sharing,
-no self-update. It asks before every edit, command and any file outside the project. Thinking is on "high" for OpenCode
+no self-update. It asks before every edit, command and any file outside the project. Thinking is on "high" (the level shown is the level sent; low is the only other one offered) for OpenCode
 only; degoog's box, follow-ups and chat are untouched. Context 65536 = the watcher's Basalt `max-context`.
 Pinned: OpenCode desktop v2.7.0 (official release, SHA-256 checked by `setup.ps1`).
 
 ## On the PC
 1. Start (or the Command Palette): type **OpenCode**, Enter.
-2. Pick your project folder (Open project).
+2. Your first project is `Projects` in your user folder (outside OneDrive, so nothing the agent writes is uploaded). Setup removes an empty
+   "Default Project" the app made in Documents; one with files is left alone. Other folders: Open project.
 3. Type what you want. Basalt must be running (the watcher starts it).
 
 Already set up. To set it up again: `powershell -ExecutionPolicy Bypass -File setup.ps1` (this folder): it checks the
