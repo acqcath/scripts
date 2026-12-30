@@ -526,14 +526,33 @@ public static class Game {
 // (Game.Sender -> Pause), wake when it closes. It starts after ct-vision answers (the text models must be on the card first:
 // Basalt takes whatever is free). Log: basalt.txt; Basalt's own log: basalt\serve.log (nothing leaves the PC).
 public static class Basalt {
-  public const string Ver = "v0.11.0", Api = "http://127.0.0.1:18095", Web = "http://127.0.0.1:18096";
+  // Task 318.1: Ver is the engine this file wants; Base is the one that ran without a package install. A newer Ver gets
+  // `uv sync --frozen` first (v0.12.0 refuses to start without it); if that fails, the older one that is installed stays.
+  public const string Ver = "v0.11.0", Base = "v0.11.0", Api = "http://127.0.0.1:18095", Web = "http://127.0.0.1:18096";
   static string dir, eng = "podman.exe", log, key = "", lastC = "";
   static Process proc; static DateTime started; static readonly System.Collections.Generic.List<DateTime> ends = new System.Collections.Generic.List<DateTime>();
   static readonly object gate = new object(); static bool off;
   public static string Last = "";
   static void Log(string t) { Last = t; if (log == null) return; try { File.AppendAllText(log, DateTime.Now.ToString("s") + " " + t + Environment.NewLine); } catch {} }
   static string B(string rel) { return Path.Combine(dir, "basalt", rel); }
-  static string Bin { get { return B(@"" + Ver + @"\basalt-" + Ver + @"-windows-x64\bin\basalt.exe"); } }
+  static string use = Ver;
+  static string Root(string v) { return B(v + @"\basalt-" + v + @"-windows-x64"); }
+  static string BinOf(string v) { return Path.Combine(Root(v), @"bin\basalt.exe"); }
+  static string Bin { get { return BinOf(use); } }
+  // the version to run: Ver once its packages are in (marker synced.txt in its folder); else the older installed one
+  public static string Choose() {
+    if (Ver == Base) return Ver;
+    var marker = Path.Combine(Root(Ver), "synced.txt");
+    if (File.Exists(BinOf(Ver))) {
+      if (File.Exists(marker)) return Ver;
+      var uv = B(@"uv\Scripts\uv.exe");
+      var o = File.Exists(uv) ? Run(uv, "sync --frozen --project \"" + Root(Ver) + "\"", null, 900000) : "error: no uv.exe";
+      if (LastExit == 0) { File.WriteAllText(marker, DateTime.Now.ToString("s")); return Ver; }
+      Log(Ver + ": uv sync --frozen failed, keeping " + Base + ": " + o.Trim());
+    }
+    return Base;
+  }
+  static int LastExit = -1;
   // the config Basalt reads (task 271's winner: dflash2, int8 cache; 277: 2 GB RAM kept free); written each start.
   // Task 318 (queue/found/318.md, 3 runs each against the start): 65536 tokens of context cost nothing measurable (speed, first
   // words, SSD, commit, ranking); 131072 was slower. nvfp4 cache, mtp, a 4 GB checkpoint pool, expert-profile-save and v0.12.0
@@ -546,15 +565,16 @@ public static class Basalt {
     new Thread(() => { try { Boot(); } catch (Exception e) { Log("start failed: " + e.Message); } }) { IsBackground = true, Name = "ct-basalt" }.Start();
   }
   static bool Up() { try { var r = (HttpWebRequest)WebRequest.Create(Api + "/health"); r.Timeout = 2000; using (r.GetResponse()) return true; } catch { return false; } }
-  static string Run(string exe, string args, string stdin = null) {
+  static string Run(string exe, string args, string stdin = null, int wait = 60000) {
     try {
       var psi = new ProcessStartInfo(exe, args) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, RedirectStandardInput = stdin != null };
       var p = Process.Start(psi); if (stdin != null) { p.StandardInput.Write(stdin); p.StandardInput.Close(); }
-      var o = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd(); p.WaitForExit(60000); return o;
-    } catch (Exception e) { return "error: " + e.Message; }
+      var o = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd(); p.WaitForExit(wait); LastExit = p.HasExited ? p.ExitCode : -1; return o;
+    } catch (Exception e) { LastExit = -1; return "error: " + e.Message; }
   }
   static void Boot() {
     var model = B(@"models\stq3.basalt");
+    use = Choose();
     if (!File.Exists(Bin) || !File.Exists(model)) { Log("not on this PC: " + Bin); return; }
     var kf = B("key.txt");
     if (!File.Exists(kf)) { var b = new byte[24]; using (var g = System.Security.Cryptography.RandomNumberGenerator.Create()) g.GetBytes(b); File.WriteAllText(kf, BitConverter.ToString(b).Replace("-", "").ToLowerInvariant()); }
