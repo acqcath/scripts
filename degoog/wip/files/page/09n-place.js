@@ -38,8 +38,11 @@ const ansPass = () => {
     const fa = fd && fd.f && webTab && page <= 1 && SHOW.ans !== false ? CT.foodAnswer(CT.foodQuery(q), fd) : null;
     // task 335: sun, moon, eclipses, public holidays, on this day: the same way (source down or nothing found = no box)
     const cd = !fa && webTab && page <= 1 && SHOW.ans !== false ? ready("cal", key) : null, ca = cd && cd.c ? CT.calAnswer(CT.calQuery(q), cd.c) : null;
+    // task 336: a physical constant, the same way (NIST down = no box)
+    const cs = !fa && !ca && webTab && page <= 1 && SHOW.ans !== false ? ready("cst", key) : null, csa = cs && cs.c ? CT.cstAnswer(CT.cstQuery(q), cs.c) : null;
     if (fa) ansVal = fa;
     else if (ca) ansVal = ca;
+    else if (csa) ansVal = csa;
     else if (j && j.cycles) ansVal = CT.eolAnswer(CT.eolQuery(q), j.cycles);
     else if (w && w.d) ansVal = CT.wdAnswer(CT.wdQuery(q), w.d);
     else if (cm && cm.c) ansVal = CT.cmuAnswer(cmuQ(q), cm.c.course, cm.c.fces);
