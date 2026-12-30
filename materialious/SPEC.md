@@ -79,6 +79,8 @@ His answer (2026-12-29): "3x speed. btw all the caption combnos sucks. what i li
 
 His answer (2026-12-29): "feel like one is good but its kinda goofy. make it not goofy somehow". So the rolling icon stays the base. Taken out: the spring (it overshot), the growing and shrinking icon, the stack of neighbour icons on hover, the slash being drawn. Shown: 1 = same roll, one icon visible at a time, all one size, plain ease without overshoot; 2 (pick) = the icon never moves, a 3 px marker beside it glides between three dots (large on top), visible only while pointed at or pulled. In both the caption itself shows the size, click = on/off, purple = on, grey with slash = off.
 
+His answer (2026-12-29): "i like one but make it less goofy". So the roll is chosen, the marker version is out. Shown, one version only: the icon's frame (26x20, 2 px border, radius 5) stands still and only the letters CC roll inside it, cut off at the frame, in 7.5, 10 and 13 px (large comes from above, 15 px apart, plain ease, no bounce, 20 px of pull per step). Same idea as the x that stands still at the speed. Click = on/off, purple = on, grey with slash = off.
+
 ## Old layout ideas (worked out with ChatGPT, its chats are gone; read from commit 705a722 on 2026-12-26)
 He said: "i dont want tit like chat mde it but i want u to see the ideas we came up wwith and bring them back into the discussionf or layout and ui".
 - In the pick shown 2026-12-26: description without a box; Description | Transcript tabs (replaces the transcript button); comments without boxes, long ones cut with "more"; plain icons instead of filled buttons; page centred, 1480 px at most; click the title to copy the YouTube link.
