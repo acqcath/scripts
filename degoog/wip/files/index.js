@@ -583,10 +583,11 @@ var unit = (kind, factor, names, show) => {
   const words = names.filter((n) => /^[a-z][a-z ]{2,}$/.test(n));
   const one = longest(words.filter((n) => !/s$/.test(n))) || show || names[0];
   const many = longest(words.filter((n) => /s$/.test(n) || n === "feet")) || one;
-  const u = { kind, factor, show: show || names[0], one, many };
+  const u = { kind, factor, show: show || names[0], one, many, names };
   for (const n of names)
     U[n] = u;
 };
+var ukey = (u) => U[u.show.toLowerCase()] === u ? u.show.toLowerCase() : u.names[0];
 unit("len", 0.001, ["mm", "millimeter", "millimeters", "millimetre", "millimetres"]);
 unit("len", 0.01, ["cm", "centimeter", "centimeters", "centimetre", "centimetres"]);
 unit("len", 1, ["m", "meter", "meters", "metre", "metres"]);
@@ -637,6 +638,101 @@ unit("time", 3600, ["h", "hr", "hrs", "hour", "hours"]);
 unit("time", 86400, ["day", "days"]);
 unit("time", 604800, ["week", "weeks", "wk", "wks"]);
 unit("time", 31557600, ["year", "years", "yr", "yrs"]);
+unit("energy", 1, ["j", "joule", "joules"], "J");
+unit("energy", 1000, ["kj", "kilojoule", "kilojoules"], "kJ");
+unit("energy", 1e6, ["mj", "megajoule", "megajoules"], "MJ");
+unit("energy", 4.184, ["cal", "calorie", "calories", "small calorie"], "cal");
+unit("energy", 4184, ["kcal", "kilocalorie", "kilocalories", "food calorie", "food calories"], "kcal");
+unit("energy", 3600, ["wh", "watt hour", "watt hours", "watt-hour", "watt-hours"], "Wh");
+unit("energy", 3600000, ["kwh", "kilowatt hour", "kilowatt hours", "kilowatt-hour", "kilowatt-hours"], "kWh");
+unit("energy", 3600000000, ["mwh", "megawatt hour", "megawatt hours"], "MWh");
+unit("energy", 1055.05585262, ["btu", "btus", "british thermal unit", "british thermal units"], "BTU");
+unit("energy", 105505585.262, ["therm", "therms"], "therm");
+unit("energy", 1.602176634e-19, ["ev", "electronvolt", "electronvolts", "electron volt", "electron volts"], "eV");
+unit("energy", 1.3558179483314003, ["ft-lb", "ft lb", "ft-lbf", "ft\xB7lbf", "foot-pound", "foot-pounds", "foot pound", "foot pounds"], "ft\xB7lbf");
+unit("power", 1, ["w", "watt", "watts"], "W");
+unit("power", 1000, ["kw", "kilowatt", "kilowatts"], "kW");
+unit("power", 1e6, ["megawatt", "megawatts"], "MW");
+unit("power", 745.6998715822702, ["hp", "horsepower", "bhp"], "hp");
+unit("power", 735.49875, ["ps", "metric horsepower", "metric hp"], "PS");
+unit("power", 1055.05585262 / 3600, ["btu/h", "btu/hr", "btuh", "btu per hour"], "BTU/h");
+unit("press", 1, ["pa", "pascal", "pascals"], "Pa");
+unit("press", 1000, ["kpa", "kilopascal", "kilopascals"], "kPa");
+unit("press", 1e6, ["mpa", "megapascal", "megapascals"], "MPa");
+unit("press", 100, ["hpa", "hectopascal", "hectopascals"], "hPa");
+unit("press", 1e5, ["bar", "bars"], "bar");
+unit("press", 100, ["mbar", "millibar", "millibars"], "mbar");
+unit("press", 6894.757293168361, ["psi", "pounds per square inch"], "psi");
+unit("press", 101325, ["atm", "atmosphere", "atmospheres"], "atm");
+unit("press", 133.322387415, ["mmhg", "millimeters of mercury"], "mmHg");
+unit("press", 3386.389, ["inhg", "inches of mercury"], "inHg");
+unit("press", 101325 / 760, ["torr"], "Torr");
+unit("force", 1, ["n", "newton", "newtons"], "N");
+unit("force", 1000, ["kilonewton", "kilonewtons"], "kN");
+unit("force", 4.4482216152605, ["lbf", "pound-force", "pounds-force", "pound force", "pounds force"], "lbf");
+unit("force", 9.80665, ["kgf", "kilogram-force", "kilograms-force", "kilogram force", "kilopond"], "kgf");
+unit("force", 0.00001, ["dyn", "dyne", "dynes"], "dyn");
+unit("freq", 1, ["hz", "hertz"], "Hz");
+unit("freq", 1000, ["khz", "kilohertz"], "kHz");
+unit("freq", 1e6, ["mhz", "megahertz"], "MHz");
+unit("freq", 1e9, ["ghz", "gigahertz"], "GHz");
+unit("freq", 1 / 60, ["rpm", "revolutions per minute"], "rpm");
+unit("angle", 1, ["deg", "degree", "degrees", "\xB0"], "\xB0");
+unit("angle", 180 / Math.PI, ["rad", "radian", "radians"], "rad");
+unit("angle", 0.9, ["grad", "grads", "gradian", "gradians", "gon"], "grad");
+unit("angle", 1 / 60, ["arcmin", "arcminute", "arcminutes", "minute of arc", "minutes of arc"], "arcmin");
+unit("angle", 1 / 3600, ["arcsec", "arcsecond", "arcseconds", "second of arc", "seconds of arc"], "arcsec");
+unit("angle", 360, ["turn", "turns", "revolution", "revolutions"], "turn");
+unit("fuel", 1, ["km/l", "kmpl", "kilometers per liter", "kilometres per litre"], "km/L");
+unit("fuel", 1.609344 / 3.785411784, ["mpg", "us mpg", "mpg us", "miles per gallon"], "mpg");
+unit("fuel", 1.609344 / 4.54609, ["uk mpg", "mpg uk", "mpg (uk)", "imperial mpg", "mpg imperial"], "mpg (UK)");
+unit("fuel", 100, ["l/100km", "l/100 km", "liters per 100 km", "litres per 100 km", "liters per 100 kilometers", "litres per 100 kilometres"], "L/100 km");
+U["l/100km"].inv = true;
+unit("rate", 1, ["bps", "bit/s", "bits per second"], "bps");
+unit("rate", 1000, ["kbps", "kbit/s", "kilobits per second"], "kbps");
+unit("rate", 1e6, ["mbps", "mbit/s", "megabits per second"], "Mbps");
+unit("rate", 1e9, ["gbps", "gbit/s", "gigabits per second"], "Gbps");
+unit("rate", 8, ["b/s", "bytes per second"], "B/s");
+unit("rate", 8000, ["kb/s", "kilobytes per second"], "KB/s");
+unit("rate", 8000000, ["mb/s", "megabytes per second"], "MB/s");
+unit("rate", 8000000000, ["gb/s", "gigabytes per second"], "GB/s");
+unit("volt", 1, ["v", "volt", "volts"], "V");
+unit("volt", 0.001, ["mv", "millivolt", "millivolts"], "mV");
+unit("volt", 1000, ["kv", "kilovolt", "kilovolts"], "kV");
+unit("amp", 1, ["amp", "amps", "ampere", "amperes"], "A");
+unit("amp", 0.001, ["ma", "milliamp", "milliamps", "milliampere", "milliamperes"], "mA");
+unit("charge", 1, ["coulomb", "coulombs"], "C");
+unit("charge", 3.6, ["mah", "milliamp hour", "milliamp hours", "milliampere hour", "milliampere hours"], "mAh");
+unit("charge", 3600, ["ah", "amp hour", "amp hours", "ampere hour", "ampere hours"], "Ah");
+unit("ohm", 1, ["ohm", "ohms", "\u03C9"], "\u03A9");
+unit("ohm", 1000, ["kohm", "kohms", "kiloohm", "kiloohms", "k\u03C9"], "k\u03A9");
+unit("ohm", 1e6, ["megaohm", "megaohms", "megohm", "megohms", "m\u03C9"], "M\u03A9");
+unit("lux", 1, ["lx", "lux"], "lx");
+unit("lux", 10.763910416709722, ["fc", "foot-candle", "foot-candles", "footcandle", "footcandles", "foot candle", "foot candles"], "fc");
+unit("dose", 1, ["sv", "sievert", "sieverts"], "Sv");
+unit("dose", 0.001, ["msv", "millisievert", "millisieverts"], "mSv");
+unit("dose", 0.000001, ["\xB5sv", "\u03BCsv", "usv", "microsievert", "microsieverts"], "\xB5Sv");
+unit("dose", 0.01, ["rem", "rems"], "rem");
+unit("dose", 0.00001, ["mrem", "millirem", "millirems"], "mrem");
+unit("gray", 1, ["gy", "gray", "grays"], "Gy");
+unit("gray", 0.001, ["mgy", "milligray", "milligrays"], "mGy");
+unit("activ", 1, ["bq", "becquerel", "becquerels"], "Bq");
+unit("activ", 37000000000, ["ci", "curie", "curies"], "Ci");
+unit("activ", 37000000, ["mci", "millicurie", "millicuries"], "mCi");
+unit("len", 42195, ["marathon", "marathons"], "marathon");
+unit("len", 21097.5, ["half marathon", "half marathons"], "half marathon");
+unit("len", 91.44, ["football field", "football fields", "american football field", "american football fields"], "football field");
+unit("len", 20.1168, ["cricket pitch", "cricket pitches"], "cricket pitch");
+unit("len", 1.7018, ["smoot", "smoots"], "smoot");
+unit("vol", 2500000, ["olympic pool", "olympic pools", "olympic swimming pool", "olympic swimming pools", "olympic-size pool", "olympic-size swimming pool"], "Olympic pool");
+unit("count", 1, ["units", "unit", "items", "item"], "units");
+unit("count", 2, ["pair", "pairs"], "pair");
+unit("count", 12, ["dozen", "dozens"], "dozen");
+unit("count", 13, ["baker's dozen", "bakers dozen", "baker\u2019s dozen"], "baker's dozen");
+unit("count", 20, ["score", "scores"], "score");
+unit("count", 144, ["gross"], "gross");
+unit("count", 1728, ["great gross"], "great gross");
+unit("count", 1e100, ["googol", "googols"], "googol");
 var TEMP = { c: "C", "\xB0c": "C", celsius: "C", f: "F", "\xB0f": "F", fahrenheit: "F", k: "K", kelvin: "K", kelvins: "K" };
 var toK = (v, u) => u === "C" ? v + 273.15 : u === "F" ? (v - 32) * 5 / 9 + 273.15 : v;
 var fromK = (k, u) => u === "C" ? k - 273.15 : u === "F" ? (k - 273.15) * 9 / 5 + 32 : k;
@@ -644,7 +740,7 @@ var CUP_G = { flour: 120, "all-purpose flour": 120, "all purpose flour": 120, "b
 var unitShow = (u, v) => {
   const one = Math.abs(v) === 1;
   const n = { in: "in", ft: "ft", cup: one ? "cup" : "cups", tsp: "tsp", tbsp: "tbsp", "fl oz": "fl oz", pt: one ? "pint" : "pints", qt: one ? "quart" : "quarts", gal: one ? "gallon" : "gallons", day: one ? "day" : "days", week: one ? "week" : "weeks", year: one ? "year" : "years", acre: one ? "acre" : "acres", knot: one ? "knot" : "knots", stone: "st" }[u.show];
-  return n || u.show;
+  return u.show === "units" ? "" : n || u.show;
 };
 var UNIT_NAMES = Object.keys(U).sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\/"']/g, "\\$&")).join("|");
 var TEMP_NAMES = "\xB0c|\xB0f|celsius|fahrenheit|kelvins?|c|f|k";
@@ -653,14 +749,32 @@ var UNIT_RE = new RegExp(`^(?:convert\\s+|how many\\s+(${UNIT_NAMES})\\s+(?:are\
 var cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 var TEMP_FULL = { C: ["degree Celsius", "degrees Celsius", "Celsius"], F: ["degree Fahrenheit", "degrees Fahrenheit", "Fahrenheit"], K: ["kelvin", "kelvins", "Kelvin"] };
 var TEMP_RULE = { CF: "\xB0F = \xB0C \xD7 9/5 + 32", FC: "\xB0C = (\xB0F \u2212 32) \xD7 5/9", CK: "K = \xB0C + 273.15", KC: "\xB0C = K \u2212 273.15", FK: "K = (\xB0F \u2212 32) \xD7 5/9 + 273.15", KF: "\xB0F = (K \u2212 273.15) \xD7 9/5 + 32" };
-var cvRule = (a, b) => `1 ${unitShow(a, 1)} = ${fmtNum(a.factor / b.factor, 6)} ${unitShow(b, a.factor / b.factor)}`;
+var cvRule = (a, b) => {
+  if (!!a.inv !== !!b.inv)
+    return `${b.show} = ${fmtNum(a.inv ? a.factor / b.factor : b.factor / a.factor, 6)} \xF7 ${a.show}`;
+  return `${withU("1", a, 1)} = ${withU(fmtNum(a.factor / b.factor, 6), b, a.factor / b.factor)}`;
+};
+var withU = (n, u, v) => {
+  const t = unitShow(u, v);
+  return !t ? n : t === "\xB0" ? `${n}\xB0` : `${n} ${t}`;
+};
+var unitVal = (r, u, sig) => withU(fmtNum(r, sig), u, r);
 var convert = (q) => {
-  const s = String(q).trim().toLowerCase().replace(/\s+/g, " ").replace(/degrees?\s+/g, "\xB0").replace(/^(how many \S+ (?:in|to)) an? (?=[a-z])/, "$1 1 ");
+  let s = String(q).trim().toLowerCase().replace(/\s+/g, " ").replace(/\u2019/g, "'").replace(/degrees?\s+(?=(?:c|f|k|celsius|fahrenheit|kelvins?)\b)/g, "\xB0").replace(/^(how many \S+ (?:in|to)) an? (?=[a-z])/, "$1 1 ");
+  let bare = false;
+  if (!/^(?:convert |how many |[\d.-])/.test(s)) {
+    const t = s.replace(/^(?:what is |what's |how much is |how many is )?(?:an? |one )?/, "1 ");
+    if (t !== s)
+      bare = true;
+    s = t;
+  }
   const m = UNIT_RE.exec(s);
   if (!m)
     return null;
   const v = num(m[2]);
   let from = m[3], to = m[5] || m[1], ing = m[4];
+  if (!to && bare && U[from] && U[from].kind === "count" && U[from].factor > 2 && /^(?:what is |what's |how much is |how many is )?(?:an? |one )/.test(String(q).trim().toLowerCase()))
+    to = "units";
   if (!to)
     return null;
   if (TEMP[from] && TEMP[to]) {
@@ -696,21 +810,89 @@ var convert = (q) => {
       value,
       detail: `${exact(v)} ${unitShow(a, v)} ${ing} \u2248 ${exact(Number(r.toPrecision(4)))} ${unitShow(b, r)} \xB7 1 cup = ${g} g`,
       copy: plain(Number(r.toPrecision(4))),
-      cv: { head: `${cap1(a.many)} of ${ing} to ${b.many}`, n: plain(v), lead: `${Math.abs(v) === 1 ? a.one : a.many} of ${ing}`, value, rule: `1 cup of ${ing} \u2248 ${g} g`, from: a.show.toLowerCase(), to: b.show.toLowerCase(), ing, set: "cook", src: "" }
+      cv: { head: `${cap1(a.many)} of ${ing} to ${b.many}`, n: plain(v), lead: `${Math.abs(v) === 1 ? a.one : a.many} of ${ing}`, value, rule: `1 cup of ${ing} \u2248 ${g} g`, from: ukey(a), to: ukey(b), ing, set: "cook", src: "" }
     };
   }
   if (a === b)
     return null;
-  const r = v * a.factor / b.factor;
-  const value = `${fmtNum(r, 6)} ${unitShow(b, r)}`;
+  const base = a.inv ? v ? a.factor / v : NaN : v * a.factor, r = b.inv ? b.factor / base : base / b.factor;
+  if (!Number.isFinite(r))
+    return null;
+  const value = unitVal(r, b, 6);
   return {
     kind: "unit",
     label: "Unit converter",
     value,
-    detail: `${exact(v)} ${unitShow(a, v)} = ${exact(r)} ${unitShow(b, r)}`,
+    detail: `${withU(exact(v), a, v)} = ${withU(exact(r), b, r)}`,
     copy: plain(r),
-    cv: { head: `${cap1(a.many)} to ${b.many}`, n: plain(v), lead: Math.abs(v) === 1 ? a.one : a.many, value, rule: cvRule(a, b), from: a.show.toLowerCase(), to: b.show.toLowerCase(), set: a.kind, src: "" }
+    cv: { head: `${cap1(a.many)} to ${b.many}`, n: plain(v), lead: Math.abs(v) === 1 ? a.one : a.many, value, rule: cvRule(a, b), from: ukey(a), to: ukey(b), set: a.kind, src: "" }
   };
+};
+var GAS_T = "\xB0c|\xB0f|c|f|celsius|fahrenheit|degrees c|degrees f|degrees celsius|degrees fahrenheit";
+var GAS_TO = new RegExp(`^(${NUM}) ?(${GAS_T}) (?:in|to|as|into|=) gas(?: mark)? ?\\??$`);
+var GAS_FROM = new RegExp(`^gas(?: mark)? ?(\\d{1,2}|1/4|1/2|\xBC|\xBD) (?:in|to|as|into|=) (${GAS_T}) ?\\??$`);
+var gasMark = (f) => f < 212 || f > 537.5 ? "" : f < 237.5 ? "\xBC" : f < 262.5 ? "\xBD" : String(Math.round((f - 250) / 25));
+var ovenGas = (q) => {
+  const s = String(q).trim().toLowerCase().replace(/\s+/g, " ");
+  let m = GAS_TO.exec(s);
+  if (m) {
+    const c = /c/.test(m[2].replace(/^degrees /, "")), v = num(m[1]), f = c ? v * 9 / 5 + 32 : v, g = gasMark(f);
+    if (!g)
+      return null;
+    return { kind: "unit", label: "Oven temperature", value: `Gas mark ${g}`, detail: `${exact(v)} \xB0${c ? "C" : "F"}${c ? ` = ${fmtNum(f, 4)} \xB0F` : ""} \xB7 gas mark n = 250 \xB0F + 25 \xB0F \xD7 n`, copy: g };
+  }
+  m = GAS_FROM.exec(s);
+  if (!m)
+    return null;
+  const g = { "1/4": 0.25, "\xBC": 0.25, "1/2": 0.5, "\xBD": 0.5 }[m[1]] ?? Number(m[1]);
+  if (!(g > 0 && g <= 10))
+    return null;
+  const f = g < 1 ? 200 + 100 * g : 250 + 25 * g, cel = (f - 32) * 5 / 9, toC = /c/.test(m[2].replace(/^degrees /, ""));
+  const value = toC ? `${Math.round(cel)} \xB0C` : `${f} \xB0F`;
+  return { kind: "unit", label: "Oven temperature", value, detail: `Gas mark ${m[1].replace("1/4", "\xBC").replace("1/2", "\xBD")} = ${f} \xB0F = ${fmtNum(cel, 4)} \xB0C`, copy: value.replace(/ \u00B0[CF]$/, "") };
+};
+var ISO0 = { a: [841, 1189], b: [1000, 1414], c: [917, 1297] };
+var US_PAPER = { letter: [8.5, 11, "US Letter"], "us letter": [8.5, 11, "US Letter"], legal: [8.5, 14, "US Legal"], "us legal": [8.5, 14, "US Legal"], tabloid: [11, 17, "Tabloid"], ledger: [11, 17, "Ledger"], "half letter": [5.5, 8.5, "Half Letter"], executive: [7.25, 10.5, "Executive"] };
+var PAPER_RE = /^(?:(?:what is |what's )?(?:the )?)?(?:([abc])(\d{1,2})|(us letter|us legal|letter|legal|tabloid|ledger|half letter|executive))(?: paper)?(?: size| dimensions)?(?: paper)?\s+(?:in|to|into)\s+(mm|millimeters|millimetres|cm|centimeters|centimetres|in|inch|inches)\s*\??$/;
+var paperSize = (q) => {
+  const m = PAPER_RE.exec(String(q).trim().toLowerCase().replace(/\s+/g, " "));
+  if (!m)
+    return null;
+  let wmm, hmm, name, src;
+  if (m[1]) {
+    const n = Number(m[2]);
+    if (n > 10)
+      return null;
+    [wmm, hmm] = ISO0[m[1]];
+    for (let i = 0;i < n; i++)
+      [wmm, hmm] = [Math.floor(hmm / 2), wmm];
+    name = `${m[1].toUpperCase()}${n}`;
+    src = m[1] === "c" ? "ISO 269" : "ISO 216";
+  } else {
+    const p = US_PAPER[m[3]];
+    wmm = p[0] * 25.4;
+    hmm = p[1] * 25.4;
+    name = p[2];
+    src = `${p[0]} \xD7 ${p[1]} in`;
+  }
+  const to = m[4].startsWith("mm") || m[4].startsWith("milli") ? "mm" : m[4].startsWith("c") ? "cm" : "in";
+  const f = (x) => to === "mm" ? fmtNum(x, 5) : to === "cm" ? fmtNum(x / 10, 4) : fmtNum(Math.round(x / 25.4 * 100) / 100, 5);
+  const value = `${f(wmm)} \xD7 ${f(hmm)} ${to}`;
+  return { kind: "unit", label: `Paper size \xB7 ${name}`, value, detail: m[1] ? `${name} = ${wmm} \xD7 ${hmm} mm \xB7 ${src}` : `${name} = ${src} = ${fmtNum(wmm, 5)} \xD7 ${fmtNum(hmm, 5)} mm`, copy: value };
+};
+var TIRE_RE = /^(?:p|lt)?(\d{3})\/(\d{2})\s*-?z?r\s*-?(\d{2}(?:\.5)?)(?:\s+\d{2,3}[a-z])?(?:\s+tires?)?(?:\s+(?:tire\s+)?(?:size|diameter|height|dimensions))?\s+(?:in|to|into)\s+(inches|inch|in|mm|millimeters|cm)\s*\??$/;
+var tireSize = (q) => {
+  const m = TIRE_RE.exec(String(q).trim().toLowerCase().replace(/\s+/g, " "));
+  if (!m)
+    return null;
+  const w = Number(m[1]), ar = Number(m[2]), rim = Number(m[3]);
+  if (w < 100 || w > 400 || ar < 20 || ar > 95 || rim < 10 || rim > 30)
+    return null;
+  const side = w * ar / 100, dia = rim * 25.4 + 2 * side;
+  const inch = m[4].startsWith("in"), cm = m[4] === "cm";
+  const L = (mm) => inch ? `${(mm / 25.4).toFixed(2)} in` : cm ? `${fmtNum(mm / 10, 4)} cm` : `${fmtNum(mm, 4)} mm`;
+  const name = `${w}/${ar}R${m[3]}`;
+  return { kind: "unit", label: `Tire size \xB7 ${name}`, value: `${L(dia)} tall`, detail: `Diameter ${L(dia)} \xB7 width ${L(w)} \xB7 sidewall ${L(side)} \xB7 rim ${L(rim * 25.4)} \xB7 circumference ${L(dia * Math.PI)}`, copy: L(dia).replace(/ \w+$/, "") };
 };
 var percent = (q) => {
   const s = String(q).trim().toLowerCase().replace(/\s+/g, " ").replace(/\?$/, "").replace(/^what(?:'s| is) /, "").replace(/\$/g, "");
@@ -1034,10 +1216,20 @@ var CUR = {
 };
 var SYM = { USD: "$", EUR: "\u20AC", GBP: "\xA3", JPY: "\xA5", INR: "\u20B9" };
 var CUR_NAMES = Object.keys(CUR).sort((a, b) => b.length - a.length).map((n) => n.replace(/[$\u20AC\u00A3\u00A5\u20B9]/g, "\\$&")).join("|");
-var CUR_RE = new RegExp(`^(?:convert\\s+)?(${CUR_NAMES})?\\s*(${NUM})\\s*(${CUR_NAMES})?\\s+(?:to|in|into|=)\\s+(${CUR_NAMES})\\s*\\??$`, "i");
+var CUR_ANY = `${CUR_NAMES}|[a-z]{3}`;
+var CUR_RE = new RegExp(`^(?:convert\\s+)?(${CUR_ANY})?\\s*(${NUM})\\s*(${CUR_ANY})?\\s+(?:to|in|into|=)\\s+(${CUR_ANY})\\s*\\??$`, "i");
+var curDigits = (c) => {
+  if (c === "JPY" || c === "KRW" || c === "ISK" || c === "HUF" || c === "IDR")
+    return 0;
+  try {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency: c }).resolvedOptions().maximumFractionDigits;
+  } catch {
+    return 2;
+  }
+};
 var money = (v, c) => {
-  const d = c === "JPY" || c === "KRW" || c === "ISK" || c === "HUF" || c === "IDR" ? 0 : 2;
-  const t = v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const d = curDigits(c), tiny = v !== 0 && Math.abs(v) < 0.5 * 10 ** -d;
+  const t = tiny ? v.toLocaleString("en-US", { maximumSignificantDigits: 3 }) : v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
   return SYM[c] ? `${SYM[c]}${t}` : `${t} ${c}`;
 };
 var CUR_NAME = {
@@ -1073,12 +1265,32 @@ var CUR_NAME = {
   USD: ["US dollar"],
   ZAR: ["South African rand", "South African rand"]
 };
+var intlCur = (c, many) => {
+  try {
+    const p = new Intl.NumberFormat("en-US", { style: "currency", currency: c, currencyDisplay: "name", minimumFractionDigits: 0, maximumFractionDigits: 0 }).formatToParts(many ? 2 : 1).find((x) => x.type === "currency");
+    return p && p.value !== c ? p.value : "";
+  } catch {
+    return "";
+  }
+};
 var curName = (c, many) => {
-  const n = CUR_NAME[c] || [c];
+  const n = CUR_NAME[c];
+  if (!n)
+    return intlCur(c, many) || c;
   return many ? n[1] || `${n[0]}s` : n[0];
 };
-var currency = (q, fx) => {
-  if (!fx || !fx.rates)
+var FXO_AGE = 3 * 86400000;
+var fxSource = (fx, a, b, now) => {
+  const e = fx.rates, ep = (c) => c === "EUR" ? 1 : e && e[c];
+  if (e && ep(a) && ep(b))
+    return { per: ep, src: "ECB", label: "ECB rate", date: fx.date };
+  const o = fx.o;
+  if (!o || !o.rates || !o.rates[a] || !o.rates[b] || !(now - Date.parse(`${o.date}T00:00:00Z`) < FXO_AGE))
+    return null;
+  return { per: (c) => o.rates[c], src: "ExchangeRate-API", label: "ExchangeRate-API rate", date: o.date };
+};
+var currency = (q, fx, now = Date.now()) => {
+  if (!fx || !(fx.rates || fx.o))
     return null;
   let t = String(q).trim().toLowerCase().replace(/\s+/g, " ");
   if (/^[a-z]{3} (?:to|in) [a-z]{3}$/.test(t))
@@ -1086,20 +1298,25 @@ var currency = (q, fx) => {
   const m = CUR_RE.exec(t);
   if (!m || !(m[1] || m[3]))
     return null;
-  const a = CUR[m[3] || m[1]], b = CUR[m[4]], v = num(m[2]);
-  const per = (c) => c === "EUR" ? 1 : fx.rates[c];
-  if (!a || !b || a === b || !per(a) || !per(b))
+  const code = (w) => CUR[w] || (/^[a-z]{3}$/.test(w) ? w.toUpperCase() : "");
+  const a = code(m[3] || m[1]), b = code(m[4]), v = num(m[2]);
+  if (!a || !b || a === b)
     return null;
+  const fs = fxSource(fx, a, b, now);
+  if (!fs)
+    return null;
+  const per = fs.per;
   const r = v / per(a) * per(b), one = per(b) / per(a);
-  const day = fx.date ? new Date(`${fx.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "";
+  const day = fs.date ? new Date(`${fs.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "";
   const rule = `1 ${a} = ${one.toLocaleString("en-US", { maximumSignificantDigits: 5 })} ${b}`, value = money(r, b);
+  const cp = Number(r.toFixed(b === "JPY" || b === "KRW" ? 0 : Math.max(2, curDigits(b))));
   return {
     kind: "currency",
-    label: `Currency \xB7 ECB rate${day ? ` of ${day}` : ""}`,
+    label: `Currency \xB7 ${fs.label}${day ? ` of ${day}` : ""}`,
     value,
     detail: `${money(v, a)} \xB7 ${rule}`,
-    copy: plain(Number(r.toFixed(b === "JPY" || b === "KRW" ? 0 : 2))),
-    cv: { head: `${cap1(curName(a))} to ${curName(b)}`, n: plain(v), lead: curName(a, v !== 1), value, rule, from: a.toLowerCase(), to: b.toLowerCase(), set: "cur", src: `ECB${day ? ` \xB7 ${day}` : ""}` }
+    copy: plain(cp || r),
+    cv: { head: `${cap1(curName(a))} to ${curName(b)}`, n: plain(v), lead: curName(a, v !== 1), value, rule, from: a.toLowerCase(), to: b.toLowerCase(), set: "cur", src: `${fs.src}${day ? ` \xB7 ${day}` : ""}` }
   };
 };
 var TZ = {
@@ -2382,7 +2599,7 @@ var answer = (q, now = Date.now(), data = {}) => {
     return null;
   if (/^\d{2}-\d{3}\b/.test(s))
     return null;
-  return chance(s) || pattern(s) || toolLink(s) || uuidAnswer(s) || convert(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || dateMath(s, now) || calc(s);
+  return chance(s) || pattern(s) || toolLink(s) || uuidAnswer(s) || convert(s) || ovenGas(s) || paperSize(s) || tireSize(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || dateMath(s, now) || calc(s);
 };
 var QA_STOP = new Set("the and for with that this from your you my his her its our their they them about into over than then there what when where which while who why how are was were does did can could should would will have has had been being not too very so it is am be do of in on at to by or an a me i we us get got feel feels".split(" "));
 var DICT_PATS = [
@@ -3196,6 +3413,38 @@ export const fxRefresh = async (now = Date.now()) => {
   if (r.status === 200) { const p = parseEcb(r.text); if (p) { FX = { ...p, etag: r.etag }; try { fs.writeFileSync(fxFile(), JSON.stringify(FX)); } catch {} } }
   return readFx();
 };
+// Task 331: currencies the ECB doesn't publish (AED, VND, NGN...): ExchangeRate-API's open daily rates
+// (open.er-api.com, no key, USD base, ~166 currencies, one update a day). Asked again only after its own
+// time_next_update; kept in fxo.json and sent to the page beside the ECB's. Rates older than 3 days get no answer
+// on the page (source down = no box). The ECB stays the source whenever it has both currencies.
+const ERA_URL = "https://open.er-api.com/v6/latest/USD";
+export const parseEra = (text) => {
+  let j; try { j = JSON.parse(String(text || "")); } catch { return null; }
+  if (!j || j.result !== "success" || !j.rates || typeof j.rates !== "object") return null;
+  const rates = {};
+  for (const [c, v] of Object.entries(j.rates)) if (/^[A-Z]{3}$/.test(c) && Number(v) > 0 && Number.isFinite(Number(v))) rates[c] = Number(v);
+  const t = Number(j.time_last_update_unix) * 1000;
+  return Object.keys(rates).length >= 100 && rates.USD === 1 && t > 0 ? { date: new Date(t).toISOString().slice(0, 10), next: Number(j.time_next_update_unix) * 1000 || t + 86400000, rates } : null;
+};
+const fxoFile = () => `${DIR}/fxo.json`;
+let FXO = null, FXO_DIR = "", _fxoTried = 0;
+export const readFxo = () => { if (FXO && FXO_DIR === DIR) return FXO; FXO_DIR = DIR; try { const j = JSON.parse(fs.readFileSync(fxoFile(), "utf8")); FXO = j && j.rates ? j : { rates: null }; } catch { FXO = { rates: null }; } return FXO; };
+export const fxoRefresh = async (now = Date.now()) => {
+  const cur = readFxo();
+  if ((cur.rates && now < (cur.next || 0)) || now - _fxoTried < 600000) return cur;
+  _fxoTried = now;
+  const r = await net(ERA_URL, { timeout: 15000, max: 100000, accept: "application/json" });
+  const p = r.status === 200 ? parseEra(r.text) : null;
+  if (p) { FXO = p; try { fs.writeFileSync(fxoFile(), JSON.stringify(FXO)); } catch {} WHY.fxo = `ok · ${Object.keys(p.rates).length} rates of ${p.date}`; }
+  else WHY.fxo = `status ${r.status}`;
+  return readFxo();
+};
+// What the page gets: the ECB's rates, plus the other source's as `o` (either may be missing)
+export const fxPage = () => {
+  const e = readFx(), o = readFxo();
+  if (!e.rates && !o.rates) return null;
+  return { date: e.date || "", rates: e.rates || null, ...(o.rates ? { o: { date: o.date, rates: o.rates } } : {}) };
+};
 // History for the currency card's chart (Round 5 5.1.4, task 85): the ECB's own history files, 5 years kept in
 // fxh.json. The whole file once (or after a gap past 80 days), then the 90-day one whenever the daily rates are newer
 // than what's kept; a failed try waits 10 minutes. The page asks this server for one pair: nothing about a search
@@ -3256,7 +3505,7 @@ export const fxSeries = (from, to, r) => {
 let _fxTimer = null;
 const fxSchedule = () => {
   if (_fxTimer) return;
-  _fxTimer = setTimeout(async () => { _fxTimer = null; await fxRefresh(); await fxHist(); fxSchedule(); }, readFx().rates && readFxh().last ? 3600000 : 30000);
+  _fxTimer = setTimeout(async () => { _fxTimer = null; await fxRefresh(); await fxHist(); await fxoRefresh(); fxSchedule(); }, readFx().rates && readFxh().last ? 3600000 : 30000);
   if (_fxTimer.unref) _fxTimer.unref();
 };
 
@@ -10514,7 +10763,7 @@ export const routes = [
       }
       const sites = sitesFromLists(block, score);
       mirrorTo(sites);
-      return jsonOut({ sites, auto: autoList().filter((d) => sites[d] === "lower"), seo: SEO_ON, ai: aiWith(aiStatus()), flags: flagCount(), flagDue: flagDue(flagOpen(), flagIssue()), fx: readFx().rates ? { date: FX.date, rates: FX.rates } : null, fold: foldLine(), weak: weakLine() });
+      return jsonOut({ sites, auto: autoList().filter((d) => sites[d] === "lower"), seo: SEO_ON, ai: aiWith(aiStatus()), flags: flagCount(), flagDue: flagDue(flagOpen(), flagIssue()), fx: fxPage(), fold: foldLine(), weak: weakLine() });
     },
   },
   {

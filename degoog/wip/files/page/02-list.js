@@ -15,14 +15,14 @@ try { const c = JSON.parse(localStorage.getItem(SITES_KEY) || "null"); if (c && 
 const saveSites = () => { try { localStorage.setItem(SITES_KEY, JSON.stringify(SITES)); } catch {} };
 // Sites lowered by the anti-SEO checks ("auto" in the menu), and whether those checks are on (Settings)
 // Also: will ai-summary answer (a model set, not off, "only for questions"?), so its spot is kept only when it will come
-// and the ECB currency rates for the answer card (fx)
+// and the currency rates for the answer card (fx: the ECB's, plus ExchangeRate-API's as fx.o for the rest, task 331)
 let SITES_AUTO = [], SEO_ON = false, AI_ON = { on: false }, FX = null, FOLD = null, WEAK = null;
-try { const c = JSON.parse(localStorage.getItem("ct-sites-auto") || "null"); if (c && Array.isArray(c.auto)) { SITES_AUTO = c.auto; SEO_ON = !!c.seo; if (c.ai) AI_ON = c.ai; if (c.fx && c.fx.rates) FX = c.fx; if (typeof c.fold === "number") FOLD = c.fold; if (typeof c.weak === "number") WEAK = c.weak; } } catch {}
+try { const c = JSON.parse(localStorage.getItem("ct-sites-auto") || "null"); if (c && Array.isArray(c.auto)) { SITES_AUTO = c.auto; SEO_ON = !!c.seo; if (c.ai) AI_ON = c.ai; if (c.fx && (c.fx.rates || c.fx.o)) FX = c.fx; if (typeof c.fold === "number") FOLD = c.fold; if (typeof c.weak === "number") WEAK = c.weak; } } catch {}
 const takeSites = (j) => {
   if (!j || !j.sites || typeof j.sites !== "object") return;
   SITES = j.sites; saveSites();
   SITES_AUTO = Array.isArray(j.auto) ? j.auto : []; SEO_ON = !!j.seo; AI_ON = j.ai && typeof j.ai === "object" ? j.ai : { on: false };
-  if (j.fx && j.fx.rates) FX = j.fx;
+  if (j.fx && (j.fx.rates || j.fx.o)) FX = j.fx;
   FOLD = typeof j.fold === "number" ? j.fold : null; // v185: the fold line from the eval
   WEAK = typeof j.weak === "number" ? j.weak : null; // task 161: under it = a weak score, a sign only
   try { localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: SITES_AUTO, seo: SEO_ON, ai: AI_ON, fx: FX, fold: FOLD, weak: WEAK })); } catch {}

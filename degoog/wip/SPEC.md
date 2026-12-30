@@ -320,7 +320,10 @@ Per category:
 4. Currency: head "US dollar to euro" + "ECB · Dec 10"; value "92.13 EUR" with "100 US dollars =" above; tap the amount or either
    currency to edit (swap between); chart 30D default, chips 30D 1Y 5Y from the local ECB history; meta "1 USD = 0.9213 EUR". No
    rates = no currency answer.
-5. Units: value "30.48 cm", above "12 inches =", meta formula "1 in = 2.54 cm"; either side editable. Local.
+   Task 331 (Alex, 2026-12-29): a currency the ECB lacks comes from a named live source (ExchangeRate-API's open rates, shown
+   as the source); source down or stale = no box. No fact tables in the code.
+5. Units: value "30.48 cm", above "12 inches =", meta formula "1 in = 2.54 cm"; either side editable. Local. Task 331: Google's
+   other families, fun units, gas marks, paper and tire sizes, all from their definitions (pure conversion = local); no guitar tuner.
 6. Calculator: the expression grey above, the result in value size; on PC typing edits in place; on phone a Keypad tap grows the
    card with the keypad. Local.
 7. Time: value time (ticks each minute), date, meta "Tokyo, Japan · JST (UTC+9) · 14 h ahead of you"; conversions as "3:00 PM
