@@ -66,6 +66,8 @@ Still open: this version, side switch, loop and audio only.
 
 Speed wheel (2026-12-29): "the quality thing feels super clean, the 1x doesnt tho for some reason, figure out how to make it not feel janky". Quality is decided. Speed had three things quality did not: a pull towards 1x that jumped about 5 px at its edge; labels of different widths, centred, so digits and x moved sideways; a flash of white when passing 1x. New: no pull (a click already goes to 1x); the x stands still and only the number rolls, right-aligned against it; purple for the whole drag, white only when resting at 1x. Both wheels now run the same code.
 
+Captions again (2026-12-29), on the filled CC box with the two A's: "play around with more designs for the cc, rn i dont like it that much". Shown: A (pick) = the quality wheel with CC marks as its lines, large on top, then medium, small, and a crossed out CC at the bottom = off; B = the same wheel with the words Large, Mid, Small, Off; C = a plain switch, a 2 px purple line slides in under CC when on, no size at all, it follows the video's size. In A and B a click flips between off and the last size, and the caption itself grows and fades along with the wheel.
+
 ## Old layout ideas (worked out with ChatGPT, its chats are gone; read from commit 705a722 on 2026-12-26)
 He said: "i dont want tit like chat mde it but i want u to see the ideas we came up wwith and bring them back into the discussionf or layout and ui".
 - In the pick shown 2026-12-26: description without a box; Description | Transcript tabs (replaces the transcript button); comments without boxes, long ones cut with "more"; plain icons instead of filled buttons; page centred, 1480 px at most; click the title to copy the YouTube link.
