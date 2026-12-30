@@ -1,5 +1,5 @@
-// clean-titles v575
-const CT_VER = "v575";
+// clean-titles v576
+const CT_VER = "v576";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -7574,13 +7574,13 @@ const rcpFirst = (key, q) => {
 const WXI = {
   sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5" fill="#f9e2af"/><g stroke="#f9e2af" stroke-width="1.8" stroke-linecap="round"><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g></svg>',
   moon: '<svg viewBox="0 0 24 24"><path d="M15.5 3.5a8.5 8.5 0 1 0 5 13.6A7 7 0 0 1 15.5 3.5z" fill="#f9e2af"/></svg>',
-  part: '<svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.6" fill="#f9e2af"/><g stroke="#f9e2af" stroke-width="1.6" stroke-linecap="round"><path d="M9 2.4v1.5M2.4 9h1.5M4.3 4.3l1.1 1.1M13.7 4.3l-1.1 1.1"/></g><path d="M8 20h9.5a3.5 3.5 0 0 0 .2-7 5 5 0 0 0-9.6 1.2A2.9 2.9 0 0 0 8 20z" fill="#9399b2"/></svg>',
-  partn: '<svg viewBox="0 0 24 24"><path d="M10.5 3a6 6 0 1 0 3.6 9.6A5 5 0 0 1 10.5 3z" fill="#f9e2af"/><path d="M8 20h9.5a3.5 3.5 0 0 0 .2-7 5 5 0 0 0-9.6 1.2A2.9 2.9 0 0 0 8 20z" fill="#9399b2"/></svg>',
-  cloud: '<svg viewBox="0 0 24 24"><path d="M6.5 19h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 19z" fill="#9399b2"/></svg>',
-  fog: '<svg viewBox="0 0 24 24"><path d="M6.5 13h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 13z" fill="#9399b2"/><g stroke="#9399b2" stroke-width="1.8" stroke-linecap="round"><path d="M4 16.5h16M6 20h12"/></g></svg>',
-  rain: '<svg viewBox="0 0 24 24"><path d="M6.5 14h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 14z" fill="#9399b2"/><g stroke="#89b4fa" stroke-width="1.8" stroke-linecap="round"><path d="M8 17l-1 3M12.5 17l-1 3M17 17l-1 3"/></g></svg>',
-  snow: '<svg viewBox="0 0 24 24"><path d="M6.5 14h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 14z" fill="#9399b2"/><g fill="#cdd6f4"><circle cx="8" cy="18" r="1.3"/><circle cx="12.5" cy="20" r="1.3"/><circle cx="17" cy="18" r="1.3"/></g></svg>',
-  storm: '<svg viewBox="0 0 24 24"><path d="M6.5 14h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 14z" fill="#9399b2"/><path d="M12.5 13.5l-3 5h2.6l-1.3 4 4.2-5.6h-2.7l1.4-3.4z" fill="#f9e2af"/></svg>',
+  part: '<svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3.6" fill="#f9e2af"/><g stroke="#f9e2af" stroke-width="1.6" stroke-linecap="round"><path d="M9 2.4v1.5M2.4 9h1.5M4.3 4.3l1.1 1.1M13.7 4.3l-1.1 1.1"/></g><path d="M8 20h9.5a3.5 3.5 0 0 0 .2-7 5 5 0 0 0-9.6 1.2A2.9 2.9 0 0 0 8 20z" fill="#9ea6d8"/></svg>',
+  partn: '<svg viewBox="0 0 24 24"><path d="M10.5 3a6 6 0 1 0 3.6 9.6A5 5 0 0 1 10.5 3z" fill="#f9e2af"/><path d="M8 20h9.5a3.5 3.5 0 0 0 .2-7 5 5 0 0 0-9.6 1.2A2.9 2.9 0 0 0 8 20z" fill="#9ea6d8"/></svg>',
+  cloud: '<svg viewBox="0 0 24 24"><path d="M6.5 19h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 19z" fill="#9ea6d8"/></svg>',
+  fog: '<svg viewBox="0 0 24 24"><path d="M6.5 13h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 13z" fill="#9ea6d8"/><g stroke="#9ea6d8" stroke-width="1.8" stroke-linecap="round"><path d="M4 16.5h16M6 20h12"/></g></svg>',
+  rain: '<svg viewBox="0 0 24 24"><path d="M6.5 14h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 14z" fill="#9ea6d8"/><g stroke="#89b4fa" stroke-width="1.8" stroke-linecap="round"><path d="M8 17l-1 3M12.5 17l-1 3M17 17l-1 3"/></g></svg>',
+  snow: '<svg viewBox="0 0 24 24"><path d="M6.5 14h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 14z" fill="#9ea6d8"/><g fill="#cdd6f4"><circle cx="8" cy="18" r="1.3"/><circle cx="12.5" cy="20" r="1.3"/><circle cx="17" cy="18" r="1.3"/></g></svg>',
+  storm: '<svg viewBox="0 0 24 24"><path d="M6.5 14h11a4 4 0 0 0 .3-8 6 6 0 0 0-11.5 1.6A3.3 3.3 0 0 0 6.5 14z" fill="#9ea6d8"/><path d="M12.5 13.5l-3 5h2.6l-1.3 4 4.2-5.6h-2.7l1.4-3.4z" fill="#f9e2af"/></svg>',
 };
 const wxIco = (k, cls) => { const s = mk("span", `ct-wx-i ${cls}`); s.innerHTML = WXI[k] || WXI.cloud; s.setAttribute("aria-hidden", "true"); return s; };
 const wxF = () => { try { const v = localStorage.getItem("ct-wx-unit"); if (v === "F" || v === "C") return v === "F"; } catch {} return CT.wxFahr(navigator.language); };
