@@ -245,7 +245,11 @@ const earlyStart = () => {
     // Food calories and nutrients (task 332): a search that asks what is in a food; the server sends USDA only the food words
     const fdq = SHOW.ans !== false && !eq && CT.foodQuery(q);
     if (fdq) ask("food", key, { q });
-    const wq = SHOW.ans !== false && !eq && !fdq && !CT.answer(q, Date.now(), { fx: FX }) && CT.wdQuery(q);
+    // More date answers (task 335): sun, moon, eclipses, a country's public holidays, on this day; only those words, the
+    // browser's day and its time zone (a sun search without a place is for the time zone's city) go to the server
+    const caq = SHOW.ans !== false && !eq && !fdq && CT.calQuery(q);
+    if (caq) { const n = new Date(); ask("cal", key, { q, d: `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, "0")}-${String(n.getDate()).padStart(2, "0")}`, tz: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } })() }); }
+    const wq = SHOW.ans !== false && !eq && !fdq && !caq && !CT.answer(q, Date.now(), { fx: FX }) && CT.wdQuery(q);
     if (wq) ask("wd", key, { f: wq.fact, s: wq.s, ...(wq.s2 ? { s2: wq.s2 } : {}) });
     // CMU course card: "15-213" (and "15213", which the server answers only if that course exists: it's also a ZIP)
     const cq = SHOW.ans !== false && cmuQ(q);
@@ -273,10 +277,10 @@ const earlyStart = () => {
     // Round 2 rule 5 (task 41): "X vs Y": both things' cards (only the two names are sent), for the compare card
     const vq = SHOW.kp !== false && !fdq && CT.vsQuery(q); // task 332: "banana vs apple calories" is the food box's
     if (vq) ask("kpvs", key, { a: vq[0], b: vq[1] });
-    if ((SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) { ask("kp", key, { q: CT.kpQuery(q) }); if (eq || cq || fdq) early.get("kp").meanOnly = true; else if (wq) early.get("kp").wdOwn = true; }
+    if ((SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) { ask("kp", key, { q: CT.kpQuery(q) }); if (eq || cq || fdq || caq) early.get("kp").meanOnly = true; else if (wq) early.get("kp").wdOwn = true; }
     // v194: any other wording still gets the card of what its results are about (server ctResults kp.res, by the
     // whole search's words; nothing extra is asked from here). Not for searches another answer or a site owns.
-    else if (SHOW.kp !== false && !fdq && kpAny(q)) early.set("kp", { key, data: undefined, sig: JSON.stringify({ q: q.toLowerCase() }) });
+    else if (SHOW.kp !== false && !fdq && !caq && kpAny(q)) early.set("kp", { key, data: undefined, sig: JSON.stringify({ q: q.toLowerCase() }) });
     // Images row (spec 12): the image search starts now, in parallel, for clearly visual searches: picture words, or
     // a search you opened the Images tab for in the last 12 h (degoog still has that image search cached)
     // ...or when the needs call (one GPU pass, asked now) says pictures serve this search better than an even split

@@ -15,7 +15,8 @@
 // Feed: probe.m165 = {v, st, n, off, low, ai: {kind: {"no Price": 3}}, none: {kind: {"no kind": 2}}, k: {kind: "show 4/6 ai 1 none 1 | wrong 0/10"}, bad: ["song: <search>"]}.
 // CX_V 2 (task 176): medicines and free software got a kind (server/03 kpLate) and "none" rows say why: all rows again.
 // CX_V 3 (task 224): + `fail` (the must-show rows that did not show, with their code: m:<step it dropped at>, a:<why held>) and `ms` (the kind's exam time).
-const CX_V = 4, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
+// CX_V 5 (task 335): + almanac (sun, moon, eclipses, public holidays, on this day).
+const CX_V = 5, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
 const CX_TEXT = `
 # person
 marie curie|curie
@@ -563,6 +564,28 @@ sugar in a mango
 -low calorie foods
 -nutrition degree
 -iron man
+# almanac
+sunrise sunset london
+sunset in paris
+moon phase today
+next full moon
+next solar eclipse
+public holidays germany 2027
+today in history
+what happened on july 20 1969
+who was born today
+-sunset boulevard
+-tequila sunrise
+-sunrise senior living
+-moon knight
+-full moon party
+-eclipse ide
+-holiday inn
+-history channel
+-born to run
+-half moon bay
+-solar eclipse glasses
+-twilight saga
 # versions
 latest version of python
 python latest version
@@ -691,6 +714,7 @@ const CX_DATA = {
   versions: async (q) => { const e = eolQuery(q), j = e ? await eolFor(e.slug) : null; return j && j.cycles ? eolAnswer(e, j.cycles) : null; },
   facts: async (q) => { const w = wdQuery(q), d = w ? await wdFor(w.fact, w.s, w.s2) : null; return d ? wdAnswer(w, d) : null; },
   food: async (q) => { const f = foodQuery(q), d = f ? await Promise.all(f.foods.map((w) => foodFor(w, f.one && f.foods.length === 1))) : null; return d && d.every((x) => x && !x.nf) ? foodAnswer(f, { f: d }) : null; },
+  almanac: async (q) => { const c = calQuery(q); return c ? calAnswer(c, await calFor(c)) : null; },
   course: async (q) => { const id = String(q).trim().replace(/^(\d{2})-?(\d{3})$/, "$1-$2"), c = await cmuFor(id); return c && c.course ? cmuAnswer({ id }, c.course, c.fces) : null; },
   sports: async (q) => { const g = await sportsFor(q); return g ? sportsAnswer(g) : null; },
 };

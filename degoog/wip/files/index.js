@@ -2599,7 +2599,7 @@ var answer = (q, now = Date.now(), data = {}) => {
     return null;
   if (/^\d{2}-\d{3}\b/.test(s))
     return null;
-  return chance(s) || timers(s, now) || pattern(s) || toolLink(s) || uuidAnswer(s) || convert(s) || ovenGas(s) || paperSize(s) || tireSize(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || dateMath(s, now) || calc(s);
+  return chance(s) || timers(s, now) || pattern(s) || toolLink(s) || uuidAnswer(s) || convert(s) || ovenGas(s) || paperSize(s) || tireSize(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || calLocal(s, now) || dateMath(s, now) || calc(s);
 };
 var QA_STOP = new Set("the and for with that this from your you my his her its our their they them about into over than then there what when where which while who why how are was were does did can could should would will have has had been being not too very so it is am be do of in on at to by or an a me i we us get got feel feels".split(" "));
 var DICT_PATS = [
@@ -2871,6 +2871,464 @@ var chance = (q) => {
   }
   return null;
 };
+var CAL_MON = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+var CAL_MONS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+var calMon = (s) => CAL_MONS.findIndex((x) => x.startsWith(String(s).slice(0, 3)));
+var calIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+var calLong = (d) => d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+var calShort = (d, y = true) => d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", ...y ? { year: "numeric" } : {} });
+var calN = (n, w) => `${n.toLocaleString("en-US")} ${n === 1 ? w : `${w}s`}`;
+var calCal = (d, from) => from && dayDiff(from, d) ? { d: calIso(d), from: calIso(new Date(from.getFullYear(), from.getMonth(), from.getDate())) } : { d: calIso(d) };
+var calDay = (s, now) => {
+  const t = String(s || "").trim().replace(/^the /, "");
+  const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (t === "today" || t === "now")
+    return { d: base, y: true };
+  if (t === "tomorrow")
+    return { d: new Date(base.getFullYear(), base.getMonth(), base.getDate() + 1), y: true };
+  if (t === "yesterday")
+    return { d: new Date(base.getFullYear(), base.getMonth(), base.getDate() - 1), y: true };
+  let m, y = 0, mo = -1, da = 0;
+  if (m = new RegExp(`^${CAL_MON}\\.? (\\d{1,2})(?:st|nd|rd|th)?(?:,? (\\d{4}))?$`).exec(t)) {
+    mo = calMon(m[1]);
+    da = +m[2];
+    y = m[3] ? +m[3] : 0;
+  } else if (m = new RegExp(`^(\\d{1,2})(?:st|nd|rd|th)? (?:of )?${CAL_MON}(?:,? (\\d{4}))?$`).exec(t)) {
+    mo = calMon(m[2]);
+    da = +m[1];
+    y = m[3] ? +m[3] : 0;
+  } else if (m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t)) {
+    y = +m[1];
+    mo = +m[2] - 1;
+    da = +m[3];
+  } else if (m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t)) {
+    y = +m[3];
+    mo = +m[1] - 1;
+    da = +m[2];
+  } else
+    return null;
+  const mk1 = (yy) => {
+    const x = new Date(yy, mo, da);
+    return x.getMonth() === mo && x.getDate() === da ? x : null;
+  };
+  if (y) {
+    const d = mk1(y);
+    return d ? { d, y: true } : null;
+  }
+  const c = [-1, 0, 1].map((k) => mk1(now.getFullYear() + k)).filter(Boolean).sort((a, b) => Math.abs(dayDiff(now, a)) - Math.abs(dayDiff(now, b)));
+  return c.length ? { d: c[0], y: false } : null;
+};
+var isoWeek = (d) => {
+  const t = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())), wd = t.getUTCDay() || 7;
+  t.setUTCDate(t.getUTCDate() + 4 - wd);
+  const y = t.getUTCFullYear();
+  return { w: Math.ceil(((t - Date.UTC(y, 0, 1)) / 86400000 + 1) / 7), y };
+};
+var c5isLeap = (y) => y % 4 === 0 && y % 100 !== 0 || y % 400 === 0;
+var calSpan = (a, b) => {
+  let days = 0, wk = 0;
+  for (const d = new Date(a);d < b; d.setDate(d.getDate() + 1)) {
+    days++;
+    if (d.getDay() % 6)
+      wk++;
+  }
+  return { days, wk };
+};
+var c5RAD = Math.PI / 180;
+var c5sinD = (x) => Math.sin(x * c5RAD);
+var c5n360 = (x) => (x % 360 + 360) % 360;
+var c5jdOf = (ms) => ms / 86400000 + 2440587.5;
+var sunLon = (ms) => {
+  const T = (c5jdOf(ms) - 2451545) / 36525, M = 357.52911 + 35999.05029 * T;
+  const C = (1.914602 - 0.004817 * T) * c5sinD(M) + (0.019993 - 0.000101 * T) * c5sinD(2 * M) + 0.000289 * c5sinD(3 * M);
+  return c5n360(280.46646 + 36000.76983 * T + C - 0.00569 - 0.00478 * c5sinD(125.04 - 1934.136 * T));
+};
+var c5MOON_T = [[0, 0, 1, 0, 6288774], [2, 0, -1, 0, 1274027], [2, 0, 0, 0, 658314], [0, 0, 2, 0, 213618], [0, 1, 0, 0, -185116], [0, 0, 0, 2, -114332], [2, 0, -2, 0, 58793], [2, -1, -1, 0, 57066], [2, 0, 1, 0, 53322], [2, -1, 0, 0, 45758], [0, 1, -1, 0, -40923], [1, 0, 0, 0, -34720], [0, 1, 1, 0, -30383], [2, 0, 0, -2, 15327], [0, 0, 1, 2, -12528], [0, 0, 1, -2, 10980], [4, 0, -1, 0, 10675], [0, 0, 3, 0, 10034], [4, 0, -2, 0, 8548], [2, 1, -1, 0, -7888], [2, 1, 0, 0, -6766], [1, 0, -1, 0, -5163], [1, 1, 0, 0, 4987], [2, -1, 1, 0, 4036]];
+var moonLon = (ms) => {
+  const T = (c5jdOf(ms) - 2451545) / 36525;
+  const D = 297.8501921 + 445267.1114034 * T, M = 357.5291092 + 35999.0502909 * T, Mp = 134.9633964 + 477198.8675055 * T, F = 93.272095 + 483202.0175233 * T;
+  let s = 0;
+  for (const [d, m, mp, f, c] of c5MOON_T)
+    s += c * c5sinD(d * D + m * M + mp * Mp + f * F);
+  return c5n360(218.3164477 + 481267.88123421 * T + s / 1e6 - 0.00478 * c5sinD(125.04 - 1934.136 * T));
+};
+var c5elong = (ms) => c5n360(moonLon(ms) - sunLon(ms));
+var c5elongAt = (deg, a, b) => {
+  const f = (t) => c5n360(c5elong(t) - deg + 180) - 180;
+  let lo = a, hi = b;
+  if (f(lo) > 0 || f(hi) < 0)
+    return null;
+  for (let i = 0;i < 50; i++) {
+    const mid = (lo + hi) / 2;
+    if (f(mid) < 0)
+      lo = mid;
+    else
+      hi = mid;
+  }
+  return (lo + hi) / 2;
+};
+var c5newMoons = (a, b) => {
+  const out = [];
+  for (let t = a;t < b; t += 86400000 / 2) {
+    const e1 = c5elong(t), e2 = c5elong(t + 86400000 / 2);
+    if (e2 < e1) {
+      const x = c5elongAt(0, t - 1, t + 86400000 / 2 + 1);
+      if (x)
+        out.push(x);
+    }
+  }
+  return out;
+};
+var diwali = (y) => {
+  const ayan = 23.853 + (y - 2000) * 0.013969;
+  const nms = c5newMoons(Date.UTC(y, 8, 20), Date.UTC(y, 11, 1)).filter((t) => c5n360(sunLon(t) - (210 + ayan) + 180) - 180 < 0);
+  const t2 = nms[nms.length - 1];
+  if (!t2)
+    return null;
+  const t1 = c5elongAt(348, t2 - 2 * 86400000, t2);
+  for (let k = -2;k <= 1; k++) {
+    const day = new Date(t2 + 5.5 * 3600000), ev = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() + k, 12, 10);
+    if (t1 && ev >= t1 && ev <= t2)
+      return new Date(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate() + k);
+  }
+  const d = new Date(t2 + 5.5 * 3600000);
+  return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+};
+var c5intlParts = (cal, d, o) => {
+  try {
+    return Object.fromEntries(new Intl.DateTimeFormat(`en-US-u-ca-${cal}`, { timeZone: "UTC", ...o }).formatToParts(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 12)).map((p) => [p.type, p.value]));
+  } catch {
+    return null;
+  }
+};
+var calFind = (y, cal, test) => {
+  const out = [];
+  for (const d = new Date(y, 0, 1);d.getFullYear() === y; d.setDate(d.getDate() + 1)) {
+    const p = c5intlParts(cal, d, { month: cal === "hebrew" ? "long" : "numeric", day: "numeric" });
+    if (p && test(p.month, +p.day))
+      out.push(new Date(d));
+  }
+  return out;
+};
+var c5ISL = "islamic-umalqura";
+var c5ISL_NOTE = "Umm al-Qura calendar \xB7 may start a day later where the moon is sighted";
+var c5HEB_NOTE = "Hebrew calendar \xB7 begins at sundown the evening before";
+var CAL_DAYS = [
+  [/^(?:ramadan|ramadhan|ramzan)(?: start)?$/, "Ramadan", (y) => {
+    const a = calFind(y, c5ISL, (m, d) => m === "9" && d === 1)[0];
+    if (!a)
+      return null;
+    const b = calFind(y + (a.getMonth() > 9 ? 1 : 0), c5ISL, (m, d) => m === "10" && d === 1).find((x) => x > a);
+    return [a, b && new Date(b.getFullYear(), b.getMonth(), b.getDate() - 1)];
+  }, c5ISL_NOTE],
+  [/^eid(?: al[- ]fitr| ul[- ]fitr)?$/, "Eid al-Fitr", (y) => [calFind(y, c5ISL, (m, d) => m === "10" && d === 1)[0]], c5ISL_NOTE],
+  [/^eid (?:al|ul)[- ]adha$|^bakri eid$/, "Eid al-Adha", (y) => [calFind(y, c5ISL, (m, d) => m === "12" && d === 10)[0]], c5ISL_NOTE],
+  [/^(?:islamic new year|hijri new year|muharram)$/, "Islamic New Year", (y) => [calFind(y, c5ISL, (m, d) => m === "1" && d === 1)[0]], c5ISL_NOTE],
+  [/^(?:lunar new year|chinese new year|spring festival|seollal)$/, "Lunar New Year", (y) => [calFind(y, "chinese", (m, d) => m === "1" && d === 1)[0]], "Chinese calendar"],
+  [/^rosh hashanah?$/, "Rosh Hashanah", (y) => [calFind(y, "hebrew", (m, d) => m === "Tishri" && d === 1)[0]], c5HEB_NOTE],
+  [/^yom kippur$/, "Yom Kippur", (y) => [calFind(y, "hebrew", (m, d) => m === "Tishri" && d === 10)[0]], c5HEB_NOTE],
+  [/^(?:passover|pesach)$/, "Passover", (y) => [calFind(y, "hebrew", (m, d) => m === "Nisan" && d === 15)[0]], c5HEB_NOTE],
+  [/^(?:hanukkah|chanukah|hanukah)$/, "Hanukkah", (y) => {
+    const a = calFind(y, "hebrew", (m, d) => m === "Kislev" && d === 25)[0];
+    return a ? [a, new Date(a.getFullYear(), a.getMonth(), a.getDate() + 7)] : null;
+  }, c5HEB_NOTE],
+  [/^(?:diwali|deepavali|divali)$/, "Diwali", (y) => [diwali(y)], "Lakshmi Puja \xB7 the new-moon evening in India"]
+];
+var c5ANIMALS = ["Rat", "Ox", "Tiger", "Rabbit", "Dragon", "Snake", "Horse", "Goat", "Monkey", "Rooster", "Dog", "Pig"];
+var c5ELEMENTS = ["Metal", "Water", "Wood", "Fire", "Earth"];
+var c5SIGNS = ["Aries", "Taurus", "Gemini", "Cancer", "Leo", "Virgo", "Libra", "Scorpio", "Sagittarius", "Capricorn", "Aquarius", "Pisces"];
+var c5signOf = (d) => Math.floor(sunLon(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 12)) / 30);
+var CAL_TODAY = "(?:today|today's date|todays date|the date|date today|date|now)";
+var c5ALT_CAL = { hebrew: ["hebrew", "Hebrew date"], jewish: ["hebrew", "Hebrew date"], islamic: [c5ISL, "Islamic (Hijri) date"], hijri: [c5ISL, "Islamic (Hijri) date"], arabic: [c5ISL, "Islamic (Hijri) date"], chinese: ["chinese", "Chinese calendar"], lunar: ["chinese", "Chinese calendar"] };
+var c5altDate = (cal, d) => {
+  if (cal === "hebrew") {
+    const p = c5intlParts(cal, d, { year: "numeric", month: "long", day: "numeric" });
+    return p && `${p.day} ${p.month} ${p.year}`;
+  }
+  if (cal === c5ISL) {
+    const p = c5intlParts(cal, d, { year: "numeric", month: "long", day: "numeric" });
+    return p && `${p.day} ${p.month} ${p.year} AH`;
+  }
+  const p = c5intlParts(cal, d, { month: "numeric", day: "numeric", year: "numeric" });
+  return p && `Month ${p.month.replace("bis", " (leap)")}, day ${p.day} \xB7 year of the ${c5ANIMALS[((d.getFullYear() - (+p.month < 11 || d.getMonth() > 1 ? 0 : 1) - 4) % 12 + 12) % 12]}`;
+};
+var calLocal = (q, nowMs = Date.now()) => {
+  const now = new Date(nowMs);
+  const s = String(q || "").trim().toLowerCase().replace(/\s+/g, " ").replace(/[?!.]+$/, "").replace(/^(?:how many|what is|what's|whats) /, "");
+  if (!s || s.length > 80)
+    return null;
+  let m;
+  if (m = /^(?:(?:what|which|current|iso|this) )?week (?:number|no|#|of the year)(?: (?:is it|is today|today|now|this week|of the year))?(?: (?:of|for|on) (.+))?$|^(?:what|which) week(?: of the year)? is (?:it|this|today)(?: today| now)?$|^(?:what|which) week(?: number)? is (.+)$|^(.+?) week number$/.exec(s)) {
+    const p = m[1] || m[2] || m[3] ? calDay(m[1] || m[2] || m[3], now) : { d: new Date(now.getFullYear(), now.getMonth(), now.getDate()) };
+    if (!p)
+      return null;
+    const { w, y } = isoWeek(p.d), mon = new Date(p.d.getFullYear(), p.d.getMonth(), p.d.getDate() - (p.d.getDay() + 6) % 7), sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+    return { kind: "date", label: m[1] || m[2] || m[3] ? `Week number \xB7 ${calShort(p.d)}` : "Week number \xB7 today", value: `Week ${w}`, detail: `ISO week ${w} of ${y} \xB7 ${calShort(mon, false)} \u2013 ${calShort(sun)}`, copy: String(w), cal: calCal(p.d) };
+  }
+  if (m = /^(days|weekdays|workdays|work days|working days|business days|weeks)(?: are there)? (?:between|from) (.+?) (?:and|to|until|till) (.+?)(?: are there)?$/.exec(s)) {
+    const a = calDay(m[2], now);
+    if (!a)
+      return null;
+    let b = calDay(m[3], now);
+    if (!b)
+      return null;
+    if (!b.y) {
+      const yb = [a.d.getFullYear(), a.d.getFullYear() + 1].map((y) => calDay(`${m[3]} ${y}`, now)).find((x) => x && x.d > a.d);
+      if (yb)
+        b = yb;
+    }
+    if (b.d <= a.d)
+      return null;
+    const { days, wk } = calSpan(a.d, b.d), work = !/^(?:days|weeks)$/.test(m[1]);
+    const span = `${calShort(a.d)} \u2013 ${calShort(b.d)}`;
+    if (m[1] === "weeks")
+      return { kind: "date", label: "Weeks between", value: `${+(days / 7).toFixed(2)} weeks`, detail: `${span} \xB7 ${calN(days, "day")}`, copy: String(+(days / 7).toFixed(2)), cal: { d: calIso(b.d), from: calIso(a.d) } };
+    return work ? { kind: "date", label: "Workdays between", value: calN(wk, "workday"), detail: `${span} \xB7 Monday to Friday, end day not counted, holidays not removed \xB7 ${calN(days, "day")} in all`, copy: String(wk), cal: { d: calIso(b.d), from: calIso(a.d) } } : { kind: "date", label: "Days between", value: calN(days, "day"), detail: `${span} \xB7 end day not counted \xB7 ${calN(wk, "weekday")}`, copy: String(days), cal: { d: calIso(b.d), from: calIso(a.d) } };
+  }
+  if (m = /^(?:is (\d{4}) a leap year|(\d{4}) (?:a )?leap year|leap year (\d{4})|(?:when is )?(?:the )?next leap year)$/.exec(s)) {
+    const y = +(m[1] || m[2] || m[3]) || 0;
+    if (y) {
+      const leap = c5isLeap(y), why = y % 400 === 0 ? "divisible by 400" : y % 100 === 0 ? "divisible by 100 but not 400" : y % 4 === 0 ? "divisible by 4" : "not divisible by 4";
+      return { kind: "date", label: `Is ${y} a leap year?`, value: leap ? "Yes" : "No", detail: `${y} has ${leap ? 366 : 365} days \xB7 ${why}${leap ? ` \xB7 February 29 is a ${new Date(y, 1, 29).toLocaleDateString("en-US", { weekday: "long" })}` : ""}`, copy: leap ? "Yes" : "No" };
+    }
+    let n = now.getFullYear() + 1;
+    while (!c5isLeap(n))
+      n++;
+    const f = new Date(n, 1, 29);
+    return { kind: "date", label: "Next leap year", value: String(n), detail: `February 29, ${n} is a ${f.toLocaleDateString("en-US", { weekday: "long" })}`, copy: String(n), cal: calCal(f, now) };
+  }
+  if (m = new RegExp(`^days (?:are )?(?:there )?in (?:the month of )?${CAL_MON}(?:,? (\\d{4}))?$`).exec(s)) {
+    const y = m[2] ? +m[2] : now.getFullYear(), mo = calMon(m[1]), n = new Date(y, mo + 1, 0).getDate();
+    const name = new Date(y, mo, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    return { kind: "date", label: `Days in ${name}`, value: `${n} days`, detail: mo === 1 ? `${y} is ${c5isLeap(y) ? "" : "not "}a leap year` : `${name} starts on a ${new Date(y, mo, 1).toLocaleDateString("en-US", { weekday: "long" })}`, copy: String(n) };
+  }
+  if (m = /^days (?:are )?(?:there )?in (?:the year )?(\d{4})$/.exec(s)) {
+    const y = +m[1], n = c5isLeap(y) ? 366 : 365;
+    return { kind: "date", label: `Days in ${y}`, value: `${n} days`, detail: c5isLeap(y) ? `${y} is a leap year` : `${y} is not a leap year`, copy: String(n) };
+  }
+  let base = null, n = 0, u = "", sign = 1;
+  if (m = /^(.+?) ?(\+|-|plus|minus) ?(\d{1,5}) (days?|weeks?|months?|years?)$/.exec(s)) {
+    base = m[1];
+    sign = m[2] === "-" || m[2] === "minus" ? -1 : 1;
+    n = +m[3];
+    u = m[4];
+  } else if ((m = /^(?:what (?:date|day) is )?(\d{1,5}) (days?|weeks?|months?|years?) (after|before|from) (.+)$/.exec(s)) && !/^(?:today|now)$/.test(m[4])) {
+    base = m[4];
+    sign = m[3] === "before" ? -1 : 1;
+    n = +m[1];
+    u = m[2];
+  }
+  if (base) {
+    const p = calDay(base, now);
+    if (!p)
+      return null;
+    const d = new Date(p.d), un = u.replace(/s$/, "");
+    if (un === "day")
+      d.setDate(d.getDate() + sign * n);
+    else if (un === "week")
+      d.setDate(d.getDate() + sign * n * 7);
+    else if (un === "month")
+      d.setMonth(d.getMonth() + sign * n);
+    else
+      d.setFullYear(d.getFullYear() + sign * n);
+    if (isNaN(d))
+      return null;
+    return { kind: "date", label: `${calShort(p.d)} ${sign < 0 ? "\u2212" : "+"} ${calN(n, un)}`, value: calLong(d), detail: `${calN(Math.abs(dayDiff(p.d, d)), "day")} ${sign < 0 ? "before" : "after"} ${calLong(p.d)}`, copy: calIso(d), cal: { d: calIso(d), from: calIso(p.d) } };
+  }
+  if (m = /^(?:(?:what )?(?:zodiac|star|astrological|astrology|horoscope) sign(?: is| for| of)?|(?:what )?sign is|zodiac(?: for| of)?) (.+)$|^(.+?) (?:zodiac|zodiac sign|star sign|sign|horoscope sign)$/.exec(s)) {
+    const p = calDay(m[1] || m[2], now);
+    if (p) {
+      const i = c5signOf(p.d), y = p.d.getFullYear();
+      let a = new Date(p.d), b = new Date(p.d);
+      while (c5signOf(new Date(a.getFullYear(), a.getMonth(), a.getDate() - 1)) === i)
+        a.setDate(a.getDate() - 1);
+      while (c5signOf(new Date(b.getFullYear(), b.getMonth(), b.getDate() + 1)) === i)
+        b.setDate(b.getDate() + 1);
+      const md = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      return { kind: "date", label: `Star sign \xB7 ${p.d.toLocaleDateString("en-US", { month: "long", day: "numeric" })}`, value: c5SIGNS[i], detail: `${c5SIGNS[i]}: ${md(a)} \u2013 ${md(b)} in ${y} (by the sun's position; edges move a day some years)`, copy: c5SIGNS[i] };
+    }
+  }
+  if (m = /^(?:what )?(?:chinese|lunar) (?:zodiac|zodiac sign|zodiac animal|year|animal|sign)(?: (?:for|of|is|in))?(?: (\d{4}))?$|^(\d{4}) (?:chinese|lunar) (?:zodiac|zodiac sign|zodiac animal|year|animal|sign)$|^what chinese zodiac (?:animal |sign )?is (\d{4})$/.exec(s)) {
+    const y = +(m[1] || m[2] || m[3]) || now.getFullYear();
+    if (y < 1900 || y > 2100)
+      return null;
+    const a = calFind(y, "chinese", (mo, d) => mo === "1" && d === 1)[0], b = calFind(y + 1, "chinese", (mo, d) => mo === "1" && d === 1)[0];
+    if (!a || !b)
+      return null;
+    const animal = c5ANIMALS[((y - 4) % 12 + 12) % 12], el = c5ELEMENTS[Math.floor((y % 10 + 10) % 10 / 2)];
+    const end = new Date(b.getFullYear(), b.getMonth(), b.getDate() - 1);
+    return { kind: "date", label: `Chinese zodiac \xB7 ${y}`, value: animal, detail: `${el} ${animal} \xB7 ${a.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} \u2013 ${end.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} (Chinese calendar); born in January or early February = the year before's animal`, copy: animal };
+  }
+  if (m = new RegExp(`^(?:${CAL_TODAY}|(.+?)) (?:in|on) (?:the )?(hebrew|jewish|islamic|hijri|arabic|chinese|lunar) (?:calendar|date)$|^(?:what is )?(?:the )?(?:${CAL_TODAY} )?(?:(hebrew|jewish|islamic|hijri|chinese|lunar) (?:calendar )?date)(?: today| now| of (.+?))?$|^(hebrew|jewish|islamic|hijri) date (?:of|for) (.+)$`).exec(s)) {
+    const k = m[2] || m[3] || m[5], when = m[1] || m[4] || m[6];
+    const p = when ? calDay(when, now) : { d: new Date(now.getFullYear(), now.getMonth(), now.getDate()) };
+    if (!p || !c5ALT_CAL[k])
+      return null;
+    const [cal, label] = c5ALT_CAL[k], v = c5altDate(cal, p.d);
+    if (!v)
+      return null;
+    return { kind: "date", label: `${label} \xB7 ${when ? calShort(p.d) : "today"}`, value: v, detail: `${calLong(p.d)}${cal === "hebrew" ? " \xB7 Hebrew dates begin at the sundown before" : cal === c5ISL ? " \xB7 Umm al-Qura calendar" : ""}`, copy: v, cal: calCal(p.d) };
+  }
+  if (m = /^(?:(when|what day|what date)(?: is| does| will| was)? )?(?:the )?(.+?)(?: (\d{4}))?(?: (date|dates|start|begin|begins|start date|day))?$/.exec(s)) {
+    const name = m[2].replace(/ (?:start|begins?|starts)$/, ""), yr = m[3] ? +m[3] : 0, asked = !!(m[1] || m[3] || m[4]);
+    const h = CAL_DAYS.find(([re]) => re.test(name));
+    if (!h || !asked || yr && (yr < 1900 || yr > 2100))
+      return null;
+    let r = null, y = yr || now.getFullYear();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    for (let k = 0;k < 2; k++, y++) {
+      const x = h[2](y);
+      if (x && x[0] && (yr || (x[1] || x[0]) >= today)) {
+        r = x;
+        break;
+      }
+      if (yr)
+        break;
+    }
+    if (!r || !r[0])
+      return null;
+    const [a, b] = r, n = dayDiff(today, a);
+    const rel = n === 0 ? "today" : n === 1 ? "tomorrow" : n > 0 ? `in ${calN(n, "day")}` : `${calN(-n, "day")} ago`;
+    return { kind: "date", label: `${h[1]} ${a.getFullYear()}`, value: b ? `${calShort(a)} \u2013 ${calShort(b)}` : calLong(a), detail: `${b ? `${calN(dayDiff(a, b) + 1, "day")} \xB7 ` : ""}${rel} \xB7 ${h[3]}`, copy: calIso(a), cal: calCal(a, today) };
+  }
+  return null;
+};
+var c5SUN_W = "(sunrise and sunset|sunset and sunrise|sunrise sunset|sunrise|sunset|sun ?rise|sun ?set|day length|length of (?:the )?day|daylight hours|hours of daylight|how long is the day|daylight)";
+var c5PLACE_OK = (p) => !p || /^[\p{L}][\p{L}' .-]*(?:,? [\p{L}][\p{L}' .-]*){0,3}$/u.test(p) && !/\b(?:boulevard|strip|movie|film|song|lyrics|tequila|senior|living|beach|hotel|resort|yoga|painting|photo|photos|picture|pictures|wallpaper|quotes|drawing|color|colors|on mars|meaning|tattoo|cocktail|club|series|show)\b/.test(p);
+var calQuery = (q) => {
+  const s = String(q || "").trim().toLowerCase().replace(/\s+/g, " ").replace(/[?!.]+$/, "").replace(/^(?:what is|what's|whats) /, "");
+  if (!s || s.length > 80 || s.startsWith("!"))
+    return null;
+  let m;
+  {
+    const t = s.replace(/^(?:what time is|what time's|when is|when's|time of|times of) (?:the )?/, "").replace(/ (?:today|tonight|tomorrow|now)$/, "").replace(/ (?:today|tomorrow)(?= (?:in|at|for) )/, "");
+    const asked = t !== s || /^(?:sunrise and sunset|sunset and sunrise|sunrise sunset|day length|length of|daylight hours|hours of daylight|how long is the day)/.test(t) || / times?\b/.test(t);
+    if ((m = new RegExp(`^${c5SUN_W}(?: times?)?(?: (?:today|tomorrow))?(?:(?: in| at| for)? (.+))?$`).exec(t)) && (asked || m[2] && / (?:in|at|for) /.test(` ${t.slice(m[1].length)} `))) {
+      const p = (m[2] || "").replace(/^(?:in|at|for) /, "").replace(/ (?:today|tomorrow)$/, "").trim();
+      if (m[1] === "daylight" && !p)
+        return null;
+      if (c5PLACE_OK(p) && !/^(?:times?|today|tomorrow|here|near me|my area|my location)$/.test(p))
+        return { k: "sun", p, w: m[1], tm: /\btomorrow\b/.test(s) ? 1 : 0 };
+    }
+  }
+  if (/^(?:(?:current |today'?s |tonight'?s )?(?:moon phase|phase of (?:the )?moon|lunar phase)(?: today| tonight| now)?|(?:what|which) (?:phase is the moon|is the moon phase|moon phase is it|moon is it|moon is tonight)(?: today| tonight| now)?|moon (?:tonight|today)|is it a full moon(?: tonight| today)?|is (?:there|tonight) a full moon(?: tonight)?)$/.test(s))
+    return { k: "moon", n: "now" };
+  if (m = /^(?:when is )?(?:the )?next (full|new) moon$|^(?:when is )?(?:the )?(full|new) moon (?:date|this month|next)$/.exec(s))
+    return { k: "moon", n: m[1] || m[2] };
+  if (m = /^(?:when is )?(?:the )?next (?:total )?(?:solar )?eclipse$|^(?:solar eclipses?|eclipses?) (\d{4})$|^(\d{4}) (?:solar )?eclipses?$/.exec(s))
+    return { k: "eclipse", y: +(m[1] || m[2]) || 0 };
+  if ((m = /^(?:(?:public|bank|national|federal|official|government|statutory) holidays?(?: in| of| for)? (.+?)|(.+?) (?:public|bank|national|federal|official|statutory) holidays?|holidays in (.+?))(?: (\d{4}))?$/.exec(s)) || (m = /^(federal|bank) holidays?(?: (\d{4}))?$/.exec(s))) {
+    if (m.length === 3)
+      return { k: "hol", c: m[1] === "federal" ? "united states" : "united kingdom", y: +m[2] || 0 };
+    const c = (m[1] || m[2] || m[3] || "").replace(/^the /, "").replace(/ (\d{4})$/, "").trim(), y = +m[4] || +(/ (\d{4})$/.exec(m[1] || m[2] || m[3] || "") || [])[1] || 0;
+    if (c && /^[a-z][a-z .'-]*$/.test(c) && c.split(" ").length <= 4 && !/\b(?:list|calendar|this|next|year|month|week|weekend|days?|deals|sale|movie|movies|songs?|card|cards|cookie|cookies|recipes?|decor|ideas|packages|travel|destinations|vacation|pay|schedule|hours|open|closed|ups|usps|fedex|bank|banks|stock|market|school|schools)\b/.test(c))
+      return { k: "hol", c, y };
+    return null;
+  }
+  if (/^(?:today in history|this day in history|on this day(?: in history)?|(?:what|which events) happened (?:on this day|today)(?: in history)?|history today|events today in history|historical events today)$/.test(s))
+    return { k: "otd", t: "events", md: "", y: 0 };
+  if (/^(?:who was born today|who were born today|famous (?:people|birthdays?) (?:born )?today|celebrity birthdays today|(?:whose|who's) birthday is (?:it )?today|born today|birthdays today)$/.test(s))
+    return { k: "otd", t: "births", md: "", y: 0 };
+  if (/^(?:who died today|famous (?:people who died|deaths) today|died today)$/.test(s))
+    return { k: "otd", t: "deaths", md: "", y: 0 };
+  if (m = new RegExp(`^(?:what happened|what events happened|events|historical events|this day in history|on this day)(?: on| in history on)? (?:${CAL_MON}\\.? (\\d{1,2})(?:st|nd|rd|th)?|(\\d{1,2})(?:st|nd|rd|th)? (?:of )?${CAL_MON})(?:,? (\\d{4}))?$`).exec(s)) {
+    const mo = calMon(m[1] || m[4]) + 1, d = +(m[2] || m[3]);
+    if (d < 1 || d > new Date(2024, mo, 0).getDate())
+      return null;
+    return { k: "otd", t: "events", md: `${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`, y: +m[5] || 0 };
+  }
+  if (m = new RegExp(`^(?:who was born|famous (?:people|birthdays?)(?: born)?|celebrities born|born|famous people who died|who died)(?: on)? ${CAL_MON}\\.? (\\d{1,2})(?:st|nd|rd|th)?$`).exec(s)) {
+    const mo = calMon(m[1]) + 1, d = +m[2];
+    if (d < 1 || d > new Date(2024, mo, 0).getDate())
+      return null;
+    return { k: "otd", t: /died/.test(s) ? "deaths" : "births", md: `${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`, y: 0 };
+  }
+  return null;
+};
+var tzCity = (tz) => {
+  const c = String(tz || "").split("/").pop().replace(/_/g, " ");
+  return /^[A-Z][A-Za-z .'-]+$/.test(c) && !/^(?:UTC|GMT|Etc)/.test(c) ? c : "";
+};
+var c5yr = (x) => +x.year < 0 ? `${-x.year} BC` : String(x.year);
+var c5otdMd = (md) => {
+  const [mo, d] = md.split("-").map(Number);
+  return new Date(2024, mo - 1, d).toLocaleDateString("en-US", { month: "long", day: "numeric" });
+};
+var c5hm = (iso) => {
+  const m = /T(\d{2}):(\d{2})/.exec(String(iso || ""));
+  if (!m)
+    return "";
+  const h = +m[1];
+  return `${h % 12 || 12}:${m[2]} ${h < 12 ? "AM" : "PM"}`;
+};
+var c5MOON_NAMES = { NewMoon: "New moon", FirstQuarter: "First quarter", FullMoon: "Full moon", LastQuarter: "Last quarter", WaxingCrescent: "Waxing crescent", WaxingGibbous: "Waxing gibbous", WaningGibbous: "Waning gibbous", WaningCrescent: "Waning crescent" };
+var c5ymd = (o) => o && o.year ? new Date(o.year, o.month - 1, o.day) : null;
+var calAnswer = (cq, d) => {
+  if (!cq || !d || typeof d !== "object")
+    return null;
+  if (cq.k === "sun") {
+    if (!d.place || !d.rise || !d.set)
+      return null;
+    const len = +d.len > 0 ? `${Math.floor(d.len / 3600)} h ${Math.round(d.len % 3600 / 60)} min of daylight` : "";
+    const one = /^(?:sunrise|sun ?rise)$/.test(cq.w || "") ? "rise" : /^(?:sunset|sun ?set)$/.test(cq.w || "") ? "set" : "";
+    const value = one === "rise" ? `Sunrise ${c5hm(d.rise)}` : one === "set" ? `Sunset ${c5hm(d.set)}` : /day|daylight/.test(cq.w || "") && len ? len.replace(/ of daylight$/, "") : `Sunrise ${c5hm(d.rise)} \xB7 Sunset ${c5hm(d.set)}`;
+    const day = c5ymd(d.day);
+    return { kind: "cal", label: `${d.place}${day ? ` \xB7 ${calShort(day, false)}` : ""}`, src: "Open-Meteo", value, parts: [one === "rise" ? `Sunset ${c5hm(d.set)}` : one === "set" ? `Sunrise ${c5hm(d.rise)}` : /day|daylight/.test(cq.w || "") ? `Sunrise ${c5hm(d.rise)} \xB7 Sunset ${c5hm(d.set)}` : "", len, d.tz ? `local time (${d.tz})` : ""].filter(Boolean), copy: `${d.place}: sunrise ${c5hm(d.rise)}, sunset ${c5hm(d.set)}` };
+  }
+  if (cq.k === "moon") {
+    const ph = Array.isArray(d.ph) ? d.ph.filter((x) => x && c5MOON_NAMES[x.phase] && x.year) : [];
+    const at = (x) => `${calShort(c5ymd(x))}, ${x.time} UTC`;
+    if (cq.n === "now") {
+      if (!d.cur || !c5MOON_NAMES[d.cur])
+        return null;
+      const next = ph[0];
+      return { kind: "cal", label: `Moon \xB7 ${d.day ? calShort(c5ymd(d.day)) : "today"}`, src: "U.S. Naval Observatory", value: c5MOON_NAMES[d.cur], parts: [d.ill ? `${d.ill} lit` : "", next ? `${c5MOON_NAMES[next.phase].toLowerCase().replace(/^./, (c) => c.toUpperCase())} ${at(next)}` : ""].filter(Boolean), copy: `${c5MOON_NAMES[d.cur]}${d.ill ? ` (${d.ill} lit)` : ""}` };
+    }
+    const want = cq.n === "full" ? "FullMoon" : "NewMoon", hits = ph.filter((x) => x.phase === want);
+    if (!hits.length)
+      return null;
+    const a = c5ymd(hits[0]);
+    return { kind: "cal", label: `Next ${cq.n} moon`, src: "U.S. Naval Observatory", value: calLong(a), parts: [`${hits[0].time} UTC`, ...hits.slice(1, 3).map((x) => `then ${calShort(c5ymd(x))}`)], copy: calIso(a), cal: { d: calIso(a) } };
+  }
+  if (cq.k === "eclipse") {
+    const e = Array.isArray(d.e) ? d.e.filter((x) => x && x.year && /eclipse/i.test(x.event || "")) : [];
+    if (!e.length)
+      return null;
+    const a = c5ymd(e[0]), kind = String(e[0].event).replace(/ of .*$/, "");
+    return { kind: "cal", label: cq.y ? `Solar eclipses ${cq.y}` : "Next solar eclipse", src: "U.S. Naval Observatory", value: `${kind} \xB7 ${calShort(a)}`, parts: e.slice(1, 3).map((x) => `${String(x.event).replace(/ of .*$/, "")} \xB7 ${calShort(c5ymd(x))}`), copy: `${e[0].event}`, cal: { d: calIso(a) } };
+  }
+  if (cq.k === "hol") {
+    const h = Array.isArray(d.h) ? d.h.filter((x) => x && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.name) : [];
+    if (!h.length || !d.country)
+      return null;
+    const day = (x) => {
+      const [y, mo, da] = x.date.split("-").map(Number);
+      return new Date(y, mo - 1, da);
+    };
+    const nat = h.filter((x) => x.global !== false), list = nat.length ? nat : h;
+    const md = (x) => day(x).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+    const today = d.today ? c5ymd(d.today) : null, next = today && list.find((x) => day(x) >= today);
+    return { kind: "cal", label: `Public holidays \xB7 ${d.country} ${d.y}`, src: "Nager.Date", value: next && !cq.y ? `Next: ${next.name} \xB7 ${calShort(day(next))}` : `${list.length} nationwide public holidays`, parts: list.map((x) => `${md(x)} ${x.name}`), copy: list.map((x) => `${x.date} ${x.name}`).join(`
+`) };
+  }
+  if (cq.k === "otd") {
+    const it = Array.isArray(d.it) ? d.it.filter((x) => x && x.text && Number.isFinite(+x.year)) : [];
+    if (!it.length || !d.md)
+      return null;
+    const date = c5otdMd(d.md);
+    if (cq.t === "events") {
+      const pick = cq.y ? it.filter((x) => +x.year === cq.y) : it;
+      if (!pick.length)
+        return null;
+      return { kind: "cal", label: `${cq.y ? `${date}, ${cq.y}` : `On this day \xB7 ${date}`}`, src: "Wikipedia", value: c5yr(pick[0]), detail: pick[0].text.replace(/ \([^()]*pictured\)/g, ""), copy: pick.slice(0, 4).map((x) => `${c5yr(x)}: ${x.text}`).join(`
+`) };
+    }
+    const who = (x) => String(x.text).split(",")[0], what = (x) => String(x.text).split(",").slice(1).join(",").trim();
+    return { kind: "cal", label: `${cq.t === "births" ? "Born" : "Died"} on ${date}`, src: "Wikipedia", value: who(it[0]), detail: `${what(it[0]) ? `${what(it[0])}, ` : ""}${cq.t === "births" ? "born" : "died"} ${c5yr(it[0])}`, parts: it.slice(1, 8).map((x) => `${who(x)} (${c5yr(x)})`), copy: it.slice(0, 8).map((x) => `${c5yr(x)}: ${x.text}`).join(`
+`) };
+  }
+  return null;
+};
 var SNIP_TYPES = [
   { t: "calculator", k: ["calc", "percent"], how: "words" },
   { t: "units", k: ["unit"], how: "words" },
@@ -2889,6 +3347,7 @@ var SNIP_TYPES = [
   { t: "facts", k: ["fact"], how: "live", gate: 1 },
   { t: "course", k: ["cmu"], how: "live", gate: 1 },
   { t: "food", k: ["food"], how: "live", gate: 1 },
+  { t: "almanac", k: ["cal"], how: "live", gate: 1 },
   { t: "compare", k: ["compare"], how: "live" },
   { t: "sports", k: ["sports"], how: "live" },
   { t: "picture", k: ["pic"], how: "live" },
@@ -2935,6 +3394,8 @@ var snipWord = (q, now = Date.now(), fx = null) => {
     return "versions";
   if (foodQuery(s))
     return "food";
+  if (calQuery(s))
+    return "almanac";
   if (wxQuery(s))
     return "weather";
   if (stkQuery(s))
@@ -3119,7 +3580,7 @@ var cardUseful = (c, q = "", o = {}) => {
   const W = glance ? ufGlance(c, String(q || ""), o, now) : ufAnswer(c, String(q || ""), o, now);
   return W;
 };
-cardGood.live = { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS };
+cardGood.live = { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity };
 var TM_UNIT = { h: 3600, hr: 3600, hrs: 3600, hour: 3600, hours: 3600, m: 60, min: 60, mins: 60, minute: 60, minutes: 60, s: 1, sec: 1, secs: 1, second: 1, seconds: 1 };
 var TM_PART = /(\d{1,3}(?:\.\d+)?|an?|half an?) ?(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?![a-z])/g;
 var tmDur = (s) => {
@@ -3191,7 +3652,7 @@ import { lookup } from "node:dns/promises";
 import { createServer as netServer } from "node:net";
 
 // task 240: the one card gate and the live types' rules, shared with the page (answers/13-snip.js puts them on cardGood)
-export const { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS } = cardGood.live;
+export const { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity } = cardGood.live;
 
 const INFO_HTML =
   `<div class="command-result"><p>Tidies result titles and loads sharper news/video thumbnails on every search page.</p></div>`;
@@ -4768,6 +5229,98 @@ export const srcFor = async (urls) => {
   memoPut(_src, key, v, TTL);
   return v;
 };
+// ----- server/05-cal.js: task 335: the date answers that need an official source, looked up live when searched -----
+// Alex 2026-12-29: no fact tables in the code; the box names its source; source down = no box. Only the words the card
+// needs go out: a place (Open-Meteo, as the weather card), a date (U.S. Naval Observatory moon phases and solar
+// eclipses), a country and year (Nager.Date), a month and day (Wikipedia's on-this-day feed). answers/12b-cal.js
+// calQuery picks the search, calAnswer draws the card from what calFor returns. Replies are kept a while (sun 6 h, the
+// rest a day; Nager.Date's country list 30 days). Counted in WHY.cal.
+const _cal = new Lru(300);
+const calGet = async (url, ttl, now) => {
+  const hit = _cal.get(url);
+  if (hit && now - hit.at < ttl) return hit.j;
+  const r = await net(url, { timeout: 4000, max: 3_000_000, accept: "application/json", headers: { "user-agent": "degoog-clean-titles/1.0" } });
+  let j = null;
+  try { j = r.status === 200 ? JSON.parse(r.text) : null; } catch {}
+  why("cal", j ? "ok" : `${url.split("/")[2]} ${r.status ? `http ${r.status}` : "no answer"}`);
+  if (j) _cal.set(url, { at: now, j });
+  return j;
+};
+// the browser's own day ("2026-12-30"), else the server's
+const calToday = (day, now) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(day || ""));
+  if (m) return { year: +m[1], month: +m[2], day: +m[3] };
+  const d = new Date(now);
+  return { year: d.getFullYear(), month: d.getMonth() + 1, day: d.getDate() };
+};
+const calIsoOf = (t) => `${t.year}-${String(t.month).padStart(2, "0")}-${String(t.day).padStart(2, "0")}`;
+const CAL_ALIAS = { uk: "united kingdom", britain: "united kingdom", "great britain": "united kingdom", england: "united kingdom", us: "united states", usa: "united states", america: "united states", "the us": "united states", "the uk": "united kingdom" };
+export const calFor = async (cq, o = {}, now = Date.now()) => {
+  if (!cq) return null;
+  const today = calToday(o.day, now);
+  if (cq.k === "sun") {
+    const p = String(cq.p || tzCity(o.tz) || "").trim().slice(0, 80);
+    if (!p) return why("cal", "no place");
+    let at = placeIn(GEO, p);
+    if (!at && !GEO) { await Promise.race([geoLoad(), new Promise((r) => setTimeout(r, 1500))]); at = placeIn(GEO, p); }
+    if (!at) at = await geocode(p, now);
+    if (!at) return why("cal", "place not found");
+    const lat = Math.round(at.lat * 100) / 100, lon = Math.round(at.lon * 100) / 100;
+    const j = await calGet(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&daily=sunrise,sunset,daylight_duration&timezone=auto&forecast_days=2`, 6 * 3600e3, now);
+    const dl = j && j.daily, i = cq.tm ? 1 : 0;
+    if (!dl || !Array.isArray(dl.sunrise) || !dl.sunrise[i] || !dl.sunset[i]) return null;
+    const [y, mo, d] = String(dl.time[i]).split("-").map(Number);
+    return { place: at.label, day: { year: y, month: mo, day: d }, rise: dl.sunrise[i], set: dl.sunset[i], len: Array.isArray(dl.daylight_duration) ? dl.daylight_duration[i] : 0, tz: j.timezone_abbreviation || "" };
+  }
+  if (cq.k === "moon") {
+    const ph = await calGet(`https://aa.usno.navy.mil/api/moon/phases/date?date=${calIsoOf(today)}&nump=8`, 86400e3, now);
+    const list = ph && Array.isArray(ph.phasedata) ? ph.phasedata.map((x) => ({ ...x, phase: String(x.phase || "").replace(/\s+/g, "") })) : null;
+    if (!list) return null;
+    if (cq.n !== "now") return { ph: list };
+    const one = await calGet(`https://aa.usno.navy.mil/api/rstt/oneday?date=${calIsoOf(today)}&coords=0,0&tz=0`, 86400e3, now), dd = one && one.properties && one.properties.data;
+    // on the day of a main phase, that phase; otherwise USNO's phase for the day
+    const main = list.find((x) => x.year === today.year && x.month === today.month && x.day === today.day);
+    return dd && dd.curphase ? { cur: main ? main.phase : String(dd.curphase).replace(/\s+/g, ""), ill: dd.fracillum || "", day: today, ph: list.filter((x) => x !== main) } : null;
+  }
+  if (cq.k === "eclipse") {
+    const ys = cq.y ? [cq.y] : [today.year, today.year + 1];
+    const out = [];
+    for (const y of ys) {
+      const j = await calGet(`https://aa.usno.navy.mil/api/eclipses/solar/year?year=${y}`, 86400e3, now);
+      if (!j || !Array.isArray(j.eclipses_in_year)) return null;
+      out.push(...j.eclipses_in_year);
+    }
+    const t = calIsoOf(today);
+    return { e: cq.y ? out : out.filter((x) => calIsoOf(x) >= t) };
+  }
+  if (cq.k === "hol") {
+    const list = await calGet("https://date.nager.at/api/v3/AvailableCountries", 30 * 86400e3, now);
+    if (!Array.isArray(list)) return null;
+    const c = CAL_ALIAS[cq.c] || cq.c, hit = list.find((x) => x && String(x.name).toLowerCase() === c);
+    if (!hit) return why("cal", "no such country");
+    let y = cq.y || today.year, h = await calGet(`https://date.nager.at/api/v3/PublicHolidays/${y}/${hit.countryCode}`, 86400e3, now);
+    // no year asked and this year's are all past: next year's
+    if (!cq.y && Array.isArray(h) && !h.some((x) => x && String(x.date) >= calIsoOf(today))) { y++; h = await calGet(`https://date.nager.at/api/v3/PublicHolidays/${y}/${hit.countryCode}`, 86400e3, now); }
+    return Array.isArray(h) ? { country: hit.name, y, today, h: h.map((x) => ({ date: x.date, name: x.name, global: x.global })) } : null;
+  }
+  if (cq.k === "otd") {
+    const md = cq.md || `${String(today.month).padStart(2, "0")}-${String(today.day).padStart(2, "0")}`, [mm, dd] = md.split("-");
+    // today's events: Wikipedia's own picks ("selected"); a year asked: every event of the day, the picks first
+    const types = cq.t === "events" ? (cq.y ? ["selected", "events"] : ["selected"]) : [cq.t];
+    let it = [];
+    for (const t of types) {
+      const j = await calGet(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/${t}/${mm}/${dd}`, 86400e3, now);
+      if (!j || !Array.isArray(j[t])) return null;
+      it.push(...j[t].map((x) => ({ text: x.text, year: x.year, pic: !!(x.pages && x.pages[0] && x.pages[0].thumbnail) })));
+    }
+    it = it.filter((x, i) => it.findIndex((y) => y.text === x.text) === i);
+    // people: ones whose article has a picture, grown up, the newest first (the feed lists every one of the day)
+    if (cq.t !== "events") { const p = it.filter((x) => x.pic && +x.year >= 1900 && +x.year <= today.year - 20); it = (p.length >= 3 ? p : it).sort((a, b) => b.year - a.year); }
+    return { md, it: it.slice(0, 40).map(({ text, year }) => ({ text, year })) };
+  }
+  return null;
+};
+export const _calReset = () => _cal.clear(); // tests
 // ----- server/05-dict.js: dictionary card data (Round 5 5.1.9, task 85): the word -> Wiktionary, cached forever -----
 // SPEC.md Category cards 9 + the 2026-12-07 rule (only on a search that asks about the word: core dictAsk + answers
 // dictQuery decide that on the page; only the word comes here). Meanings + examples from Wiktionary's REST
@@ -11137,6 +11690,16 @@ export const routes = [
     },
   },
   {
+    // More date answers (task 335): the search's sun / moon / eclipse / holiday / on-this-day words, the browser's day and
+    // time zone (its city is the place of a sun search that names none); looked up at the named source (server/05-cal)
+    method: "get",
+    path: "/cal",
+    async handler(req) {
+      const p = new URL(req.url).searchParams, cq = calQuery(p.get("q") || "");
+      return jsonOut(cxSend({ c: cq ? await calFor(cq, { day: p.get("d") || "", tz: (p.get("tz") || "").slice(0, 60) }) : null }));
+    },
+  },
+  {
     // Round 5 flight card (task 85): the flight number only, with the key from Settings (server/05-flt)
     method: "get",
     path: "/flt",
@@ -12582,7 +13145,8 @@ export const smLook = async (q) => {
 // Feed: probe.m165 = {v, st, n, off, low, ai: {kind: {"no Price": 3}}, none: {kind: {"no kind": 2}}, k: {kind: "show 4/6 ai 1 none 1 | wrong 0/10"}, bad: ["song: <search>"]}.
 // CX_V 2 (task 176): medicines and free software got a kind (server/03 kpLate) and "none" rows say why: all rows again.
 // CX_V 3 (task 224): + `fail` (the must-show rows that did not show, with their code: m:<step it dropped at>, a:<why held>) and `ms` (the kind's exam time).
-const CX_V = 4, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
+// CX_V 5 (task 335): + almanac (sun, moon, eclipses, public holidays, on this day).
+const CX_V = 5, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
 const CX_TEXT = `
 # person
 marie curie|curie
@@ -13130,6 +13694,28 @@ sugar in a mango
 -low calorie foods
 -nutrition degree
 -iron man
+# almanac
+sunrise sunset london
+sunset in paris
+moon phase today
+next full moon
+next solar eclipse
+public holidays germany 2027
+today in history
+what happened on july 20 1969
+who was born today
+-sunset boulevard
+-tequila sunrise
+-sunrise senior living
+-moon knight
+-full moon party
+-eclipse ide
+-holiday inn
+-history channel
+-born to run
+-half moon bay
+-solar eclipse glasses
+-twilight saga
 # versions
 latest version of python
 python latest version
@@ -13258,6 +13844,7 @@ const CX_DATA = {
   versions: async (q) => { const e = eolQuery(q), j = e ? await eolFor(e.slug) : null; return j && j.cycles ? eolAnswer(e, j.cycles) : null; },
   facts: async (q) => { const w = wdQuery(q), d = w ? await wdFor(w.fact, w.s, w.s2) : null; return d ? wdAnswer(w, d) : null; },
   food: async (q) => { const f = foodQuery(q), d = f ? await Promise.all(f.foods.map((w) => foodFor(w, f.one && f.foods.length === 1))) : null; return d && d.every((x) => x && !x.nf) ? foodAnswer(f, { f: d }) : null; },
+  almanac: async (q) => { const c = calQuery(q); return c ? calAnswer(c, await calFor(c)) : null; },
   course: async (q) => { const id = String(q).trim().replace(/^(\d{2})-?(\d{3})$/, "$1-$2"), c = await cmuFor(id); return c && c.course ? cmuAnswer({ id }, c.course, c.fces) : null; },
   sports: async (q) => { const g = await sportsFor(q); return g ? sportsAnswer(g) : null; },
 };

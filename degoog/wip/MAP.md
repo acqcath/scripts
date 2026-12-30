@@ -169,6 +169,13 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `srcCard` :561
   - `srcFor` :571
 
+## server/05-cal.js (93 lines)
+  - `calGet` :8
+  - `calToday` :19
+  - `calIsoOf` :25
+  - `calFor` :27
+  - `_calReset` :92
+
 ## server/05-dict.js (125 lines)
   - `dictText` :10
   - `dictDefs` :16
@@ -770,7 +777,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :167
   - `globalThis.__ctStatusSoon` :168
 
-## server/12-routes.js (716 lines)
+## server/12-routes.js (726 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `relayPathOk` :16
@@ -808,28 +815,29 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - route `/wx` :391
   - route `/pkg` :400
   - route `/food` :409
-  - route `/flt` :420
-  - route `/dict` :429
-  - route `/dicta` :438
-  - route `/fxh` :447
-  - route `/stk` :460
-  - route `/cmu` :468
-  - route `/eol` :476
-  - route `/aiimg` :486
-  - route `/seo` :496
-  - route `/history` :507
-  - route `/gallery` :513
-  - route `/import` :523
-  - route `/delete` :529
-  - route `/refind` :535
-  - route `/rec` :541
-  - route `/prefs` :546
-  - route `/spd` :552
-  - route `/rkp` :558
-  - route `/perf` :564
-  - route `/learn` :580
-  - route `/yt` :593
-  - route `/hd` :603
+  - route `/cal` :421
+  - route `/flt` :430
+  - route `/dict` :439
+  - route `/dicta` :448
+  - route `/fxh` :457
+  - route `/stk` :470
+  - route `/cmu` :478
+  - route `/eol` :486
+  - route `/aiimg` :496
+  - route `/seo` :506
+  - route `/history` :517
+  - route `/gallery` :523
+  - route `/import` :533
+  - route `/delete` :539
+  - route `/refind` :545
+  - route `/rec` :551
+  - route `/prefs` :556
+  - route `/spd` :562
+  - route `/rkp` :568
+  - route `/perf` :574
+  - route `/learn` :590
+  - route `/yt` :603
+  - route `/hd` :613
 
 ## server/13-eval.js (218 lines)
   - `_evalUrls` :23
@@ -995,25 +1003,25 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `smCard` :10
   - `smLook` :47
 
-## server/21d-exam.js (786 lines)
-  - `cxParse` :651
-  - `_cxSet` :663
-  - `cxSnap` :664
-  - `cxPut` :665
-  - `cxOf` :666
-  - `cxWrong` :667
-  - `cxOff` :669
-  - `cxSend` :673
-  - `cxCode` :676
-  - `cxWants` :699
-  - `cxLive` :700
-  - `cxOne` :707
-  - `cxDue` :720
-  - `cxRun` :721
-  - `cxProg` :748
-  - `cxStatus` :749
-  - `cxEntry` :773
-  - `cxPost` :777
+## server/21d-exam.js (810 lines)
+  - `cxParse` :674
+  - `_cxSet` :686
+  - `cxSnap` :687
+  - `cxPut` :688
+  - `cxOf` :689
+  - `cxWrong` :690
+  - `cxOff` :692
+  - `cxSend` :696
+  - `cxCode` :699
+  - `cxWants` :723
+  - `cxLive` :724
+  - `cxOne` :731
+  - `cxDue` :744
+  - `cxRun` :745
+  - `cxProg` :772
+  - `cxStatus` :773
+  - `cxEntry` :797
+  - `cxPost` :801
 
 ## server/21d-means.js (100 lines)
   - `mnNew` :17
@@ -1218,7 +1226,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `handle` :472
   - `scan` :481
 
-## page/04-early.js (459 lines)
+## page/04-early.js (463 lines)
   - `bangFor` :7
   - `markDrawn` :28
 - **Speed, measured where Alex waits (v213, NEXT task 19)** :36
@@ -1238,10 +1246,10 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `imPre` :211
   - `ready` :218
   - `earlyStart` :220
-  - `nearWord` :334
-  - `lower` :345
-  - `wordsOf` :346
-  - `extras` :348
+  - `nearWord` :338
+  - `lower` :349
+  - `wordsOf` :350
+  - `extras` :352
 
 ## page/05-sites-tools.js (364 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -1481,11 +1489,11 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `factsAsk` :253
   - `factsFollow` :264
 
-## page/09n-place.js (107 lines)
+## page/09n-place.js (110 lines)
   - `endOf` :7
   - `ansPass` :12
-  - `within` :95
-  - `ansCopy` :97
+  - `within` :98
+  - `ansCopy` :100
 
 ## page/09o-only.js (28 lines)
   - `onlyPass` :6
@@ -1888,20 +1896,52 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 ## answers/12-chance.js (21 lines)
   - `chance` :5
 
-## answers/13-snip.js (216 lines)
-  - `snipTypeOf` :39
-  - `wxQuery` :52
-  - `snipWord` :63
-  - `ufWords` :107
-  - `ufLev1` :108
-  - `ufNear` :118
-  - `ufAbout` :119
-  - `ufText` :127
-  - `ufDisagree` :129
-  - `ufVal` :143
-  - `ufGlance` :144
-  - `ufAnswer` :172
-  - `cardUseful` :205
+## answers/12b-cal.js (350 lines)
+  - `calMon` :11
+  - `calIso` :12
+  - `calLong` :13
+  - `calShort` :14
+  - `calN` :15
+  - `calCal` :16
+  - `calDay` :19
+  - `isoWeek` :37
+  - `c5isLeap` :43
+  - `calSpan` :45
+  - `c5jdOf` :52
+  - `sunLon` :53
+  - `moonLon` :59
+  - `c5elong` :66
+  - `c5elongAt` :68
+  - `c5newMoons` :76
+  - `diwali` :83
+  - `c5intlParts` :97
+  - `calFind` :98
+  - `c5signOf` :122
+  - `c5altDate` :125
+  - `calLocal` :132
+  - `c5PLACE_OK` :246
+  - `calQuery` :247
+  - `tzCity` :290
+  - `c5yr` :291
+  - `c5otdMd` :292
+  - `c5hm` :293
+  - `c5ymd` :295
+  - `calAnswer` :297
+
+## answers/13-snip.js (218 lines)
+  - `snipTypeOf` :40
+  - `wxQuery` :53
+  - `snipWord` :64
+  - `ufWords` :109
+  - `ufLev1` :110
+  - `ufNear` :120
+  - `ufAbout` :121
+  - `ufText` :129
+  - `ufDisagree` :131
+  - `ufVal` :145
+  - `ufGlance` :146
+  - `ufAnswer` :174
+  - `cardUseful` :207
 
 ## answers/14-timers.js (54 lines)
   - `tmDur` :9

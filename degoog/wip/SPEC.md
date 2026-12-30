@@ -353,6 +353,11 @@ Per category:
 17. Timer, stopwatch, countdown, metronome (task 333, Alex 2026-12-29, "first seven groups"): on-page tools, computed locally,
     nothing sent anywhere; the existing answer card look (the coin card's value row with its pills, one line under it); the
     timer sounds at the end, the metronome clicks (Web Audio); exact wording only. No guitar tuner (not wanted).
+18. More date answers (task 335, Alex 2026-12-29, "first seven groups"): week number, workdays between, leap year, days in a
+    month, a date + N days, star sign, Chinese zodiac, other calendars' dates and days (Ramadan, Lunar New Year, Diwali...)
+    computed locally; sunrise/sunset (Open-Meteo), moon phases and solar eclipses (U.S. Naval Observatory), a country's public
+    holidays (Nager.Date) and on this day (Wikipedia) looked up live when searched, the source named; source down = no box. No
+    fact tables in the code; the existing answer card look.
 
 ## 8. Dictionary-like things
 "how about definitions  or anything related never appear anywhere unless i explicitly say definition or some equivalent thing or related thing"

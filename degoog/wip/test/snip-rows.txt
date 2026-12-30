@@ -77,6 +77,17 @@ march 14
 when is easter 2027
 what day is oct 12
 thanksgiving 2027 date
+week number
+workdays between jan 1 and mar 1
+is 2028 a leap year
+days in february 2028
+jan 1 + 45 days
+diwali 2027
+ramadan 2027
+lunar new year 2027
+today in hebrew calendar
+chinese zodiac 1990
+zodiac sign march 3
 -october 2027
 -september
 -1999
@@ -94,6 +105,10 @@ thanksgiving 2027 date
 -groundhog day
 -day of the dead
 -7 days to die
+-zodiac killer
+-leap year movie
+-diwali decorations
+-workday login
 # time
 time in tokyo
 what time is it in london

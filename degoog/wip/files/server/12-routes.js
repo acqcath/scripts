@@ -415,6 +415,16 @@ export const routes = [
     },
   },
   {
+    // More date answers (task 335): the search's sun / moon / eclipse / holiday / on-this-day words, the browser's day and
+    // time zone (its city is the place of a sun search that names none); looked up at the named source (server/05-cal)
+    method: "get",
+    path: "/cal",
+    async handler(req) {
+      const p = new URL(req.url).searchParams, cq = calQuery(p.get("q") || "");
+      return jsonOut(cxSend({ c: cq ? await calFor(cq, { day: p.get("d") || "", tz: (p.get("tz") || "").slice(0, 60) }) : null }));
+    },
+  },
+  {
     // Round 5 flight card (task 85): the flight number only, with the key from Settings (server/05-flt)
     method: "get",
     path: "/flt",

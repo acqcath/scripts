@@ -106,6 +106,13 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Guard: `test/snip.test.js :: snip list` `test/snip.test.js :: snip rows: every type the words decide` `test/snip.test.js :: cardUseful about`
 - Gap: none
 
+### 11d. More date answers: week and workdays, holidays, sun, moon, on this day (task 335)
+- Does: computed on the page in the plain answer card: "week number" (ISO), "workdays between jan 1 and mar 1" (Mon-Fri, end day not counted), "is 2028 a leap year", "days in february 2028", "jan 1 + 45 days", "zodiac sign march 3" (from the sun's position), "chinese zodiac 1990", "today in hebrew calendar", and the days other calendars set: "ramadan 2027", "lunar new year 2027", Eids, Rosh Hashanah, Yom Kippur, Passover, Hanukkah (the browser's Intl calendars), "diwali 2027" (sun and moon positions). Looked up live when searched, source named in the card's head: "sunrise sunset london" / "day length" (Open-Meteo; no place = the browser's time zone city), "moon phase today", "next full moon", "next solar eclipse" (U.S. Naval Observatory), "public holidays germany 2027" (Nager.Date, nationwide ones), "today in history", "what happened on july 20 1969", "who was born today" (Wikipedia's on-this-day feed).
+- Always true: no fact tables in the code; source down or nothing found = no box; only the card's words (place, date, country and year, month and day) and the browser's day and time zone go out; a bare topic word ("ramadan", "sunset boulevard", "zodiac killer", "full moon") gets no new box.
+- Where: `files/answers/12b-cal.js :: calLocal` `files/answers/12b-cal.js :: calQuery` `files/answers/12b-cal.js :: calAnswer` `files/answers/12b-cal.js :: diwali` `files/server/05-cal.js :: calFor` `files/page/09n-place.js :: ansPass`
+- Guard: `test/cal.test.js :: computed date answers` `test/cal.test.js :: ordinary searches get no new box` `test/cal.test.js :: live date answers: the right facts` `test/cal.test.js :: live date answers: source down`
+- Gap: none
+
 ### 11b. Coin flip, dice and random number card
 - Does: "flip a coin", "roll a die", "roll 2d6", "random number between 1 and 50" give a flat card at the top with the result and an again button; no AI, nothing else shown.
 - Always true: exact wording only (never a topic word alone); the result is drawn once per search with crypto random and kept, "again" changes only the text inside (the card keeps its size).
