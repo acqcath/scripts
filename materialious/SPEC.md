@@ -83,6 +83,8 @@ His answer (2026-12-29): "i like one but make it less goofy". So the roll is cho
 
 His answer (2026-12-29): "ok yeah but now the icon also looks like crap, good chang etho. just needs polishing., also polish everything reallyu". So the roll inside a still frame stays; the drawing was the problem. Shown: the whole player bar plus channel line and one comment, polished; the demo is `design-demo.html`, the measures to build from. One icon set drawn on a 24 grid with 1.75 lines and round ends (CC letters are drawn arcs, no text); every control 48 px high; all three wheels share one engine with a critically damped move (no overshoot, same speed on 60 and 120 Hz screens); numbers fade at the wheel's edges; bar lies on a soft shade over the video instead of a black box; volume slides out on hover; purple only for what is on or changed.
 
+His question about the bare "4.5M" under the channel name (2026-12-29): "why it got no text". The no-words rule is for numbers with an icon (likes, views, replies); a number without an icon keeps its word: "4.5M subscribers". Demo fixed.
+
 ## Old layout ideas (worked out with ChatGPT, its chats are gone; read from commit 705a722 on 2026-12-26)
 He said: "i dont want tit like chat mde it but i want u to see the ideas we came up wwith and bring them back into the discussionf or layout and ui".
 - In the pick shown 2026-12-26: description without a box; Description | Transcript tabs (replaces the transcript button); comments without boxes, long ones cut with "more"; plain icons instead of filled buttons; page centred, 1480 px at most; click the title to copy the YouTube link.
