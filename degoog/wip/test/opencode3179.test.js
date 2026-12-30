@@ -36,3 +36,30 @@ test("task 317.9: one way in: Start > OpenCode, no desktop icon, nothing at sign
   expect(read("START.md")).toContain("type **OpenCode**");
   expect(read("START.md")).not.toContain("code.cmd");
 });
+
+// Task 317.91: first project outside OneDrive, and the thinking level shown is the one sent.
+test("task 317.91: the thinking level shown (high) is the one sent; only Basalt-proven levels are offered", () => {
+  const m = cfg.provider.basalt.models.qwen4;
+  expect(m.variants.high.reasoning_effort).toBe("high");
+  expect(m.variants.low.reasoning_effort).toBe("low");
+  expect(m.variants.medium).toEqual({ disabled: true });
+  expect(cfg.agent.build.variant).toBe("high");
+  expect(cfg.agent.plan.variant).toBe("high");
+  expect(m.options.reasoning_effort).toBe("high");
+});
+test("task 317.91: setup makes Projects, removes only an empty Default Project in OneDrive/iCloud Documents, names a non-empty one", () => {
+  expect(setup).toContain(String.raw`$Proj = "$HOME\Projects"`);
+  expect(setup).toContain("$docs -match 'OneDrive|iCloud'");
+  expect(setup).toContain("LEFT ALONE (has files)");
+  expect(setup).toMatch(/Select-Object -First 1\) \{[^}]*LEFT ALONE[^}]*\}\s*else \{ Remove-Item -LiteralPath \$bad/);
+  expect(setup).toContain("UPDATE state SET value = replace(value");
+  expect(setup).not.toMatch(/User Shell Folders|Move-Item|SHSetKnownFolderPath/);
+});
+test("task 317.91: the saved first project is rewritten with the app's doubled backslashes, and OpenCode gets Python by its own rules file", () => {
+  const bs = String.fromCharCode(92);
+  expect(setup).toContain(`$bad.Replace('${bs}', '${bs}${bs}')`);
+  expect(setup).toContain(`$Proj.Replace('${bs}', '${bs}${bs}')`);
+  expect(setup).toContain(String.raw`.config\opencode\AGENTS.md`);
+  expect(setup).toContain(String.raw`clean-titles\tools\python\python\python.exe`);
+  expect(setup).not.toMatch(/SetEnvironmentVariable\('Path'|SetEnvironmentVariable\("Path"/);
+});
