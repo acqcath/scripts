@@ -9,8 +9,17 @@ const CUR = { usd: "USD", "us dollar": "USD", "us dollars": "USD", dollar: "USD"
   sgd: "SGD", hkd: "HKD", thb: "THB", baht: "THB", idr: "IDR", rupiah: "IDR", myr: "MYR", ringgit: "MYR", php: "PHP", ils: "ILS", shekel: "ILS", shekels: "ILS" };
 const SYM = { USD: "$", EUR: "€", GBP: "£", JPY: "¥", INR: "₹" };
 const CUR_NAMES = Object.keys(CUR).sort((a, b) => b.length - a.length).map((n) => n.replace(/[$€£¥₹]/g, "\\$&")).join("|");
-const CUR_RE = new RegExp(`^(?:convert\\s+)?(${CUR_NAMES})?\\s*(${NUM})\\s*(${CUR_NAMES})?\\s+(?:to|in|into|=)\\s+(${CUR_NAMES})\\s*\\??$`, "i");
-const money = (v, c) => { const d = c === "JPY" || c === "KRW" || c === "ISK" || c === "HUF" || c === "IDR" ? 0 : 2; const t = v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }); return SYM[c] ? `${SYM[c]}${t}` : `${t} ${c}`; };
+// Task 331: any other ISO code ("aed", "vnd") counts too when a rate source has it (checked in currency())
+const CUR_ANY = `${CUR_NAMES}|[a-z]{3}`;
+const CUR_RE = new RegExp(`^(?:convert\\s+)?(${CUR_ANY})?\\s*(${NUM})\\s*(${CUR_ANY})?\\s+(?:to|in|into|=)\\s+(${CUR_ANY})\\s*\\??$`, "i");
+// Decimals: the currency's own (Intl: 0 for VND, 3 for KWD; 0 for the few the ECB card always rounded); an amount that
+// would show as 0.00 keeps 3 significant digits instead
+const curDigits = (c) => { if (c === "JPY" || c === "KRW" || c === "ISK" || c === "HUF" || c === "IDR") return 0; try { return new Intl.NumberFormat("en-US", { style: "currency", currency: c }).resolvedOptions().maximumFractionDigits; } catch { return 2; } };
+const money = (v, c) => {
+  const d = curDigits(c), tiny = v !== 0 && Math.abs(v) < 0.5 * 10 ** -d;
+  const t = tiny ? v.toLocaleString("en-US", { maximumSignificantDigits: 3 }) : v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+  return SYM[c] ? `${SYM[c]}${t}` : `${t} ${c}`;
+};
 // Currency names for the converter card's head, lead line and pickers: [one, many]
 const CUR_NAME = { AUD: ["Australian dollar"], BGN: ["Bulgarian lev", "Bulgarian leva"], BRL: ["Brazilian real", "Brazilian reais"], CAD: ["Canadian dollar"], CHF: ["Swiss franc"],
   CNY: ["Chinese yuan", "Chinese yuan"], CZK: ["Czech koruna", "Czech korunas"], DKK: ["Danish krone", "Danish kroner"], EUR: ["euro"], GBP: ["British pound"], HKD: ["Hong Kong dollar"],
@@ -18,22 +27,42 @@ const CUR_NAME = { AUD: ["Australian dollar"], BGN: ["Bulgarian lev", "Bulgarian
   KRW: ["South Korean won", "South Korean won"], MXN: ["Mexican peso"], MYR: ["Malaysian ringgit"], NOK: ["Norwegian krone", "Norwegian kroner"], NZD: ["New Zealand dollar"], PHP: ["Philippine peso"],
   PLN: ["Polish złoty", "Polish złoty"], RON: ["Romanian leu", "Romanian lei"], SEK: ["Swedish krona", "Swedish kronor"], SGD: ["Singapore dollar"], THB: ["Thai baht", "Thai baht"],
   TRY: ["Turkish lira", "Turkish lira"], USD: ["US dollar"], ZAR: ["South African rand", "South African rand"] };
-const curName = (c, many) => { const n = CUR_NAME[c] || [c]; return many ? n[1] || `${n[0]}s` : n[0]; };
-export const cvCurrencies = (fx) => Object.keys(CUR_NAME).filter((c) => c === "EUR" || (fx && fx.rates && fx.rates[c])).map((c) => ({ k: c.toLowerCase(), n: `${c} · ${cap1(curName(c))}` }));
-export const currency = (q, fx) => {
-  if (!fx || !fx.rates) return null;
+// Other codes: Intl's English name, singular or plural ("UAE dirham" / "UAE dirhams"); no list kept here
+const intlCur = (c, many) => { try { const p = new Intl.NumberFormat("en-US", { style: "currency", currency: c, currencyDisplay: "name", minimumFractionDigits: 0, maximumFractionDigits: 0 }).formatToParts(many ? 2 : 1).find((x) => x.type === "currency"); return p && p.value !== c ? p.value : ""; } catch { return ""; } };
+const curName = (c, many) => { const n = CUR_NAME[c]; if (!n) return intlCur(c, many) || c; return many ? n[1] || `${n[0]}s` : n[0]; };
+// Task 331: the rate source for a pair. The ECB's when it has both (euro based), else ExchangeRate-API's (fx.o, USD
+// based) while under 3 days old; null = no answer (source down = no box).
+const FXO_AGE = 3 * 86400000;
+const fxSource = (fx, a, b, now) => {
+  const e = fx.rates, ep = (c) => (c === "EUR" ? 1 : e && e[c]);
+  if (e && ep(a) && ep(b)) return { per: ep, src: "ECB", label: "ECB rate", date: fx.date };
+  const o = fx.o;
+  if (!o || !o.rates || !o.rates[a] || !o.rates[b] || !(now - Date.parse(`${o.date}T00:00:00Z`) < FXO_AGE)) return null;
+  return { per: (c) => o.rates[c], src: "ExchangeRate-API", label: "ExchangeRate-API rate", date: o.date };
+};
+export const cvCurrencies = (fx) => {
+  const all = new Set(Object.keys(CUR_NAME).filter((c) => c === "EUR" || (fx && fx.rates && fx.rates[c])));
+  if (fx && fx.o && fx.o.rates) for (const c of Object.keys(fx.o.rates)) all.add(c);
+  return [...all].sort().map((c) => ({ k: c.toLowerCase(), n: `${c} · ${cap1(curName(c))}` }));
+};
+export const currency = (q, fx, now = Date.now()) => {
+  if (!fx || !(fx.rates || fx.o)) return null;
   let t = String(q).trim().toLowerCase().replace(/\s+/g, " ");
   if (/^[a-z]{3} (?:to|in) [a-z]{3}$/.test(t)) t = `1 ${t}`; // task 240: "usd to gbp" = the rate
   const m = CUR_RE.exec(t);
   if (!m || !(m[1] || m[3])) return null;
-  const a = CUR[m[3] || m[1]], b = CUR[m[4]], v = num(m[2]);
-  const per = (c) => (c === "EUR" ? 1 : fx.rates[c]);
-  if (!a || !b || a === b || !per(a) || !per(b)) return null;
+  const code = (w) => CUR[w] || (/^[a-z]{3}$/.test(w) ? w.toUpperCase() : "");
+  const a = code(m[3] || m[1]), b = code(m[4]), v = num(m[2]);
+  if (!a || !b || a === b) return null;
+  const fs = fxSource(fx, a, b, now);
+  if (!fs) return null; // a 3-letter word no source has ("5 kwh in btu"), or the source is down
+  const per = fs.per;
   const r = (v / per(a)) * per(b), one = per(b) / per(a);
-  const day = fx.date ? new Date(`${fx.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "";
+  const day = fs.date ? new Date(`${fs.date}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "";
   const rule = `1 ${a} = ${one.toLocaleString("en-US", { maximumSignificantDigits: 5 })} ${b}`, value = money(r, b);
-  return { kind: "currency", label: `Currency · ECB rate${day ? ` of ${day}` : ""}`, value, detail: `${money(v, a)} · ${rule}`, copy: plain(Number(r.toFixed(b === "JPY" || b === "KRW" ? 0 : 2))),
-    cv: { head: `${cap1(curName(a))} to ${curName(b)}`, n: plain(v), lead: curName(a, v !== 1), value, rule, from: a.toLowerCase(), to: b.toLowerCase(), set: "cur", src: `ECB${day ? ` · ${day}` : ""}` } };
+  const cp = Number(r.toFixed(b === "JPY" || b === "KRW" ? 0 : Math.max(2, curDigits(b))));
+  return { kind: "currency", label: `Currency · ${fs.label}${day ? ` of ${day}` : ""}`, value, detail: `${money(v, a)} · ${rule}`, copy: plain(cp || r),
+    cv: { head: `${cap1(curName(a))} to ${curName(b)}`, n: plain(v), lead: curName(a, v !== 1), value, rule, from: a.toLowerCase(), to: b.toLowerCase(), set: "cur", src: `${fs.src}${day ? ` · ${day}` : ""}` } };
 };
 
 // ----- Time zone conversion ("3pm est to pst", "15:30 utc in tokyo"): local, Intl's zone data, 0 ms -----

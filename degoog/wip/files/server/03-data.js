@@ -84,6 +84,38 @@ export const fxRefresh = async (now = Date.now()) => {
   if (r.status === 200) { const p = parseEcb(r.text); if (p) { FX = { ...p, etag: r.etag }; try { fs.writeFileSync(fxFile(), JSON.stringify(FX)); } catch {} } }
   return readFx();
 };
+// Task 331: currencies the ECB doesn't publish (AED, VND, NGN...): ExchangeRate-API's open daily rates
+// (open.er-api.com, no key, USD base, ~166 currencies, one update a day). Asked again only after its own
+// time_next_update; kept in fxo.json and sent to the page beside the ECB's. Rates older than 3 days get no answer
+// on the page (source down = no box). The ECB stays the source whenever it has both currencies.
+const ERA_URL = "https://open.er-api.com/v6/latest/USD";
+export const parseEra = (text) => {
+  let j; try { j = JSON.parse(String(text || "")); } catch { return null; }
+  if (!j || j.result !== "success" || !j.rates || typeof j.rates !== "object") return null;
+  const rates = {};
+  for (const [c, v] of Object.entries(j.rates)) if (/^[A-Z]{3}$/.test(c) && Number(v) > 0 && Number.isFinite(Number(v))) rates[c] = Number(v);
+  const t = Number(j.time_last_update_unix) * 1000;
+  return Object.keys(rates).length >= 100 && rates.USD === 1 && t > 0 ? { date: new Date(t).toISOString().slice(0, 10), next: Number(j.time_next_update_unix) * 1000 || t + 86400000, rates } : null;
+};
+const fxoFile = () => `${DIR}/fxo.json`;
+let FXO = null, FXO_DIR = "", _fxoTried = 0;
+export const readFxo = () => { if (FXO && FXO_DIR === DIR) return FXO; FXO_DIR = DIR; try { const j = JSON.parse(fs.readFileSync(fxoFile(), "utf8")); FXO = j && j.rates ? j : { rates: null }; } catch { FXO = { rates: null }; } return FXO; };
+export const fxoRefresh = async (now = Date.now()) => {
+  const cur = readFxo();
+  if ((cur.rates && now < (cur.next || 0)) || now - _fxoTried < 600000) return cur;
+  _fxoTried = now;
+  const r = await net(ERA_URL, { timeout: 15000, max: 100000, accept: "application/json" });
+  const p = r.status === 200 ? parseEra(r.text) : null;
+  if (p) { FXO = p; try { fs.writeFileSync(fxoFile(), JSON.stringify(FXO)); } catch {} WHY.fxo = `ok · ${Object.keys(p.rates).length} rates of ${p.date}`; }
+  else WHY.fxo = `status ${r.status}`;
+  return readFxo();
+};
+// What the page gets: the ECB's rates, plus the other source's as `o` (either may be missing)
+export const fxPage = () => {
+  const e = readFx(), o = readFxo();
+  if (!e.rates && !o.rates) return null;
+  return { date: e.date || "", rates: e.rates || null, ...(o.rates ? { o: { date: o.date, rates: o.rates } } : {}) };
+};
 // History for the currency card's chart (Round 5 5.1.4, task 85): the ECB's own history files, 5 years kept in
 // fxh.json. The whole file once (or after a gap past 80 days), then the 90-day one whenever the daily rates are newer
 // than what's kept; a failed try waits 10 minutes. The page asks this server for one pair: nothing about a search
@@ -144,7 +176,7 @@ export const fxSeries = (from, to, r) => {
 let _fxTimer = null;
 const fxSchedule = () => {
   if (_fxTimer) return;
-  _fxTimer = setTimeout(async () => { _fxTimer = null; await fxRefresh(); await fxHist(); fxSchedule(); }, readFx().rates && readFxh().last ? 3600000 : 30000);
+  _fxTimer = setTimeout(async () => { _fxTimer = null; await fxRefresh(); await fxHist(); await fxoRefresh(); fxSchedule(); }, readFx().rates && readFxh().last ? 3600000 : 30000);
   if (_fxTimer.unref) _fxTimer.unref();
 };
 
