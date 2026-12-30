@@ -91,6 +91,8 @@ His answer (2026-12-29): "i think the cc shouldnt be affected by mouse drag, it 
 
 Quality list (2026-12-29), about Auto, 2160, 1440, 1080, 720, 480, 360: "yeah is this everything. like did we cover everything in this list". YouTube also has 4320, 240 and 144. Proposed: leave 4320, 240 and 144 out, except that a video whose best is below 360 shows its best; the wheel lists only what the video has. To check when building: the app names a track by its height, and wide films have odd heights (e.g. 800), so map to the nearest rung by width as well.
 
+His answer on 4320, 240 and 144 (2026-12-29): "so basically these have no merit to being there". Decided: they are not in the wheel. Auto must still be free to use 240 and 144 on a bad connection (check when building), and a video with nothing better than 240 shows its best.
+
 ## Old layout ideas (worked out with ChatGPT, its chats are gone; read from commit 705a722 on 2026-12-26)
 He said: "i dont want tit like chat mde it but i want u to see the ideas we came up wwith and bring them back into the discussionf or layout and ui".
 - In the pick shown 2026-12-26: description without a box; Description | Transcript tabs (replaces the transcript button); comments without boxes, long ones cut with "more"; plain icons instead of filled buttons; page centred, 1480 px at most; click the title to copy the YouTube link.
