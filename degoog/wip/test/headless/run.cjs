@@ -8,7 +8,12 @@
 // then endless scroll's page 2 goes in: its 3 slowest passes (page2), what above it went away (lost, must be 0) and
 // how many px before the end of the list the next page starts loading (ahead).
 const fs = require("fs"), zlib = require("zlib"), path = require("path");
-const { chromium } = require(process.env.CT_PW || "playwright");
+// CT_DEPS=<file> (task 343): read every file as for a real run, write the list of the files read (and the modules loaded)
+// there and stop before the browser. test/headless/changed.cjs compares those files with main's to decide if the check runs,
+// so every file this check draws from must be read at the top here, never later inside the run.
+const DEPS = process.env.CT_DEPS ? new Set() : null;
+if (DEPS) { const rf = fs.readFileSync; fs.readFileSync = function (f, ...a) { if (typeof f === "string") DEPS.add(path.resolve(f)); return rf.call(this, f, ...a); }; }
+const { chromium } = DEPS ? {} : require(process.env.CT_PW || "playwright");
 const { render, ctx } = require("../render.js");
 const W = path.join(__dirname, "..", "..");
 const RECF = path.join(W, "rec/ct-recordings.json.gz"), STUB = !fs.existsSync(RECF);
@@ -38,6 +43,7 @@ const TPL = fs.readFileSync(path.join(W, "test/fixtures/result.html"), "utf8");
 const CODE = fs.readFileSync(path.join(W, "files/ct-page.js"), "utf8");
 const CSS = fs.readFileSync(path.join(W, "files/custom.css"), "utf8");
 const PSL = fs.readFileSync(path.join(W, "psl.enc"), "utf8").trim();
+const HDR = fs.readFileSync(path.join(W, "test/fixtures/header.html"), "utf8");
 const out = process.argv[2] || ".";
 // Pictures (thumbnails, favicons) answer with a real 200x120 PNG: this sandbox can't reach the user's image proxy,
 // and a failing picture makes degoog's own onerror hide its frame, which is a shift this check isn't about
@@ -164,6 +170,11 @@ async function sameness(p, load, width, slow, page2, oneWay) {
   }
   return found;
 }
+if (DEPS) {
+  for (const f of Object.keys(require.cache)) DEPS.add(path.resolve(f));
+  fs.writeFileSync(process.env.CT_DEPS, JSON.stringify([...DEPS]));
+  process.exit(0);
+}
 (async () => {
   const browser = await chromium.launch(process.env.CT_CHROME ? { executablePath: process.env.CT_CHROME, args: ["--no-sandbox"] } : {});
   const rows = [];
@@ -244,7 +255,7 @@ async function sameness(p, load, width, slow, page2, oneWay) {
         const c = document.getElementById("results-search-clear-btn"); if (c) c.style.display = "";
         const t = document.getElementById("results-tabs");
         if (t) t.innerHTML = ["Web", "Images", "Videos", "Forums", "News", "Science"].map((x, k) => { const type = k ? `tab:engine:${x.toLowerCase()}` : "web"; return `<div class="results-tab degoog-tab${(k ? x.toLowerCase() : "web") === tab ? " active" : ""}" data-type="${type}">${x}</div>`; }).join("") + '<div class="tools-wrap" id="tools-bar" style="display:none"></div>';
-      }, { hdr: fs.readFileSync(path.join(W, "test/fixtures/header.html"), "utf8"), q, tab });
+      }, { hdr: HDR, q, tab });
       const n = await p.evaluate(async ([html, more]) => {
         document.querySelectorAll("#results-page, #search-results, .results-page").forEach((e) => { e.style.display = ""; e.hidden = false; });
         document.body.classList.add("has-results");

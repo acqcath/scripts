@@ -1,0 +1,4 @@
+# task 343: two releases that both add lines at the same place of these lists keep both (a FEATURES.md clash refused
+# finished work and cost a second round). Read by git's own merge: the runner joining main and GitHub's release check.
+FEATURES.md merge=union
+CUTS.md merge=union
