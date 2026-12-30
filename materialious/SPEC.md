@@ -75,6 +75,8 @@ Captions, mixing (2026-12-29): "feels like its gotta be some ideas from a and so
 
 "actually nah get rid of 3" (2026-12-29, sent right as the three captions combinations appeared): captions combination 3 is out. It could also mean the 3x speed he had asked for just before; asked him, 3x stays in the list until he answers.
 
+His answer (2026-12-29): "3x speed. btw all the caption combnos sucks. what i like about og cc 1 was that it was nice, but 3 has better like icons or smth idk". So: speed is 2, 1.5, 1, 0.5, 0.25 (no 3x). All captions combinations are out; no letters and no words in the button. Kept from the first captions demo, version 1: a plain CC icon, a click switches, pulling changes the size. Taken from the "3" (read as: the CC that grows and shrinks itself). Shown: 1 (pick) = the icon rolls like the quality wheel, bigger icon from above, smaller from below, three sizes; 2 = one icon that swells and shrinks in place without steps and follows the hand 7 px. On = purple, off = grey with a slash drawn through it; off is only by click.
+
 ## Old layout ideas (worked out with ChatGPT, its chats are gone; read from commit 705a722 on 2026-12-26)
 He said: "i dont want tit like chat mde it but i want u to see the ideas we came up wwith and bring them back into the discussionf or layout and ui".
 - In the pick shown 2026-12-26: description without a box; Description | Transcript tabs (replaces the transcript button); comments without boxes, long ones cut with "more"; plain icons instead of filled buttons; page centred, 1480 px at most; click the title to copy the YouTube link.
