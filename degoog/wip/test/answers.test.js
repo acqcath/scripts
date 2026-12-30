@@ -632,6 +632,29 @@ test("chance: coin, dice and random number intents (task 148); topic words alone
   expect(c("random number")).toMatchObject({ t: "num", lo: 1, hi: 100 });
   for (const q of ["dice", "coin", "random", "roll", "flip", "roll 0 dice", "roll 99d6", "1d1", "d6000", "dice game rules", "flip a coin lyrics", "random number theory", "coin flip probability"]) expect([q, c(q)]).toEqual([q, null]);
 });
+// task 333: timer, stopwatch, countdown and metronome: the intent and its first value, worked out locally
+test("timers: timer, stopwatch, countdown and metronome intents (task 333); topic words alone get no card", () => {
+  const c = (q, at = now) => A.answer(q, at);
+  expect(c("timer 5 minutes")).toMatchObject({ kind: "timer", t: "timer", sec: 300, value: "5:00", src: "5 minutes" });
+  expect(c("set a timer for 1 hour 30 minutes")).toMatchObject({ t: "timer", sec: 5400, value: "1:30:00" });
+  expect(c("10 minute timer")).toMatchObject({ t: "timer", sec: 600 });
+  expect(c("1h30m timer")).toMatchObject({ t: "timer", sec: 5400 });
+  expect(c("timer for half an hour")).toMatchObject({ t: "timer", sec: 1800 });
+  expect(c("countdown 90 seconds")).toMatchObject({ t: "timer", sec: 90, value: "1:30" });
+  expect(c("stopwatch")).toMatchObject({ kind: "timer", t: "watch", label: "Stopwatch", value: "0:00.0" });
+  expect(c("online stop watch")).toMatchObject({ t: "watch" });
+  expect(c("metronome 120")).toMatchObject({ kind: "timer", t: "metro", bpm: 120, value: "120 BPM" });
+  expect(c("metronome")).toMatchObject({ t: "metro", bpm: 100 });
+  expect(c("90 bpm metronome")).toMatchObject({ t: "metro", bpm: 90 });
+  // countdown: to that day's local midnight; a day already past this year is next year's
+  const d30 = new Date(2026, 11, 30, 10, 0, 0).getTime(), jan1 = new Date(2027, 0, 1).getTime();
+  expect(c("countdown to jan 1", d30)).toMatchObject({ kind: "timer", t: "count", at: jan1, label: "Countdown to January 1", value: "1 day 14:00:00" });
+  expect(c("countdown to jan 1", d30).detail).toContain("Friday, January 1, 2027");
+  expect(c("new years countdown", d30)).toMatchObject({ at: jan1, label: "Countdown to New Year's Day" });
+  expect(c("countdown to christmas", d30)).toMatchObject({ at: new Date(2027, 11, 25).getTime() });
+  expect(c("countdown to jan 1", new Date(2026, 11, 31, 23, 59, 50).getTime()).value).toBe("0:00:10");
+  for (const q of ["countdown", "metronome 400", "metronome 5", "timer switch", "kitchen timer", "egg timer amazon", "the final countdown", "countdown tv show", "metronome app", "stopwatch watch", "5 minutes", "timer resolution windows", "countdown to nowhere", "apple watch stopwatch"]) expect([q, c(q)]).toEqual([q, null]);
+});
 // task 213: Iceland and Kyoto get their card: the meaning that leads (not yet most) counts, and a place's results agree by travel talk
 test("task 213: a clear-leading meaning and a place's travel results give the card", () => {
   const mk = (a, b) => [{ text: "country", id: "Q1", sc: a }, { text: "shop chain", id: "Q2", sc: b }];

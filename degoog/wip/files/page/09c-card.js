@@ -34,6 +34,7 @@ const ansCard = (a) => {
   } else if (a.href) { const t = mk("a", "ct-ans-title", a.title); t.href = a.href; t.rel = "noopener"; box.append(t); }
   else if (a.kind === "wx") wxBody(box, label, a);
   else if (a.kind === "chance") chBody(box, label, a);
+  else if (a.kind === "timer") tmBody(box, label, a);
   else if (a.kind === "stk") stkBody(box, label, a);
   else if (a.kind === "dict") dictBody(box, label, a);
   else if (a.kind === "recipes") rcpBody(box, a);
@@ -46,7 +47,7 @@ const ansCard = (a) => {
     v.append(a.value);
     box.append(v);
   }
-  if (a.detail && !a.cv && a.kind !== "sports" && a.kind !== "nosnip") box.append(mk("div", "ct-ans-detail", a.detail));
+  if (a.detail && !a.cv && a.kind !== "sports" && a.kind !== "nosnip" && a.kind !== "timer") box.append(mk("div", "ct-ans-detail", a.detail));
   if (a.cal && a.kind === "date") calBody(box, a.cal);
   // task 332: the food card's facts line (portion, per 100 g, the other nutrients, USDA's entry), whole items only
   if (a.kind === "food" && Array.isArray(a.parts)) { const l = mk("div", "ct-ans-detail ct-fit ct-fit-drop"); a.parts.forEach((x) => l.append(mk("span", "ct-it", x))); box.append(l); }

@@ -350,6 +350,9 @@ Per category:
 16. Food calories and nutrients (task 332, Alex 2026-12-29, "first seven groups"): looked up live at USDA FoodData Central when
     searched (no fact tables in the code), USDA named in the card's head; only exact generic foods; source down = no box. The
     existing answer card look (value + one detail line), no new style. A comparison ("banana vs apple calories") is per 100 g.
+17. Timer, stopwatch, countdown, metronome (task 333, Alex 2026-12-29, "first seven groups"): on-page tools, computed locally,
+    nothing sent anywhere; the existing answer card look (the coin card's value row with its pills, one line under it); the
+    timer sounds at the end, the metronome clicks (Web Audio); exact wording only. No guitar tuner (not wanted).
 
 ## 8. Dictionary-like things
 "how about definitions  or anything related never appear anywhere unless i explicitly say definition or some equivalent thing or related thing"
