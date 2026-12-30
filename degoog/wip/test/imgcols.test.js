@@ -11,10 +11,11 @@ import { test, expect } from "bun:test";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { findChrome } from "./findchrome.js";
 const W = path.join(import.meta.dir, "..");
 const tmp = process.env.TMPDIR || os.tmpdir();
 const pwDir = [process.env.CT_PW, path.join(W, "node_modules/playwright-core"), path.join(tmp, "ct-pw/node_modules/playwright-core"), "/tmp/ct-pw/node_modules/playwright-core", "/usr/lib/node_modules/playwright-core", "/opt/node22/lib/node_modules/playwright-core"].find((d) => d && fs.existsSync(d));
-const chrome = [process.env.CT_CHROME, "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/opt/pw-browsers/chromium"].find((c) => c && fs.existsSync(c));
+const chrome = findChrome();
 const CODE = fs.readFileSync(path.join(W, "files/ct-page.js"), "utf8");
 const CSS = fs.readFileSync(path.join(W, "files/custom.css"), "utf8");
 // degoog 1.2.0's column count (src/public/app.js, minified as shipped), patched the way inline.js patches the bundle

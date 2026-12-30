@@ -171,6 +171,7 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Guard: `test/thumbs.test.js :: a failed download is not kept` `test/server.test.js :: AI-image list`
 - Columns (task 304): one source for how many columns, the grid's own CSS (`files/custom.css :: container: ct-img / inline-size`, --ct-cols by the list's width: 2 up to 520 px, then 3/4/5/6); degoog's grid reads it (`files/inline.js :: colsFromCss`) and the loading tiles carry 6 columns that the same rules hide, so tiles and pictures never differ, also after a wide or hidden start. Guard: `test/imgcols.test.js :: Images: the loading tiles have the pictures' columns`
 - Send arrow (task 306): `button.ct-aiw-go` looks 32 px but takes taps over 44 x 44 px (a `::before` out to the field's right, top and bottom edges, into the gap before it; never over the text field); the AI box and the facts box's follow-up field share it. Guard: `test/aiwgo.test.js`
+- Browser tests find Chrome (task 336.1): `test/findchrome.js` looks at CT_CHROME, the Linux paths, then Playwright's own `chromium_headless_shell-*` (ms-playwright), so aiwgo and imgcols run on the Windows PC. Guard: `test/findchrome.test.js`
 - Gap: the Images tab hiding AI-image sites on the page (recorded-search test removed)
 
 ### 15. Videos, News, Science, Forums
@@ -248,7 +249,7 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Always true: down means no result change, retried next time.
 - Where: `files/server/08-vision.js :: ` `files/vision/app.py :: `
 - Guard: `test/basalt.test.js :: the PC watcher runs one Basalt on 127.0.0.1` `test/server.test.js :: the AI falls back to ct-vision`
-- The 35B's pack (task 338): Basalt runs svpak's Qwen4-35B-A3B-Uncensored-STQ-3.000bpw-16GB.basalt (pinned d224cd61, sha256 checked; API name stays qwen4); stq3.basalt stays on disk and starts instead (logged in basalt.txt) when the new file is missing or failed to load. A watcher that adopts a running Basalt whose config differs (running.json) restarts it once, when no answer is in flight and no game holds the card. `autoupdate-job.ps1 :: ModelRule` `test/basalt.test.js :: task 338`
+- The 35B's pack (task 338): Basalt runs svpak's Qwen4-35B-A3B-Uncensored-STQ-3.000bpw-16GB.basalt (pinned d224cd61, sha256 checked; API name stays qwen4); stq3.basalt stays on disk and starts instead (logged in basalt.txt) when the new file is missing or failed to load. A watcher that adopts a running Basalt whose config differs (running.json) restarts it once, when no answer is in flight and no game holds the card. Task 344: running.json counts only for the Basalt whose start (/v1/status "started", basaltunning-at.txt) the launching watcher recorded, so one relaunched by older code is restarted too; a loaded file (the engine's --model) that differs from degoog.json is a job.lanes line on the status feed; an install writes the new watcher.ps1 before the installer runs. `autoupdate-job.ps1 :: ModelRule` `autoupdate-job.ps1 :: Basalt-Mismatch` `test/basalt.test.js :: task 338` `test/basalt.test.js :: task 344`
 - Gap: none
 
 ### 24. Engine health, probes and the self-check
