@@ -47,6 +47,12 @@ for tgt, f in vision.items():
 vtag = hashlib.sha256(''.join(src(f'files/vision/{n}') for n in sorted(['Dockerfile', 'app.py', 'setup.sh'])).encode()).hexdigest()[:12]
 out, n = re.subn(r'(\[IO\.File\]::WriteAllText\("\$vd\\tag", ")[0-9a-f]+("\))', lambda m: m.group(1) + vtag + m.group(2), out)
 assert n == 1
+# Task 341: the sign-in start of podman (podman-start.ps1) from files/podman-start.ps1
+pstart = src('files/podman-start.ps1').rstrip('\n')
+assert "\n'@" not in pstart and '\r' not in pstart
+ppat = re.compile(r"(\[IO\.File\]::WriteAllText\(\$ps1, @'\n).*?(\n'@\))", re.S)
+assert len(ppat.findall(out)) == 1, 'podman-start'
+out = ppat.sub(lambda m: m.group(1) + pstart + m.group(2), out, count=1)
 # Task 313: plain installer PowerShell from a source file (files/chatapp.ps1, between its own first and last marker lines):
 # replaced where it already is, else put in once right after the self-check's timing line (degoog is up and checked by then)
 chat = src('files/chatapp.ps1').rstrip('\n')
@@ -68,5 +74,6 @@ for tgt, f in embeds.items():
 for tgt, f in vision.items():
     m = re.search(r'\[IO\.File\]::WriteAllText\("' + re.escape(tgt) + r'", \(@\'\n(.*?)\n\'@\)\.Replace', chk, re.S)
     assert m and m.group(1) == src(f), 'round trip: ' + tgt
+m = ppat.search(chk); assert m and chk[m.end(1):m.start(2)] == pstart, 'round trip: files/podman-start.ps1'
 assert chk.count(chat) == 1 and len(cpat.findall(chk)) == 1, 'round trip: files/chatapp.ps1'
 print(f'{path}: {old_ver} -> {ver}, ct-vision tag {vtag}, {len(chk)} chars')
