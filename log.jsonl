@@ -590,3 +590,4 @@
 {"t":1798669031780,"k":"start","id":"342","h":"3d3c8f80c3","m":"opus"}
 {"t":1798669100691,"k":"pc","id":"pc","busy":false,"ver":"v585"}
 {"t":1798669905355,"k":"end","id":"342","h":"3d3c8f80c3","cost":0.7409,"turns":34,"refused":[],"did":"Podman now counts as started at sign-in only when it answers commands (`podman ps` succeeds), not when it reports \"running\". If it says running but answers nothing, the existing tries now run wsl --shutdown, wait 5 s, stop the machine and start it again. If podman never answers, the \"failed:\" text names podman instead of degoog. live-test.ps1 now checks that podman answers too.","more":[],"say":[],"see":"After a PC restart where podman is stuck, degoog comes back by itself a minute later; try searching \"best hiking boots\".","out":"done","v":"v586","pr":1377,"worked":true,"min":14.6,"est":30}
+{"t":1798669909821,"k":"start","id":"343","h":"61d1dc2a00","m":"opus"}
