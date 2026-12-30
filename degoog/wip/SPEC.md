@@ -244,7 +244,7 @@ searches; without one it is the same look without the left part.
   the fact first; it fits a phone's width. Still no charts, timelines or mini apps.
 - Says it is AI at once (task 220, "its like gemini and shows instnatly its ai insetad of a fact being ther"; replaces v285's "no
   label"): the heading "✦ AI answer" (15 px, 600, link blue, the ✦ 20 px) above the text, on a blue-tinted box (link blue mixed
-  into the facts box colour, #293149 in the drawing), 18 px corners, 16 px padding, no small ✦ before the first word. The heading is
+  into the facts box colour, #2a2d4a in the drawing), 18 px corners, 16 px padding, no small ✦ before the first word. The heading is
   there while the answer loads, so nothing moves. A facts search never turns into this box.
 - Roomy, Gemini-like or better: "i like designs tho. make sure it aint cramped tho and the box has good design qualities and it shoudld feel like gemini, possibly better than it"
 - Sourced, invisibly: "i dont understand the w's or b's and h's in the ai thing. literally do not cite your sources, just have sources. idont care to see them." / "also i dont care to see the sources fior the ai shit. just have sources." / "No source line or result counts".
@@ -320,7 +320,10 @@ Per category:
 4. Currency: head "US dollar to euro" + "ECB · Dec 10"; value "92.13 EUR" with "100 US dollars =" above; tap the amount or either
    currency to edit (swap between); chart 30D default, chips 30D 1Y 5Y from the local ECB history; meta "1 USD = 0.9213 EUR". No
    rates = no currency answer.
-5. Units: value "30.48 cm", above "12 inches =", meta formula "1 in = 2.54 cm"; either side editable. Local.
+   Task 331 (Alex, 2026-12-29): a currency the ECB lacks comes from a named live source (ExchangeRate-API's open rates, shown
+   as the source); source down or stale = no box. No fact tables in the code.
+5. Units: value "30.48 cm", above "12 inches =", meta formula "1 in = 2.54 cm"; either side editable. Local. Task 331: Google's
+   other families, fun units, gas marks, paper and tire sizes, all from their definitions (pure conversion = local); no guitar tuner.
 6. Calculator: the expression grey above, the result in value size; on PC typing edits in place; on phone a Keypad tap grows the
    card with the keypad. Local.
 7. Time: value time (ticks each minute), date, meta "Tokyo, Japan · JST (UTC+9) · 14 h ahead of you"; conversions as "3:00 PM

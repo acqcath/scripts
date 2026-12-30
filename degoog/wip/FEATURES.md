@@ -86,10 +86,10 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Gap: none
 
 ### 10. Converter and currency
-- Does: units, temperature, time zones and currency (ECB reference rates, with history).
-- Always true: no rates, no currency answer; the card is flat with a big value.
-- Where: `files/server/03-data.js :: fxRefresh` `files/page/09d-convert.js :: ` `files/answers/05-currency-time.js :: `
-- Guard: `test/cv.test.js :: currency names, ECB source, pickers` `test/cv.test.js :: fx history`
+- Does: units, temperature, time zones and currency (ECB reference rates, with history). Task 331: also energy, power, pressure, force, frequency, angle, fuel economy (mpg <-> L/100 km), data rate, electric, light and radiation units; fun units with no amount meaning one ("marathon in km", "olympic pool in liters", "a dozen" = 12); oven gas marks, ISO/US paper sizes and tire sizes worked out from their definitions (a plain answer card); any currency ExchangeRate-API's open daily rates have (open.er-api.com, no key, fetched by the server after its own next-update time, fxo.json), named "ExchangeRate-API" on the card; the ECB stays the source when it has both currencies.
+- Always true: no rates, no currency answer; the other source's rates over 3 days old = no answer; the card is flat with a big value; every unit factor is a definition, no fact table; a bare unit or count word alone ("score", "dozen roses", "a4 paper") gets nothing.
+- Where: `files/server/03-data.js :: fxRefresh` `files/server/03-data.js :: fxoRefresh` `files/page/09d-convert.js :: ` `files/answers/05-currency-time.js :: ` `files/answers/02-units.js :: ovenGas`
+- Guard: `test/cv.test.js :: currency names, ECB source, pickers` `test/cv.test.js :: fx history` `test/units-more.test.js :: units: energy, fuel, pressure, power, angle and data-rate families` `test/units-more.test.js :: units: fun units and counts, with no amount meaning one` `test/units-more.test.js :: units: gas marks, paper sizes and tire sizes` `test/units-more.test.js :: units: every converter key leads back to its own unit (the card redoes the sum with it)` `test/units-more.test.js :: units: ordinary searches get no new box` `test/units-more.test.js :: currency: codes the ECB lacks come from ExchangeRate-API's rates, the ECB stays first` `test/units-more.test.js :: server: ExchangeRate-API rates: shape check, asked again only after its next update, kept on failure`
 - Gap: none
 
 ### 11. Weather, stocks, sports, dictionary, package, flight cards
@@ -242,7 +242,7 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Does: the search bar, tabs, pills, chips, buttons, inputs and card fills all take their fill and border from one blue-tinted palette in custom.css; no neutral gray.
 - Always true: every fill and border colour in custom.css has some blue in it (saturation 0.2 or more); only black shadows and white ink are exempt.
 - Where: `files/custom.css :: --search-bar-bg`
-- Guard: `test/colors.test.js :: no control, fill or border keeps an odd gray` `test/colors.test.js :: the search bar and pills use the palette's tokens`
+- Guard: `test/colors.test.js :: muted text and icon colours are tinted too, not gray` `test/colors.test.js :: no control, fill or border keeps an odd gray` `test/colors.test.js :: the search bar and pills use the palette's tokens`
 - Guard: `test/textboxes1798504553398.test.js :: flag text box and AI follow-up box share ring, page colour and focus`
 - Gap: none
 
@@ -260,3 +260,11 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Guard: `test/chatapp.test.js :: task 313: the chat app's search gets degoog's results in SearXNG's shape, degoog's order kept` `test/chatapp.test.js :: task 313: the installer sets up Open WebUI pinned, on 127.0.0.1 and the tailnet only, on our model and search` `test/chatapp.test.js :: task 313: nothing phones home, sign-in stays his, the key never shows`
 - Two ways to ask (task 316): the model list offers "Qwen" (thinking off, as the AI box) and "Qwen, think harder" (the same loaded model, Basalt reasoning_effort low, max 16000 tokens, temperature 1.0 / top_p 0.95 / top_k 20; Open WebUI shows a Thought block). Measured on 64 made-up questions with known answers: off 55 right in 160 s, low 64 in 107 s, high 64 in 156 s. The installer adds the two model rows to Open WebUI's database once his account exists, never touching a row that is there. `files/chatapp.ps1 :: function Sync-ChatModels` `test/chatapp.test.js :: task 316`
 - Gap: settings set here seed only its first start (Open WebUI keeps its own config after that); a later change of them needs the volume's config or his admin page.
+
+### 30. A coding agent on the PC's model (OpenCode, task 317)
+- Does: OpenCode v2.7.0 runs in a project folder on the 35B through Basalt (`opencode\code.cmd` on the PC; the Mac uses the same config over the tailnet). Thinking is on high for it only.
+- Always true: only the Basalt provider, no sharing, no autoupdate; it asks before every edit, command and file outside the project; the key is read from a file and never printed or committed; context 65536 = the watcher's Basalt.
+- Where: `../opencode/opencode.json :: ` `../opencode/START.md :: ` `../opencode/code.cmd :: `
+- Guard: `test/opencode317.test.js :: task 317: OpenCode uses only Basalt, shares nothing, never updates itself` `test/opencode317.test.js :: task 317: it asks before edits, commands and files outside the project` `test/opencode317.test.js :: task 317: the key is read from a file, never written in the config` `test/opencode317.test.js :: task 317: context equals the watcher's Basalt, thinking is on high for the agent only`
+- Bench (queue/found/317.md): 12 small made-up jobs, 12/12 on high and on low, about 10 s each, 9-11k tokens of context; small jobs only.
+- Gap: only small single-purpose jobs were measured; a long multi-file session is untested.
