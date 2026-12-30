@@ -35,6 +35,8 @@ export const SNIP_TYPES = [
   { t: "recipe", k: ["recipe", "recipes"], how: "live" },
   { t: "package", k: ["package", "pkg"], how: "live" },
 ];
+// task 241: a cut type keeps its entry (its kinds are still named, never drawn: cardUseful "cut <type>"), no exam rows
+for (const t of SNIP_TYPES) if (SNIP_CUT.includes(t.t)) t.cut = 1;
 // a card's kind (answer kind or fact-card kind) -> its type
 export const snipTypeOf = (kind, a) => {
   if (kind === "pattern" && a) return /tracking number/i.test(a.label || "") ? "tracking" : /^time\b/i.test(a.label || "") ? "time" : "patterns";
@@ -155,7 +157,8 @@ const ufGlance = (g, q, o, now) => {
     const key = txtWords(v).join(" ");
     if (key && seen.has(key)) return `repeated ${f.k}`;
     seen.add(key);
-    if (/^[\d.,\s]+$/.test(v) && !UF_BARE.has(f.k) && !(UF_YEARS[f.k] && /^\d{4}$/.test(v))) return `no unit ${f.k}`;
+    // task 241: a dotted version ("3.0.21", "v2.4") is a name, not a count missing its unit
+    if (/^[\d.,\s]+$/.test(v) && !(f.k === "Latest version" && /^v?\d+(?:\.\d+)+$/.test(v)) && !UF_BARE.has(f.k) && !(UF_YEARS[f.k] && /^\d{4}$/.test(v))) return `no unit ${f.k}`;
     if (UF_STALE.has(f.k) && !/\b(?:19|20)\d{2}\b/.test(v) && !(at && now - at < UF_DAY)) return `stale ${f.k}`;
     if (ufDisagree(g, f, o.res)) return `results disagree ${f.k}`;
   }
@@ -207,9 +210,10 @@ export const cardUseful = (c, q = "", o = {}) => {
   const now = o.now || Date.now(), off = Array.isArray(o.off) ? o.off : [];
   const glance = !!(c.name && Array.isArray(c.facts) && c.kind !== "info" && !["stk", "wx", "sports"].includes(c.kind));
   const type = glance ? "" : snipTypeOf(c.kind, c);
+  if (type && SNIP_CUT.includes(type)) return `cut ${type}`; // task 241
   if (type && off.includes(type)) return `off ${type}`;
   const W = glance ? ufGlance(c, String(q || ""), o, now) : ufAnswer(c, String(q || ""), o, now); return W;
 };
 // The server's copy of these rules (task 240): build.py shares only the names on its list, and cardGood is one of them,
 // so the one gate and the live types' word and answer rules ride along on it (server/01-base.js unpacks them).
-cardGood.live = { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS };
+cardGood.live = { SNIP_CUT, cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS };
