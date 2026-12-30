@@ -68,6 +68,9 @@ Speed wheel (2026-12-29): "the quality thing feels super clean, the 1x doesnt th
 
 Captions again (2026-12-29), on the filled CC box with the two A's: "play around with more designs for the cc, rn i dont like it that much". Shown: A (pick) = the quality wheel with CC marks as its lines, large on top, then medium, small, and a crossed out CC at the bottom = off; B = the same wheel with the words Large, Mid, Small, Off; C = a plain switch, a 2 px purple line slides in under CC when on, no size at all, it follows the video's size. In A and B a click flips between off and the last size, and the caption itself grows and fades along with the wheel.
 
+Speeds (2026-12-29): "i feel like speed needs x3 x2 x1.5 x1 x0.5 and x0.25". Decided: the wheel holds exactly 3, 2, 1.5, 1, 0.5, 0.25, highest on top; a click flips between 1x and the last one (1.5x at first). The app's speed keys still move by 0.25, so when built the wheel must show a value outside the list (1.25x) truthfully instead of the nearest one. Shown as one full bar with quality and captions A.
+Still open: captions A, B or C; side switch; loop and audio only.
+
 ## Old layout ideas (worked out with ChatGPT, its chats are gone; read from commit 705a722 on 2026-12-26)
 He said: "i dont want tit like chat mde it but i want u to see the ideas we came up wwith and bring them back into the discussionf or layout and ui".
 - In the pick shown 2026-12-26: description without a box; Description | Transcript tabs (replaces the transcript button); comments without boxes, long ones cut with "more"; plain icons instead of filled buttons; page centred, 1480 px at most; click the title to copy the YouTube link.
