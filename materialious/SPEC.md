@@ -32,7 +32,12 @@
 ## Old layout: ideas only (2026-12-29)
 He: "look at what gpt did with all the things inside the player, not in terms of copying code or anything nbut just how it looks and feels. also outside the video as well, just tyr to guage what i want dont actually build shit encesarily", then "dont use the old lyaouts code at all  i dont like it at all. i just want u to see the work i did with gpt and get some inspriation just for the ideas". So: none of its code, none of its look; only what it chose to show and hide.
 What it chose: player bar = play, mute, time, then speed, captions (one click on and off), one settings panel, fullscreen; no volume slider, theatre, fit or save. Speed slider on the seek bar's own line. Settings panel lists each setting with its current value. Under the video: likes with an icon right after the channel; Description | Transcript as two words; no theatre, transcript, sleep, share or save buttons.
-Proposed from it, not built: volume slider only while the speaker is pointed at; likes right after the channel name; "description" and "transcript" as words on the views line, both closed at first, instead of "more"; theatre mode and save gone; comments as version 2 (START.md).
+Then: "ok tell me how u would design that given the previous ideas we used but ultimatley scrapped since the functionality was so bad when chatgpt made it. im just tryna gget the best ideas not tkaing any off the implemntation". Shown 2026-12-29 as one picture, NOT BUILT, waiting for his word:
+- Bar left: play, speaker, time. Right: speed, captions, settings, fullscreen. Sound and speed work the same: pointing at one slides its slider out in the bar beside it (tap on a phone). Whatever is changed or on turns purple (1.5x, captions).
+- Captions: one click on and off. Settings: the app's own panel, which already lists each setting with its value.
+- Channel line: badge, name, likes right after it (24 px purple thumb, 16 px count). Views line: views, date, then the words Description and Transcript; the open one is purple, a second click closes it, only one is open. Transcript opens there, not beside the video.
+- Comments: version 2. Theatre mode, save and the "..." gone.
+- Rule for all of it: drive the app's own working parts, never a copy of them; that is what broke in the old one (its quality button only showed a message, its likes and subscribe were saved nowhere).
 
 ## Old layout ideas (worked out with ChatGPT, its chats are gone; read from commit 705a722 on 2026-12-26)
 He said: "i dont want tit like chat mde it but i want u to see the ideas we came up wwith and bring them back into the discussionf or layout and ui".
