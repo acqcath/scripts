@@ -608,3 +608,4 @@
 {"t":1798672350058,"k":"start","id":"241","h":"38d58b66f3","m":"opus"}
 {"t":1798672549002,"k":"end","id":"336.1","h":"4e85b91c5f","cost":0.1117,"turns":7,"refused":[],"did":"The two tests failed on this PC only because no Chrome was found; test/findchrome.js now also finds Playwright's headless shell, and its test no longer breaks on machines that have /usr/bin/google-chrome (the cause of the earlier check failure).","more":[],"say":[],"out":"done","v":"v589","pr":1379,"worked":true,"auto":1,"rep":1,"fu":"336","min":9.2,"est":45}
 {"t":1798672554477,"k":"start","id":"344","h":"7159ec6afc","m":"opus"}
+{"t":1798672685743,"k":"pc","id":"pc","busy":false,"ver":"v589"}
