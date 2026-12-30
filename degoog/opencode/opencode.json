@@ -1,0 +1,39 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "autoupdate": false,
+  "share": "disabled",
+  "enabled_providers": [
+    "basalt"
+  ],
+  "model": "basalt/qwen4",
+  "permission": {
+    "edit": "ask",
+    "bash": "ask",
+    "external_directory": "ask"
+  },
+  "provider": {
+    "basalt": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Basalt (local 35B)",
+      "options": {
+        "baseURL": "http://127.0.0.1:18095/v1",
+        "apiKey": "{file:~/.config/opencode/basalt.key}"
+      },
+      "models": {
+        "qwen4": {
+          "name": "Qwen 35B local",
+          "tool_call": true,
+          "reasoning": true,
+          "limit": {
+            "context": 65536,
+            "output": 8192
+          },
+          "options": {
+            "enable_thinking": true,
+            "reasoning_effort": "high"
+          }
+        }
+      }
+    }
+  }
+}
