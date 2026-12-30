@@ -13,7 +13,9 @@ his PC and only change code. GitHub tests, numbers and merges. Everything a chat
 
 ## `?` (also the first message of a chat)
 Alex reads little and only wants to decide. `?` means: is anything off, is anything mine, did anything change? In this order:
-1. Run the status. Settle everything under "Yours" first: retry, fix, queue or drop. A task GitHub refused keeps its work on its open PR:
+0. Answer first, from ONE command (the status) and nothing else: no clone refresh, file reads or fixes before it. A line that says
+   STALLED goes in the answer as it is. Then settle, after the answer and in the same reply (task 329: settling first made `?` take 1.5 min).
+1. Settle everything under "Yours": retry, fix, queue or drop. A task GitHub refused keeps its work on its open PR:
    finish it there (push to its branch, start the check again); any other stopped one names the branch its work is on: put it in the
    new try as `from: kept/…`, never start over. Longer than ~2 min of work = a task. A "stopped" one that says Alex
    must decide or approve something is still yours, unless it is his taste, privacy, money or goal.

@@ -1,12 +1,18 @@
 // degoog/runner.js (plan step 2): the real script against a real git remote, a fake Claude CLI and a fake GitHub. Every way a
 // chat can end that once stayed hidden from Alex is forced here (2026-12-22).
 import { fwd, fakeExe } from "./winenv.js";
-import { test, expect, beforeAll, afterAll } from "bun:test";
+import { test as bunTest, expect, beforeAll, afterAll } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync, spawn } from "node:child_process";
 import * as R from "../../runner.js";
+
+// task 329: these tests are 5 of the 6.3 min every test takes on the PC, and they only try runner.js. In a task chat (CT_TASK, set by the
+// runner) whose copy leaves runner.js and these tests as main has them, they skip; GitHub's check (no CT_TASK) always runs them all.
+const untouched = (paths, cwd = import.meta.dir) => { const r = spawnSync("git", ["diff", "--quiet", "refs/remotes/origin/main", "--", ...paths], { cwd, encoding: "utf8" }); return r.status === 0; };
+const QUICK = !!process.env.CT_TASK && untouched(["degoog/runner.js", "degoog/wip/test/runner.test.js", "degoog/wip/test/winenv.js"].map((f) => path.join(import.meta.dir, "../..", f.replace(/^degoog\//, ""))));
+const test = QUICK ? bunTest.skip : bunTest;
 
 const T = fwd(fs.mkdtempSync(path.join(os.tmpdir(), "ct-runner-"))), RUN = path.resolve(import.meta.dir, "../../runner.js");
 const sh = (c, cwd = T) => { const r = spawnSync("sh", ["-c", c], { cwd, encoding: "utf8" }); if (r.status) throw new Error(`${c}\n${r.stderr}`); return r.stdout.trim(); };
@@ -19,7 +25,7 @@ if (!res) fs.writeFileSync(mem, text);
 if (res && !fs.existsSync(mem)) { console.error("No conversation found with session ID: " + sid); process.exit(1); }
 // a repair's first prompt reads "ACTR"; a follow-up queued by itself acts "chain"
 const full = fs.readFileSync(mem, "utf8"), act = (full.match(res ? /ACT2 (\\w+)/ : /REPAIR:/.test(full) ? /ACTR (\\w+)/ : /ACT (\\w+)/) || [])[1] || (/follow-up that task/.test(full) ? "chain" : "work");
-fs.appendFileSync("${T}/calls", JSON.stringify({ res, act, text, args: a, tok: process.env.GH_TOKEN || "", rules: fs.existsSync("CLAUDE.md") }) + "\\n");
+fs.appendFileSync("${T}/calls", JSON.stringify({ res, act, text, args: a, inFile: fs.fstatSync(0).isFile(), tok: process.env.GH_TOKEN || "", rules: fs.existsSync("CLAUDE.md") }) + "\\n");
 const out = (o) => { console.log(JSON.stringify({ type: "result", subtype: "success", is_error: false, num_turns: 3, total_cost_usd: res ? 0.03 : 0.02, permission_denials: [], result: "ok", ...o })); process.exit(0); };
 const form = (o) => out({ structured_output: { done: true, did: "Rows show it.", ...o } });
 const put = () => fs.writeFileSync("degoog/wip/files/core.js", "changed " + sid + "\\n");
@@ -114,6 +120,16 @@ test("runner: a finished task is released, logged with cost and time, and shown 
   expect(fs.existsSync(`${T}/home/w/a1`)).toBe(false);
 }, 60000);
 
+// task 329: 317 (17:39) and 318.1 started together; 318.1's copy kept the runner busy, so 317's words reached Claude after its 3 s wait
+// for them and the chat ended at once ("no stdin data received in 3s"). The words are a file now: all there when Claude starts.
+test("runner: a chat's words are all there when it starts, however busy the runner is right then", async () => {
+  reset(); await add("in1", "work"); await add("in2", "work");
+  expect((await cmd(["run"])).t).toBe("nothing left to start");
+  expect(calls().map((c) => c.inFile)).toEqual([true, true]);
+  expect(ends("in1")[0].out).toBe("done"); expect(ends("in2")[0].out).toBe("done");
+  expect(fs.readdirSync(`${T}/home/runs`).filter((f) => f.endsWith(".in"))).toEqual([]);
+}, 60000);
+
 // 280 lost 33 minutes of finished work to a stray file named NUL, which git on Windows can't add (2026-12-27)
 test("runner: a stray file named NUL never reaches a save, and never stops one", async () => {
   reset(); await add("n1", "nul"); await add("n2", "nulstop"); await cmd(["run"]);
@@ -171,7 +187,7 @@ test("runner: every bad ending has a visible outcome and never repeats by itself
   expect(prs.length).toBe(np); // none of them reached GitHub
   const c = calls().length; await cmd(["run"]); expect(calls().length).toBe(c);
   const s = (await cmd(["status", "--peek"])).t;
-  expect(s).toMatch(/## Yours, before you answer\n- b1 rows show it failed: it said done, but changed nothing/); expect(s).toContain("b2 rows show it stopped: Install the thing on the PC.");
+  expect(s).toMatch(/## Yours, settle after you answer\n- b1 rows show it failed: it said done, but changed nothing/); expect(s).toContain("b2 rows show it stopped: Install the thing on the PC.");
   expect(s).toMatch(/## Alex decides\nnone/); // nothing of that is his to solve
 }, 90000);
 
@@ -381,7 +397,7 @@ test("runner: a report becomes a task by itself; its text never leaves the PC; a
   expect(sh(`git -C ${T}/remote.git log -p --all`)).not.toContain("private zebra"); expect(JSON.stringify(prs)).not.toContain("zebra");
   expect(fs.readdirSync(`${T}/home/reports`)).toEqual([]);
   reset(); rep({ ids: "1801", prompt: "ACT lie\\nACT2 lie\\nprivate zebra" }); await cmd(["run"], E);
-  expect(ends("r1801")[0].out).toBe("failed"); expect((await cmd(["status", "--peek"])).t).toMatch(/## Yours, before you answer\n(?:- .*\n)*- r1801 report 1801 failed: it said done, but changed nothing/);
+  expect(ends("r1801")[0].out).toBe("failed"); expect((await cmd(["status", "--peek"])).t).toMatch(/## Yours, settle after you answer\n(?:- .*\n)*- r1801 report 1801 failed: it said done, but changed nothing/);
   await cmd(["drop", "r1801"]); await cmd(["run"], E); expect((await cmd(["status", "--peek"])).t).not.toContain("r1801 report"); expect(fs.readdirSync(`${T}/home/reports`)).toEqual([]);
   reset(); fs.writeFileSync(`${T}/k1.md`, "title: fix: the box stays put\narea: k\nmin: 10\nreport: 1801\ntalked: keep the box still\n---\nTry again.\nDone when: it stays.\n"); await cmd(["add", `${T}/k1.md`]); await cmd(["run"], E);
   expect(ends("k1")[0].out).toBe("done"); expect(calls()[0].text).toContain("private zebra 1801"); expect(calls()[0].text).toContain("Done when: it stays.");
@@ -418,7 +434,7 @@ test("runner: a pause for one task lets only it run, holds installs, can't be li
     if (body) { expect(ends(id)[0].out).toBe("failed"); expect(ends(id)[0].why).toContain(why); } else expect(ends(id)).toEqual([]);
     expect(ends(`${id}b`)[0].out).toBe("done"); expect(Q()).not.toContain("pause");
   }
-  expect((await cmd(["status", "--peek"])).t).toMatch(/## Yours, before you answer\n(?:- .*\n)*- pg3 long test failed: ended with code 3/);
+  expect((await cmd(["status", "--peek"])).t).toMatch(/## Yours, settle after you answer\n(?:- .*\n)*- pg3 long test failed: ended with code 3/);
   // only when Alex said yes to exactly that
   reset(); await run("pg9", "echo x"); await cmd(["pause", "--for", "pg9", "x"]); expect((await cmd(["go", "--anyway"])).code).toBe(0); expect(Q()).not.toContain("pause");
 }, 120000);
@@ -451,6 +467,23 @@ test("runner: status says why nothing starts", () => {
   expect(b).toContain("a full-screen app is open since 11:10 PM"); expect(b).toContain("~20 min after the full-screen app on the PC closes"); expect(b).not.toContain("started nothing");
 });
 
+// task 329 (2026-12-29): 317 "ran" from 9:18 PM while its runner was gone; 318.1 had a free slot and slid "starts ~now" until 11:04 PM
+test("runner: a free slot nobody fills is a stall, said plainly, also while another task shows as running", () => {
+  const mk = (id, area) => R.parseTask(id, `title: fix: t${id}
+area: ${area}
+min: 20
+---
+Done when: x`), now = Date.parse("2026-12-30T04:04:00Z");
+  const q = { tasks: [mk("317", "a"), mk("318.1", "b")], paused: "", seen: 0, now, feed: { at: now - 46 * 60000, st: { ver: "v1" } }, moved: now - 46 * 60000 };
+  const log = [{ t: now - 106 * 60000, k: "start", id: "317", h: q.tasks[0].h }];
+  const a = R.status({ ...q, log });
+  expect(a).toContain("STALLED: the PC has started nothing since 10:18 PM: it sent no reason (a slot is free");
+  expect(a).toContain("317 t317: since 9:18 PM, no word from the PC since 10:18 PM (stalled, see above)");
+  expect(a).not.toMatch(/318\.1 t318\.1: starts ~/);
+  // the same area: nothing could start beside it, so it is no stall
+  expect(R.status({ ...q, tasks: [mk("317", "a"), mk("318.1", "a")], log })).not.toContain("STALLED");
+});
+
 test("runner: a report to talk over is under Alex decides, uncut; a queued or just-ended one is not", () => {
   const now = Date.parse("2026-12-23T04:30:00Z"), mk = (id, x) => R.parseTask(id, `title: fix: t${id}
 area: a${id}
@@ -460,7 +493,7 @@ ${x}
 Done when: x`);
   const bs = [1, 2, 3, 4].map((i) => ({ id: 1798000000000 + i, note: `note ${i}` })), many = Array.from({ length: 9 }, (_, i) => ({ id: 1799000000000 + i, note: `more ${i}` }));
   const q = { tasks: [mk("1", "report 1798000000002")], log: [{ t: now - 1, k: "end", id: "9", h: "z", out: "done", reps: ["1798000000003"] }], paused: "", seen: 0, now, feed: { at: now, st: { ver: "v1", bs: [...bs, ...many] } } };
-  const s = R.status(q), yours = s.split("## Yours, before you answer")[0].split("## Alex decides")[1];
+  const s = R.status(q), yours = s.split("## Yours, settle after you answer")[0].split("## Alex decides")[1];
   expect(yours).toContain("⚑ to talk over with him (Fix now was off, so nothing is queued or built before he agrees): note 1 (1798000000001)"); expect(yours).toContain("note 4 (1798000000004)"); expect(yours).toContain("more 8");
   expect(s).not.toContain("note 2"); expect(s).not.toContain("note 3"); expect(s).not.toContain("--all");
 });
@@ -492,7 +525,7 @@ test("runner: the status puts only his own choices before Alex, and what he will
   const f = { did: "d", needs: "n", ask: { q: "Should the card show prices?", options: ["yes", "no"] } }, c = R.classify({ code: 0, json: { subtype: "success", structured_output: { done: false, ...f } } });
   const log = [row(T1[0], c), row(T1[1], { out: "needs", why: "m75 has to finish" }), row(T1[2], { out: "done", v: "v7", did: "long text", see: "The x is always there: try \"red shoes\"", say: ["inner note"], more: ["also Y"] }), row(T1[3], { out: "done", v: "v8", did: "inner work" }), { t: now, k: "pc", id: "pc", ver: "v7" }];
   const s = R.status({ ...q, log });
-  expect(s).toContain("## Alex decides\n- 1 t1: Should the card show prices? [yes | no]\n## Yours, before you answer\n- 2 t2 stopped: m75 has to finish\n- follow-up from 3: also Y\n");
+  expect(s).toContain("## Alex decides\n- 1 t1: Should the card show prices? [yes | no]\n## Yours, settle after you answer\n- 2 t2 stopped: m75 has to finish\n- follow-up from 3: also Y\n");
   expect(s).toContain('## He will notice\n- The x is always there: try "red shoes" (v7, on your PC)\n- +1 he won\'t notice (4)'); expect(s).not.toMatch(/inner|long text/);
   expect(R.status({ ...q, log, all: true })).toMatch(/3: long text[\s\S]*3 notes: inner note[\s\S]*4: inner work \(v8, installs when/);
   expect(R.status({ ...q, log: [], hold: now + 1e6, holdWhy: "the PC's Claude is signed out" })).toMatch(/## Alex decides\n- Claude on the PC is signed out/);
@@ -573,7 +606,7 @@ test("runner: a failed task gets one repair by itself with its log and kept work
   expect(fix).toContain("no download from a source the task does not name"); expect(fix).toContain("The end of its log:");
   const n = calls().length; await cmd(["run"]); expect(calls().length).toBe(n); // never a third time
   const s = (await cmd(["status", "--peek"])).t;
-  expect(s).toMatch(/## Yours, before you answer\n[^#]*- x1 rows show it failed: it changed degoog\/runner\.js[^\n]*\(after its one repair\)/);
+  expect(s).toMatch(/## Yours, settle after you answer\n[^#]*- x1 rows show it failed: it changed degoog\/runner\.js[^\n]*\(after its one repair\)/);
 }, 90000);
 
 test("runner: a stopped task with its answer in reach finishes in its repair; until then the status says it repairs itself", async () => {

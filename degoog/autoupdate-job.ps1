@@ -263,6 +263,18 @@ function Git-Exe {
   foreach ($p in @("$env:ProgramFiles\Git\cmd\git.exe", (Join-Path $d 'mingit\cmd\git.exe'))) { if (-not $g -and (Test-Path $p)) { $g = $p } }
   $g
 }
+# Every outside program the watcher waits on is stopped after $sec (task 329: on 2026-12-29 a wake at 21:18 never came back,
+# no "job ran" line, no 30-min stop, so nothing started the runner again until the PC restarted 15 h later; git and podman
+# calls here had no time limit). { code (-1 = stopped or not started), out, err }
+function Timed($exe, $argline, $sec) {
+  try {
+    $psi = New-Object Diagnostics.ProcessStartInfo $exe, $argline
+    $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.CreateNoWindow = $true
+    $p = [Diagnostics.Process]::Start($psi); $o = $p.StandardOutput.ReadToEndAsync(); $e = $p.StandardError.ReadToEndAsync()
+    if (-not $p.WaitForExit($sec * 1000)) { try { $p.Kill() } catch {}; WLog "stopped after $sec s: $([IO.Path]::GetFileName($exe)) $($argline.Split(' ')[0..2] -join ' ')"; return @{ code = -1; out = ''; err = "no answer in $sec s" } }
+    $p.WaitForExit(); @{ code = $p.ExitCode; out = $o.Result; err = $e.Result }
+  } catch { @{ code = -1; out = ''; err = $_.Exception.Message } }
+}
 # main's commit, straight from GitHub (git ls-remote: not cached), else GitHub's API (NEXT task 45: a failing ls-remote
 # used to keep the OLD commit forever, so the job never saw a new main: v229 never installed).
 # '' when both fail: the job then reads main by name, and $script:mainWhy (CT_MAINERR) puts the reason on the feed.
@@ -270,7 +282,7 @@ $script:mainWhy = ''
 function Main-Sha {
   $why = @()
   $g = Git-Exe
-  if ($g) { try { $env:GIT_TERMINAL_PROMPT = '0'; $l = & $g -c credential.helper= ls-remote https://github.com/acqcath/scripts refs/heads/main 2>&1 | Out-String; if ($l -match '([0-9a-f]{40})') { $script:mainWhy = ''; return $Matches[1] }; $why += "ls-remote: $(($l -replace '\s+', ' ').Trim())" } catch { $why += "ls-remote: $($_.Exception.Message)" } } else { $why += 'git not found' }
+  if ($g) { try { $env:GIT_TERMINAL_PROMPT = '0'; $r = Timed $g '-c credential.helper= ls-remote https://github.com/acqcath/scripts refs/heads/main' 60; $l = $r.out + $r.err; if ($l -match '([0-9a-f]{40})') { $script:mainWhy = ''; return $Matches[1] }; $why += "ls-remote: $(($l -replace '\s+', ' ').Trim())" } catch { $why += "ls-remote: $($_.Exception.Message)" } } else { $why += 'git not found' }
   try {
     $req = [Net.HttpWebRequest]::Create('https://api.github.com/repos/acqcath/scripts/commits/main'); $req.UserAgent = 'degoog-clean-titles-watcher'; $req.Accept = 'application/vnd.github.sha'; $req.Timeout = 30000
     $res = $req.GetResponse(); $sr = New-Object IO.StreamReader($res.GetResponseStream()); $b = $sr.ReadToEnd(); $sr.Close(); $res.Close()
@@ -297,8 +309,8 @@ function Fetch($path, $ref, $file) {
     try {
       $env:GIT_TERMINAL_PROMPT = '0'; $repo = Join-Path $d 'repo'
       if (-not (Test-Path (Join-Path $repo '.git'))) { & $g clone -q --depth 1 --filter=blob:none --sparse https://github.com/acqcath/scripts $repo 2>&1 | Out-Null; & $g -C $repo sparse-checkout set degoog 2>&1 | Out-Null }
-      $o = & $g -C $repo -c credential.helper= fetch -q --depth 1 origin $ref 2>&1 | Out-String
-      if ($LASTEXITCODE -ne 0) { throw "fetch: $(($o -replace '\s+', ' ').Trim())" }
+      $r = Timed $g "-C `"$repo`" -c credential.helper= fetch -q --depth 1 origin $ref" 120; $o = $r.out + $r.err
+      if ($r.code -ne 0) { throw "fetch: $(($o -replace '\s+', ' ').Trim())" }
       # git writes the file itself (byte for byte: no console code page in between); the index entry is put back
       $tmp = Join-Path $d 'fetch-tmp'; Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory -Path $tmp -Force | Out-Null
       $o =& $g -C $repo --work-tree=$tmp checkout FETCH_HEAD -- $path 2>&1 | Out-String; $rc = $LASTEXITCODE
@@ -713,7 +725,7 @@ function First-Line($exe, $argline) {
 # with Windows: look again in 30 s)
 function Wait-Container { if ($null -eq (First-Line $ENG 'events --filter type=container --filter event=start')) { Start-Sleep -Seconds 30 } }
 # What's waiting to be sent right now (pc.json rev; "" = nothing); $null when it can't be read
-function Rev($c) { try { $t = docker exec $c cat "$DIRC/pc.json" 2>$null | Out-String; if ($t.Trim()) { return [string](($t | ConvertFrom-Json).rev) }; return '' } catch {}; $null }
+function Rev($c) { try { $r = Timed $ENG "exec $c cat $DIRC/pc.json" 60; if ($r.code -eq -1) { return $null }; $t = [string]$r.out; if ($t.Trim()) { return [string](($t | ConvertFrom-Json).rev) }; return '' } catch {}; $null }
 function Ms-Until-Timer {
   $f = Join-Path $d 'next-run.txt'
   if (-not (Test-Path $f)) { return 0 }
@@ -1121,7 +1133,12 @@ function Start-Runner {
       $o = Run-Quiet $bun "`"$liveF`" check" $null 180
       if ($o -notmatch '^ready') { Stop-Log 'runner' "not started: $(if ($o) { Short $o } else { 'its check gave no answer in 3 min' })"; Notify "degoog's task runner can't start on the PC: $(if ($o) { Short ($o -replace '^not ready: ') } else { 'its check gave no answer' }) (the dg chat fixes this; the PC tries again every 10 min)" 'runner-start'; Wake-At (Get-Date).AddMinutes(10); return }
       Clear-Note 'runner-start'   # a note reaches the feed at once; the job's lines only with its hourly post
-      $p = Start-Process $bun -ArgumentList "`"$liveF`"", 'run' -WorkingDirectory $home2 -WindowStyle Hidden -PassThru
+      # its own copy of bun, ct-runner.exe: a chat that stops every bun.exe by name (317 ran "taskkill //F //IM bun.exe", 2026-12-29
+      # 21:24) also stopped the runner, and nothing started it again (task 329). A copy in use stays; the next start refreshes it.
+      $rb = Join-Path $home2 'ct-runner.exe'
+      try { if (-not (Test-Path $rb) -or (Get-Item $rb).Length -ne (Get-Item $bun).Length -or (Get-Item $rb).LastWriteTimeUtc -ne (Get-Item $bun).LastWriteTimeUtc) { Copy-Item $bun $rb -Force } } catch {}
+      $exe = if (Test-Path $rb) { $rb } else { $bun }
+      $p = Start-Process $exe -ArgumentList "`"$liveF`"", 'run' -WorkingDirectory $home2 -WindowStyle Hidden -PassThru
       Stop-Log 'runner' 'started'
     } finally { foreach ($k in $old.Keys) { [Environment]::SetEnvironmentVariable($k, $old[$k], 'Process') } }
   } catch { Stop-Log 'runner' "not started: $(Short $_.Exception.Message) (line $($_.InvocationInfo.ScriptLineNumber))"; Wake-At (Get-Date).AddMinutes(31) }
