@@ -3,7 +3,7 @@
 .w svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .sc{height:230px;position:relative;border-radius:12px;background:#45475a;overflow:hidden;color:#fff}
 .sh{position:absolute;inset:auto 0 0;height:130px;background:linear-gradient(transparent,#000000c8)}
-.cap{position:absolute;left:50%;bottom:72px;background:#0b0b12c8;border-radius:6px;padding:3px 10px;font-size:17px;line-height:24px;font-weight:500;white-space:nowrap;transform-origin:50% 100%;transition:opacity .18s}
+.cap{position:absolute;left:50%;bottom:72px;background:#0b0b12c8;border-radius:6px;padding:3px 10px;font-size:17px;line-height:24px;font-weight:500;white-space:nowrap;transform-origin:50% 100%;transition:opacity .18s,box-shadow .15s;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none}.cap:hover{box-shadow:0 0 0 1.5px #ffffff66}.cap.pull{box-shadow:0 0 0 1.5px var(--p)}
 .pr{position:absolute;left:14px;right:14px;bottom:48px;height:16px;cursor:pointer;touch-action:none}
 .pr:before,.pr i{content:'';position:absolute;left:0;top:6.5px;height:3px;border-radius:2px;width:100%;background:#ffffff40;transition:transform .15s}
 .pr i{background:var(--p);width:9.4%}.pr:hover:before,.pr:hover i{transform:scaleY(1.6)}
@@ -14,11 +14,11 @@
 .vo:hover input,.vo input:focus-visible{width:64px;opacity:1;margin:0 10px 0 2px}
 .vo input::-webkit-slider-thumb{appearance:none;width:11px;height:11px;border-radius:50%;background:#fff}
 .tm{margin:0 auto 0 6px;white-space:nowrap}.tm s{text-decoration:none;color:#ffffff99}
-.k{position:relative;width:48px;height:48px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;color:#ffffffe6;transition:color .18s;-webkit-mask:linear-gradient(transparent,#000 13px,#000 35px,transparent);mask:linear-gradient(transparent,#000 13px,#000 35px,transparent)}
-.k:active{cursor:grabbing}.k.on{color:var(--p)}
+.k{position:relative;width:48px;height:48px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:ns-resize;color:#ffffffe6;transition:color .18s;-webkit-mask:linear-gradient(transparent,#000 13px,#000 35px,transparent);mask:linear-gradient(transparent,#000 13px,#000 35px,transparent)}
+.k.on{color:var(--p)}
 .k span,.k b{position:absolute;left:0;right:0;top:14px;height:20px;line-height:20px;text-align:center;font-weight:500;will-change:transform}
 .sp span{right:19px;text-align:right}.sp b{left:auto;right:10px}
-.c{display:grid;place-items:center;-webkit-mask:none;mask:none}.c .cut,.c .sl{opacity:0;transition:opacity .18s}.c:not(.on) .cut,.c:not(.on) .sl{opacity:1}.c:not(.on){color:#ffffffa6}
+.b .c{width:48px;color:#ffffff73}.b .c.on{color:#fff}.c em{position:relative;font-style:normal;letter-spacing:.02em}.c em:after{content:'';position:absolute;left:-3px;right:-3px;top:9.25px;height:1.5px;border-radius:1px;background:currentColor;opacity:1;transition:opacity .18s}.c.on em:after{opacity:0}
 h3{font-size:20px;line-height:28px;font-weight:600;margin:12px 0 10px;color:#cdd6f4}
 .l{display:flex;align-items:center;gap:10px}.av{position:relative;width:40px;height:40px;border-radius:50%;background:#585b70;display:grid;place-items:center;font-weight:500;flex:none}
 .av u{position:absolute;right:-3px;bottom:-3px;width:16px;height:16px;border-radius:50%;background:var(--p);color:#1e1e2e;box-shadow:0 0 0 2px #1e1e2e;display:grid;place-items:center;text-decoration:none}.w .av u svg{width:10px;height:10px;stroke-width:3.5}
@@ -28,29 +28,26 @@ h3{font-size:20px;line-height:28px;font-weight:600;margin:12px 0 10px;color:#cdd
 <h2 class="sr-only">Polished video page: player bar with speed, quality and captions wheels, channel line and one comment, all in one icon style</h2>
 <div class="w"><div class="sc"><div class="sh"></div><div class="cap">wait, say that one more time</div><div class="pr"><i></i></div>
 <div class="b"><button id="pl" aria-label="Play"></button><div class="vo"><button id="mu" aria-label="Mute"></button><input type="range" min="0" max="100" value="70" aria-label="Volume"></div><span class="tm"><span id="now">0:20</span> <s>/ 3:33</s></span>
-<div class="k sp"><b aria-hidden="true">x</b></div><div class="k q"></div><div class="k c"><svg viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="cc1"><rect x="3" y="5.6" width="18" height="12.8" rx="2.2"/></clipPath><mask id="cc2" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff" stroke="none"/><path class="cut" d="M4 20.5 20 3.5" stroke="#000" stroke-width="4.4"/></mask></defs><g mask="url(#cc2)"><rect x="2" y="4.6" width="20" height="14.8" rx="3.2"/><g clip-path="url(#cc1)" id="cs"></g></g><path class="sl" d="M4 20.5 20 3.5"/></svg></div>
+<div class="k sp"><b aria-hidden="true">x</b></div><div class="k q"></div><button class="c on" aria-label="Captions"><em>CC</em></button>
 <button aria-label="Fullscreen"><svg viewBox="0 0 24 24"><path d="M4 9V6.5A2.5 2.5 0 0 1 6.500 4H9M15 4h2.500A2.500 2.500 0 0 1 20 6.500V9M20 15v2.500a2.500 2.500 0 0 1-2.500 2.500H15M9 20H6.500A2.500 2.500 0 0 1 4 17.500V15"/></svg></button></div></div>
 <h3>A video title that sits right here</h3>
 <div class="l"><div class="av">R<u><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></u></div><div><div style="font-weight:500">Channel name</div><div class="g sm">4.5M subscribers</div></div><div class="m" style="margin-left:auto;color:var(--p)"><svg viewBox="0 0 24 24"><use href="#th"/></svg>20M</div><div class="m g" style="margin-left:8px"><svg viewBox="0 0 24 24"><path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12Z"/><circle cx="12" cy="12" r="2.800"/></svg>1.9B</div></div>
 <div class="l" style="align-items:flex-start;margin-top:20px"><div class="av" style="background:#6c5b7b">J</div><div><div class="sm"><span style="font-weight:500">Jamie</span> <span class="g">2 years ago</span></div><div style="margin:2px 0 6px">A comment looks like this, with likes and replies under it.</div><div class="l g" style="gap:16px"><div class="m sm"><svg viewBox="0 0 24 24"><path id="th" d="M7 10.500v9.500H4.500A1.500 1.500 0 0 1 3 18.500V12a1.500 1.500 0 0 1 1.500-1.500ZM7 10.500 11 3a2.500 2.500 0 0 1 2.500 2.500V9h5.200a2 2 0 0 1 2 2.300l-1.100 7A2 2 0 0 1 17.600 20H7"/></svg>12K</div><div class="m sm"><svg viewBox="0 0 24 24"><path d="M5.500 4.500h13A2.500 2.500 0 0 1 21 7v7.500a2.500 2.500 0 0 1-2.500 2.500H11l-4.500 3.500V17h-1A2.500 2.500 0 0 1 3 14.500V7a2.500 2.500 0 0 1 2.500-2.500Z"/></svg>85</div></div></div></div></div>
 <script>
 const $=s=>document.querySelector(s),still=document.documentElement.hasAttribute('data-reduce-motion')||matchMedia('(prefers-reduced-motion: reduce)').matches,cp=(x,a,b)=>Math.min(b,Math.max(a,x)),cap=$('.cap');
-const C=r=>{const x=r*.62,y=r*.785,c=r+.95;return[-c,c].map(o=>`<path d="M${12+o+x} ${12-y}A${r} ${r} 0 1 0 ${12+o+x} ${12+y}"/>`).join('')};
-$('#cs').innerHTML=[[1.75,1.45],[2.5,1.65],[3.2,1.75]].map(([r,w])=>`<g stroke-width="${w}">${C(r)}</g>`).join('');
 function wheel(k,L,o){
-const cc=o.cc,N=L.length-1,H=o.home,it=cc?[...$('#cs').children]:L.map(t=>{const s=document.createElement('span');s.textContent=t;k.append(s);return s});
-let pos=o.start,to=pos,v=0,last=o.last,at=null,p0,mv=false,open=0,want=0,lit=true,run=0,t0=0,w=0;
+const N=L.length-1,H=o.home,it=L.map(t=>{const s=document.createElement('span');s.textContent=t;k.append(s);return s});
+let pos=o.start,to=pos,v=0,last=o.last,at=null,p0,mv=false,open=0,want=0,run=0,t0=0,w=0;
 k.tabIndex=0;for(const [a,b] of [['role','slider'],['aria-label',o.label],['aria-orientation','vertical'],['aria-valuemin',0],['aria-valuemax',N]])k.setAttribute(a,b);
-const draw=()=>{const i=cp(Math.round(pos),0,N);k.setAttribute('aria-valuenow',i);k.setAttribute('aria-valuetext',cc&&!lit?'Off':L[i]);k.classList.toggle('on',cc?lit:(at!==null&&mv)||to!==H);
-if(cc){it.forEach((g,j)=>g.setAttribute('transform',`translate(0 ${(pos-j)*12.5})`));cap.style.transform=`translateX(-50%) scale(${.78+pos*.22})`}
-else it.forEach((s,j)=>{const d=pos-j,a=Math.abs(d);s.style.transform=`translateY(${d*20}px) scale(${Math.max(.7,1-a*.2)})`;s.style.opacity=a<1?1-a*(1-.5*open):Math.max(0,.5*open*(2-a))})};
+const draw=()=>{const i=cp(Math.round(pos),0,N);k.setAttribute('aria-valuenow',i);k.setAttribute('aria-valuetext',L[i]);k.classList.toggle('on',(at!==null&&mv)||to!==H);
+it.forEach((s,j)=>{const d=pos-j,a=Math.abs(d);s.style.transform=`translateY(${d*20}px) scale(${Math.max(.7,1-a*.2)})`;s.style.opacity=a<1?1-a*(1-.5*open):Math.max(0,.5*open*(2-a))})};
 const loop=t=>{let n=cp(Math.round((t-t0)/8.333),1,6);t0=t;while(n--){open+=(want-open)*.11;if(at===null){v=(v+(to-pos)*.0358)*.7071;pos+=v}}
 if(Math.abs(want-open)<.01)open=want;const done=at===null&&open===want&&Math.abs(to-pos)<.002&&Math.abs(v)<.002;if(done){pos=to;v=0}draw();run=done?0:requestAnimationFrame(loop)};
 const wake=()=>{if(still){if(at===null)pos=to;open=want;draw()}else if(!run){t0=performance.now();run=requestAnimationFrame(loop)}};
-const sw=x=>{lit=x;cap.style.opacity=x?1:0;wake()},go=i=>{if(cc&&!lit)sw(true);to=cp(Math.round(i),0,N);if(to!==H)last=to;wake()},flip=()=>{if(cc){to=Math.round(pos);sw(!lit)}else go(to===H?last:H)};
+const go=i=>{to=cp(Math.round(i),0,N);if(to!==H)last=to;wake()},flip=()=>{go(to===H?last:H)};
 k.onpointerenter=()=>{want=1;wake()};k.onpointerleave=()=>{if(at===null){want=0;wake()}};
 k.onpointerdown=e=>{at=e.clientY;p0=pos;v=0;mv=false;want=1;k.setPointerCapture(e.pointerId);wake()};
-k.onpointermove=e=>{if(at===null)return;let d=e.clientY-at;if(!mv&&Math.abs(d)>4){mv=true;if(cc&&!lit)sw(true);at+=Math.sign(d)*4;d=e.clientY-at}if(mv){pos=cp(p0+d/20,0,N);wake()}};
+k.onpointermove=e=>{if(at===null)return;let d=e.clientY-at;if(!mv&&Math.abs(d)>4){mv=true;at+=Math.sign(d)*4;d=e.clientY-at}if(mv){pos=cp(p0+d/20,0,N);wake()}};
 const end=e=>{if(at===null)return;at=null;const r=k.getBoundingClientRect();if(e.pointerType!=='mouse'||e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)want=0;mv||e.type!=='pointerup'?go(pos):flip()};
 k.onpointerup=end;k.onpointercancel=end;
 k.addEventListener('wheel',e=>{e.preventDefault();w+=e.deltaY;if(Math.abs(w)>=40){go(to-Math.sign(w));w=0}},{passive:false});
@@ -58,7 +55,11 @@ k.onkeydown=e=>{const d={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[e.key
 draw()}
 wheel($('.sp'),['0.25','0.5','1','1.5','2'],{start:2,home:2,last:3,label:'Speed'});
 wheel($('.q'),['360','480','720','1080','1440','2160','Auto'],{start:6,home:6,last:3,label:'Quality'});
-wheel($('.c'),['Small','Medium','Large'],{start:1,cc:1,label:'Captions'});
+{const k=$('.c'),h=cap;let z=1,lit=true,at=null,z0;const show=()=>{k.classList.toggle('on',lit);k.setAttribute('aria-pressed',lit);h.style.opacity=lit?1:0;h.style.pointerEvents=lit?'':'none';h.style.transform=`translateX(-50%) scale(${z})`;h.setAttribute('aria-valuenow',Math.round(z*100))},set=x=>{z=cp(x,.75,1.6);show()};
+h.tabIndex=0;for(const [a,b] of [['role','slider'],['aria-label','Caption size'],['aria-orientation','vertical'],['aria-valuemin',75],['aria-valuemax',160]])h.setAttribute(a,b);
+k.onclick=()=>{lit=!lit;show()};
+h.onpointerdown=e=>{at=e.clientY;z0=z;h.classList.add('pull');h.setPointerCapture(e.pointerId)};h.onpointermove=e=>{if(at!==null)set(z0+(at-e.clientY)/70)};h.onpointerup=h.onpointercancel=()=>{at=null;h.classList.remove('pull')};
+h.addEventListener('wheel',e=>{e.preventDefault();set(z-e.deltaY/1200)},{passive:false});h.onkeydown=e=>{const d={ArrowUp:1,ArrowDown:-1}[e.key];if(d){e.preventDefault();set(z+d*.1)}};show()}
 let on=false,sec=20,mute=false;const vi=$('.vo input'),svg=p=>'<svg viewBox="0 0 24 24">'+p+'</svg>';
 const ui=()=>{$('#pl').innerHTML=svg(on?'<path d="M8.500 5.500v13M15.500 5.500v13" stroke-width="3.500"/>':'<path d="M7.500 5.200v13.600L18.500 12Z" fill="currentColor"/>');const m=mute||vi.value==0;$('#mu').innerHTML=svg('<path d="M3.500 9.500v5H7l5 4v-13l-5 4Z"/>'+(m?'<path d="m16 9.500 5 5M21 9.500l-5 5"/>':'<path d="M15.500 9.200a4 4 0 0 1 0 5.600"/>'+(vi.value>45?'<path d="M18.300 6.500a7.800 7.800 0 0 1 0 11"/>':'')));vi.style.setProperty('--v',(mute?0:vi.value)+'%')};
 const tick=()=>{$('#now').textContent=Math.floor(sec/60)+':'+String(Math.floor(sec%60)).padStart(2,'0');$('.pr i').style.width=sec/2.13+'%'};
