@@ -18,6 +18,7 @@ test("snip list: every card kind the code can draw has a type, every type its ro
   const typed = new Set(A.SNIP_TYPES.flatMap((t) => t.k));
   expect([...kinds].filter((k) => !typed.has(k))).toEqual([]);
   for (const t of A.SNIP_TYPES) {
+    if (t.cut) { expect([t.t, !!LIVE[t.t]]).toEqual([t.t, false]); continue; } // task 241: a cut type has no exam rows
     const rows = t.how === "words" ? WORDS[t.t] : LIVE[t.t];
     expect([t.t, !!rows, rows && rows.filter((r) => r.must).length >= 8, rows && rows.filter((r) => !r.must).length >= 12]).toEqual([t.t, true, true, true]);
   }
@@ -35,7 +36,7 @@ test("snip rows: every type the words decide shows on all its rows and on none o
 });
 test("snip rows: the live types' word gate (the PC's exam rows) asks only on its own rows", () => {
   const bad = [];
-  for (const t of A.SNIP_TYPES.filter((x) => x.gate)) for (const r of LIVE[t.t]) { const got = A.snipWord(r.q, now, fx); if (r.must ? got !== t.t : got === t.t) bad.push(`${t.t} ${r.must ? "must" : "look"}: ${r.q} = ${got || "-"}`); }
+  for (const t of A.SNIP_TYPES.filter((x) => x.gate && !x.cut)) for (const r of LIVE[t.t]) { const got = A.snipWord(r.q, now, fx); if (r.must ? got !== t.t : got === t.t) bad.push(`${t.t} ${r.must ? "must" : "look"}: ${r.q} = ${got || "-"}`); }
   expect(bad).toEqual([]);
 });
 // cardUseful: one test per rule
@@ -50,11 +51,10 @@ test("cardUseful about: a card about another thing than the search does not show
 });
 test("cardUseful facts: 3+ facts (fewer fields: all of them); a fact said under the name counts once, the name itself never", () => {
   expect(A.cardUseful(film(ok3.slice(0, 2)), "heat", o)).toBe("2 facts");
-  expect(A.cardUseful({ kind: "medication", name: "Ibuprofen", what: "drug", facts: [{ k: "Used for", v: "pain" }] }, "ibuprofen", o)).toBe("1 facts");
-  expect(A.cardUseful({ kind: "medication", name: "Ibuprofen", what: "drug", facts: [{ k: "Used for", v: "pain" }, { k: "Side effects", v: "nausea" }] }, "ibuprofen", o)).toBe("");
+  expect(A.cardUseful({ kind: "medication", name: "Ibuprofen", what: "drug", facts: [{ k: "Used for", v: "pain" }] }, "ibuprofen", o)).toBe("cut medication"); // task 241
+
   const place = (f) => ({ kind: "place", name: "Iceland", what: "island country", facts: f.map(([k, v]) => ({ k, v })) });
-  expect(A.cardUseful(place([["Country", "Iceland"], ["Population", "387,758 (2024)"], ["Area", "102,775 km²"]]), "iceland", o)).toBe("");
-  expect(A.cardUseful(place([["Country", "Iceland"], ["Population", "387,758 (2024)"]]), "iceland", o)).toBe("1 facts");
+  expect(A.cardUseful(place([["Country", "Iceland"], ["Population", "387,758 (2024)"], ["Area", "102,775 km²"]]), "iceland", o)).toBe("cut place"); // task 241
   expect(A.cardUseful({ kind: "person", name: "Dolly Parton", what: "singer", facts: [{ k: "Born", v: "Jan 19, 1946 (age 80)" }, { k: "Known for", v: "Jolene" }] }, "dolly parton", o)).toBe("");
 });
 test("cardUseful empty / unknown / cut off / repeated: none on a card", () => {
@@ -65,13 +65,13 @@ test("cardUseful empty / unknown / cut off / repeated: none on a card", () => {
 });
 test("cardUseful units: a bare number with no unit or meaning is not a fact", () => {
   expect(A.cardUseful(film([...ok3.slice(0, 2), ["Length", "170"]]), "heat", o)).toBe("no unit Length");
-  expect(A.cardUseful({ kind: "show", name: "Seinfeld", what: "sitcom", facts: [{ k: "First aired", v: "1989" }, { k: "Network", v: "NBC" }, { k: "Seasons", v: "9" }] }, "seinfeld", o)).toBe("");
+  expect(A.cardUseful({ kind: "band", name: "Coldplay", what: "rock band", facts: [{ k: "Formed", v: "1997" }, { k: "Origin", v: "London" }, { k: "Genre", v: "pop rock" }] }, "coldplay", o)).toBe("");
 });
 test("cardUseful fresh: price, CEO, population... carry their year or come from today's data; live cards with old data never show", () => {
-  const co = { kind: "company", name: "Costco", what: "retailer", facts: [{ k: "Founded", v: "1983" }, { k: "CEO", v: "Ron Vachris" }, { k: "Headquarters", v: "Issaquah" }] };
-  expect(A.cardUseful(co, "costco", { now })).toBe("stale CEO");
-  expect(A.cardUseful(co, "costco", o)).toBe("");
-  expect(A.cardUseful(co, "costco", { now, at: now - 3 * 86400e3 })).toBe("stale CEO");
+  const co = { name: "redis", what: "in-memory database", facts: [{ k: "Stars", v: "68k" }, { k: "Language", v: "C" }, { k: "Latest version", v: "v7.4" }], src: { t: "GitHub", u: "https://github.com/redis/redis" } };
+  expect(A.cardUseful(co, "redis", { now })).toBe("stale Latest version");
+  expect(A.cardUseful(co, "redis", o)).toBe("");
+  expect(A.cardUseful(co, "redis", { now, at: now - 3 * 86400e3 })).toBe("stale Latest version");
   const wx = { kind: "wx", label: "Paris, France", value: "48°", cond: "Cloudy", hi: "50°", lo: "41°", src: "Open-Meteo · 9:00 AM" };
   expect(A.cardUseful(wx, "weather in paris", o)).toBe("");
   expect(A.cardUseful({ ...wx, src: "Open-Meteo · as of 2:00 AM" }, "weather in paris", o)).toBe("old data");

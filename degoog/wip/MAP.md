@@ -1004,30 +1004,31 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `llpRec` :17
   - `llpCheck` :26
 
-## server/21b-card.js (60 lines)
+## server/21b-card.js (62 lines)
   - `_smSet` :5
-  - `smCard` :10
-  - `smLook` :47
+  - `lose0` :10
+  - `smCard` :11
+  - `smLook` :49
 
-## server/21d-exam.js (833 lines)
-  - `cxParse` :696
-  - `_cxSet` :708
-  - `cxSnap` :709
-  - `cxPut` :710
-  - `cxOf` :711
-  - `cxWrong` :712
-  - `cxOff` :714
-  - `cxSend` :718
-  - `cxCode` :721
-  - `cxWants` :746
-  - `cxLive` :747
-  - `cxOne` :754
-  - `cxDue` :767
-  - `cxRun` :768
-  - `cxProg` :795
-  - `cxStatus` :796
-  - `cxEntry` :820
-  - `cxPost` :824
+## server/21d-exam.js (521 lines)
+  - `cxParse` :383
+  - `_cxSet` :395
+  - `cxSnap` :396
+  - `cxPut` :397
+  - `cxOf` :398
+  - `cxWrong` :399
+  - `cxOff` :401
+  - `cxSend` :406
+  - `cxCode` :409
+  - `cxWants` :434
+  - `cxLive` :435
+  - `cxOne` :442
+  - `cxDue` :455
+  - `cxRun` :456
+  - `cxProg` :483
+  - `cxStatus` :484
+  - `cxEntry` :508
+  - `cxPost` :512
 
 ## server/21d-means.js (100 lines)
   - `mnNew` :17
@@ -1104,7 +1105,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ccProbe` :105
   - `ccStatus` :119
 
-## server/24-pics.js (183 lines)
+## server/24-pics.js (184 lines)
   - `pcParse` :82
   - `_pcSet` :87
   - `pcSnap` :88
@@ -1121,8 +1122,8 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `pcCount` :147
   - `pcOn` :149
   - `pcRun` :150
-  - `pcProg` :171
-  - `pcStatus` :172
+  - `pcProg` :172
+  - `pcStatus` :173
 
 ## page/01-base.js (308 lines)
   - `bridgeReq` :3
@@ -1812,7 +1813,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `stkWhen` :190
   - `stkAnswer` :192
 
-## answers/08-kp-glance.js (512 lines)
+## answers/08-kp-glance.js (516 lines)
   - `kpSongAsk` :8
   - `kpQuery` :16
   - `kpNorm` :26
@@ -1833,31 +1834,31 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `glanceClean` :221
   - `cardAsks` :262
   - `glanceKind` :269
-  - `cardGood` :272
-  - `vsQuery` :284
-  - `cmpNum` :294
-  - `kpCompare` :304
-  - `cmpRows` :310
-  - `prodCompare` :322
-  - `lyWords` :333
-  - `songAct` :334
-  - `svcLinks` :357
-  - `kpTrust` :382
-  - `kpGlance` :383
-  - `glMoney` :389
-  - `prodGlance` :391
-  - `srcGlance` :408
-  - `ldGlance` :413
-  - `picShape` :433
-  - `picOn` :434
-  - `picYear` :435
-  - `picScores` :437
-  - `picLines` :446
-  - `picButtons` :459
-  - `picFill` :478
-  - `priceFill` :486
-  - `factKind` :500
-  - `factRows` :507
+  - `cardGood` :275
+  - `vsQuery` :288
+  - `cmpNum` :298
+  - `kpCompare` :308
+  - `cmpRows` :314
+  - `prodCompare` :326
+  - `lyWords` :337
+  - `songAct` :338
+  - `svcLinks` :361
+  - `kpTrust` :386
+  - `kpGlance` :387
+  - `glMoney` :393
+  - `prodGlance` :395
+  - `srcGlance` :412
+  - `ldGlance` :417
+  - `picShape` :437
+  - `picOn` :438
+  - `picYear` :439
+  - `picScores` :441
+  - `picLines` :450
+  - `picButtons` :463
+  - `picFill` :482
+  - `priceFill` :490
+  - `factKind` :504
+  - `factRows` :511
 
 ## answers/09-meaning.js (151 lines)
   - `meanFold` :9
@@ -2035,20 +2036,20 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `dvResistor` :513
   - `devTools` :526
 
-## answers/13-snip.js (220 lines)
-  - `snipTypeOf` :41
-  - `wxQuery` :54
-  - `snipWord` :65
-  - `ufWords` :111
-  - `ufLev1` :112
-  - `ufNear` :122
-  - `ufAbout` :123
-  - `ufText` :131
-  - `ufDisagree` :133
-  - `ufVal` :147
-  - `ufGlance` :148
-  - `ufAnswer` :176
-  - `cardUseful` :209
+## answers/13-snip.js (224 lines)
+  - `snipTypeOf` :43
+  - `wxQuery` :56
+  - `snipWord` :67
+  - `ufWords` :113
+  - `ufLev1` :114
+  - `ufNear` :124
+  - `ufAbout` :125
+  - `ufText` :133
+  - `ufDisagree` :135
+  - `ufVal` :149
+  - `ufGlance` :150
+  - `ufAnswer` :179
+  - `cardUseful` :212
 
 ## answers/14-timers.js (54 lines)
   - `tmDur` :9

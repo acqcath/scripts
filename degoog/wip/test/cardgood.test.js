@@ -13,20 +13,12 @@ test("card exam: structure (landmark), asked field + must-have", () => {
   ai(g, "eiffel tower opening hours", "asks Hours"); ai(g, "eiffel tower ticket price", "asks Price");
   ai(kp("structure", "Big Ben", "clock tower", [["Height", "96 m"]]), "big ben", "no Location");
 });
-test("card exam: product needs its price; a field the search names must be on it", () => {
-  const p = (price, specs) => A.prodGlance({ name: "Galaxy S24", brand: "Samsung", url: "https://www.samsung.com/s24", price, rating: null, specs, rel: "" }, "galaxy s24");
-  const full = p({ lo: 799, hi: 799, cur: "USD" }, [["Weight", "167 g"], ["Battery life", "4000 mAh"]]);
-  shows(full, "galaxy s24"); shows(full, "galaxy s24 price"); shows(full, "galaxy s24 weight"); shows(full, "how much is the galaxy s24");
-  ai(full, "galaxy s24 height", "asks Height"); ai(full, "galaxy s24 review", "asks Rating");
-  ai(p(null, [["Weight", "167 g"], ["Battery life", "4000 mAh"]]), "galaxy s24", "no Price");
-  ai(p(null, [["Battery life", "4000 mAh"]]), "galaxy s24 weight", "asks Weight");
-});
-test("card exam: business needs hours and address", () => {
-  const b = (facts) => A.ldGlance({ kind: "place", title: "Powell's Books", url: "https://www.powells.com", facts }, "powell's books");
-  const full = b([["Address", "1005 W Burnside St"], ["Hours", "10 AM–9 PM"], ["Phone", "503-228-4651"]]);
-  shows(full, "powell's books"); shows(full, "powell's books portland hours"); shows(full, "powell's books phone number");
-  ai(b([["Address", "1005 W Burnside St"], ["Phone", "503-228-4651"]]), "powell's books", "no Hours");
-  ai(b([["Address", "1005 W Burnside St"], ["Phone", "503-228-4651"]]), "powell's books hours", "asks Hours");
+// task 241: product and business cards are cut (useful on 2/8 and 1/8 of the exam's rows): never drawn, the AI answers
+test("card exam: product and business cards are cut", () => {
+  const full = A.prodGlance({ name: "Galaxy S24", brand: "Samsung", url: "https://www.samsung.com/s24", price: { lo: 799, hi: 799, cur: "USD" }, rating: null, specs: [["Weight", "167 g"], ["Battery life", "4000 mAh"]], rel: "" }, "galaxy s24");
+  ai(full, "galaxy s24", "cut product"); ai(full, "galaxy s24 price", "cut product");
+  const b = A.ldGlance({ kind: "place", title: "Powell's Books", url: "https://www.powells.com", facts: [["Address", "1005 W Burnside St"], ["Hours", "10 AM–9 PM"], ["Phone", "503-228-4651"]] }, "powell's books");
+  ai(b, "powell's books", "cut business");
 });
 test("card exam: people, places, works, software", () => {
   const per = kp("person", "Ada Quillborn", "novelist", [["Born", "1950"], ["Known for", "Glass Rivers"]], [["Spouse", "J. Doe"]]);
@@ -34,22 +26,23 @@ test("card exam: people, places, works, software", () => {
   ai(per, "ada quillborn net worth", "asks Net worth"); ai(per, "ada quillborn height", "asks Height");
   ai(kp("person", "Ada Quillborn", "novelist", [["Known for", "Glass Rivers"]]), "ada quillborn", "no Born");
   const pl = kp("place", "Iceland", "island country in the North Atlantic", [["Population", "387,758"], ["Area", "103,000 km²"]]);
-  shows(pl, "population of iceland"); shows(pl, "iceland"); ai(kp("place", "Iceland", "country", [["Area", "103,000 km²"]]), "iceland", "no Population");
+  ai(pl, "population of iceland", "cut place"); // task 241: place, song, album, show and software cards are cut
   const song = kp("song", "Something", "song by George Harrison", [["Artist", "The Beatles"], ["Album", "Abbey Road"], ["Released", "1969"]]);
-  shows(song, "something"); shows(song, "something beatles release date"); ai(kp("song", "Something", "song", [["Released", "1969"]]), "something", "no Artist");
+  ai(song, "something", "cut song");
   const alb = kp("album", "Thriller", "album by Michael Jackson", [["Artist", "Michael Jackson"], ["Released", "1982"]]);
-  shows(alb, "thriller album"); // the kind word is the card's own word, not a field asked
+  ai(alb, "thriller album", "cut album");
   const film = kp("film", "Ice Age", "2002 animated film", [["Released", "2002"], ["Director", "Chris Wedge"], ["Length", "81 min"]]);
   shows(film, "ice age"); shows(film, "ice age runtime"); ai(film, "ice age cast", "asks Starring");
   ai(kp("film", "Ice Age", "2002 film", [["Released", "2002"]]), "ice age", "no Director");
   const show = kp("show", "The Price Is Right", "American game show", [["First aired", "1956"], ["Network", "CBS"]]);
-  shows(show, "the price is right"); // a field word inside the name asks nothing
+  ai(show, "the price is right", "cut show");
   const sw = kp("software", "Blender", "3D computer graphics software", [["Made by", "Blender Foundation"], ["Latest version", "4.3"], ["Runs on", "Windows, macOS, Linux"]]);
-  shows(sw, "blender"); shows(sw, "blender latest version"); ai(kp("software", "Blender", "software", [["Made by", "Blender Foundation"]]), "blender", "no Runs on");
+  ai(sw, "blender", "cut software");
   const rec = A.ldGlance({ kind: "recipe", title: "Pancakes", url: "https://r.ex/p", facts: [["Total time", "20 min"], ["Serves", "4"], ["Calories", "220"]] }, "pancakes");
   shows(rec, "pancakes"); shows(rec, "pancakes calories"); ai(A.ldGlance({ kind: "recipe", title: "Pancakes", url: "https://r.ex/p", facts: [["Serves", "4"], ["Rating", "4.5"]] }, "pancakes"), "pancakes", "no Total time");
 });
 test("card exam: a repo / package / paper card (no kind) is held only to the asked field", () => {
-  const g = A.srcGlance({ name: "lodash", what: "npm package", facts: [{ k: "Latest version", v: "4.17.21" }], src: { t: "npm", u: "https://www.npmjs.com/package/lodash" } }, "lodash");
+  const g = A.srcGlance({ name: "lodash", what: "JavaScript utility library", facts: [{ k: "Latest version", v: "4.17.21" }], src: { t: "GitHub", u: "https://github.com/lodash/lodash" } }, "lodash");
   shows(g, "lodash"); shows(g, "lodash version"); ai(g, "lodash price", "asks Price");
+  ai(A.srcGlance({ name: "lodash", what: "npm package", facts: [{ k: "Latest version", v: "4.17.21" }], src: { t: "npm", u: "https://www.npmjs.com/package/lodash" } }, "lodash"), "lodash", "cut package"); // task 241
 });

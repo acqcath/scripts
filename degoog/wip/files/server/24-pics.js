@@ -148,6 +148,7 @@ const pcCount = (r) => ({ p: r.filter((c) => c === "p").length, n: r.filter((c) 
 // the kinds whose pictures passed: >= PC_PASS of the rows with the right card had a picture, over >= PC_MIN such rows
 export const pcOn = () => Object.entries(PCR.k).filter(([k, x]) => { const c = pcCount(x.r); return PC_SET[k] && c.p + c.n >= PC_MIN && c.p >= PC_PASS * (c.p + c.n); }).map(([k]) => k).sort();
 export const pcRun = async (now = Date.now) => {
+  if (SNIP_CUT.includes("picture")) return; // task 241: the picture card is cut, so its probe spends no searches
   let down = 0;
   for (const k of Object.keys(PC_SET).filter((k) => { const x = pcOf(k); return x.n.length || now() - x.at >= PC_WEEK; })) {
     const x = pcOf(k), rows = PC_SET[k];

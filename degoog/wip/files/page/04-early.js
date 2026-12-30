@@ -278,7 +278,7 @@ const earlyStart = () => {
     // Knowledge panel: only the name is sent (this server asks Wikidata/Wikipedia); shown only if the results agree
     // (a search another card answers still gets the meaning switcher: same answer, the panel just isn't drawn)
     // Round 2 rule 5 (task 41): "X vs Y": both things' cards (only the two names are sent), for the compare card
-    const vq = SHOW.kp !== false && !fdq && CT.vsQuery(q); // task 332: "banana vs apple calories" is the food box's
+    const vq = SHOW.kp !== false && !fdq && !CT.SNIP_CUT.includes("compare") && CT.vsQuery(q); // task 241: compare cut = nothing asked // task 332: "banana vs apple calories" is the food box's
     if (vq) ask("kpvs", key, { a: vq[0], b: vq[1] });
     if ((SHOW.kp !== false || SHOW.mean !== false) && kpWanted(q)) { ask("kp", key, { q: CT.kpQuery(q) }); if (eq || cq || fdq || caq) early.get("kp").meanOnly = true; else if (wq) early.get("kp").wdOwn = true; }
     // v194: any other wording still gets the card of what its results are about (server ctResults kp.res, by the

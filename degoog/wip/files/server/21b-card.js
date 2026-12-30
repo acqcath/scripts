@@ -7,6 +7,7 @@ export const _smSet = (o) => { ({ search: SM_SEARCH = SM_SEARCH } = o || {}); };
 // The page's own rules, on data (page/10 kpPass, vsPass, productPass): change them there, change them here.
 // o.off = the kinds with no card now (cxOff); o.held gets {kind, name, why} of a card that was right but not good enough
 // o.lost (task 176): why no card at all, the first step that dropped the name's card (the exam's "none" rows)
+const lose0 = (o, w) => { if (!o.lost) o.lost = w; return null; };
 export const smCard = (q, results, kp0, prod, vs, o = {}) => {
   const good = (g) => { const why = cardUseful(g, q, { off: o.off, res: rs, at: (kp0 && kp0.at) || (prod && (prod.at || Date.now())) }); // (the pages' data was read for this search) // task 240: the page's one gate
     if (why && o.held) o.held.push({ kind: glanceKind(g), name: g.name, why }); return !why; };
@@ -14,6 +15,7 @@ export const smCard = (q, results, kp0, prod, vs, o = {}) => {
   const top5 = rs.slice(0, 5).map((r, i) => ({ url: r.url, text: text[i] }));
   const out = (from, g) => { const c = g && glanceClean(g); return c && c.name && c.facts && c.facts.length ? { from, kind: glanceKind(g), name: c.name, what: c.what || "", facts: c.facts.map((f) => [f.k, String(f.v)]), ...(c.pic ? { pic: c.pic } : {}) } : null; };
   if (vsQuery(q)) {
+    if (SNIP_CUT.includes("compare")) return lose0(o, "cut compare"); // task 241
     const c = vs && vs[0] && vs[1] ? kpCompare(vs[0], vs[1]) : null;
     return c && vs.every((k) => kpAgree(k, top5, "")) ? { from: "vs", kind: c.kind, name: `${c.cols[0]} vs ${c.cols[1]}`, what: c.kind, facts: c.rows.map(([k, x, y]) => [k, `${c.cols[0]}: ${x}; ${c.cols[1]}: ${y}`]) } : null;
   }

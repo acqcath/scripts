@@ -6,26 +6,27 @@ import os from "node:os";
 const S = await import("../files/index.js");
 import * as A from "../files/answers.js";
 const SET = `
-# song
+# band
 glass rivers|glass rivers
-paper moons song|paper moons
+paper moons band|paper moons
 -glass repair
-# product
+# game
 acme zx40|zx40
 acme zx50|zx50
 acme zx60|zx60
 -speaker stands
 `;
-const at = (t) => [1, 2, 3, 4, 5].map((i) => ({ title: `${t} ${i}`, snippet: `${t} song by The Quills`, url: i === 1 ? `https://en.wikipedia.org/wiki/${t.replace(/ /g, "_")}` : `https://s${i}.example.com/` }));
-const song = (n) => ({ qid: "Q1", title: n, name: n, type: "song", desc: "song by The Quills", facts: [{ k: "Artist", v: "The Quills" }, { k: "Released", v: "1981" }, { k: "Album", v: "Night" }], site: "" });
-const prod = (n, price) => ({ v: { name: n, brand: "Acme", url: "https://acme.example.com/x", price: price ? { lo: 599, hi: 599, cur: "USD" } : null, rating: { v: 4.7, n: 312 }, specs: [["Power", "700 W"]] } });
-const world = (wrong) => async (q) => ({ all: at(q === "glass repair" && wrong ? "Glass Repair" : q === "paper moons song" ? "Paper Moons" : q === "glass rivers" ? "Glass Rivers" : q), kp: q === "glass rivers" ? song("Glass Rivers") : q === "paper moons song" ? song("Paper Moons") : q === "glass repair" && wrong ? song("Glass Repair") : null, prod: /^acme/.test(q) ? prod(q.replace("acme", "Acme").toUpperCase(), q === "acme zx40") : null, vs: null });
+// task 241: song and product are cut kinds (never drawn, the AI keeps the box): the made-up exam runs on band and game
+const at = (t, w = "band from Leeds") => [1, 2, 3, 4, 5].map((i) => ({ title: `${t} ${i}`, snippet: `${t} ${w}`, url: i === 1 ? `https://en.wikipedia.org/wiki/${t.replace(/ /g, "_")}` : `https://s${i}.example.com/` }));
+const song = (n) => ({ qid: "Q1", title: n, name: n, type: "band", desc: "band from Leeds", facts: [{ k: "Origin", v: "Leeds" }, { k: "Formed", v: "1981" }, { k: "Genre", v: "post-punk" }], site: "" });
+const game = (n, ok) => ({ qid: "Q2", title: n, name: n, type: "game", desc: "video game", facts: [{ k: "Made by", v: "Acme" }, { k: "Released", v: ok ? "1999" : "Unknown" }, { k: "Platforms", v: "Windows" }], site: "" });
+const world = (wrong) => async (q) => ({ all: /^acme/.test(q) ? at(q.toUpperCase(), "video game by Acme") : at(q === "glass repair" && wrong ? "Glass Repair" : q === "paper moons band" ? "Paper Moons" : q === "glass rivers" ? "Glass Rivers" : q), kp: q === "glass rivers" ? song("Glass Rivers") : q === "paper moons band" ? song("Paper Moons") : q === "glass repair" && wrong ? song("Glass Repair") : /^acme/.test(q) ? game(q.replace("acme", "Acme").toUpperCase(), q === "acme zx40") : null, prod: null, vs: null });
 const real = Object.entries(S.CX_SET);
 
 test("exam set: every must-have kind + repo and package, 6 must show and 4 look-alikes each, no search twice", () => {
   const ks = real.map(([k]) => k);
   // task 240: every live type of the top box (answers/13 SNIP_TYPES), 8+ must show and 12+ look-alikes each
-  expect(ks.sort()).toEqual(A.SNIP_TYPES.filter((t) => t.how === "live").map((t) => t.t).sort());
+  expect(ks.sort()).toEqual(A.SNIP_TYPES.filter((t) => t.how === "live" && !t.cut).map((t) => t.t).sort());
   for (const [k, r] of real) expect([k, r.filter((x) => x.want).length >= 8, r.filter((x) => !x.want).length >= 12]).toEqual([k, true, true]);
   const qs = real.flatMap(([, r]) => r.map((x) => x.q));
   expect(new Set(qs).size).toBe(qs.length);
@@ -41,24 +42,24 @@ test("exam: right, sent to the AI and wrong cards counted; a wrong show turns th
   let now = 1e12;
   await S.cxRun(() => now);
   let m = S.probeStatus().m165;
-  expect(m).toMatchObject({ st: "done", n: "7/7", off: ["song"], low: ["product"], ai: { product: { "no Price": 2 } }, bad: ["song: glass repair"] });
-  expect(m.k).toEqual({ song: "show 2/2 ai 0 none 0 | wrong 1/3", product: "show 1/3 ai 2 none 0 | wrong 0/4" });
+  expect(m).toMatchObject({ st: "done", n: "7/7", off: ["band"], low: ["game"], ai: { game: { "empty Released": 2 } }, bad: ["band: glass repair"] });
+  expect(m.k).toEqual({ band: "show 2/2 ai 0 none 0 | wrong 1/3", game: "show 1/3 ai 2 none 0 | wrong 0/4" });
   // task 224: the rows that did not show, with the step they dropped at, and the kind's exam time
-  expect(m.v).toBe(6);
-  expect(m.fail).toEqual(["product: acme zx50 = a:no Price", "product: acme zx60 = a:no Price"]);
-  expect(Object.keys(m.ms)).toEqual(["song", "product"]); expect(typeof m.ms.song).toBe("number");
+  expect(m.v).toBe(7);
+  expect(m.fail).toEqual(["game: acme zx50 = a:empty Released", "game: acme zx60 = a:empty Released"]);
+  expect(Object.keys(m.ms)).toEqual(["band", "game"]); expect(typeof m.ms.band).toBe("number");
   expect(S.progStatus(2000).m165).toBeUndefined();
   // on the card data, for the page; a kind that shows rarely but right stays on
-  expect(S.cxSend({ kp: 1 })).toMatchObject({ kp: 1, off: ["song"] }); expect(typeof S.cxSend({ kp: 1 }).at).toBe("number"); expect(S.cxSend(null)).toBe(null); // task 240: + when it was sent
+  expect(S.cxSend({ kp: 1 })).toMatchObject({ kp: 1, off: ["band"] }); expect(typeof S.cxSend({ kp: 1 }).at).toBe("number"); expect(S.cxSend(null)).toBe(null); // task 240: + when it was sent
   expect(S.smCard("glass rivers", at("Glass Rivers"), song("Glass Rivers"), null, null, { off: S.cxOff() })).toBe(null);
-  expect(S.smCard("glass rivers", at("Glass Rivers"), song("Glass Rivers"), null, null)).toMatchObject({ kind: "song" });
+  expect(S.smCard("glass rivers", at("Glass Rivers"), song("Glass Rivers"), null, null)).toMatchObject({ kind: "band" });
   // restart
-  S.ctrWrite(); S._cxSet({ reset: 1 }); expect(S.cxOff()).toEqual([]); S.ctrLoad(); expect(S.cxOff()).toEqual(["song"]);
+  S.ctrWrite(); S._cxSet({ reset: 1 }); expect(S.cxOff()).toEqual([]); S.ctrLoad(); expect(S.cxOff()).toEqual(["band"]);
   // nothing due before its time; then only the kind with a wrong show
   let asked = []; const clean = world(false);
   S._cxSet({ look: async (q) => { asked.push(q); return clean(q); } });
   now += 3600e3; await S.cxRun(() => now); expect(asked).toEqual([]);
-  now += 20 * 3600e3; await S.cxRun(() => now); expect(asked).toEqual(["glass rivers", "paper moons song", "glass repair"]);
+  now += 20 * 3600e3; await S.cxRun(() => now); expect(asked).toEqual(["glass rivers", "paper moons band", "glass repair"]);
   expect(S.cxOff()).toEqual([]);
   expect(S.cxSend({ kp: 1 })).toEqual({ kp: 1, at: expect.any(Number) }); expect(S.cxSend({ kp: 1, at: 5 })).toEqual({ kp: 1, at: 5 });
   now += 7 * 86400e3; asked = []; await S.cxRun(() => now); expect(asked.length).toBe(7);
@@ -71,7 +72,7 @@ test("exam: a search that is down stops the run, counts nothing and goes on wher
   const ok = world(true); let bad = 0;
   S._cxSet({ look: async (q) => { if (q === "glass repair" && bad++ < 9 && bad % 3) throw new Error("x"); return ok(q); } });
   await S.cxRun(() => 1e12);
-  expect(S.probeStatus().m165).toMatchObject({ st: "done", off: ["song"] });
+  expect(S.probeStatus().m165).toMatchObject({ st: "done", off: ["band"] });
 });
 
 test("exam codes: another thing's card is wrong for the kind it is, another kind's card of the same thing is right", () => {
@@ -87,9 +88,11 @@ test("exam codes: another thing's card is wrong for the kind it is, another kind
 test("cardGood: a kind that is off is not good; repo and package cards have a kind of their own", () => {
   const g = A.srcGlance({ name: "lodash", what: "a build product", facts: [{ k: "Latest", v: "4.17.21" }], src: { t: "npm", u: "https://www.npmjs.com/package/lodash" } }, "lodash");
   expect(A.glanceKind(g)).toBe("package");
-  expect(A.cardGood(g, "lodash")).toBe(""); // its description's last word made it a product before
-  expect(A.cardGood(g, "lodash", "", ["package"])).toBe("off package");
-  expect(A.cardGood(g, "lodash", "", ["song"])).toBe("");
+  expect(A.cardGood(g, "lodash")).toBe("cut package"); // task 241: package cards are cut (its description's last word made it a product before)
+  const r = A.srcGlance({ name: "redis", what: "in-memory database", facts: [{ k: "Stars", v: "68k" }], src: { t: "GitHub", u: "https://github.com/redis/redis" } }, "redis");
+  expect(A.glanceKind(r)).toBe("repo");
+  expect(A.cardGood(r, "redis", "", ["repo"])).toBe("off repo");
+  expect(A.cardGood(r, "redis", "", ["film"])).toBe("");
 });
 
 // task 176: the exam's medication kind showed 0/6 and repo/package/software mostly no card: Wikidata types medicines
@@ -120,12 +123,12 @@ test("exam: a row with no card says the step that dropped it, and the feed count
   expect(S.cxCode("song", row, null, [])).toBe("m");
   const dir = fs.mkdtempSync(`${os.tmpdir()}/cx-`);
   S._setDegoog({}, dir); S.ctrLoad(); S._probeSet({ idle: 0, gap: 0 });
-  S._cxSet({ reset: 1, set: "# song\nglass rivers|glass rivers\npaper moons song|paper moons\n-glass repair", look: async (q) => ({ all: at(q), kp: q === "glass rivers" ? typeless : q === "paper moons song" ? song("Paper Moons") : null, prod: null, vs: null }), gap: 0 });
+  S._cxSet({ reset: 1, set: "# band\nglass rivers|glass rivers\npaper moons band|paper moons\n-glass repair", look: async (q) => ({ all: at(q), kp: q === "glass rivers" ? typeless : q === "paper moons band" ? song("Paper Moons") : null, prod: null, vs: null }), gap: 0 });
   await S.cxRun(() => 1e12);
   const m = S.probeStatus().m165;
-  expect(m.none).toEqual({ song: { "no kind/no page data": 1 } });
-  expect(m.k.song).toBe("show 1/2 ai 0 none 1 | wrong 0/3");
-  expect(m.v).toBe(6);
+  expect(m.none).toEqual({ band: { "no kind/no page data": 1 } });
+  expect(m.k.band).toBe("show 1/2 ai 0 none 1 | wrong 0/3");
+  expect(m.v).toBe(7);
 });
 
 // task 230: smCard on a name with several meanings (scored chips) reaches meanLead: it must be a shared name, not "not defined"
