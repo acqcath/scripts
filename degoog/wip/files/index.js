@@ -577,6 +577,93 @@ var calc = (q) => {
   }).join("").replace(/([a-z]\d*)(?=[\d\u03C0e])/g, "$1 ").replace(/(\d)(?=[\u03C0(a-z])/g, "$1").trim();
   return { kind: "calc", label: "Calculator", value: fmtNum(v, 10), detail: `${shown} = ${exact(v)}`, copy: plain(v) };
 };
+var ONE_LETTER = /^[hbcnofpskvyiwu]+$/;
+var chemAtoms = (f, upper) => {
+  const st = [{}];
+  const re = upper ? /([A-Z][a-z]?)(\d*)|(\()|(\))(\d*)/g : /([a-z])(\d*)|(\()|(\))(\d*)/g;
+  let m, last = 0;
+  while (m = re.exec(f)) {
+    if (m.index !== last)
+      return null;
+    last = re.lastIndex;
+    if (m[1]) {
+      const t = st[st.length - 1];
+      t[m[1]] = (t[m[1]] || 0) + Number(m[2] || 1);
+    } else if (m[3])
+      st.push({});
+    else {
+      if (st.length < 2)
+        return null;
+      const t = st.pop(), k = Number(m[5] || 1), u = st[st.length - 1];
+      for (const e in t)
+        u[e] = (u[e] || 0) + t[e] * k;
+    }
+  }
+  return last === f.length && st.length === 1 && Object.keys(st[0]).length ? st[0] : null;
+};
+var gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a);
+var balance = (q) => {
+  const s0 = String(q || "").trim().replace(/[?!.]+$/, "");
+  const lead = /^(?:balance|balancing|balanced)(?: the)?(?: (?:chemical )?equation)?:? /i.exec(s0);
+  const s = lead ? s0.slice(lead[0].length) : s0;
+  if (s.length > 80 || !/^[A-Za-z0-9()+ ]+(?:=|->|\u2192|=>)[A-Za-z0-9()+ ]+$/.test(s))
+    return null;
+  const [l, r] = s.split(/=>|->|\u2192|=/).map((x) => x.split("+").map((y) => y.trim().replace(/^\d+\s*/, "")));
+  const all = [...l, ...r];
+  if (all.some((x) => !x || !/[A-Za-z]/.test(x)) || all.length < 3 || all.length > 8)
+    return null;
+  if (!lead && !all.some((x) => /\d/.test(x)))
+    return null;
+  const upper = all.some((x) => /[A-Z]/.test(x));
+  const atoms = all.map((x) => chemAtoms(x, upper));
+  if (atoms.some((a) => !a) || new Set(all.map((x) => x.toLowerCase())).size < all.length)
+    return null;
+  const els = [...new Set(atoms.flatMap((a) => Object.keys(a)))];
+  if (!els.every((e) => atoms.slice(0, l.length).some((a) => a[e]) && atoms.slice(l.length).some((a) => a[e])))
+    return null;
+  const n = all.length, M = els.map((e) => atoms.map((a, i) => (a[e] || 0) * (i < l.length ? 1 : -1)));
+  const piv = [];
+  let row = 0;
+  for (let c = 0;c < n && row < M.length; c++) {
+    const p = M.findIndex((x, i) => i >= row && Math.abs(x[c]) > 1e-9);
+    if (p < 0)
+      continue;
+    [M[row], M[p]] = [M[p], M[row]];
+    const d = M[row][c];
+    M[row] = M[row].map((x) => x / d);
+    for (let i = 0;i < M.length; i++)
+      if (i !== row && Math.abs(M[i][c]) > 1e-9) {
+        const f = M[i][c];
+        M[i] = M[i].map((x, j) => x - f * M[row][j]);
+      }
+    piv.push(c);
+    row++;
+  }
+  const free = [...Array(n).keys()].filter((c) => !piv.includes(c));
+  if (free.length !== 1)
+    return null;
+  const x = Array(n).fill(0);
+  x[free[0]] = 1;
+  piv.forEach((c, i) => {
+    x[c] = -M[i][free[0]];
+  });
+  if (x.some((v) => !(v > 1e-9)))
+    return null;
+  let k = 0;
+  for (let t = 1;t <= 1000 && !k; t++)
+    if (x.every((v) => Math.abs(v * t - Math.round(v * t)) < 0.000001))
+      k = t;
+  if (!k)
+    return null;
+  let co = x.map((v) => Math.round(v * k));
+  const g = co.reduce(gcd);
+  co = co.map((v) => v / g);
+  const shown = (f) => !upper && ONE_LETTER.test(f.replace(/[\d()]/g, "")) ? f.toUpperCase() : f;
+  const sub = (f) => shown(f).replace(/(?<=[A-Za-z)])\d+/g, (d) => [...d].map((c) => "\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089"[c]).join(""));
+  const side = (xs, o) => xs.map((f, i) => `${co[o + i] > 1 ? co[o + i] : ""}${sub(f)}`).join(" + ");
+  const value = `${side(l, 0)} \u2192 ${side(r, l.length)}`;
+  return { kind: "calc", label: "Balanced equation", value, detail: `coefficients ${co.join(", ")}`, copy: value };
+};
 var U = {};
 var longest = (a) => a.reduce((x, y) => y.length > x.length ? y : x, "");
 var unit = (kind, factor, names, show) => {
@@ -1656,9 +1743,55 @@ var WD_RULES = [
   [/^when (?:was|did) (.+?) (?:released|come out)$/, "released"],
   [/^(.+?) release date$/, "released"]
 ];
+var WD_MORE = [
+  [/^(?:what is the )?capital (?:city )?of (.+)$/, "capital"],
+  [/^(?:what is the )?currency (?:of|in|used in) (.+)$/, "currency"],
+  [/^(?:who is (?:the )?)?(?:current )?president of (.+)$/, "president"],
+  [/^(?:who is (?:the )?)?(?:current )?prime minister of (.+)$/, "pm"],
+  [/^(?:what is the )?(?:total )?area of (.+)$/, "area"],
+  [/^(?:what )?(?:are the |is the )?(?:official )?languages? (?:of|spoken in) (.+)$/, "languages"],
+  [/^(?:who (?:is the )?)?director of (.+)$/, "director"],
+  [/^who directed (.+)$/, "director"],
+  [/^(?:what is the )?(?:runtime|run time|running time) of (.+)$/, "runtime"],
+  [/^how long is (?:the )?(?!a |an |it |my |your )([a-z]+(?: [a-z]+){0,2})$/, "length"],
+  [/^(?:what is the )?length of (?:the )?(.+)$/, "length"],
+  [/^(?:what is the )?(latitude|longitude|coordinates|gps coordinates) of (.+)$/, "coords"],
+  [/^(?:what is the )?(?:iso )?country code (?:of |for )?(.+)$/, "ccode"],
+  [/^(?:what is the )?iso (?:language )?code (?:of |for )(.+)$/, "iso"],
+  [/^(?:what is the )?(?:dial(?:ing)?|calling|phone) code (?:of |for )?(.+)$/, "callcode"],
+  [/^(?:what is the )?(?:chemical )?symbol (?:of|for) (.+)$/, "symbol"],
+  [/^(?:what is the )?atomic (?:mass|weight) of (.+)$/, "amass"],
+  [/^(?:what is the )?atomic number of (.+)$/, "anum"],
+  [/^(?:what is the )?mass of (.+)$/, "mass"],
+  [/^(?:what is the )?(?:molar mass|molecular weight|molecular mass|molar weight) of (.+)$/, "molar"],
+  [/^(?:how many )?moons (?:of|does) (.+?)(?: have)?$/, "moons"],
+  [/^how many moons does (.+?) have$/, "moons"]
+];
+var WD_NOT = /(?:^|\s)(?:my|i|me|your|you|our|we|this|that|it|a|an)(?:\s|$)/;
 var wdQuery = (q) => {
   const s = String(q || "").trim().toLowerCase().replace(/\s+/g, " ").replace(/[?!.]+$/, "");
-  let m = /^(?:distance|how far is it|how far) (?:between|from) (.+?) (?:and|to) (.+)$/.exec(s) || /^how far is (.+?) from (.+)$/.exec(s);
+  let m = /^(?:what is the )?(?:distance|how far is it|how far) (?:between |from )?(?:the )?earth (?:and|to|from) (?:the )?([a-z]+)$/.exec(s) || /^how far (?:away )?is (?:the )?([a-z]+) from (?:the )?earth$/.exec(s);
+  if (m && m[1] !== "earth")
+    return { fact: "fromearth", s: m[1] };
+  if (m = /^(?:what (?:country|place) (?:is|has) )?(?:(?:international )?(?:dial(?:ing)?|calling|phone|country) code )?\+(\d{1,4})$/.exec(s) || /^(?:(?:international )?(?:dial(?:ing)?|calling|phone|country) code) \+?(\d{1,4})$/.exec(s))
+    return { fact: "dial", s: m[1] };
+  if (m = /^(?:airport|iata|iata airport) code (?:for )?([a-z]{3})$/.exec(s) || /^([a-z]{3}) (?:airport code|iata code)$/.exec(s))
+    return { fact: "iata", s: m[1].toUpperCase() };
+  if ((m = /^(?:element|element number|atomic number) (\d{1,3})$/.exec(s)) && +m[1] >= 1 && +m[1] <= 140)
+    return { fact: "elemn", s: String(+m[1]) };
+  if (m = /^(?:what is (?:the )?)?(\.[a-z]{2,3})(?: (?:domain|tld|top level domain|top-level domain))?$/.exec(s) || /^(?:domain|tld) (\.[a-z]{2,3})$/.exec(s))
+    return { fact: "tld", s: m[1] };
+  for (const [re, fact] of WD_MORE) {
+    if (!(m = re.exec(s)))
+      continue;
+    const subj = m[m.length - 1].replace(/^the /, "").trim(), sub = fact === "coords" ? m[1].replace("gps ", "") : undefined;
+    if (WD_NOT.test(subj) || subj.length < 2 || subj.split(" ").length > (fact === "molar" ? 3 : 5) || /\d/.test(subj) && fact !== "molar")
+      return null;
+    if (fact === "molar" && !/^[a-z0-9() -]+$/.test(subj))
+      return null;
+    return sub ? { fact, s: subj, sub } : { fact, s: subj };
+  }
+  m = /^(?:distance|how far is it|how far) (?:between|from) (.+?) (?:and|to) (.+)$/.exec(s) || /^how far is (.+?) from (.+)$/.exec(s);
   if (m)
     return { fact: "distance", s: m[1].replace(/^the /, ""), s2: m[2].replace(/^the /, "") };
   for (const [re, fact] of WD_RULES)
@@ -1748,6 +1881,113 @@ var wdAnswer = (w, d, now = Date.now()) => {
       return null;
     const km = hav(v, b.v[0]), mi = km / 1.609344;
     return { kind: "fact", label: `${who} to ${b.label} \xB7 straight line`, value: `${fmtNum(km, 3)} km`, detail: `${Math.round(mi).toLocaleString("en-US")} mi as the crow flies`, copy: `${Math.round(km)} km`, src };
+  }
+  return wdMore(w, d, who, desc, d.src || src);
+};
+var WD_U = { Q712226: ["area", 1], Q232291: ["area", 2.589988110336], Q35852: ["area", 0.01], Q25343: ["area", 0.000001], Q828224: ["len", 1], Q11573: ["len", 0.001], Q253276: ["len", 1.609344], Q11570: ["kg", 1], Q41803: ["kg", 0.001], Q613726: ["kg", 1e21], Q11574: ["min", 1 / 60], Q7727: ["min", 1], Q25235: ["min", 60], Q483261: ["u", 1], Q4859: ["u", 1], "g/mol": ["gmol", 1] };
+var wdQty = (vs, kind) => {
+  for (const v of vs || []) {
+    const u = v && WD_U[v.unit], a = v ? Number(v.amount) : NaN;
+    if (u && u[0] === kind && Number.isFinite(a) && a > 0)
+      return a * u[1];
+  }
+  return null;
+};
+var big = (x) => x >= 1000000000000000 ? fmtNum(x, 4).replace(/\^(\u2212?\d+)/, (_, e) => [...e].map((c) => "\u2070\xB9\xB2\xB3\u2074\u2075\u2076\u2077\u2078\u2079"["0123456789".indexOf(c)] || "\u207B").join("")) : x >= 1e6 && x < 1000000000000000 ? `${fmtNum(x / 10 ** (3 * Math.floor(Math.log10(x) / 3)), 4)} ${["million", "billion", "trillion"][Math.floor(Math.log10(x) / 3) - 2]}` : fmtNum(x, 6);
+var deg = (x, pos, neg) => `${fmtNum(Math.abs(x), 6)}\xB0 ${x >= 0 ? pos : neg}`;
+var names = (vs, n) => (vs || []).map((v) => v && v.label).filter(Boolean).slice(0, n);
+var wdMore = (w, d, who0, desc, src) => {
+  const who = who0.charAt(0).toUpperCase() + who0.slice(1);
+  const v = d.v[0], x = d.x || {}, one = (k, label, value, detail, copy) => ({ kind: "fact", label: `${who} \xB7 ${label}`, value, detail: detail || desc.slice(3), copy: copy || value, src });
+  switch (w.fact) {
+    case "capital":
+    case "currency":
+    case "president":
+    case "pm": {
+      if (!v.label)
+        return null;
+      return one(0, { capital: "capital", currency: "currency", president: "head of state", pm: "head of government" }[w.fact], v.label, d.v.length > 1 ? `also ${names(d.v.slice(1), 3).join(", ")}` : "");
+    }
+    case "languages":
+    case "director": {
+      const ns = names(d.v, w.fact === "director" ? 3 : 6);
+      if (!ns.length)
+        return null;
+      return one(0, w.fact === "director" ? ns.length > 1 ? "directors" : "director" : ns.length > 1 ? "official languages" : "official language", ns.join(", "));
+    }
+    case "area": {
+      const a = wdQty(d.v, "area");
+      return a ? one(0, "area", `${fmtNum(a, 6)} km\xB2`, `${fmtNum(a / 2.589988110336, 6)} sq mi${desc}`, `${plain(a)} km\xB2`) : null;
+    }
+    case "length": {
+      const a = wdQty(d.v, "len");
+      return a ? one(0, "length", `${fmtNum(a, 6)} km`, `${fmtNum(a / 1.609344, 6)} mi${desc}`, `${plain(a)} km`) : null;
+    }
+    case "runtime": {
+      const a = wdQty(d.v, "min");
+      if (!a)
+        return null;
+      const h = Math.floor(Math.round(a) / 60), mn = Math.round(a) % 60;
+      return one(0, "runtime", h ? `${h} h ${mn} min` : `${mn} min`, `${Math.round(a)} minutes${desc}`, `${Math.round(a)} min`);
+    }
+    case "coords": {
+      if (!Number.isFinite(v.lat) || !Number.isFinite(v.lon))
+        return null;
+      const la = deg(v.lat, "N", "S"), lo = deg(v.lon, "E", "W");
+      if (w.sub === "latitude")
+        return one(0, "latitude", la, `longitude ${lo}${desc}`);
+      if (w.sub === "longitude")
+        return one(0, "longitude", lo, `latitude ${la}${desc}`);
+      return one(0, "coordinates", `${la}, ${lo}`, desc.slice(3), `${v.lat}, ${v.lon}`);
+    }
+    case "ccode":
+    case "callcode":
+    case "iso": {
+      if (typeof v !== "string")
+        return null;
+      const more = [x.P298 && `ISO alpha-3 ${x.P298}`, x.P220 && `ISO 639-3 ${x.P220}`, x.P297 && `ISO ${x.P297}`, w.fact !== "callcode" && x.P474 && `calling code ${x.P474}`, x.P78 && `domain ${x.P78}`].filter(Boolean);
+      return one(0, w.fact === "callcode" ? "calling code" : d.p === "P218" ? "ISO 639-1 code" : "ISO country code", v, more.join(" \xB7 ") || desc.slice(3));
+    }
+    case "dial":
+    case "iata":
+    case "elemn":
+    case "tld": {
+      if (!v.label)
+        return null;
+      const what = { dial: `Calling code +${w.s}`, iata: `Airport code ${w.s}`, elemn: `Element ${w.s}`, tld: `Domain ${w.s}` }[w.fact];
+      const more = [x.P246 && `symbol ${x.P246}`, x.P2067 && wdQty([x.P2067], "u") && `atomic mass ${fmtNum(wdQty([x.P2067], "u"), 8)} u`, w.fact !== "elemn" && (v.desc || d.desc)].filter(Boolean);
+      const val = w.fact === "elemn" ? v.label.charAt(0).toUpperCase() + v.label.slice(1) : v.label;
+      return { kind: "fact", label: what, value: val, detail: more.join(" \xB7 "), copy: val, src };
+    }
+    case "symbol":
+    case "amass":
+    case "anum": {
+      const sym = w.fact === "symbol" ? v : x.P246, am = wdQty(w.fact === "amass" ? d.v : [x.P2067], "u"), an = w.fact === "anum" ? Number(v.amount) : x.P1086 ? Number(x.P1086.amount) : NaN;
+      const head = w.fact === "symbol" ? sym : w.fact === "amass" ? am ? `${fmtNum(am, 8)} u` : "" : Number.isFinite(an) ? String(an) : "";
+      if (!head || typeof head !== "string")
+        return null;
+      const more = [w.fact !== "symbol" && typeof sym === "string" && `symbol ${sym}`, w.fact !== "anum" && Number.isFinite(an) && `atomic number ${an}`, w.fact !== "amass" && am && `atomic mass ${fmtNum(am, 8)} u`].filter(Boolean);
+      return one(0, { symbol: "symbol", amass: "atomic mass", anum: "atomic number" }[w.fact], head, more.join(" \xB7 "));
+    }
+    case "mass": {
+      const kg = wdQty(d.v, "kg"), u = wdQty(d.v, "u");
+      if (u && !kg)
+        return one(0, "atomic mass", `${fmtNum(u, 8)} u`);
+      return kg ? one(0, "mass", `${big(kg)} kg`, desc.slice(3), `${kg} kg`) : null;
+    }
+    case "fromearth": {
+      const ks = d.v.map((q) => wdQty([q], "len")).filter(Boolean).sort((a, b) => a - b);
+      if (!ks.length)
+        return null;
+      const lo = ks[0], hi = ks[ks.length - 1], mi = (k) => big(k / 1.609344);
+      return { kind: "fact", label: `${who} \xB7 distance from Earth`, value: lo === hi ? `${big(lo)} km` : `${big(lo)} to ${big(hi)} km`, detail: lo === hi ? `${mi(lo)} mi` : `closest to farthest \xB7 ${mi(lo)} to ${mi(hi)} mi`, copy: `${lo === hi ? plain(lo) : `${plain(lo)}-${plain(hi)}`} km`, src };
+    }
+    case "molar": {
+      const g = wdQty(d.v, "gmol");
+      return g ? one(0, "molar mass", `${fmtNum(g, 8)} g/mol`, [v.f && `formula ${v.f}`, desc.slice(3)].filter(Boolean).join(" \xB7 ")) : null;
+    }
+    case "moons":
+      return v.n ? one(0, "moons", v.n, d.desc || "") : null;
   }
   return null;
 };
@@ -2602,7 +2842,7 @@ var answer = (q, now = Date.now(), data = {}) => {
     return null;
   if (/^\d{2}-\d{3}\b/.test(s))
     return null;
-  return chance(s) || timers(s, now) || moreCalc(s, now) || pattern(s) || devTools(s, now) || toolLink(s) || uuidAnswer(s) || convert(s) || ovenGas(s) || paperSize(s) || tireSize(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || calLocal(s, now) || dateMath(s, now) || calc(s);
+  return chance(s) || timers(s, now) || moreCalc(s, now) || pattern(s) || balance(s) || devTools(s, now) || toolLink(s) || uuidAnswer(s) || convert(s) || ovenGas(s) || paperSize(s) || tireSize(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || calLocal(s, now) || dateMath(s, now) || calc(s);
 };
 var QA_STOP = new Set("the and for with that this from your you my his her its our their they them about into over than then there what when where which while who why how are was were does did can could should would will have has had been being not too very so it is am be do of in on at to by or an a me i we us get got feel feels".split(" "));
 var DICT_PATS = [
@@ -5555,7 +5795,20 @@ export const eolFor = async (slug) => {
 // Why a lookup came back empty (last time per feature), for the installer self-check only: no search words kept
 export const WHY = {};
 const why = (k, r) => { WHY[k] = r; return null; };
-const WD = { height: "P2048", population: "P1082", born: "P569", age: "P569", died: "P570", founded: "P571", ceo: "P169", released: "P577", distance: "P625" };
+const WD = { height: "P2048", population: "P1082", born: "P569", age: "P569", died: "P570", founded: "P571", ceo: "P169", released: "P577", distance: "P625",
+  // task 334: p = the asked property (or the first of these the item has), x = a few more shown on the detail line,
+  // cur = the current claim only (an ended one is never shown), n = how many values, hit = the item must be described so,
+  // top = the name's first meaning must be the item (not for runtime, length, codes, elements: the fact itself says what kind of thing it is)
+  capital: { p: ["P36"], cur: 1, n: 3, top: 1 }, currency: { p: ["P38"], cur: 1, n: 3, top: 1 }, president: { p: ["P35"], cur: 1, top: 1 }, pm: { p: ["P6"], cur: 1, top: 1 },
+  area: { p: ["P2046"], n: 4, top: 1 }, languages: { p: ["P37"], cur: 1, n: 6, top: 1 }, director: { p: ["P57"], n: 3, top: 1 }, runtime: { p: ["P2047"], n: 4 },
+  length: { p: ["P2043"], n: 4 }, coords: { p: ["P625"], top: 1 }, ccode: { p: ["P297"], x: ["P298", "P474", "P78"] },
+  callcode: { p: ["P474"], x: ["P297"] }, iso: { p: ["P218", "P297"], x: ["P220", "P298"] }, symbol: { p: ["P246"], x: ["P1086", "P2067"] },
+  amass: { p: ["P2067"], x: ["P246", "P1086"], n: 4 }, anum: { p: ["P1086"], x: ["P246", "P2067"] }, mass: { p: ["P2067"], n: 4, top: 1 },
+  fromearth: { p: ["P2583"], n: 4 }, tld: { p: ["P17"], hit: /domain/i, find: 0 },
+  // a code or number -> the item that holds it (CirrusSearch haswbstatement; the element number is a quantity: SPARQL)
+  dial: { rev: "P474", x: [] }, iata: { rev: "P238" }, elemn: { rev: "P1086", x: ["P246", "P2067"] },
+  molar: { src: "PubChem" }, moons: { src: "NASA" } };
+const wdSpec = (fact) => { const w = WD[fact]; return !w ? null : typeof w === "string" ? { p: [w], x: w === "P569" ? ["P570"] : [], n: 1 } : { x: [], n: 1, find: 1, ...w }; };
 const WD_API = "https://www.wikidata.org/w/api.php";
 // Wikimedia's User-Agent policy asks for a project link; requests without one get throttled (429). degoog's public
 // project page is used: nothing that identifies this server or its owner.
@@ -5565,7 +5818,8 @@ let _wdBusy = 0; const _wdWait = [];
 const wdSlot = async () => { if (_wdBusy >= 2) await new Promise((ok) => _wdWait.push(ok)); _wdBusy++; };
 const wdFree = () => { _wdBusy--; const n = _wdWait.shift(); if (n) n(); };
 const wdGet = async (params) => {
-  const u = `${WD_API}?${new URLSearchParams({ ...params, format: "json" })}`;
+  const { _again, ...pr } = params;
+  const u = `${WD_API}?${new URLSearchParams({ ...pr, format: "json" })}`;
   await wdSlot();
   let r;
   try {
@@ -5575,6 +5829,8 @@ const wdGet = async (params) => {
   if (r.status !== 200) { wdGet.last = `wikidata ${params.action} ${r.status ? `http ${r.status}` : "no answer"}`; return null; }
   let j;
   try { j = JSON.parse(r.text); } catch { wdGet.last = `wikidata ${params.action} not JSON`; return null; }
+  // the search back end sheds load now and then ("cirrussearch-too-busy-error"): once more after a second
+  if (j && j.error && /busy|maxlag/i.test(String(j.error.code || "")) && !params._again) { await new Promise((ok) => setTimeout(ok, 1000)); return wdGet({ ...params, _again: 1 }); }
   if (j && j.error) { wdGet.last = `wikidata ${params.action} error ${String(j.error.code || j.error.info || "").slice(0, 40)}`; return null; }
   return j;
 };
@@ -5594,45 +5850,133 @@ const wdValue = (c) => {
   if (typeof v === "string") return v;
   return null;
 };
-const wdOne = async (name, prop) => {
-  const s = await wdGet({ action: "wbsearchentities", search: name, language: "en", uselang: "en", type: "item", limit: "3" });
-  if (!s) return why("wd", wdGet.last);
-  const hits = (Array.isArray(s.search) ? s.search : []).filter((x) => x && x.id);
+// item ids -> English labels (and descriptions)
+const wdLabels = async (ids) => {
+  if (!ids.length) return {};
+  // many people's names are now kept once for every language ("mul"), not under "en"
+  const e = await wdGet({ action: "wbgetentities", ids: ids.join("|"), props: "labels|descriptions", languages: "en|mul" });
+  const out = {};
+  for (const id of ids) { const x = e && e.entities && e.entities[id], l = x && x.labels && (x.labels.en || x.labels.mul); if (l) out[id] = { label: l.value, desc: (x.descriptions && x.descriptions.en && x.descriptions.en.value) || "" }; }
+  return out;
+};
+const wdVals = (claims, sp) => wdBest(claims).filter((c) => !sp.cur || !(c.qualifiers && c.qualifiers.P582)).map(wdValue).filter(Boolean).slice(0, sp.n);
+// an item's first value of each extra property (strings and quantities as they are, an item by its label)
+const wdExtra = async (id, props) => {
+  const x = {};
+  for (const p of props) {
+    const g = await wdGet({ action: "wbgetclaims", entity: id, property: p });
+    const v = g && wdBest(g.claims && g.claims[p]).map(wdValue).filter(Boolean)[0];
+    if (v && v.id) { const l = await wdLabels([v.id]); if (l[v.id]) x[p] = l[v.id].label; } else if (v) x[p] = v;
+  }
+  return x;
+};
+const wdOne = async (name, sp) => {
+  if (typeof sp === "string") sp = { p: [sp], x: sp === "P569" ? ["P570"] : [], n: 1 };
+  // task 334's facts: the items named exactly so that hold the property, best-known first (CirrusSearch ranks by links:
+  // "jupiter" is the planet, not a ship once called that, "dune" the newest film); else the name search's top three
+  let hits = [], held = null;
+  if (sp.find) {
+    const c = await wdGet({ action: "query", list: "search", srsearch: `inlabel:"${name.replace(/["\\]/g, "")}" haswbstatement:${sp.p.join("|")}`, srlimit: "5", srnamespace: "0", srprop: "" });
+    if (!c) return why("wd", wdGet.last); // Wikidata's search is down: no box (a looser guess could name the wrong thing)
+    const ids = ((c && c.query && c.query.search) || []).map((x) => x.title).filter((x) => /^Q\d+$/.test(x));
+    const l = await wdLabels(ids), low = name.toLowerCase();
+    hits = ids.filter((id) => l[id] && l[id].label.toLowerCase() === low).map((id) => ({ id, label: l[id].label, description: l[id].desc }));
+    held = new Set(ids);
+  }
+  const ws = sp.top || !hits.length ? await wdGet({ action: "wbsearchentities", search: name, language: "en", uselang: "en", type: "item", limit: "3" }) : null;
+  if (!hits.length && !ws) return why("wd", wdGet.last);
+  // what the name means first ("photography" the art, not a film called so): if that doesn't hold the fact, no box
+  const w0 = ws && Array.isArray(ws.search) && ws.search[0];
+  if (sp.top && held && w0 && String(w0.label || "").toLowerCase() === name.toLowerCase() && !held.has(w0.id)) return why("wd", "the name means something else first");
+  const s = hits.length ? { search: hits } : ws;
+  // (no exact name: the name search's top three that also hold the property, so "flight to paris" never finds a river)
+  hits = (Array.isArray(s.search) ? s.search : []).filter((x) => x && x.id && (!held || held.has(x.id)) && (!sp.hit || sp.hit.test(x.description || "")));
   if (!hits.length) return why("wd", "no Wikidata item");
   // The top item first; the next two only if it has no such value (e.g. a disambiguation page came first)
-  const props = prop === "P569" ? ["P569", "P570"] : [prop];
-  let hit = null, got = null, vals = [];
+  let hit = null, vals = [], prop = sp.p[0];
   for (const h of hits) {
-    got = await Promise.all(props.map((p) => wdGet({ action: "wbgetclaims", entity: h.id, property: p })));
-    if (!got[0]) return why("wd", wdGet.last);
-    vals = wdBest(got[0].claims && got[0].claims[prop]).map(wdValue).filter(Boolean).slice(0, 1);
+    for (const p of sp.p) {
+      const got = await wdGet({ action: "wbgetclaims", entity: h.id, property: p });
+      if (!got) return why("wd", wdGet.last);
+      vals = wdVals(got.claims && got.claims[p], sp);
+      if (vals.length) { prop = p; break; }
+    }
     if (vals.length) { hit = h; break; }
   }
   if (!vals.length) return why("wd", "item has no value for it");
   const out = { label: hit.label || name, desc: hit.description || "", v: vals };
-  if (props[1]) { const d = wdBest(got[1] && got[1].claims && got[1].claims.P570).map(wdValue).filter(Boolean)[0]; if (d && d.time) out.died = d.time; }
-  // CEO is another item: its name
-  if (vals[0].id) {
-    const e = await wdGet({ action: "wbgetentities", ids: vals[0].id, props: "labels", languages: "en" });
-    const l = e && e.entities && e.entities[vals[0].id] && e.entities[vals[0].id].labels && e.entities[vals[0].id].labels.en;
-    if (!l || !l.value) return null;
-    out.v = [{ label: l.value }];
+  if (sp.p.length > 1) out.p = prop;
+  const x = sp.x.length ? await wdExtra(hit.id, sp.x) : {};
+  if (x.P570 && x.P570.time) out.died = x.P570.time;
+  delete x.P570;
+  if (Object.keys(x).length) out.x = x;
+  // an item value (CEO, capital, language...) is another item: its name
+  const ids = vals.filter((v) => v.id).map((v) => v.id);
+  if (ids.length) {
+    const l = await wdLabels(ids);
+    out.v = ids.map((id) => l[id] && { label: l[id].label }).filter(Boolean);
+    if (!out.v.length) return null;
   }
   return out;
 };
+// "dial code 44", "airport code jfk", "element 26": the item holding that value (the best-known first: CirrusSearch ranks
+// by links), with its name and description
+const wdRev = async (sp, val) => {
+  let id = null;
+  if (sp.rev === "P1086") {
+    const r = await net(`https://query.wikidata.org/sparql?${new URLSearchParams({ query: `SELECT ?e WHERE { ?e wdt:P31 wd:Q11344 ; wdt:P1086 ?n . FILTER(?n = ${Number(val)}) } LIMIT 1`, format: "json" })}`, { timeout: 5000, max: 100_000, accept: "application/sparql-results+json", headers: WD_UA }).catch(() => null);
+    try { id = r && r.status === 200 ? String(JSON.parse(r.text).results.bindings[0].e.value).split("/").pop() : null; } catch { id = null; }
+    if (!id) return why("wd", `sparql ${r ? r.status : "no answer"}`);
+  } else {
+    const q = await wdGet({ action: "query", list: "search", srsearch: `haswbstatement:${sp.rev}=${sp.rev === "P474" ? `+${val}` : val}`, srlimit: "1", srnamespace: "0" });
+    id = q && q.query && q.query.search && q.query.search[0] && q.query.search[0].title;
+    if (!id || !/^Q\d+$/.test(id)) return why("wd", q ? "no item holds it" : wdGet.last);
+  }
+  const l = (await wdLabels([id]))[id];
+  if (!l) return null;
+  const out = { label: l.label, desc: l.desc, v: [l] };
+  const x = sp.x && sp.x.length ? await wdExtra(id, sp.x) : {};
+  if (Object.keys(x).length) out.x = x;
+  return out;
+};
+// Molar mass (task 334): PubChem (NIH) by the compound's name or formula; only the name goes out
+export const pubchemFor = async (name) => {
+  const r = await net(`https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/${encodeURIComponent(name)}/property/MolecularFormula,MolecularWeight,Title/JSON`, { timeout: 5000, max: 200_000, accept: "application/json" }).catch(() => null);
+  if (!r || r.status !== 200) return why("wd", `pubchem ${r ? r.status : "no answer"}`);
+  let p;
+  try { p = JSON.parse(r.text).PropertyTable.Properties[0]; } catch { return why("wd", "pubchem not JSON"); }
+  const mw = Number(p && p.MolecularWeight);
+  if (!p || !Number.isFinite(mw) || mw <= 0) return why("wd", "pubchem no weight");
+  return { label: String(p.Title || name), desc: "", v: [{ amount: String(mw), unit: "g/mol", f: String(p.MolecularFormula || "") }], src: "PubChem" };
+};
+// Moons (task 334): NASA's own page for the planet ("Saturn has 274 confirmed moons..."), its count sentence only
+export const nasaMoons = async (name) => {
+  if (!/^[a-z]{3,12}$/.test(name)) return null;
+  const r = await net(`https://science.nasa.gov/${name}/moons/`, { timeout: 6000, max: 2_000_000, accept: "text/html" }).catch(() => null);
+  if (!r || r.status !== 200) return why("wd", `nasa ${r ? r.status : "no answer"}`);
+  return nasaMoonsOf(name, r.text);
+};
+export const nasaMoonsOf = (name, html) => {
+  const m = /<meta name="description" content="([^"]*)"/.exec(String(html || ""));
+  const t = m ? m[1].replace(/&#0?39;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"') : "";
+  const n = /^([A-Z][a-z]+) has (more than \d+|\d+|one|two) (?:confirmed |known |officially recognized |named )?moons?\b/.exec(t);
+  if (!n || n[1].toLowerCase() !== name) return why("wd", "nasa no count");
+  const sent = (/^[^.]*?(?:\.(?=\s|$)|$)/.exec(t) || [t])[0].trim();
+  return { label: n[1], desc: sent, v: [{ n: n[2].charAt(0).toUpperCase() + n[2].slice(1) }], src: "NASA" };
+};
 const _wd = new Lru(1000);
 export const wdFor = async (fact, s, s2) => {
-  const prop = WD[fact];
+  const sp = Object.hasOwn(WD, fact) ? wdSpec(fact) : null;
   s = String(s || "").trim().slice(0, 80); s2 = String(s2 || "").trim().slice(0, 80);
-  if (!prop || s.length < 2 || (fact === "distance" && s2.length < 2)) return null;
+  if (!sp || s.length < (sp.rev ? 1 : 2) || (fact === "distance" && s2.length < 2)) return null;
   const key = createHash("sha256").update(`${fact}\n${s}\n${s2}`).digest("hex").slice(0, 24);
   const hit = memoHit(_wd, key, TTL);
   if (hit) return hit.v;
   return shareRun(`wd\n${key}`, async () => {
     let v = null;
     try {
-      v = await wdOne(s, prop);
-      if (v && fact === "distance") { const b = await wdOne(s2, prop); v = b ? { ...v, b } : null; }
+      v = fact === "molar" ? await pubchemFor(s) : fact === "moons" ? await nasaMoons(s.toLowerCase()) : sp.rev ? await wdRev(sp, s) : await wdOne(s, sp);
+      if (v && fact === "distance") { const b = await wdOne(s2, sp); v = b ? { ...v, b } : null; }
     } catch (e) { v = why("wd", `error: ${String(e && e.message || e).slice(0, 80)}`); }
     return memoPut(_wd, key, v, TTL);
   });
@@ -5916,7 +6260,7 @@ const kpCard = async (h, ent) => {
     const page = encodeURIComponent(plan.title.replace(/ /g, "_"));
     const fu = plan.type === "medication" ? fdaUrl(h.label || plan.title) : "";
     const [lab, sum, raw, mk, fda, cast] = await Promise.all([
-      ids.length ? wdGet({ action: "wbgetentities", ids: ids.join("|"), props: "labels", languages: "en" }) : null,
+      ids.length ? wdGet({ action: "wbgetentities", ids: ids.join("|"), props: "labels", languages: "en|mul" }) : null,
       net(`https://en.wikipedia.org/api/rest_v1/page/summary/${page}`, { timeout: 3000, max: 200000, accept: "application/json", headers: WD_UA }),
       prod ? net(`https://en.wikipedia.org/w/index.php?title=${page}&action=raw&section=0`, { timeout: 3000, max: 400000, headers: WD_UA }) : null,
       maker ? wdGet({ action: "wbgetclaims", entity: maker.id, property: "P856" }) : null,
@@ -5924,7 +6268,7 @@ const kpCard = async (h, ent) => {
       plan.cast && plan.cast.length ? pcCast(plan.cast).catch(() => []) : [],
     ]);
     const labels = {};
-    for (const id of ids) { const l = lab && lab.entities && lab.entities[id] && lab.entities[id].labels && lab.entities[id].labels.en; if (l) labels[id] = l.value; }
+    for (const id of ids) { const ls = lab && lab.entities && lab.entities[id] && lab.entities[id].labels, l = ls && (ls.en || ls.mul); if (l) labels[id] = l.value; }
     let sj = null;
     try { sj = sum.status === 200 ? JSON.parse(sum.text) : null; } catch {}
     let facts = plan.rows.map((r) => ({ k: r.k, v: kpText(r, labels) })).filter((f) => f.v);
@@ -15821,8 +16165,8 @@ export const commonsUrl = (file, w = 330) => `https://commons.wikimedia.org/w/in
 // A film/show's cast [{id, role}] -> [{n: name, r: role, p: photo}] (P18 of each actor; one labels ask + one claims ask each)
 export const pcCast = async (cast) => {
   const ids = [...new Set(cast.flatMap((c) => [c.id, c.role]).filter((x) => /^Q\d+$/.test(x || "")))];
-  const [lab, ...cl] = await Promise.all([wdGet({ action: "wbgetentities", ids: ids.join("|"), props: "labels", languages: "en" }), ...cast.map((c) => wdGet({ action: "wbgetclaims", entity: c.id, property: "P18" }))]);
-  const name = (id) => { const e = id && lab && lab.entities && lab.entities[id]; return (e && e.labels && e.labels.en && e.labels.en.value) || ""; };
+  const [lab, ...cl] = await Promise.all([wdGet({ action: "wbgetentities", ids: ids.join("|"), props: "labels", languages: "en|mul" }), ...cast.map((c) => wdGet({ action: "wbgetclaims", entity: c.id, property: "P18" }))]);
+  const name = (id) => { const e = id && lab && lab.entities && lab.entities[id]; const l = e && e.labels && (e.labels.en || e.labels.mul); return (l && l.value) || ""; };
   return cast.map((c, i) => {
     const f = cl[i] && cl[i].claims ? wdBest(cl[i].claims.P18).map(wdValue).find((x) => typeof x === "string") : "";
     return { n: name(c.id), r: name(c.role), p: f ? pcUrl(commonsUrl(f, 120)) : "" };
