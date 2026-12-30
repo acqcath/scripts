@@ -2355,9 +2355,12 @@ var cardAsks = (q, g) => {
 };
 var SRC_KIND = { GitHub: "repo", npm: "package", PyPI: "package", OpenAlex: "paper" };
 var glanceKind = (g, kind0) => cardKind(kind0 || g && g.kind) || g && g.src && SRC_KIND[g.src.t] || (/\bproduct$/.test(g && g.what || "") ? "product" : "");
+var SNIP_CUT = ["place", "company", "show", "song", "album", "book", "software", "medication", "product", "business", "package", "paper", "picture", "compare", "flights"];
 var cardGood = (g, q, kind0, off) => {
   if (!g || !g.name)
     return "no card";
+  if (SNIP_CUT.includes(glanceKind(g, kind0)))
+    return `cut ${glanceKind(g, kind0)}`;
   const has = new Set([...g.facts || [], ...Array.isArray(g.more) ? g.more : []].filter((f) => f && f.k && f.v).map((f) => f.k));
   for (const ls of cardAsks(q, g))
     if (!ls.some((l) => has.has(l)))
@@ -4764,6 +4767,9 @@ var SNIP_TYPES = [
   { t: "recipe", k: ["recipe", "recipes"], how: "live" },
   { t: "package", k: ["package", "pkg"], how: "live" }
 ];
+for (const t of SNIP_TYPES)
+  if (SNIP_CUT.includes(t.t))
+    t.cut = 1;
 var snipTypeOf = (kind, a) => {
   if (kind === "pattern" && a)
     return /tracking number/i.test(a.label || "") ? "tracking" : /^time\b/i.test(a.label || "") ? "time" : "patterns";
@@ -4908,7 +4914,7 @@ var ufGlance = (g, q, o, now) => {
     if (key && seen.has(key))
       return `repeated ${f.k}`;
     seen.add(key);
-    if (/^[\d.,\s]+$/.test(v) && !UF_BARE.has(f.k) && !(UF_YEARS[f.k] && /^\d{4}$/.test(v)))
+    if (/^[\d.,\s]+$/.test(v) && !(f.k === "Latest version" && /^v?\d+(?:\.\d+)+$/.test(v)) && !UF_BARE.has(f.k) && !(UF_YEARS[f.k] && /^\d{4}$/.test(v)))
       return `no unit ${f.k}`;
     if (UF_STALE.has(f.k) && !/\b(?:19|20)\d{2}\b/.test(v) && !(at && now - at < UF_DAY))
       return `stale ${f.k}`;
@@ -4985,12 +4991,14 @@ var cardUseful = (c, q = "", o = {}) => {
   const now = o.now || Date.now(), off = Array.isArray(o.off) ? o.off : [];
   const glance = !!(c.name && Array.isArray(c.facts) && c.kind !== "info" && !["stk", "wx", "sports"].includes(c.kind));
   const type = glance ? "" : snipTypeOf(c.kind, c);
+  if (type && SNIP_CUT.includes(type))
+    return `cut ${type}`;
   if (type && off.includes(type))
     return `off ${type}`;
   const W = glance ? ufGlance(c, String(q || ""), o, now) : ufAnswer(c, String(q || ""), o, now);
   return W;
 };
-cardGood.live = { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity, cstQuery, cstAnswer };
+cardGood.live = { SNIP_CUT, cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity, cstQuery, cstAnswer };
 var TM_UNIT = { h: 3600, hr: 3600, hrs: 3600, hour: 3600, hours: 3600, m: 60, min: 60, mins: 60, minute: 60, minutes: 60, s: 1, sec: 1, secs: 1, second: 1, seconds: 1 };
 var TM_PART = /(\d{1,3}(?:\.\d+)?|an?|half an?) ?(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?![a-z])/g;
 var tmDur = (s) => {
@@ -5062,7 +5070,7 @@ import { lookup } from "node:dns/promises";
 import { createServer as netServer } from "node:net";
 
 // task 240: the one card gate and the live types' rules, shared with the page (answers/13-snip.js puts them on cardGood)
-export const { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity, cstQuery, cstAnswer } = cardGood.live;
+export const { SNIP_CUT, cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity, cstQuery, cstAnswer } = cardGood.live;
 
 const INFO_HTML =
   `<div class="command-result"><p>Tidies result titles and loads sharper news/video thumbnails on every search page.</p></div>`;
@@ -14529,6 +14537,7 @@ export const _smSet = (o) => { ({ search: SM_SEARCH = SM_SEARCH } = o || {}); };
 // The page's own rules, on data (page/10 kpPass, vsPass, productPass): change them there, change them here.
 // o.off = the kinds with no card now (cxOff); o.held gets {kind, name, why} of a card that was right but not good enough
 // o.lost (task 176): why no card at all, the first step that dropped the name's card (the exam's "none" rows)
+const lose0 = (o, w) => { if (!o.lost) o.lost = w; return null; };
 export const smCard = (q, results, kp0, prod, vs, o = {}) => {
   const good = (g) => { const why = cardUseful(g, q, { off: o.off, res: rs, at: (kp0 && kp0.at) || (prod && (prod.at || Date.now())) }); // (the pages' data was read for this search) // task 240: the page's one gate
     if (why && o.held) o.held.push({ kind: glanceKind(g), name: g.name, why }); return !why; };
@@ -14536,6 +14545,7 @@ export const smCard = (q, results, kp0, prod, vs, o = {}) => {
   const top5 = rs.slice(0, 5).map((r, i) => ({ url: r.url, text: text[i] }));
   const out = (from, g) => { const c = g && glanceClean(g); return c && c.name && c.facts && c.facts.length ? { from, kind: glanceKind(g), name: c.name, what: c.what || "", facts: c.facts.map((f) => [f.k, String(f.v)]), ...(c.pic ? { pic: c.pic } : {}) } : null; };
   if (vsQuery(q)) {
+    if (SNIP_CUT.includes("compare")) return lose0(o, "cut compare"); // task 241
     const c = vs && vs[0] && vs[1] ? kpCompare(vs[0], vs[1]) : null;
     return c && vs.every((k) => kpAgree(k, top5, "")) ? { from: "vs", kind: c.kind, name: `${c.cols[0]} vs ${c.cols[1]}`, what: c.kind, facts: c.rows.map(([k, x, y]) => [k, `${c.cols[0]}: ${x}; ${c.cols[1]}: ${y}`]) } : null;
   }
@@ -14598,7 +14608,9 @@ export const smLook = async (q) => {
 // CX_V 3 (task 224): + `fail` (the must-show rows that did not show, with their code: m:<step it dropped at>, a:<why held>) and `ms` (the kind's exam time).
 // CX_V 5 (task 335): + almanac (sun, moon, eclipses, public holidays, on this day).
 // CX_V 6 (task 336): + constants (NIST CODATA).
-const CX_V = 6, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
+// CX_V 7 (task 241): the cut types' rows gone (answers/08 SNIP_CUT: never drawn, the AI keeps the box); versions and
+// course read their data the way the page does (the v488 run's 0/8 for both was the exam's own misreading).
+const CX_V = 7, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
 const CX_TEXT = `
 # person
 marie curie|curie
@@ -14621,48 +14633,6 @@ how tall is shaq|shaquille/shaq
 -attenborough school
 -kahlo painting kit
 -mother teresa quotes for kids
-# place
-iceland|iceland
-population of portugal|portugal
-lisbon|lisbon
-kyoto|kyoto
-how big is texas|texas
-nairobi|nairobi
-reykjavik|reykjavik
-whats the population of canada|canada
--turkey sandwich
--china cabinet
--brazil nuts
--jordan shoes
--chile recipe
--georgia peach cobbler
--jersey dress
--iceland supermarket
--japan lacquer finish
--holland lop bunny
--peru balsam allergy
--nice to meet you
-# company
-nintendo|nintendo
-siemens|siemens
-patagonia company|patagonia
-lego company|lego
-unilever|unilever
-who is the ceo of costco|costco
-spotify|spotify
-toyota company|toyota
--apple pie
--amazon rainforest
--shell pasta
--target heart rate
--spotify wrapped playlist ideas
--toyota corolla tire size
--oracle card meanings
--dove soap ingredients
--gap year programs
--subway map nyc
--mars bar calories
--ford a river
 # structure
 eiffel tower|eiffel
 how tall is the burj khalifa|burj khalifa
@@ -14705,90 +14675,6 @@ inception movie|inception
 -cars for sale near me
 -titanic sinking facts for kids
 -gravity formula
-# show
-breaking bad|breaking bad
-the great british bake off|bake off
-seinfeld|seinfeld
-game of thrones|game of thrones
-how many seasons of the office|office
-stranger things|stranger things
-the bear show|bear
-succession tv show|succession
--lost luggage
--how to make friends
--house for rent
--office chair
--the bear necessities
--succession planning template
--friends quotes for birthday
--the office paper shredder
--lost and found box
--heroes of olympus
--the crown jewels tour
--shameless plug meaning
-# song
-bohemian rhapsody|bohemian rhapsody
-hotel california|hotel california
-billie jean|billie jean
-smells like teen spirit|teen spirit
-wonderwall|wonderwall
-imagine john lennon song|imagine
-yesterday beatles|yesterday
-let it be song|let it be
--how to say hello in french
--imagine dragons
--thriller books
--yellow paint
--yesterday's weather
--let it go frozen
--hello neighbor game
--happy birthday wishes
--yellow submarine sandwich shop
--thriller audiobook
--imagine dragons tickets
--hurt feelings quotes
-# album
-abbey road album|abbey road
-the dark side of the moon|dark side
-rumours fleetwood mac|rumours
-nevermind nirvana|nevermind
-back to black album|back to black
-ok computer|ok computer
-1989 taylor swift album|1989
-thriller album|thriller
--abbey road studios
--far side of the moon
--nevermind meaning
--computer repair
--1989 tiananmen
--thriller movies 2026
--abbey road crossing webcam
--rumours about celebrities
--dark side of the moon facts nasa
--revolver handgun
--blue album weezer t shirt
--folklore stories for kids
-# book
-to kill a mockingbird|mockingbird
-who wrote the remains of the day|remains of the day
-pride and prejudice|pride and prejudice/pride prejudice
-the catcher in the rye|catcher
-dune novel|dune
-sapiens book|sapiens
-1984 orwell|1984
-the hobbit book|hobbit
--sand dunes
--mockingbird bird
--homo sapiens
--baseball catcher gear
--1984 olympics
--hobbit house plans
--dune buggy rental
--pride month events
--war and peace quotes
--the road to el dorado
--mockingjay costume
--sapiens skin care
 # game
 hollow knight|hollow knight
 elden ring|elden ring
@@ -14831,69 +14717,6 @@ the beatles|beatles
 -eagles nfl schedule
 -the police academy
 -nirvana meaning
-# software
-blender software|blender
-vlc media player|vlc
-obs studio|obs
-audacity|audacity
-notepad++|notepad
-libreoffice|libreoffice
-visual studio code|visual studio code/vs code
-gimp image editor|gimp
--smoothie blender
--python snake
--rust on car
--slack rope
--blender for smoothies
--chrome paint
--word count tool
--excel spreadsheet template budget
--gimp suit
--slack tide
--zoom lens camera
--paint colors for bedroom
-# medication
-ibuprofen|ibuprofen
-metformin|metformin
-amoxicillin|amoxicillin
-omeprazole|omeprazole
-what is lisinopril used for|lisinopril
-cetirizine|cetirizine
-lisinopril|lisinopril
-what is metformin used for|metformin
--vitamin c serum
--pill bug
--medicine ball
--penicillin cocktail
--ibuprofen and alcohol reddit
--tylenol stock
--advil commercial actress
--aspirin tree bark history
--zoloft song
--penicillin discovery year
--insulin price act
--xanax bar song
-# product
-sony wh-1000xm5|1000xm5/wh1000xm5
-airpods pro|airpods
-galaxy s24|s24
-instant pot duo|instant pot/duo
-nintendo switch 2|switch 2
-kindle paperwhite|kindle/paperwhite
-iphone 16|iphone 16
-airpods pro 2|airpods
--how to clean headphones
--waterproof hiking boots
--andromeda galaxy
--kindling wood
--iphone 16 wallpaper
--sony pictures
--pixel art maker
--galaxy quest
--switch light bulb
--kindle a fire
--surface tension
--echo chamber meaning
 # recipe
 chicken tikka masala|tikka masala
 banana bread|banana bread
@@ -14915,27 +14738,6 @@ guacamole|guacamole
 -muffin top jeans
 -pizza hut coupons
 -curry stephen
-# business
-powell's books portland|powell
-katz's delicatessen|katz
-strand bookstore|strand
-pike place fish market|pike place
-cafe du monde new orleans|cafe du monde
-zingerman's delicatessen|zingerman
-the french laundry|french laundry
-joe's pizza nyc|joe's pizza/joes pizza
--used books
--how to open a deli
--beignet mix
--farmers market near me
--french laundry service near me
--pizza dough recipe
--bookstore business plan
--fish market prices
--deli meat calories
--cafe racer motorcycle
--diner dash game
--bakery logo ideas
 # repo
 neovim|neovim
 ollama|ollama
@@ -14957,90 +14759,6 @@ syncthing|syncthing
 -react native jobs
 -pandas zoo
 -jupiter planet
-# package
-lodash|lodash
-beautifulsoup4|beautifulsoup4/beautifulsoup/beautiful soup
-left-pad|left pad
-python requests library|requests
-date-fns|date fns
-scikit-learn|scikit
-axios|axios
-pip install numpy|numpy
--express shipping
--moment of inertia
--requests for proposal
--chalk paint
--numpy meaning
--express mail usps
--chalk outline
--requests library card
--pillow covers
--click bait
--axios meaning greek
--react to criticism
-# paper
-attention is all you need paper|attention is all you need
-alphafold paper|alphafold
-resnet paper deep residual learning|residual learning
-bert paper|bert
-gpt-3 paper language models are few-shot learners|few-shot learners/language models
-word2vec paper|word2vec/vector
-dropout paper hinton|dropout
-adam optimizer paper|adam
--attention span tips
--paper airplane designs
--bert and ernie
--adam sandler movies
--dropout rate high school
--alpha fold card game
--resnet router
--word to pdf
--paper towel holder
--crumpled paper texture
--paper mario
--white paper template
-# picture
-the godfather movie|godfather
-abbey road|abbey road
-billie eilish|billie eilish
-the hunger games book|hunger games
-baldurs gate 3|baldur
-grand canyon|grand canyon
-dune part two|dune
-mona lisa painting|mona lisa
--godfather cocktail
--hunger pangs
--canyon bikes
--ring sizes chart
--mona lisa smile meaning
--road trip ideas
--dune skincare
--billie jean king cup
--elden name meaning
--grand piano price
--painting tips for beginners
--how to draw a canyon
-# compare
-iphone 16 vs iphone 17|iphone
-coke vs pepsi|coca/pepsi
-python vs javascript|python
-messi vs ronaldo|messi
-mac vs pc|mac
-cat vs dog|cat
-netflix vs hulu|netflix
-xbox vs playstation|xbox
--vs code
--vs meaning
--roe v wade
--kramer vs kramer
--batman v superman
--alien vs predator
--mike tyson vs jake paul date
--freddy vs jason
--vs battle royale
--us vs them
--godzilla vs kong cast
--brown v board of education
 # weather
 weather in paris
 london weather
@@ -15104,27 +14822,6 @@ melancholy definition
 -define a function in python
 -define the problem statement examples
 -true meaning movie
-# flights
-flight ua 123
-delta flight 1234
-aa 100 flight status
-ba 283 status
-flight dl 401
-southwest flight 1380
-lh 400 flight
-track ek 215
--delta math
--united 93
--delta 8
--flight 93 memorial
--airplane mode
--aa meetings
--ba degree
--dl meaning
--southwest airlines careers
--emirates stadium
--jetblue 2026 schedule
--flight simulator 2024
 # food
 calories in a banana
 how much protein in an egg
@@ -15296,7 +14993,8 @@ export const cxOff = () => [...new Set(Object.values(CXR.k).flatMap((x) => cxWro
 // the card data as the page gets it: + the kinds that are off (nothing off: unchanged)
 // task 175: + the kinds whose pictures passed the picture probe (server/24 pcOn: those get the picture card)
 // task 240: + at (when it was sent: the server reads its card data at most its cache time before, so a price or CEO on it is of today)
-export const cxSend = (d) => { if (!d || typeof d !== "object") return d; const off = cxOff(), pk = off.includes("picture") ? [] : pcOn(); /* task 240: picture off = no picture card */ return { ...d, ...(d.at ? {} : { at: Date.now() }), ...(off.length ? { off } : {}), ...(pk.length ? { pk } : {}) }; };
+// task 241: + the cut types (answers/08 SNIP_CUT), so every gate that reads off (the compare card, the picture card) has them too
+export const cxSend = (d) => { if (!d || typeof d !== "object") return d; const off = cxOff(), pk = off.includes("picture") || SNIP_CUT.includes("picture") ? [] : pcOn(); /* task 240: picture off = no picture card */ return { ...d, ...(d.at ? {} : { at: Date.now() }), ...(off.length ? { off } : {}), ...(pk.length ? { pk } : {}) }; };
 
 // one row's code, from the card shown (smCard's {name, kind}) and the card held back (kind, name, why), if any
 export const cxCode = (kind, row, card, held, lost = "") => {
@@ -15314,12 +15012,12 @@ const CX_DATA = {
   stocks: async (q) => { const s = stkQuery(q); return s ? stkAnswer(await stkFor(s.p)) : null; },
   dictionary: async (q) => { const d = dictQuery(q); return d ? dictAnswer(await dictFor(d.w), d.mode) : null; },
   flights: async (q) => { const f = fltQuery(q), a = f ? fltAnswer(f, await fltFor(f.n)) : null; return a && a.ok ? a : null; },
-  versions: async (q) => { const e = eolQuery(q), j = e ? await eolFor(e.slug) : null; return j && j.cycles ? eolAnswer(e, j.cycles) : null; },
+  versions: async (q) => { const e = eolQuery(q), c = e ? await eolFor(e.slug) : null; return Array.isArray(c) && c.length ? eolAnswer(e, c) : null; }, // task 241: eolFor gives the cycles themselves
   facts: async (q) => { const w = wdQuery(q), d = w ? await wdFor(w.fact, w.s, w.s2) : null; return d ? wdAnswer(w, d) : null; },
   food: async (q) => { const f = foodQuery(q), d = f ? await Promise.all(f.foods.map((w) => foodFor(w, f.one && f.foods.length === 1))) : null; return d && d.every((x) => x && !x.nf) ? foodAnswer(f, { f: d }) : null; },
   constants: async (q) => { const c = cstQuery(q); return c ? cstAnswer(c, await cstFor(c)) : null; },
   almanac: async (q) => { const c = calQuery(q); return c ? calAnswer(c, await calFor(c)) : null; },
-  course: async (q) => { const id = String(q).trim().replace(/^(\d{2})-?(\d{3})$/, "$1-$2"), c = await cmuFor(id); return c && c.course ? cmuAnswer({ id }, c.course, c.fces) : null; },
+  course: async (q) => { const id = String(q).trim().replace(/^(\d{2})-?(\d{3})$/, "$1-$2"), c = await cmuFor(id); return c && c.course ? cmuAnswer({ id, level: true, prof: false }, c.course, c.fces) : null; }, // task 241: a bare course number asks about the course (core cmuCourse level)
   sports: async (q) => { const g = await sportsFor(q); return g ? sportsAnswer(g) : null; },
 };
 // the words that send a search to that type's data (sports: the page's own ask, page/04: a short search of words only
@@ -16150,6 +15848,7 @@ const pcCount = (r) => ({ p: r.filter((c) => c === "p").length, n: r.filter((c) 
 // the kinds whose pictures passed: >= PC_PASS of the rows with the right card had a picture, over >= PC_MIN such rows
 export const pcOn = () => Object.entries(PCR.k).filter(([k, x]) => { const c = pcCount(x.r); return PC_SET[k] && c.p + c.n >= PC_MIN && c.p >= PC_PASS * (c.p + c.n); }).map(([k]) => k).sort();
 export const pcRun = async (now = Date.now) => {
+  if (SNIP_CUT.includes("picture")) return; // task 241: the picture card is cut, so its probe spends no searches
   let down = 0;
   for (const k of Object.keys(PC_SET).filter((k) => { const x = pcOf(k); return x.n.length || now() - x.at >= PC_WEEK; })) {
     const x = pcOf(k), rows = PC_SET[k];

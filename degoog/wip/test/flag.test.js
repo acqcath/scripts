@@ -156,7 +156,7 @@ test("page: CJK opening bracket at the start of a title and snippet hangs", asyn
 });
 
 // M6: product panel asked after the results when the needs call rates it over the cutoff; wide screens: right column
-test("page: product glance card in the list on PC too (no side column), arriving late: at the first result below the screen", async () => {
+test("page: a product search gets no product card (task 241: cut, the AI answers)", async () => {
   const win = new Window({ url: "https://degoog.local/search?q=yamaha%20dbr10%20release", width: 1400, height: 900 });
   const { document } = win;
   document.body.innerHTML = '<div id="results-tabs"><div class="results-tab active" data-type="web">All</div></div><div id="results-list"><div class="result-item" data-result-url="https://usa.yamaha.com/dbr10"><a class="result-title" href="https://usa.yamaha.com/dbr10">DBR10</a><p class="result-snippet">Powered speaker</p></div><div class="result-item" data-result-url="https://shop.example.com/dbr10"><a class="result-title" href="https://shop.example.com/dbr10">DBR10 deal</a><p class="result-snippet">Speaker</p></div></div>';
@@ -184,19 +184,14 @@ test("page: product glance card in the list on PC too (no side column), arriving
   }
   const card = document.querySelector("#results-list > .ct-glance");
   win.HTMLElement.prototype.getBoundingClientRect = gbcr0;
-  expect(asked.some((q) => /bridge product /.test(q))).toBe(true);
-  expect(card).toBeTruthy();
-  expect(card.textContent).not.toContain("sellers"); // no store prices
-  expect([...card.querySelectorAll(".ct-gl-f dt")].map((x) => x.textContent)).toEqual(["Price", "Released"]); // v220: the product kind's fixed order, whatever the search adds
-  expect(card.querySelector(".ct-gl-act").getAttribute("href")).toBe("https://usa.yamaha.com/dbr10");
-  expect(card.querySelector(".ct-gl-act svg.ct-gl-ic path").getAttribute("d")).toBeTruthy(); // v253 (Round 2 rule 3): action buttons carry an inline icon
-  expect(card.previousElementSibling && card.previousElementSibling.classList.contains("result-item")).toBe(true); // nothing on screen pushed down
+  expect(asked.some((q) => /bridge product /.test(q))).toBe(true); // the same ask brings repo and JSON-LD cards
+  expect(card).toBeNull(); // task 241: product cards are cut (useful on 2/8 of the exam's rows): the AI answers
 });
 
 // Task 220 (replaces Round 2 rule 13's ✦ swap): the glance card ends in "Ask a follow-up"; the answer lands under the
 // facts (which stay), retried once when empty; no ✦ button, no back arrow
 test("page: glance card asks a follow-up under its facts (checked /aiw, task 242), never swaps", async () => {
-  const win = new Window({ url: "https://degoog.local/search?q=yamaha%20dbr10%20release", width: 1400, height: 900 });
+  const win = new Window({ url: "https://degoog.local/search?q=obs%20studio", width: 1400, height: 900 });
   const { document } = win;
   win.localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: [], ai: { on: true } }));
   document.body.innerHTML = '<div id="results-tabs"><div class="results-tab active" data-type="web">All</div></div><div id="results-list"><div class="result-item" data-result-url="https://usa.yamaha.com/dbr10"><a class="result-title" href="https://usa.yamaha.com/dbr10">DBR10</a><p class="result-snippet">Powered speaker</p></div><div class="result-item" data-result-url="https://shop.example.com/dbr10"><a class="result-title" href="https://shop.example.com/dbr10">DBR10 deal</a><p class="result-snippet">Speaker</p></div></div>';
@@ -205,7 +200,8 @@ test("page: glance card asks a follow-up under its facts (checked /aiw, task 242
     const q = init && init.body ? JSON.parse(init.body).query || "" : "";
     let out = {};
     if (/bridge needs /.test(q)) out = { n: { f: { video: 0.1, image: 0.1, text: 0.8 }, n: {}, b: { web: 0.5, product: 0.9, info: 0.2 }, s: {}, cut: 0.2 } };
-    if (/bridge product /.test(q)) out = { v: { name: "DBR10", brand: "Yamaha", img: "", url: "https://usa.yamaha.com/dbr10", price: { lo: 299, hi: 299, cur: "USD", list: true }, rating: null, specs: [], rel: "Jan 21, 2016", from: ["usa.yamaha.com"] } };
+    // task 241: product cards are cut; a repo card (same ask) carries the follow-up
+    if (/bridge product /.test(q)) out = { src: { name: "OBS Studio", what: "live streaming and recording software", facts: [{ k: "Stars", v: "62k" }, { k: "Language", v: "C" }, { k: "Latest version", v: "31.0.2" }], src: { t: "GitHub", u: "https://github.com/obsproject/obs-studio" } } };
     if (/bridge aiw /.test(q)) out = asks++ ? { t: "A 10-inch powered PA speaker.", d: 1, x: 0 } : { t: "", d: 0, x: 0 }; // task 242: long-polled /aiw
     return new win.Response(JSON.stringify({ html: JSON.stringify(out).replace(/&/g, "&amp;").replace(/</g, "&lt;") }), { status: 200, headers: { "Content-Type": "application/json" } });
   };
@@ -617,16 +613,19 @@ test("flag: recBugs ignores a scroll with the box only focused", () => {
 });
 
 // Round 2 rule 5 (task 41): "X vs Y" of one kind = the compare card in the top box, mirrored rows from both cards
-test("page: X vs Y compare card from both things' cards, mirrored rows", async () => {
+test("page: X vs Y gets no compare card (task 241: cut, the AI answers)", async () => {
   const win = new Window({ url: "https://degoog.local/search?q=inception%20vs%20interstellar", width: 1400, height: 900 });
   const { document } = win;
   const r = (u, t) => `<div class="result-item" data-result-url="${u}"><a class="result-title" href="${u}">${t}</a><p class="result-snippet">${t}, two Christopher Nolan films compared.</p></div>`;
   document.body.innerHTML = '<div id="results-tabs"><div class="results-tab active" data-type="web">All</div></div><div id="at-a-glance"></div><div id="results-list">' + [r("https://a.com/1", "Inception vs Interstellar film"), r("https://b.com/2", "Inception or Interstellar: which film"), r("https://c.com/3", "Interstellar vs Inception film ranking"), r("https://d.com/4", "Inception vs Interstellar film debate")].join("") + "</div>";
+  const asks = [];
   const film = (qid, name, rel, len) => ({ qid, title: name, name, type: "film", desc: "2010 film", facts: [{ k: "Released", v: rel }, { k: "Director", v: "Christopher Nolan" }, { k: "Length", v: len }] });
   win.fetch = async (url, init) => {
     const q = init && init.body ? JSON.parse(init.body).query || "" : "";
     let out = {};
+    asks.push(q);
     if (/bridge kpvs /.test(q)) out = { a: film("Q25188", "Inception", "2010", "148 min"), b: { ...film("Q13417189", "Interstellar", "2014", "169 min"), desc: "2014 film" } };
+    if (/bridge aiw /.test(q)) out = { t: "Interstellar runs longer; both are Christopher Nolan films.", d: 1, x: 0 }; // the AI answer takes the box
     return new win.Response(JSON.stringify({ html: JSON.stringify(out).replace(/&/g, "&amp;").replace(/</g, "&lt;") }), { status: 200, headers: { "Content-Type": "application/json" } });
   };
   win.matchMedia = (m) => ({ matches: /min-width: 1180px/.test(m), addEventListener() {}, removeEventListener() {} });
@@ -637,11 +636,9 @@ test("page: X vs Y compare card from both things' cards, mirrored rows", async (
   new Function("scope", `with (scope) {\nconst __PLUGIN_ID__="clean-titles";\n${fs.readFileSync(new URL("../files/ct-page.js", import.meta.url), "utf8")}\n}`)(scope);
   for (let i = 0; i < 10 && !document.querySelector(".ct-cmp"); i++) { await new Promise((r) => setTimeout(r, 30)); mos.forEach((cb) => cb([])); }
   const cmp = document.querySelector("#at-a-glance .ct-cmp");
-  expect(cmp).toBeTruthy();
-  expect(document.querySelector("#at-a-glance .ct-tb-h").textContent).toBe("Inception vs Interstellar · film");
-  expect([...cmp.querySelectorAll(".ct-cmp-r")].map((x) => [...x.children].map((c) => c.textContent))).toEqual([["2010", "Released", "2014"], ["Christopher Nolan", "Director", "Christopher Nolan"], ["148 min", "Length", "169 min"]]);
-  expect(cmp.querySelector(".ct-cmp-win")).toBe(null); // no field here has a fixed better direction
   await win.happyDOM.close();
+  expect(asks.filter((q) => /bridge kpvs /.test(q))).toEqual([]); // task 241: compare is cut: nothing asked, no card, the AI answers
+  expect(cmp).toBeNull();
 });
 
 // ⚑ 2026-12-10: the update problem's FAIL row was cut off (the text kept only its last 3000 characters)

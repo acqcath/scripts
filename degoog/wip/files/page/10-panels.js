@@ -310,7 +310,7 @@ const vsPass = () => {
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;
   vsKey = key;
-  if (d && Array.isArray(d.off) && d.off.includes("compare")) return; // task 240: off until its exam rows pass
+  if (CT.SNIP_CUT.includes("compare") || (d && Array.isArray(d.off) && d.off.includes("compare"))) return; // task 240: off until its exam rows pass
   const c = d && d.a && d.b ? CT.kpCompare(d.a, d.b) : null;
   if (!c) { const vq = CT.vsQuery(curQ()); if (vq) vsProd(key, vq[0], vq[1]); return; }
   const top5 = rows.slice(0, 5).map((r) => ({ url: r.querySelector("a.result-title")?.href || "", text: r.textContent || "" }));
