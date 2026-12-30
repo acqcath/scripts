@@ -9,7 +9,7 @@ $dir = Join-Path $env:LOCALAPPDATA 'clean-titles'
 $E = 'podman'
 Write-Host "[1/4] engine and containers ($E)..."
 Row 'Engine' ((& $E version 2>$null | Out-String).Length -gt 0) $E
-try { $mi = (podman machine inspect 2>$null | Out-String | ConvertFrom-Json)[0]; Row 'Podman machine running' ($mi.State -eq 'running') $mi.State; Row 'Podman user-mode networking' ([bool]$mi.UserModeNetworking) }
+try { $mi = (podman machine inspect 2>$null | Out-String | ConvertFrom-Json)[0]; & podman.exe ps -q 2>&1 | Out-Null; $ans = $LASTEXITCODE -eq 0; Row 'Podman machine running and answering' ($mi.State -eq 'running' -and $ans) ($mi.State + $(if ($ans) { '' } else { ', podman ps refused' })); Row 'Podman user-mode networking' ([bool]$mi.UserModeNetworking) }
 catch { Row 'Podman machine' $false $_.Exception.Message }
 $c = & $E ps -q --filter volume=/app/data 2>$null | Select-Object -First 1
 Row 'degoog container running' ([bool]$c) $c
