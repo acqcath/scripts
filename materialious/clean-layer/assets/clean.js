@@ -240,7 +240,6 @@ document.addEventListener('click', e => { const open = document.querySelector('.
     about?.closest('details').toggleAttribute('data-short', !about.textContent.trim());
     // Emoji pictures come from youtube.com, which refuses them here (broken images). Their text is the emoji itself.
     document.querySelectorAll('.comment-info img[src*="/s/gaming/emoji/"], .description img[src*="/s/gaming/emoji/"]').forEach(i => i.replaceWith(i.alt));
-    const likes = $('.video-likes span')?.textContent, date = $('#description nav > .max > span:last-of-type'); if (likes && date && date.dataset.likes !== ` • ${likes} likes`) date.dataset.likes = ` • ${likes} likes`;
     // The app never reads a playlist's length in lists and writes 0 on all of them.
     document.querySelectorAll('.thumbnail-corner').forEach(e => { e.style.display = /^\s*0\s/.test(e.textContent) ? 'none' : ''; });
     // 78000 is YouTube's rounded 78K, so show it that way.

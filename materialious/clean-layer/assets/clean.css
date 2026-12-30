@@ -78,7 +78,7 @@ html[data-watch] main > .grid :is(p, span, a, h5, div, button) { letter-spacing:
 h5:has(+ .video-meta) { margin-block: 4px 0 !important; font-size: 20px !important; line-height: 28px !important; font-weight: 600 !important; cursor: copy; }
 h5[data-copied]::after { content: 'YouTube link copied'; margin-inline-start: 12px; font-size: 12px; font-weight: 400; color: var(--primary); }
 
-/* Channel and actions. Likes are a fact, so they stand with the views; copying the title replaces Share; the sleep timer shows only while it runs. */
+/* Channel and actions. copying the title replaces Share; the sleep timer shows only while it runs. */
 .video-meta { margin-block: 8px 0 !important; }
 .video-meta .author-text p { font-size: 12px !important; line-height: 18px !important; color: var(--on-surface-variant); }
 .video-meta .author-text p.bold { font-size: 16px !important; line-height: 22px !important; font-weight: 500 !important; color: var(--on-surface); }
@@ -93,9 +93,14 @@ h5[data-copied]::after { content: 'YouTube link copied'; margin-inline-start: 12
 .video-meta .author .group button:not(.circle)::after { content: ''; position: absolute; inset: -8px; background: none; opacity: 1; }
 .video-meta .author .group button.circle { inline-size: 32px !important; block-size: 32px !important; margin-inline-start: 8px !important; background: none !important; color: var(--on-surface-variant) !important; }
 @media (hover: hover) { .video-meta .author:not(:hover, :focus-within) .group button.circle { opacity: 0; } }
-.video-likes, .video-buttons > [aria-label="Share"], .video-buttons > [aria-label="Sleep timer"].surface-container-highest { display: none !important; }
+.video-buttons > [aria-label="Share"], .video-buttons > [aria-label="Sleep timer"].surface-container-highest { display: none !important; }
 /* One button, "more", holds the rest: theatre mode, transcript, save. It is the app's own row, shown as a list with its own labels. */
 .video-actions, .video-actions-row { position: relative; inline-size: auto !important; max-inline-size: none !important; padding: 0 !important; margin-inline-start: auto; }
+/* Likes: the icon and the count, large, beside the menu. Not a button here, so nothing about it looks or acts like one. */
+.video-actions-row { display: flex !important; flex-wrap: nowrap !important; align-items: center; gap: 12px !important; }
+.video-likes { flex: none; pointer-events: none; }
+.video-likes button { block-size: 40px !important; min-block-size: 0 !important; min-inline-size: 0 !important; margin: 0 !important; padding: 0 !important; gap: 8px !important; background: none !important; color: var(--on-surface) !important; font-size: 16px !important; font-weight: 600 !important; }
+.video-likes i { inline-size: 24px !important; block-size: 24px !important; min-inline-size: 0 !important; font-size: 24px !important; color: var(--primary) !important; }
 .clean-menu { inline-size: 40px !important; block-size: 40px !important; min-inline-size: 0 !important; padding: 0 !important; margin: 0 -8px 0 0 !important; border-radius: 20px !important; background: none !important; color: var(--on-surface) !important; }
 .clean-menu:hover, [data-open] > .clean-menu { background: var(--surface-container) !important; }
 .video-buttons { position: absolute !important; inset: calc(100% + 4px) -8px auto auto; z-index: 20; visibility: hidden; display: grid !important; gap: 0 !important; inline-size: 200px !important; max-inline-size: none !important; padding: 8px 0; border-radius: 12px; background: var(--surface-container); box-shadow: 0 8px 24px #0008; }
@@ -114,9 +119,8 @@ details:has(> :is(#description, #comment-section)) > .space { display: none !imp
 
 html[data-watch] main > .grid > .l12 > article.border { max-inline-size: 960px; } /* theatre mode: lines stay readable */
 
-/* Description: only views, date and likes. "more" opens the text under them. */
+/* Description: only views and date. "more" opens the text under them. */
 #description { font-size: 14px !important; line-height: 20px !important; font-weight: 600 !important; }
-#description nav > .max > span[data-likes]::after { content: attr(data-likes); }
 details:not([data-short]) > #description nav > .max::after { content: 'more'; margin-inline-start: 10px; color: var(--on-surface-variant); }
 details[open]:not([data-short]) > #description nav > .max::after { content: 'less'; }
 .description { max-height: none !important; overflow: visible !important; font-size: 14px !important; line-height: 20px !important; margin-block-start: 4px; }
