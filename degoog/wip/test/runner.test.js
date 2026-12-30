@@ -22,6 +22,7 @@ const fs = require("fs"), a = process.argv.slice(2), v = (k) => a[a.indexOf(k) +
 if (a[0] === "--version") { console.log("2.9"); process.exit(0); }
 const text = fs.readFileSync(0, "utf8"), res = a.includes("--resume"), sid = v(res ? "--resume" : "--session-id"), mem = "${T}/mem-" + sid;
 if (!res) fs.writeFileSync(mem, text);
+if (res && fs.existsSync(mem + "-nomark")) { console.error("Error: No deferred tool marker found in the resumed session. Either the session was not deferred, the marker is stale (tool already ran), or i"); process.exit(1); }
 if (res && !fs.existsSync(mem)) { console.error("No conversation found with session ID: " + sid); process.exit(1); }
 // a repair's first prompt reads "ACTR"; a follow-up queued by itself acts "chain"
 const full = fs.readFileSync(mem, "utf8"), act = (full.match(res ? /ACT2 (\\w+)/ : /REPAIR:/.test(full) ? /ACTR (\\w+)/ : /ACT (\\w+)/) || [])[1] || (/follow-up that task/.test(full) ? "chain" : "work");
@@ -206,6 +207,16 @@ test("runner: a chat Claude no longer knows is started again from the beginning,
   fs.writeFileSync(`${T}/home/runs/s2.json`, JSON.stringify({ h, sid: "00000000-0000-4000-8000-000000000002", tries: 1, began: true, away: 0 }));
   await cmd(["run"]);
   expect(ends("s2")[0].out).toBe("done"); expect(calls().at(-1).res).toBe(false);
+}, 60000);
+
+// task 341: 317's chat, cut by the PC turning off, would not go on ("No deferred tool marker") and used up its one repair
+test("runner: a cut-off chat Claude won't resume is started again from the beginning, not failed", async () => {
+  reset(); await add("s3", "work"); const h = R.parseTask("s3", fs.readFileSync(`${T}/s3.md`, "utf8")).h, sid = "00000000-0000-4000-8000-000000000003";
+  fs.mkdirSync(`${T}/home/w/s3`, { recursive: true }); fs.mkdirSync(`${T}/home/runs`, { recursive: true });
+  fs.writeFileSync(`${T}/home/runs/s3.json`, JSON.stringify({ h, sid, tries: 1, began: true, away: 0 }));
+  fs.writeFileSync(`${T}/mem-${sid}`, "ACT work"); fs.writeFileSync(`${T}/mem-${sid}-nomark`, "");
+  await cmd(["run"]);
+  expect(ends("s3")[0].out).toBe("done"); expect(calls().map((x) => x.res)).toEqual([false]);
 }, 60000);
 
 test("runner: a task held before its chat began starts a new chat, not one that never existed", async () => {
@@ -482,6 +493,25 @@ Done when: x`), now = Date.parse("2026-12-30T04:04:00Z");
   expect(a).not.toMatch(/318\.1 t318\.1: starts ~/);
   // the same area: nothing could start beside it, so it is no stall
   expect(R.status({ ...q, tasks: [mk("317", "a"), mk("318.1", "a")], log })).not.toContain("STALLED");
+});
+
+// task 341 (2026-12-30): the PC went off at 12:18 AM in the middle of 317 (min 75); at 12:34 PM the status still gave start and
+// finish times for what waits behind it, which could not come true
+test("runner: a running task far past its limit with a quiet PC makes the queue 'not moving', no times", () => {
+  const mk = (id, min) => R.parseTask(id, `title: fix: t${id}
+area: a
+min: ${min}
+---
+Done when: x`), now = Date.parse("2026-12-30T17:34:00Z");
+  const q = { tasks: [mk("317", 75), mk("318", 20)], paused: "", seen: 0, now, feed: { at: now - 12 * 3600000, st: { ver: "v1" } }, moved: now - 15.3 * 3600000 };
+  const log = [{ t: Date.parse("2026-12-30T02:18:33Z"), k: "start", id: "317", h: q.tasks[0].h }];
+  const a = R.status({ ...q, log });
+  expect(a).toContain("317 t317: not moving: since Tue 9:18 PM, far past its limit");
+  expect(a).toContain("318 t318: not moving (317 has no outcome, no word from the PC since");
+  expect(a).not.toMatch(/318 t318: starts ~|done ~/);
+  // within its limit, or the PC spoke a minute ago: times as before
+  const b = R.status({ ...q, log, moved: now - 60000 });
+  expect(b).not.toContain("not moving"); expect(b).toMatch(/318 t318: starts ~/);
 });
 
 test("runner: a report to talk over is under Alex decides, uncut; a queued or just-ended one is not", () => {
