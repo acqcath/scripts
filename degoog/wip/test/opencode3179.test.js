@@ -55,3 +55,11 @@ test("task 317.91: setup makes Projects, removes only an empty Default Project i
   expect(setup).toContain("UPDATE state SET value = replace(value");
   expect(setup).not.toMatch(/User Shell Folders|Move-Item|SHSetKnownFolderPath/);
 });
+test("task 317.91: the saved first project is rewritten with the app's doubled backslashes, and OpenCode gets Python by its own rules file", () => {
+  const bs = String.fromCharCode(92);
+  expect(setup).toContain(`$bad.Replace('${bs}', '${bs}${bs}')`);
+  expect(setup).toContain(`$Proj.Replace('${bs}', '${bs}${bs}')`);
+  expect(setup).toContain(String.raw`.config\opencode\AGENTS.md`);
+  expect(setup).toContain(String.raw`clean-titles\tools\python\python\python.exe`);
+  expect(setup).not.toMatch(/SetEnvironmentVariable\('Path'|SetEnvironmentVariable\("Path"/);
+});

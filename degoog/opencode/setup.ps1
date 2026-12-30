@@ -57,11 +57,18 @@ if ((Test-Path $db) -and -not (Get-Process -Name 'opencode-desktop' -ErrorAction
 [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)] public static extern int sqlite3_exec(System.IntPtr h, [MarshalAs(UnmanagedType.LPStr)] string q, System.IntPtr cb, System.IntPtr a, out System.IntPtr e);
 [DllImport("winsqlite3.dll", CallingConvention = CallingConvention.Cdecl)] public static extern int sqlite3_close(System.IntPtr h);
 '@
-  $o = $bad.Replace('\', '\').Replace("'", "''"); $n = $Proj.Replace('\', '\').Replace("'", "''")
+  # the app stores paths JSON-escaped (each \ doubled)
+  $o = $bad.Replace('\', '\\').Replace("'", "''"); $n = $Proj.Replace('\', '\\').Replace("'", "''")
   $h = [IntPtr]::Zero; $e = [IntPtr]::Zero
   if ([W.S]::sqlite3_open($db, [ref]$h) -eq 0) {
     [void][W.S]::sqlite3_exec($h, "UPDATE state SET value = replace(value, '$o', '$n') WHERE value LIKE '%Default Project%'", [IntPtr]::Zero, [IntPtr]::Zero, [ref]$e)
     [void][W.S]::sqlite3_close($h)
   }
+}
+# 7. Python for OpenCode only (apps started from Start find none, so the agent used WSL's): its own rules file names the
+#    Python we already have; the user PATH is not touched.
+$py = "$env:LOCALAPPDATA\clean-titles\tools\python\python\python.exe"
+if (Test-Path $py) {
+  [IO.File]::WriteAllText("$HOME\.config\opencode\AGENTS.md", "# Python on this PC`n`nThe shell has no python on PATH. Use this one, not WSL's python3:`n`n    $py`n")
 }
 "OpenCode $Version ready: Start > OpenCode"
