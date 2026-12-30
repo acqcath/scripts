@@ -1,19 +1,32 @@
-# OpenCode on the local 35B (task 317)
+# OpenCode on the local 35B (tasks 317, 317.9)
 
-A coding agent that runs only on Basalt (the same 35B as degoog's AI). No hosted model, no sharing, no autoupdate.
-It asks before every edit, command and any file outside the project. Thinking is on "high" for OpenCode only; degoog's box,
-follow-ups and chat are untouched. Context 65536 = the watcher's Basalt `max-context`.
+A coding agent that runs only on Basalt (the same 35B as degoog's AI), as a normal desktop app. No hosted model, no sharing,
+no self-update. It asks before every edit, command and any file outside the project. Thinking is on "high" for OpenCode
+only; degoog's box, follow-ups and chat are untouched. Context 65536 = the watcher's Basalt `max-context`.
+Pinned: OpenCode desktop v2.7.0 (official release, SHA-256 checked by `setup.ps1`).
 
 ## On the PC
-Pinned: OpenCode v2.7.0 (official release zip, kept in %LOCALAPPDATA%\clean-titles\opencode\v2.7.0).
-In a terminal inside your project: `%LOCALAPPDATA%\clean-titles\opencode\code.cmd`
-(`code.cmd run "fix the failing test"` for one job). Basalt must be running (the watcher starts it).
-The key is read from basalt\key.txt by the config (`{file:...}`), never typed or printed.
+1. Start (or the Command Palette): type **OpenCode**, Enter.
+2. Pick your project folder (Open project).
+3. Type what you want. Basalt must be running (the watcher starts it).
 
-## On the Mac
-1. Install the same release: https://github.com/sst/opencode/releases (v2.7.0, macOS build), or `brew install sst/tap/opencode`, then check `opencode --version`.
-2. Copy `opencode.json` (this folder) to `~/.config/opencode/opencode.json`.
-3. In it, change `baseURL` to the PC's tailnet address, port 18095 (`http://<pc-tailnet-name>:18095/v1`).
-4. Copy the key yourself: open basalt\key.txt on the PC, paste its content into a new file `~/.config/opencode/basalt.key` (chmod 600).
-   Never send it through chat or a command. The config reads it from there.
-5. In a project folder: `opencode`.
+Already set up. To set it up again: `powershell -ExecutionPolicy Bypass -File setup.ps1` (this folder): it checks the
+installer's checksum, writes the config to `~\.config\opencode\opencode.json` with the key read from basalt\key.txt
+(never typed or printed), turns off self-update and opencode.ai's model list, and removes the desktop icon.
+Nothing starts at sign-in.
+
+## On the Mac (same app, the PC's Basalt over the tailnet)
+1. Download `opencode-desktop-mac-arm64.dmg` from https://github.com/anomalyco/opencode/releases/tag/v2.7.0
+   (Intel Mac: `opencode-desktop-mac-x64.dmg`). In Terminal: `shasum -a 256 ~/Downloads/opencode-desktop-mac-arm64.dmg`
+   must print `13206f01848cc72b965d19f7ff93077053b34da128ca3336637c99cdcbf37ab1`
+   (x64: `9918b1e59f8ecbe65948eeff0ae137476213b443b716a531baa19f88e6008126`). Open it, drag OpenCode to Applications.
+2. Copy `opencode.json` (this folder) to `~/.config/opencode/opencode.json` and change `baseURL` to
+   `http://<pc-tailnet-name>:18095/v1`.
+3. Key: open basalt\key.txt on the PC, paste its content into a new file `~/.config/opencode/basalt.key`, then
+   `chmod 600 ~/.config/opencode/basalt.key`. Never send it through chat.
+4. Off-switches (once, in Terminal, before the first start):
+   `for v in OPENCODE_DISABLE_AUTOUPDATE OPENCODE_DISABLE_MODELS_FETCH OPENCODE_DISABLE_FREE_MODELS; do launchctl setenv $v 1; done`
+   and to keep them after a restart:
+   `/usr/libexec/PlistBuddy -c 'Add :Label string opencode.env' -c 'Add :RunAtLoad bool true' -c 'Add :ProgramArguments array' -c 'Add :ProgramArguments:0 string /bin/sh' -c 'Add :ProgramArguments:1 string -c' -c 'Add :ProgramArguments:2 string "launchctl setenv OPENCODE_DISABLE_AUTOUPDATE 1; launchctl setenv OPENCODE_DISABLE_MODELS_FETCH 1; launchctl setenv OPENCODE_DISABLE_FREE_MODELS 1"' ~/Library/LaunchAgents/opencode.env.plist`
+   (this only sets the three switches at log-in; the app itself does not start).
+5. Open OpenCode from Applications or Spotlight, pick a folder, type.
