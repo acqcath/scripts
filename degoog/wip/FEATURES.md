@@ -164,6 +164,7 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Guard: `test/thumbs.test.js :: a failed download is not kept` `test/server.test.js :: AI-image list`
 - Columns (task 304): one source for how many columns, the grid's own CSS (`files/custom.css :: container: ct-img / inline-size`, --ct-cols by the list's width: 2 up to 520 px, then 3/4/5/6); degoog's grid reads it (`files/inline.js :: colsFromCss`) and the loading tiles carry 6 columns that the same rules hide, so tiles and pictures never differ, also after a wide or hidden start. Guard: `test/imgcols.test.js :: Images: the loading tiles have the pictures' columns`
 - Send arrow (task 306): `button.ct-aiw-go` looks 32 px but takes taps over 44 x 44 px (a `::before` out to the field's right, top and bottom edges, into the gap before it; never over the text field); the AI box and the facts box's follow-up field share it. Guard: `test/aiwgo.test.js`
+- Browser tests find Chrome (task 336.1): `test/findchrome.js` looks at CT_CHROME, the Linux paths, then Playwright's own `chromium_headless_shell-*` (ms-playwright), so aiwgo and imgcols run on the Windows PC. Guard: `test/findchrome.test.js`
 - Gap: the Images tab hiding AI-image sites on the page (recorded-search test removed)
 
 ### 15. Videos, News, Science, Forums
