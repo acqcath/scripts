@@ -629,8 +629,9 @@ const runTask = async (t, log) => {
     let r = again && run.claim ? run.claim : await go(again ? CUT : brief(t) + (held.length ? `
 
 The kept work you go on from clashes with main: ${held.join(", ")} hold${held.length > 1 ? "" : "s"} both versions between <<<<<<< and >>>>>>> marks in your copy. Keep what both sides meant and remove the marks.` : ""), !!again);
-    // Claude has no such chat (it died before saving anything, 267 on 2026-12-26): the same task from its start, in a new one
-    if (again && !run.claim && /No conversation found/.test(r.why || "")) { copy(t); run.sid = crypto.randomUUID(); run.tries = 0; r = await go(brief(t), false); }
+    // Claude has no such chat (it died before saving anything, 267 on 2026-12-26), or won't go on in it ("No deferred tool marker":
+    // 317, cut by the PC turning off on 2026-12-30, used up its one repair on that): the same task from its start, in a new one
+    if (again && !run.claim && /No conversation found|No deferred tool marker/.test(r.why || "")) { copy(t); run.sid = crypto.randomUUID(); run.tries = 0; r = await go(brief(t), false); }
     for (let refusedPr = 0, joined = false, clash = held, fixes = 0; ; ) {
       if (r.out === "crash" && run.tries < 2) { r = await go(CUT, true); continue; }
       if (r.out === "crash") return end({ out: "failed", why: r.why });
@@ -814,6 +815,10 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
   // doesn't excuse it (task 329: 317 "ran" from 9:18 PM, its runner was gone, and 318.1 slid "starts ~now" through two wakes)
   const running = tasks.filter((t) => stateOf(t, log).st === "running");
   const stuck = !paused && !busy && hold <= now && moved && now - moved > 15 * MIN && plan({ tasks: tasks.filter((t) => !running.includes(t)), all: tasks, log, feed: f.st, now, paused: "", hold, busy: running }).start.length;
+  // task 341: a task far past its limit while the queue hasn't moved for 15 min (317 on 2026-12-30: the PC was off since 12:18 AM): no
+  // times for it or for what waits, they could not come true; "not moving" until the PC says something
+  const far = (t) => now - stateOf(t, log).at > Math.max(10, t.min * 3) * 2 * MIN;
+  const lost = !paused && !busy && moved && now - moved > 15 * MIN && running.find(far);
   // what it waits for: its own number, or that of the task it comes after (never "undefined")
   const waitsFor = (t, seen = []) => {
     if (t.when) return `waits for ${t.when}, until ${t.by} at the latest`;
@@ -831,11 +836,13 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
     else if (s.st === "needs") s.ask ? S.need.push(`${name(t)}: ${s.ask.q} [${s.ask.options.join(" | ")}]`) : S.fail.push(`${name(t)} stopped: ${s.why}${s.kept ? ` (work kept: from: ${s.kept})` : ""}`);
     else if (s.st === "failed" && repairable(t, s, log) && !/^weekly guard/.test(pw[t.id] || "")) S.now.push(`${name(t)}: repairing itself, starts ${pw[t.id] ? `when free (${pw[t.id]})` : "next"} (it failed: ${short(s.why, 160)})`);
     else if (s.st === "failed") S.fail.push(`${name(t)} failed: ${s.why} (${at(s.t)}, ${usd(s)}${s.kept ? `, work kept: from: ${s.kept}` : ""})${repairable(t, s, log) ? ` (no repair yet: ${pw[t.id]})` : s.rep ? " (after its one repair)" : ""}`);
+    else if (s.st === "running" && lost && far(t)) S.now.push(`${name(t)}: not moving: ${s.rep ? "repairing itself " : ""}since ${at(s.at)}, far past its limit, no outcome and no word from the PC since ${at(moved)}: is the PC on and its watcher running?`);
     else if (s.st === "running" && stuck) S.now.push(`${name(t)}: ${s.rep ? "repairing itself " : ""}since ${at(s.at)}, no word from the PC since ${at(moved)} (stalled, see above)`);
     else if (s.st === "running") S.now.push(`${name(t)}: ${s.rep ? "repairing itself " : ""}since ${at(s.at)}, done ~${at(e.end)}${e.late ? ` (was due ${at(e.late)})` : ""}${now - s.at > Math.max(10, t.min * 3) * 2 * MIN ? ": NO OUTCOME, far past its limit: is the PC's script running?" : ""}`);
     else if (s.st !== "done") {
       const bad = lint(t); if (bad) { S.fail.push(`${name(t)}: can't start, ${bad}`); continue; }
       if (!e) waits.push(`${t.id} ${waitsFor(t)}`);
+      else if (lost) S.next.push(`${name(t)}: not moving (${lost.id} has no outcome, no word from the PC since ${at(moved)})`);
       else if (pcRow?.upd && !gate) S.next.push(`${name(t)}: waits for ${pcRow.upd} to end, then the runner updates`);
       else if ((gate && t.id !== g?.id) || stuck) S.next.push(`${name(t)}: ~${Math.round((e.end - now) / MIN)} min after ${gate || "the PC starts again"}`);
       else S.next.push(`${name(t)}: starts ~${at(e.start)}, done ~${at(e.end)}${/^after|hold/.test(p.why[t.id] || "") ? ` (${p.why[t.id]})` : /^weekly guard/.test(pw[t.id] || "") ? ` (${pw[t.id]})` : ""}${t.fu ? ` (follow-up from ${t.fu}, queued by itself)` : ""}`);
