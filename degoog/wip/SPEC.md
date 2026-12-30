@@ -244,7 +244,7 @@ searches; without one it is the same look without the left part.
   the fact first; it fits a phone's width. Still no charts, timelines or mini apps.
 - Says it is AI at once (task 220, "its like gemini and shows instnatly its ai insetad of a fact being ther"; replaces v285's "no
   label"): the heading "✦ AI answer" (15 px, 600, link blue, the ✦ 20 px) above the text, on a blue-tinted box (link blue mixed
-  into the facts box colour, #293149 in the drawing), 18 px corners, 16 px padding, no small ✦ before the first word. The heading is
+  into the facts box colour, #2a2d4a in the drawing), 18 px corners, 16 px padding, no small ✦ before the first word. The heading is
   there while the answer loads, so nothing moves. A facts search never turns into this box.
 - Roomy, Gemini-like or better: "i like designs tho. make sure it aint cramped tho and the box has good design qualities and it shoudld feel like gemini, possibly better than it"
 - Sourced, invisibly: "i dont understand the w's or b's and h's in the ai thing. literally do not cite your sources, just have sources. idont care to see them." / "also i dont care to see the sources fior the ai shit. just have sources." / "No source line or result counts".

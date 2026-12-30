@@ -35,3 +35,19 @@ test("the search bar and pills use the palette's tokens", () => {
     expect(sat(rgb(m[1])), k).toBeGreaterThanOrEqual(0.2);
   }
 });
+
+// Report 1798654817239: "this depressing gray everywhere": the muted TEXT (labels, tabs, cites) and the weather cloud icons were
+// still gray (#9399b2, #a6adc8) because the guard above looked at fills and borders only. Text, icons and fills all stay tinted.
+test("muted text and icon colours are tinted too, not gray", () => {
+  const bad = [];
+  const weather = readFileSync(new URL("../files/page/09g-weather.js", import.meta.url), "utf8");
+  const src = css + "\n" + [...weather.matchAll(/(?:fill|stroke)="(#[0-9a-f]{6})"/gi)].map((m) => `fill:${m[1]};`).join("");
+  for (const m of src.matchAll(/(?:^|[;{\s])((?:color|fill|stroke|--text[a-z-]*))\s*:\s*([^;}]+)/g)) {
+    for (const c of m[2].matchAll(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi)) {
+      const v = rgb(c[0]);
+      if (!v || Math.max(...v) <= 20 || Math.min(...v) >= 235) continue;
+      if (sat(v) < 0.3) bad.push(`${m[1]}: ${c[0]}`);
+    }
+  }
+  expect(bad).toEqual([]);
+});
