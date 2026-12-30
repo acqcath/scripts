@@ -453,6 +453,9 @@ const joinMain = (w, gen) => {
   if (!mine.length) { git(w, ["add", "-A"]); git(w, [...ID, "commit", "-q", "--no-edit"]); }
   return mine;
 };
+// task 343: a refusal that only says main moved while GitHub checked (its merge job, or a clash with what went out meanwhile) is
+// paperwork, not a fault in the work: main is joined again and the same pull request checked again, no chat round used up
+export const paperwork = (why) => /main changed meanwhile|main's notes changed in the same place meanwhile|The push to main was refused|Conflicts with main in /.test(String(why));
 // a refusal in one line: the tests or checks that failed, not the whole output
 export const gist = (t) => { const l = String(t).split("\n").map((x) => x.replace(/^[\s|]+/, "").trim()), f = [...new Set(l.filter((x) => /^\(fail\) /.test(x)).map((x) => x.replace(/^\(fail\) | \[[\d.]+m?s\]$/g, "")))]; return short(f.length ? `GitHub's check failed: ${f.slice(0, 3).join("; ")}${f.length > 3 ? ` and ${f.length - 3} more` : ""}` : l.filter((x) => x && !/^(?:```|\*\*Not released)/.test(x)).join(" "), 400); };
 // is it out? main itself says so ("v421: … (#1127)"), also when the check's answer never came (v421)
@@ -632,7 +635,7 @@ The kept work you go on from clashes with main: ${held.join(", ")} hold${held.le
     // Claude has no such chat (it died before saving anything, 267 on 2026-12-26), or won't go on in it ("No deferred tool marker":
     // 317, cut by the PC turning off on 2026-12-30, used up its one repair on that): the same task from its start, in a new one
     if (again && !run.claim && /No conversation found|No deferred tool marker/.test(r.why || "")) { copy(t); run.sid = crypto.randomUUID(); run.tries = 0; r = await go(brief(t), false); }
-    for (let refusedPr = 0, joined = false, clash = held, fixes = 0; ; ) {
+    for (let refusedPr = 0, joined = false, clash = held, fixes = 0, paper = 0; ; ) {
       if (r.out === "crash" && run.tries < 2) { r = await go(CUT, true); continue; }
       if (r.out === "crash") return end({ out: "failed", why: r.why });
       if (r.out !== "claims") return end(r);
@@ -662,6 +665,7 @@ The kept work you go on from clashes with main: ${held.join(", ")} hold${held.le
           const rel = await release(t, w, r.did);
           if (rel.v) return end({ ...r, out: "done", v: rel.v, pr: rel.pr });
           if (rel.gone) return end({ ...r, out: "failed", why: rel.why, pr: rel.pr });
+          if (paperwork(rel.why) && paper++ < 2) continue; // joinMain above takes main again, release() reuses its pull request
           bad = `GitHub's check refused it:\n${rel.why}`; refusedPr = rel.pr;
         }
       }

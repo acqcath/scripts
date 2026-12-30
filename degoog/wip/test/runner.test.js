@@ -105,6 +105,10 @@ test("runner: the instructions of a system task say it may edit the locked files
   expect(R.brief(t)).not.toContain("locked files");
 });
 test("runner: its own self-test passes", () => { expect(R.selftest()).toBe("selftest ok"); });
+test("task 343: a refusal that only says main moved meanwhile is paperwork (checked again), a failed check is not", () => {
+  for (const w of ["**Not released.** main changed meanwhile (degoog/wip/files/x.js). Start it again.", "**Not released.** main's notes changed in the same place meanwhile. Start it again.", "**Not released.** The push to main was refused. Start it again.", "**Not released.**\n```\nConflicts with main in degoog/wip/FEATURES.md.\n```"]) expect([w, R.paperwork(w)]).toEqual([w, true]);
+  for (const w of ["**Not released.**\n```\nThe release check failed.\n```", "**Not released.** The new test already passes on main, so it proves nothing.", ""]) expect([w, R.paperwork(w)]).toEqual([w, false]);
+});
 
 test("runner: a finished task is released, logged with cost and time, and shown by the status; the chat gets no token and no rules file", async () => {
   reset(); await add("a1", "work");
