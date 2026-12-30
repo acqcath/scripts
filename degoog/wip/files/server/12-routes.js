@@ -404,6 +404,17 @@ export const routes = [
     },
   },
   {
+    // Food calories and nutrients (task 332): the food words only (one or two foods); USDA FoodData Central (server/05-food)
+    method: "get",
+    path: "/food",
+    async handler(req) {
+      const p = new URL(req.url).searchParams, fq = foodQuery(p.get("q") || "");
+      if (!fq) return jsonOut(cxSend({ f: null }));
+      const f = await Promise.all(fq.foods.map((w) => foodFor(w, fq.one && fq.foods.length === 1)));
+      return jsonOut(cxSend({ f: f.every((x) => x && !x.nf) ? f : null }));
+    },
+  },
+  {
     // Round 5 flight card (task 85): the flight number only, with the key from Settings (server/05-flt)
     method: "get",
     path: "/flt",

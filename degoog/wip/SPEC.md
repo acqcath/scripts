@@ -347,6 +347,9 @@ Per category:
     (registry or install-command wording only; a bare name keeps the software card): head "react · npm" + license; value = latest
     version + "released 3 weeks ago"; install command with copy; weekly downloads, repo.
 15. Coin, dice, random number: exact wording only; result drawn once with crypto random and kept; "again" changes only the text.
+16. Food calories and nutrients (task 332, Alex 2026-12-29, "first seven groups"): looked up live at USDA FoodData Central when
+    searched (no fact tables in the code), USDA named in the card's head; only exact generic foods; source down = no box. The
+    existing answer card look (value + one detail line), no new style. A comparison ("banana vs apple calories") is per 100 g.
 
 ## 8. Dictionary-like things
 "how about definitions  or anything related never appear anywhere unless i explicitly say definition or some equivalent thing or related thing"
