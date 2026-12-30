@@ -534,9 +534,12 @@ public static class Basalt {
   static void Log(string t) { Last = t; if (log == null) return; try { File.AppendAllText(log, DateTime.Now.ToString("s") + " " + t + Environment.NewLine); } catch {} }
   static string B(string rel) { return Path.Combine(dir, "basalt", rel); }
   static string Bin { get { return B(@"" + Ver + @"\basalt-" + Ver + @"-windows-x64\bin\basalt.exe"); } }
-  // the config Basalt reads (task 271's winner: dflash2, int8 cache; 277: 2 GB RAM kept free); written each start
+  // the config Basalt reads (task 271's winner: dflash2, int8 cache; 277: 2 GB RAM kept free); written each start.
+  // Task 318 (queue/found/318.md, 3 runs each against the start): 65536 tokens of context cost nothing measurable (speed, first
+  // words, SSD, commit, ranking); 131072 was slower. nvfp4 cache, mtp, a 4 GB checkpoint pool, expert-profile-save and v0.12.0
+  // won nothing (mtp and v0.12.0 lost: slower, under 1.5 GB commit left), so they stay out.
   public static string Config(string model) {
-    return "{ \"version\": 2, \"models\": [{ \"model\": \"" + model.Replace("\\", "/") + "\", \"alias\": \"qwen4\", \"gpu\": 0, \"kv\": \"int8\", \"max-context\": 32768, \"drafter\": \"dflash2\", \"max-running\": 2, \"ram-reserve-mib\": 2048, \"checkpoint-pool-mib\": 1024, \"idle-unload\": 43200 }], \"server\": { \"host\": \"127.0.0.1\", \"port\": 18095 } }";
+    return "{ \"version\": 2, \"models\": [{ \"model\": \"" + model.Replace("\\", "/") + "\", \"alias\": \"qwen4\", \"gpu\": 0, \"kv\": \"int8\", \"max-context\": 65536, \"drafter\": \"dflash2\", \"max-running\": 2, \"ram-reserve-mib\": 2048, \"checkpoint-pool-mib\": 1024, \"idle-unload\": 43200 }], \"server\": { \"host\": \"127.0.0.1\", \"port\": 18095 } }";
   }
   public static void Start(string d, string engine) {
     dir = d; eng = engine; log = Path.Combine(d, "basalt.txt");
