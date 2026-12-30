@@ -2599,7 +2599,7 @@ var answer = (q, now = Date.now(), data = {}) => {
     return null;
   if (/^\d{2}-\d{3}\b/.test(s))
     return null;
-  return chance(s) || timers(s, now) || pattern(s) || toolLink(s) || uuidAnswer(s) || convert(s) || ovenGas(s) || paperSize(s) || tireSize(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || calLocal(s, now) || dateMath(s, now) || calc(s);
+  return chance(s) || timers(s, now) || moreCalc(s, now) || pattern(s) || toolLink(s) || uuidAnswer(s) || convert(s) || ovenGas(s) || paperSize(s) || tireSize(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || calLocal(s, now) || dateMath(s, now) || calc(s);
 };
 var QA_STOP = new Set("the and for with that this from your you my his her its our their they them about into over than then there what when where which while who why how are was were does did can could should would will have has had been being not too very so it is am be do of in on at to by or an a me i we us get got feel feels".split(" "));
 var DICT_PATS = [
@@ -3329,6 +3329,556 @@ var calAnswer = (cq, d) => {
   }
   return null;
 };
+var MC_NUM = "(-?(?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d+)?|-?\\.\\d+)";
+var mcN = (s) => Number(String(s).replace(/,/g, ""));
+var mcCard = (label, value, detail, copy) => ({ kind: "calc", label, value, detail, copy: copy != null ? String(copy) : String(value) });
+var MC_BASE = { hex: 16, hexadecimal: 16, binary: 2, bin: 2, octal: 8, oct: 8, decimal: 10, dec: 10 };
+var MC_BW = "(hex|hexadecimal|binary|bin|octal|oct|decimal|dec|base ?(?:[2-9]|[12]\\d|3[0-6]))";
+var mcBaseOf = (w) => MC_BASE[w] || +String(w).replace(/^base ?/, "");
+var mcParseIn = (t, b) => {
+  t = t.toLowerCase().replace(/_/g, "");
+  const pre = { "0x": 16, "0b": 2, "0o": 8 }[t.slice(0, 2)];
+  if (pre && (!b || b === pre)) {
+    b = pre;
+    t = t.slice(2);
+  }
+  b = b || 10;
+  if (!t || t.length > 64)
+    return null;
+  const dig = "0123456789abcdefghijklmnopqrstuvwxyz".slice(0, b);
+  if ([...t].some((c) => !dig.includes(c)))
+    return null;
+  let v = 0n;
+  for (const c of t)
+    v = v * BigInt(b) + BigInt(dig.indexOf(c));
+  return v;
+};
+var mcShowBase = (v, b) => {
+  const s = v.toString(b).toUpperCase();
+  return b === 16 ? `0x${s}` : b === 2 ? `0b${s}` : b === 8 ? `0o${s}` : b === 10 ? v.toLocaleString("en-US") : `${s} (base ${b})`;
+};
+var mcBases = (s) => {
+  let m, v, to;
+  if (m = new RegExp(`^(?:convert )?(0x[0-9a-f]+|0b[01]+|0o[0-7]+|\\d+) (?:in|to|into|as) ${MC_BW}$`).exec(s)) {
+    v = mcParseIn(m[1]);
+    to = mcBaseOf(m[2]);
+  } else if ((m = new RegExp(`^(?:convert )?(?:${MC_BW} )?([0-9a-z]+) ${MC_BW} (?:in|to|into|as) ${MC_BW}$`).exec(s)) && !m[1]) {
+    v = mcParseIn(m[2], mcBaseOf(m[3]));
+    to = mcBaseOf(m[4]);
+  } else if (m = new RegExp(`^(?:convert )?${MC_BW} ([0-9a-z]+) (?:in|to|into|as) ${MC_BW}$`).exec(s)) {
+    v = mcParseIn(m[2], mcBaseOf(m[1]));
+    to = mcBaseOf(m[3]);
+  }
+  if (v == null || !to)
+    return null;
+  const all = [10, 16, 2, 8].filter((b) => b !== to).map((b) => mcShowBase(v, b));
+  const out = mcShowBase(v, to);
+  return mcCard("Number bases", out, `${out} = ${all.join(" = ")}`, out.replace(/ \(base \d+\)$/, "").replace(/,/g, ""));
+};
+var MC_ROM = [[1000, "M"], [900, "CM"], [500, "D"], [400, "CD"], [100, "C"], [90, "XC"], [50, "L"], [40, "XL"], [10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]];
+var mcToRoman = (n) => {
+  let s = "";
+  for (const [v, r] of MC_ROM)
+    while (n >= v) {
+      s += r;
+      n -= v;
+    }
+  return s;
+};
+var MC_ROM_OK = /^m{0,3}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})$/;
+var mcFromRoman = (r) => {
+  const t = r.toLowerCase();
+  if (!t || !MC_ROM_OK.test(t))
+    return null;
+  let n = 0, i = 0;
+  for (const [v, x] of MC_ROM) {
+    const l = x.toLowerCase();
+    while (t.startsWith(l, i)) {
+      n += v;
+      i += l.length;
+    }
+  }
+  return n;
+};
+var MC_ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(" ");
+var MC_TENS = "  twenty thirty forty fifty sixty seventy eighty ninety".split(" ");
+var MC_BIG = ["", "thousand", "million", "billion", "trillion", "quadrillion"];
+var mcUnder1000 = (n) => {
+  const h = Math.floor(n / 100), r = n % 100, o = [];
+  if (h)
+    o.push(`${MC_ONES[h]} hundred`);
+  if (r)
+    o.push(r < 20 ? MC_ONES[r] : MC_TENS[Math.floor(r / 10)] + (r % 10 ? `-${MC_ONES[r % 10]}` : ""));
+  return o.join(" ");
+};
+var mcWords = (n) => {
+  if (n === 0)
+    return "zero";
+  const parts = [];
+  for (let i = 0;n > 0; i++, n = Math.floor(n / 1000)) {
+    const c = n % 1000;
+    if (c)
+      parts.unshift(`${mcUnder1000(c)}${MC_BIG[i] ? ` ${MC_BIG[i]}` : ""}`);
+  }
+  return parts.join(" ");
+};
+var mcRoman = (s) => {
+  let m;
+  if ((m = /^(?:what is |convert )?(\d{1,4}) (?:in|to|into|as) roman(?: numerals?)?$/.exec(s)) || (m = /^roman numerals? (?:for )?(\d{1,4})$/.exec(s)) || (m = /^(\d{1,4}) roman numerals?$/.exec(s))) {
+    const n = +m[1];
+    if (n < 1 || n > 3999)
+      return null;
+    const r = mcToRoman(n);
+    return mcCard("Roman numerals", r, `${n} = ${r}`, r);
+  }
+  if ((m = /^(?:what is )?([mdclxvi]{1,15}) (?:in|to|into|as) (?:arabic )?(?:numbers?|numerals?|digits|decimal)$/.exec(s)) || (m = /^roman numerals? ([mdclxvi]{1,15})$/.exec(s)) || (m = /^([mdclxvi]{1,15}) (?:roman numerals?|in roman numerals?)$/.exec(s))) {
+    const n = mcFromRoman(m[1]);
+    if (!n || !/roman/.test(s) && m[1].length < 4)
+      return null;
+    return mcCard("Roman numerals", n.toLocaleString("en-US"), `${m[1].toUpperCase()} = ${n}`, n);
+  }
+  if ((m = /^(?:spell |write )?(\d{1,3}(?:,\d{3})*|\d{1,16}) (?:in|to|into|as) (?:english )?words$/.exec(s)) || (m = /^how (?:do you|to) (?:spell|write) (\d{1,3}(?:,\d{3})*|\d{1,16}) in words$/.exec(s))) {
+    const n = mcN(m[1]);
+    if (!Number.isSafeInteger(n))
+      return null;
+    const w = mcWords(n);
+    return mcCard("Number in words", w, `${n.toLocaleString("en-US")} = ${w}`, w);
+  }
+  return null;
+};
+var mcFactor = (n) => {
+  const f = [];
+  for (let p = 2;p * p <= n; p += p === 2 ? 1 : 2)
+    while (n % p === 0) {
+      f.push(p);
+      n /= p;
+    }
+  if (n > 1)
+    f.push(n);
+  return f;
+};
+var mcIsPrime = (n) => n >= 2 && mcFactor(n).length === 1;
+var MC_SUP = (k) => String(k).replace(/\d/g, (d) => "\u2070\xB9\xB2\xB3\u2074\u2075\u2076\u2077\u2078\u2079"[d]);
+var mcPow = (f) => {
+  const c = new Map;
+  f.forEach((p) => c.set(p, (c.get(p) || 0) + 1));
+  return [...c].map(([p, k]) => k > 1 ? `${p.toLocaleString("en-US")}${MC_SUP(k)}` : p.toLocaleString("en-US")).join(" \xD7 ");
+};
+var mcGcd = (a, b) => {
+  while (b)
+    [a, b] = [b, a % b];
+  return a;
+};
+var MC_LIST = "(\\d{1,12}(?:(?:,? and |, ?| )\\d{1,12})+)";
+var mcInts = (t) => t.split(/,? and |, ?| /).map(Number);
+var mcTheory = (s) => {
+  let m;
+  const LIM = 1000000000000;
+  if (m = /^is (\d{1,13}) (?:a )?prime(?: number)?$/.exec(s)) {
+    const n = +m[1];
+    if (n > LIM)
+      return null;
+    let nx = n + 1;
+    while (!mcIsPrime(nx))
+      nx++;
+    if (mcIsPrime(n))
+      return mcCard("Prime number", `Yes, ${n.toLocaleString("en-US")} is prime`, `Only divisible by 1 and itself \xB7 next prime ${nx.toLocaleString("en-US")}`, "yes");
+    const why = n < 2 ? `Primes start at 2` : `${n.toLocaleString("en-US")} = ${mcPow(mcFactor(n))}`;
+    return mcCard("Prime number", `No, ${n.toLocaleString("en-US")} is not prime`, `${why} \xB7 next prime ${nx.toLocaleString("en-US")}`, "no");
+  }
+  if (m = /^(?:prime factors?|prime factori[sz]ation|factori[sz]ation|factori[sz]e) (?:of )?(\d{1,13})$/.exec(s)) {
+    const n = +m[1];
+    if (n < 2 || n > LIM)
+      return null;
+    const f = mcFactor(n), v = mcPow(f);
+    return mcCard("Prime factors", v, `${n.toLocaleString("en-US")} = ${f.join(" \xD7 ")}`, f.join(" \xD7 "));
+  }
+  if (m = /^(?:all )?(?:factors|divisors) of (\d{1,10})$/.exec(s)) {
+    const n = +m[1];
+    if (n < 1 || n > 10000000000)
+      return null;
+    const lo = [], hi = [];
+    for (let d = 1;d * d <= n; d++)
+      if (n % d === 0) {
+        lo.push(d);
+        if (d * d !== n)
+          hi.unshift(n / d);
+      }
+    const all = [...lo, ...hi];
+    if (all.length > 60)
+      return null;
+    return mcCard("Factors", all.join(", "), `${all.length} factors of ${n.toLocaleString("en-US")}`, all.join(", "));
+  }
+  if (m = new RegExp(`^(?:the )?(gcd|gcf|hcf|greatest common (?:factor|divisor)|highest common factor|lcm|least common multiple|lowest common multiple)(?: of)? ${MC_LIST}$`).exec(s)) {
+    const xs = mcInts(m[2]);
+    if (xs.length < 2 || xs.some((x) => x < 1))
+      return null;
+    const lcm = /^l/.test(m[1]);
+    const v = xs.reduce((a, b) => lcm ? a / mcGcd(a, b) * b : mcGcd(a, b));
+    if (!Number.isSafeInteger(v))
+      return null;
+    return mcCard(lcm ? "Least common multiple" : "Greatest common factor", v.toLocaleString("en-US"), `${lcm ? "LCM" : "GCF"} of ${xs.map((x) => x.toLocaleString("en-US")).join(", ")}: ${xs.map((x) => `${x.toLocaleString("en-US")} = ${mcFactor(x).length ? mcPow(mcFactor(x)) : "1"}`).join(" \xB7 ")}`, v);
+  }
+  if ((m = /^(\d{1,4}) (?:choose|c) (\d{1,4})$/.exec(s)) || (m = /^(\d{1,4})c(\d{1,4})$/.exec(s)) || (m = /^(?:combinations|ways to choose) (\d{1,4}) (?:from|of) (\d{1,4})$/.exec(s))) {
+    let n = +m[1], k = +m[2];
+    if (/^(?:combinations|ways)/.test(s))
+      [n, k] = [k, n];
+    if (k > n)
+      return null;
+    let v = 1n;
+    for (let i = 1n;i <= BigInt(Math.min(k, n - k)); i++)
+      v = v * (BigInt(n) - i + 1n) / i;
+    const t = v.toLocaleString("en-US");
+    if (t.length > 40)
+      return null;
+    return mcCard("Combinations", t, `${n} choose ${k} = ${n}! \xF7 (${k}! \xD7 ${n - k}!)`, v.toString());
+  }
+  if (m = /^is (-?\d{1,15}) (?:an? )?(even|odd)(?: number)?$/.exec(s)) {
+    const n = +m[1], ev = n % 2 === 0, yes = m[2] === "even" === ev;
+    return mcCard("Even or odd", `${yes ? "Yes" : "No"}, ${n.toLocaleString("en-US")} is ${ev ? "even" : "odd"}`, ev ? `${n.toLocaleString("en-US")} \xF7 2 = ${(n / 2).toLocaleString("en-US")}` : `${n.toLocaleString("en-US")} \xF7 2 leaves 1`, yes ? "yes" : "no");
+  }
+  return null;
+};
+var MC_STAT = { average: "mean", avg: "mean", mean: "mean", "arithmetic mean": "mean", median: "median", mode: "mode", sum: "sum", total: "sum", range: "range", "standard deviation": "sd", "std dev": "sd", stdev: "sd", "std deviation": "sd", variance: "var", min: "min", minimum: "min", max: "max", maximum: "max" };
+var MC_STW = Object.keys(MC_STAT).sort((a, b) => b.length - a.length).join("|");
+var mcStats = (s) => {
+  const m = new RegExp(`^(?:what is |find |calculate )?(?:the )?(${MC_STW})(?: of)?(?: the numbers)?:? (${MC_NUM}(?:(?:,? and |, ?| ;? ?)${MC_NUM})+)$`).exec(s);
+  if (!m)
+    return null;
+  const xs = m[2].split(/,? and |, | ;? ?|,(?=-?\d)(?!\d{3}\b)/).filter(Boolean).map(mcN);
+  if (xs.length < 2 || xs.length > 200 || xs.some((x) => !Number.isFinite(x)))
+    return null;
+  const what = MC_STAT[m[1]], n = xs.length, sum = xs.reduce((a, b) => a + b, 0), mean = sum / n;
+  const so = [...xs].sort((a, b) => a - b), med = n % 2 ? so[(n - 1) / 2] : (so[n / 2 - 1] + so[n / 2]) / 2;
+  const cnt = new Map;
+  xs.forEach((x) => cnt.set(x, (cnt.get(x) || 0) + 1));
+  const top = Math.max(...cnt.values()), modes = top > 1 ? [...cnt].filter(([, c]) => c === top).map(([x]) => x) : [];
+  const ss = xs.reduce((a, x) => a + (x - mean) ** 2, 0), sdS = Math.sqrt(ss / (n - 1)), sdP = Math.sqrt(ss / n);
+  const f = (x) => fmtNum(x, 8);
+  const val = { mean: f(mean), median: f(med), mode: modes.length ? modes.map(f).join(", ") : "No mode", sum: f(sum), range: f(so[n - 1] - so[0]), sd: f(sdS), var: f(ss / (n - 1)), min: f(so[0]), max: f(so[n - 1]) }[what];
+  const label = { mean: "Average (mean)", median: "Median", mode: "Mode", sum: "Sum", range: "Range", sd: "Standard deviation (sample)", var: "Variance (sample)", min: "Minimum", max: "Maximum" }[what];
+  const facts = [`${n} numbers`, `mean ${f(mean)}`, `median ${f(med)}`, `sum ${f(sum)}`, `min ${f(so[0])}`, `max ${f(so[n - 1])}`, what === "sd" || what === "var" ? `population SD ${f(sdP)}` : ""].filter((x) => x && !new RegExp(`^${what === "mean" ? "mean" : what} `).test(x));
+  return mcCard(label, val, facts.join(" \xB7 "), val.replace(/,(?=\d{3})/g, ""));
+};
+var MC_MATHC = { pi: ["Pi (\u03C0)", Math.PI], "\u03C0": ["Pi (\u03C0)", Math.PI], e: ["Euler's number (e)", Math.E], "euler's number": ["Euler's number (e)", Math.E], "eulers number": ["Euler's number (e)", Math.E], "golden ratio": ["Golden ratio (\u03C6)", (1 + Math.sqrt(5)) / 2], phi: ["Golden ratio (\u03C6)", (1 + Math.sqrt(5)) / 2], "square root of 2": ["Square root of 2", Math.SQRT2], "pythagoras constant": ["Square root of 2", Math.SQRT2] };
+var mcMathConst = (s) => {
+  const m = /^(?:what is |whats |what's )?(?:the )?(?:value of (?:the )?|number )?(pi|\u03C0|e|euler'?s number|golden ratio|phi|square root of 2|pythagoras constant)(?: value| number)?$/.exec(s);
+  if (!m)
+    return null;
+  const bare = m[0] === m[1];
+  if (bare && !/^(?:golden ratio|euler'?s number)$/.test(m[1]))
+    return null;
+  const [label, v] = MC_MATHC[m[1]];
+  return mcCard(label, v.toFixed(15).replace(/0+$/, ""), label.startsWith("Golden") ? "(1 + \u221A5) \xF7 2" : label.startsWith("Euler") ? "Base of the natural logarithm" : label.startsWith("Pi") ? "Circumference \xF7 diameter of any circle" : "\u221A2", v.toFixed(15));
+};
+var MC_LEN = { mm: "mm", millimeters: "mm", millimetres: "mm", cm: "cm", centimeters: "cm", centimetres: "cm", m: "m", meters: "m", metres: "m", meter: "m", metre: "m", km: "km", in: "in", inch: "in", inches: "in", ft: "ft", feet: "ft", foot: "ft", yd: "yd", yards: "yd", mi: "mi", miles: "mi" };
+var MC_LU = `(?: ?(${Object.keys(MC_LEN).sort((a, b) => b.length - a.length).join("|")})\\b)?`;
+var mcGeo = (s) => {
+  const m = /^(?:what is |find |calculate )?(?:the )?(area|circumference|perimeter|volume|surface area) of (?:a |an |the )?(circle|square|rectangle|triangle|sphere|cube|cylinder|cone)(?: with| of| whose)? (.+)$/.exec(s);
+  let hy;
+  if (!m) {
+    if (hy = new RegExp(`^hypotenuse(?: of(?: a triangle)?)?(?: with)?(?: sides| legs)? ${MC_NUM}${MC_LU}(?:,? and |, | by | x | )${MC_NUM}${MC_LU}$`).exec(s)) {
+      const a = mcN(hy[1]), b = mcN(hy[3]), u = MC_LEN[hy[2] || hy[4]] || "";
+      if (!(a > 0 && b > 0))
+        return null;
+      const v = Math.hypot(a, b);
+      return mcCard("Hypotenuse", `${fmtNum(v, 8)}${u ? ` ${u}` : ""}`, `\u221A(${fmtNum(a)}\xB2 + ${fmtNum(b)}\xB2) = ${fmtNum(v, 12)}`, plain(v));
+    }
+    return null;
+  }
+  const [, q, sh, rest] = m;
+  const dims = {}, nums = [];
+  let unit = "";
+  const re = new RegExp(`(?:(radius|r|diameter|d|side|sides|s|length|l|width|w|base|b|height|h)\\s*(?:of|=|is|:)?\\s*)?${MC_NUM}${MC_LU}`, "g");
+  let t = rest.replace(/\b(?:and|by|x|\u00D7)\b/g, " ").replace(/,/g, " ").replace(/\s+/g, " ").trim(), k, used = 0;
+  while (k = re.exec(t)) {
+    used += k[0].length;
+    const name = { r: "radius", d: "diameter", s: "side", sides: "side", l: "length", w: "width", b: "base", h: "height" }[k[1]] || k[1];
+    const v = mcN(k[2]);
+    if (!(v > 0))
+      return null;
+    if (k[3]) {
+      if (unit && MC_LEN[k[3]] !== unit)
+        return null;
+      unit = MC_LEN[k[3]];
+    }
+    if (name && !(name in dims))
+      dims[name] = v;
+    else if (name === "side" || !name)
+      nums.push(v);
+    else
+      return null;
+    if (name === "side" && dims.side !== v)
+      nums.push(v);
+  }
+  if (t.replace(re, "").replace(/\s+/g, "").length)
+    return null;
+  const u = unit ? ` ${unit}` : "", u2 = unit ? ` ${unit}\xB2` : "", u3 = unit ? ` ${unit}\xB3` : "";
+  const pick = (...names) => {
+    for (const nm of names)
+      if (nm in dims)
+        return dims[nm];
+    return nums.length ? nums.shift() : undefined;
+  };
+  const out = (label, v, how, uu) => mcCard(label, `${fmtNum(v, 8)}${uu}`, `${how} = ${fmtNum(v, 12)}${uu}`, plain(v));
+  const F = (x) => fmtNum(x, 12);
+  if (sh === "circle" || sh === "sphere" || sh === "cylinder" || sh === "cone") {
+    let r = dims.radius;
+    if (r == null && dims.diameter != null)
+      r = dims.diameter / 2;
+    if (r == null)
+      r = nums.shift();
+    if (r == null)
+      return null;
+    if (sh === "circle") {
+      if (q === "area")
+        return out("Area of a circle", Math.PI * r * r, `\u03C0 \xD7 ${F(r)}\xB2`, u2);
+      if (q === "circumference" || q === "perimeter")
+        return out("Circumference of a circle", 2 * Math.PI * r, `2 \xD7 \u03C0 \xD7 ${F(r)}`, u);
+      return null;
+    }
+    if (sh === "sphere") {
+      if (q === "volume")
+        return out("Volume of a sphere", 4 / 3 * Math.PI * r ** 3, `4/3 \xD7 \u03C0 \xD7 ${F(r)}\xB3`, u3);
+      if (q === "surface area" || q === "area")
+        return out("Surface area of a sphere", 4 * Math.PI * r * r, `4 \xD7 \u03C0 \xD7 ${F(r)}\xB2`, u2);
+      return null;
+    }
+    const h = dims.height != null ? dims.height : nums.shift();
+    if (h == null)
+      return null;
+    if (sh === "cylinder") {
+      if (q === "volume")
+        return out("Volume of a cylinder", Math.PI * r * r * h, `\u03C0 \xD7 ${F(r)}\xB2 \xD7 ${F(h)}`, u3);
+      if (q === "surface area")
+        return out("Surface area of a cylinder", 2 * Math.PI * r * (r + h), `2 \xD7 \u03C0 \xD7 ${F(r)} \xD7 (${F(r)} + ${F(h)})`, u2);
+      return null;
+    }
+    if (q === "volume")
+      return out("Volume of a cone", Math.PI * r * r * h / 3, `\u03C0 \xD7 ${F(r)}\xB2 \xD7 ${F(h)} \xF7 3`, u3);
+    if (q === "surface area") {
+      const l = Math.hypot(r, h);
+      return out("Surface area of a cone", Math.PI * r * (r + l), `\u03C0 \xD7 ${F(r)} \xD7 (${F(r)} + \u221A(${F(r)}\xB2 + ${F(h)}\xB2))`, u2);
+    }
+    return null;
+  }
+  if (sh === "square" || sh === "cube") {
+    const a = pick("side", "length");
+    if (a == null || nums.length)
+      return null;
+    if (sh === "square" && q === "area")
+      return out("Area of a square", a * a, `${F(a)}\xB2`, u2);
+    if (sh === "square" && q === "perimeter")
+      return out("Perimeter of a square", 4 * a, `4 \xD7 ${F(a)}`, u);
+    if (sh === "cube" && q === "volume")
+      return out("Volume of a cube", a ** 3, `${F(a)}\xB3`, u3);
+    if (sh === "cube" && q === "surface area")
+      return out("Surface area of a cube", 6 * a * a, `6 \xD7 ${F(a)}\xB2`, u2);
+    return null;
+  }
+  if (sh === "rectangle") {
+    const a = pick("length", "base"), b = pick("width", "height");
+    if (a == null || b == null || nums.length)
+      return null;
+    if (q === "area")
+      return out("Area of a rectangle", a * b, `${F(a)} \xD7 ${F(b)}`, u2);
+    if (q === "perimeter")
+      return out("Perimeter of a rectangle", 2 * (a + b), `2 \xD7 (${F(a)} + ${F(b)})`, u);
+    return null;
+  }
+  if (sh === "triangle") {
+    if (dims.base != null && dims.height != null && q === "area")
+      return out("Area of a triangle", dims.base * dims.height / 2, `${F(dims.base)} \xD7 ${F(dims.height)} \xF7 2`, u2);
+    const sd = [dims.side, ...nums].filter((x) => x != null);
+    if (sd.length !== 3 || dims.base != null || dims.height != null)
+      return null;
+    const [a, b, c] = sd, p = (a + b + c) / 2, ar = p * (p - a) * (p - b) * (p - c);
+    if (!(ar > 0))
+      return null;
+    if (q === "perimeter")
+      return out("Perimeter of a triangle", a + b + c, `${F(a)} + ${F(b)} + ${F(c)}`, u);
+    if (q === "area")
+      return out("Area of a triangle", Math.sqrt(ar), `Heron: \u221A(${F(p)} \xD7 ${F(p - a)} \xD7 ${F(p - b)} \xD7 ${F(p - c)})`, u2);
+  }
+  return null;
+};
+var MC_MONEY = "\\$?(\\d{1,3}(?:,\\d{3})+|\\d+(?:\\.\\d+)?)( ?(?:k|thousand|m|million))?";
+var MC_TERM = "(\\d{1,3}(?:\\.\\d+)?) ?(years?|yrs?|y|months?|mos?)";
+var mcAmt = (n, k) => mcN(n) * (!k ? 1 : /^ ?(?:k|thousand)$/.test(k) ? 1000 : 1e6);
+var mcMoney = (x, cur) => `${cur}${x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+var mcLoan = (s) => {
+  let m;
+  const LOAN = "(mortgage|home loan|house loan|loan|car loan|auto loan|student loan|personal loan)";
+  const RATE = "(?:at |@ ?)?(\\d{1,2}(?:\\.\\d+)?) ?%(?: (?:interest|apr|rate|interest rate))?";
+  const TERM = `(?:for |over )?${MC_TERM}`;
+  if ((m = new RegExp(`^(?:monthly )?${LOAN}(?: (?:payment|payments|monthly payment|calculator))?(?: (?:on|for|of))? ${MC_MONEY},? ${RATE},? ${TERM}$`).exec(s)) || (m = new RegExp(`^()${MC_MONEY} ${LOAN} ${RATE},? ${TERM}$`).exec(s))) {
+    let what, amt, k, rate, n, unit;
+    if (m[1] !== "")
+      [, what, amt, k, rate, n, unit] = m;
+    else
+      [, , amt, k, what, rate, n, unit] = m;
+    const P = mcAmt(amt, k), r = +rate / 1200, months = Math.round(/^m/.test(unit) ? +n : +n * 12);
+    if (!(P > 0) || months < 1 || months > 600 || +rate > 50)
+      return null;
+    const pay = r ? P * r / (1 - (1 + r) ** -months) : P / months, total = pay * months;
+    const cur = /\$/.test(s) ? "$" : "";
+    const name = { mortgage: "Mortgage", "home loan": "Mortgage", "house loan": "Mortgage" }[what] || `${what.charAt(0).toUpperCase()}${what.slice(1)}`;
+    return mcCard(`${name} payment`, `${mcMoney(pay, cur)} a month`, `${months} payments \xB7 ${+rate}% a year \xB7 total paid ${mcMoney(total, cur)} \xB7 interest ${mcMoney(total - P, cur)}`, pay.toFixed(2));
+  }
+  const FREQ = { annually: 1, yearly: 1, annual: 1, semiannually: 2, quarterly: 4, monthly: 12, weekly: 52, daily: 365, continuously: 0 };
+  if ((m = new RegExp(`^compound interest(?: on| for| of)? ${MC_MONEY},? ${RATE},? ${TERM}(?: compounded (annually|yearly|annual|semiannually|quarterly|monthly|weekly|daily|continuously))?$`).exec(s)) || (m = new RegExp(`^${MC_MONEY} ${RATE},? ${TERM} compounded (annually|yearly|annual|semiannually|quarterly|monthly|weekly|daily|continuously)$`).exec(s))) {
+    const [, amt, k, rate, n, unit, fq] = m;
+    const P = mcAmt(amt, k), y = /^m/.test(unit) ? +n / 12 : +n, f = fq ? FREQ[fq] : 12, r = +rate / 100;
+    if (!(P > 0) || y <= 0 || y > 100)
+      return null;
+    const A = f ? P * (1 + r / f) ** (f * y) : P * Math.exp(r * y), cur = /\$/.test(s) ? "$" : "";
+    return mcCard("Compound interest", mcMoney(A, cur), `${mcMoney(P, cur)} at ${+rate}% for ${+n} ${unit} compounded ${fq || "monthly"} \xB7 interest ${mcMoney(A - P, cur)}`, A.toFixed(2));
+  }
+  return null;
+};
+var mcBmiCat = (b) => b < 18.5 ? "Underweight (under 18.5)" : b < 25 ? "Healthy weight (18.5 to 24.9)" : b < 30 ? "Overweight (25 to 29.9)" : "Obesity (30 or more)";
+var mcBmi = (s) => {
+  const m = /^(?:(?:what is )?my )?(?:bmi|body mass index)(?: for| of| calculator| with)? (.+)$/.exec(s) || /^(.+?) bmi$/.exec(s);
+  if (!m)
+    return null;
+  let t = ` ${m[1].replace(/,|\band\b/g, " ").replace(/\s+/g, " ").trim()} `, kg, cm, x;
+  if (x = / (\d{2,3}(?:\.\d+)?) ?(?:kg|kgs|kilos?|kilograms?) /.exec(t)) {
+    kg = +x[1];
+    t = t.replace(x[0], " ");
+  } else if (x = / (\d{2,3}(?:\.\d+)?) ?(?:lb|lbs|pounds?) /.exec(t)) {
+    kg = +x[1] * 0.45359237;
+    t = t.replace(x[0], " ");
+  } else if (x = / (\d{1,2}) ?(?:st|stone) ?(?:(\d{1,2}) ?(?:lb|lbs|pounds?))? /.exec(t)) {
+    kg = (+x[1] * 14 + +(x[2] || 0)) * 0.45359237;
+    t = t.replace(x[0], " ");
+  }
+  if (x = / (\d{2,3}(?:\.\d+)?) ?(?:cm|centimeters?|centimetres?) /.exec(t)) {
+    cm = +x[1];
+    t = t.replace(x[0], " ");
+  } else if (x = / ([12](?:\.\d{1,2})) ?(?:m|meters?|metres?) /.exec(t)) {
+    cm = +x[1] * 100;
+    t = t.replace(x[0], " ");
+  } else if (x = / ([4-7]) ?(?:'|ft|feet|foot) ?(?:(\d{1,2}(?:\.\d)?) ?(?:"|''|in|inch|inches)?)? /.exec(t)) {
+    cm = (+x[1] * 12 + +(x[2] || 0)) * 2.54;
+    t = t.replace(x[0], " ");
+  }
+  if (!kg || !cm || t.trim() || kg < 20 || kg > 350 || cm < 100 || cm > 250)
+    return null;
+  const b = kg / (cm / 100) ** 2;
+  return mcCard("BMI", fmtNum(Math.round(b * 10) / 10), `${mcBmiCat(b)} \xB7 ${fmtNum(Math.round(kg * 10) / 10)} kg, ${fmtNum(Math.round(cm))} cm \xB7 weight \xF7 height\xB2`, (Math.round(b * 10) / 10).toFixed(1));
+};
+var MC_RACE = { marathon: 42.195, "half marathon": 21.0975, "half-marathon": 21.0975 };
+var mcClock = (t) => {
+  const p = t.split(":").map(Number);
+  if (p.some((x) => !Number.isFinite(x)) || p.slice(1).some((x) => x >= 60))
+    return null;
+  return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : null;
+};
+var mcMS = (sec) => {
+  sec = Math.round(sec);
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60, p = (v) => String(v).padStart(2, "0");
+  return h ? `${h}:${p(m)}:${p(x)}` : `${m}:${p(x)}`;
+};
+var mcPace = (s) => {
+  const m = /^(?:running )?pace(?: for| of)?(?: an?)? (.+?) (?:in|at) (.+)$/.exec(s) || /^(.+?) in (.+?) pace$/.exec(s) || /^pace (\S+(?: marathon)?) (\d.+)$/.exec(s);
+  if (!m)
+    return null;
+  let km, x;
+  const d = m[1].replace(/^(?:a|an|the) /, "");
+  if (MC_RACE[d])
+    km = MC_RACE[d];
+  else if (x = /^(\d{1,3}(?:\.\d+)?) ?(k|km|kms|kilometers?|kilometres?|mi|miles?|m|meters?|metres?)$/.exec(d))
+    km = +x[1] * (/^k/.test(x[2]) ? 1 : /^mi/.test(x[2]) ? 1.609344 : 0.001);
+  if (!km || km > 500)
+    return null;
+  const sec = /^\d{1,2}:\d{2}(?::\d{2})?$/.test(m[2]) ? mcClock(m[2]) : tmDur(m[2].replace(/\bhrs?\b/g, "hours"));
+  if (!sec || sec < 60)
+    return null;
+  const perKm = sec / km, perMi = perKm * 1.609344;
+  return mcCard("Running pace", `${mcMS(perKm)} per km`, `${mcMS(perMi)} per mile \xB7 ${fmtNum(km / (sec / 3600), 3)} km/h \xB7 ${fmtNum(km, 6)} km in ${mcMS(sec)}`, `${mcMS(perKm)}/km`);
+};
+var mcDue = (s, nowMs) => {
+  const m = /^(?:pregnancy )?due date(?: calculator)?(?: (?:if|from|for|with|by))?(?: (?:my |the )?(?:last (?:menstrual )?period|lmp)(?: (?:was|on|of|started|date))?)? (.+)$/.exec(s);
+  if (!m)
+    return null;
+  const now = new Date(nowMs), p = parseDay(m[1].replace(/^(?:on|the|was) /, ""), now);
+  if (!p || p.name || isNaN(p.d))
+    return null;
+  const lmp = new Date(p.d.getFullYear(), p.d.getMonth(), p.d.getDate()), due = new Date(lmp.getFullYear(), lmp.getMonth(), lmp.getDate() + 280);
+  const days = Math.floor((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - lmp) / 86400000);
+  if (days < -60 || days > 300)
+    return null;
+  const along = days >= 0 && days <= 294 ? ` \xB7 today ${Math.floor(days / 7)} weeks ${days % 7} days` : "";
+  return mcCard("Due date", longDate(due), `40 weeks after the last period began (${longDate(lmp)})${along}`, isoDay(due));
+};
+var moreCalc = (q, nowMs = Date.now()) => {
+  const s = String(q || "").trim().toLowerCase().replace(/[?!]+$|\.$/, "").replace(/\s+/g, " ");
+  if (!s || s.length > 160)
+    return null;
+  return mcBases(s) || mcRoman(s) || mcTheory(s) || mcStats(s) || mcMathConst(s) || mcGeo(s) || mcLoan(s) || mcBmi(s) || mcPace(s) || mcDue(s, nowMs);
+};
+var MC_CST = [
+  ["speed of light in vacuum", "speed of light|speed of light in (?:a )?vacuum|light speed|c in m/s|speed of light constant"],
+  ["Planck constant", "planck(?:'?s)? constant|planck constant h"],
+  ["reduced Planck constant", "reduced planck(?:'?s)? constant|h ?bar|dirac constant"],
+  ["Newtonian constant of gravitation", "gravitational constant|universal gravitational constant|newton(?:'?s)? (?:gravitational )?constant|big g|newtonian constant of gravitation"],
+  ["Avogadro constant", "avogadro(?:'?s)? (?:number|constant)"],
+  ["Boltzmann constant", "boltzmann(?:'?s)? constant"],
+  ["elementary charge", "elementary charge|charge of (?:an |a |the )?(?:electron|proton)|(?:electron|proton) charge"],
+  ["electron mass", "(?:electron mass|mass of (?:an |a |the )?electron)"],
+  ["proton mass", "(?:proton mass|mass of (?:a |the )?proton)"],
+  ["neutron mass", "(?:neutron mass|mass of (?:a |the )?neutron)"],
+  ["molar gas constant", "(?:molar |ideal |universal )?gas constant|r constant"],
+  ["fine-structure constant", "fine[ -]structure constant"],
+  ["Rydberg constant", "rydberg(?:'?s)? constant"],
+  ["Stefan-Boltzmann constant", "stefan[ -]boltzmann constant"],
+  ["Faraday constant", "faraday(?:'?s)? constant"],
+  ["standard acceleration of gravity", "standard gravity|acceleration (?:due to|of) gravity|gravitational acceleration|standard acceleration of gravity"],
+  ["vacuum electric permittivity", "(?:vacuum |electric )?permittivity of (?:free space|(?:a )?vacuum)|vacuum (?:electric )?permittivity|epsilon (?:naught|nought|zero|0)"],
+  ["vacuum mag. permeability", "(?:vacuum |magnetic )?permeability of (?:free space|(?:a )?vacuum)|vacuum (?:magnetic )?permeability|mu (?:naught|nought|zero|0)"],
+  ["Bohr radius", "bohr radius"],
+  ["atomic mass constant", "atomic mass (?:unit|constant)|dalton in kg|unified atomic mass unit"]
+];
+var MC_CST_RE = MC_CST.map(([n, w]) => [n, new RegExp(`^(?:what(?:'s| is) |whats )?(?:the )?(?:value of (?:the )?)?(?:${w})(?: value| in si units)?$`)]);
+var cstQuery = (q) => {
+  const s = String(q || "").trim().toLowerCase().replace(/[?!.]+$/, "").replace(/\s+/g, " ");
+  if (!s || s.length > 80)
+    return null;
+  for (const [n, re] of MC_CST_RE)
+    if (re.test(s))
+      return { n };
+  return null;
+};
+var mcNist = (v) => {
+  const m = /^(-?[\d ]+(?:\.[\d ]+)?)(\.\.\.)?(?: ?e(-?\d+))?$/.exec(String(v).trim());
+  if (!m)
+    return null;
+  const mant = m[1].replace(/ /g, ""), [ip, fp] = mant.split(".");
+  const head = `${Number(ip).toLocaleString("en-US")}${fp ? `.${fp}` : ""}${m[2] ? "\u2026" : ""}`;
+  return m[3] ? `${head} \xD7 10^${m[3].replace("-", MINUS)}` : head;
+};
+var mcUnit = (u) => {
+  const up = [], dn = [];
+  for (const t of String(u || "").trim().split(/\s+/).filter(Boolean)) {
+    const m = /^([A-Za-z]+)(?:\^(-?\d+))?$/.exec(t);
+    if (!m)
+      return String(u).trim();
+    const k = +(m[2] || 1), b = m[1] === "s" || m[1] === "m" || m[1] === "kg" ? m[1] : m[1];
+    (k < 0 ? dn : up).push(`${b}${Math.abs(k) > 1 ? MC_SUP(Math.abs(k)) : ""}`);
+  }
+  if (!dn.length)
+    return up.join("\xB7");
+  return `${up.length ? up.join("\xB7") : "1"}/${dn.length > 1 ? `(${dn.join("\xB7")})` : dn[0]}`;
+};
+var cstAnswer = (cq, c) => {
+  if (!cq || !c || c.n !== cq.n || typeof c.v !== "string")
+    return null;
+  const v = mcNist(c.v);
+  if (!v)
+    return null;
+  const u = mcUnit(c.u), name = `${c.n.charAt(0).toUpperCase()}${c.n.slice(1)}`.replace("mag.", "magnetic");
+  return { kind: "const", label: name, src: "NIST CODATA", value: `${v}${u ? ` ${u}` : ""}`, detail: c.x ? "Exact (defined value of the SI)" : `Uncertainty \xB1 ${mcNist(c.e) || c.e}${u ? ` ${u}` : ""}`, copy: c.v.replace(/ /g, "").replace("...", "") };
+};
 var SNIP_TYPES = [
   { t: "calculator", k: ["calc", "percent"], how: "words" },
   { t: "units", k: ["unit"], how: "words" },
@@ -3348,6 +3898,7 @@ var SNIP_TYPES = [
   { t: "course", k: ["cmu"], how: "live", gate: 1 },
   { t: "food", k: ["food"], how: "live", gate: 1 },
   { t: "almanac", k: ["cal"], how: "live", gate: 1 },
+  { t: "constants", k: ["const"], how: "live", gate: 1 },
   { t: "compare", k: ["compare"], how: "live" },
   { t: "sports", k: ["sports"], how: "live" },
   { t: "picture", k: ["pic"], how: "live" },
@@ -3396,6 +3947,8 @@ var snipWord = (q, now = Date.now(), fx = null) => {
     return "food";
   if (calQuery(s))
     return "almanac";
+  if (cstQuery(s))
+    return "constants";
   if (wxQuery(s))
     return "weather";
   if (stkQuery(s))
@@ -3580,7 +4133,7 @@ var cardUseful = (c, q = "", o = {}) => {
   const W = glance ? ufGlance(c, String(q || ""), o, now) : ufAnswer(c, String(q || ""), o, now);
   return W;
 };
-cardGood.live = { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity };
+cardGood.live = { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity, cstQuery, cstAnswer };
 var TM_UNIT = { h: 3600, hr: 3600, hrs: 3600, hour: 3600, hours: 3600, m: 60, min: 60, mins: 60, minute: 60, minutes: 60, s: 1, sec: 1, secs: 1, second: 1, seconds: 1 };
 var TM_PART = /(\d{1,3}(?:\.\d+)?|an?|half an?) ?(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?![a-z])/g;
 var tmDur = (s) => {
@@ -3652,7 +4205,7 @@ import { lookup } from "node:dns/promises";
 import { createServer as netServer } from "node:net";
 
 // task 240: the one card gate and the live types' rules, shared with the page (answers/13-snip.js puts them on cardGood)
-export const { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity } = cardGood.live;
+export const { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity, cstQuery, cstAnswer } = cardGood.live;
 
 const INFO_HTML =
   `<div class="command-result"><p>Tidies result titles and loads sharper news/video thumbnails on every search page.</p></div>`;
@@ -5321,6 +5874,38 @@ export const calFor = async (cq, o = {}, now = Date.now()) => {
   return null;
 };
 export const _calReset = () => _cal.clear(); // tests
+// ----- server/05-cst.js: physical constants (task 336): NIST's CODATA listing, looked up live when searched -----
+// Alex 2026-12-29: no fact tables in the code; the box names its source; source down = no box. answers/12c-calc.js
+// cstQuery maps the search's words to NIST's own name of the quantity; this reads that one line of NIST's complete
+// listing (a plain text table, the same file for every constant: nothing of the search goes out) and cstAnswer draws
+// it. CODATA changes every four years, so the listing is kept a week (a failed ask is tried again next search).
+// Counted in WHY.cst.
+export const NIST_CST = "https://physics.nist.gov/cuu/Constants/Table/allascii.txt";
+let _cst = null;
+// The listing's rows after its header (Quantity, Value, Uncertainty, Unit): fields apart by 2+ spaces (a value's own
+// digit groups and a unit's parts by one) -> { name: { n, v, e, u, x } }
+export const cstParse = (t) => {
+  const ls = String(t || "").split(/\r?\n/), h = ls.findIndex((l) => /^\s*Quantity\s+Value\s+Uncertainty\s+Unit/.test(l));
+  if (h < 0) return null;
+  const out = {};
+  for (const l of ls.slice(h + 1)) {
+    const [n, v, e, u = ""] = l.trim().split(/\s{2,}/);
+    if (n && v && e && !/^-+$/.test(n)) out[n] = { n, v, e, u, x: e === "(exact)" };
+  }
+  return Object.keys(out).length >= 10 ? out : null;
+};
+export const cstFor = async (cq, now = Date.now()) => {
+  if (!cq || !cq.n) return null;
+  if (!_cst || now - _cst.at > 7 * 86400e3) {
+    const r = await net(NIST_CST, { timeout: 5000, max: 500_000, accept: "text/plain", headers: { "user-agent": "degoog-clean-titles/1.0" } }).catch(() => null);
+    const tb = r && r.status === 200 ? cstParse(r.text) : null;
+    why("cst", tb ? "ok" : `nist ${r && r.status ? `http ${r.status}` : "no answer"}`);
+    if (!tb) return null;
+    _cst = { at: now, tb };
+  }
+  return _cst.tb[cq.n] || why("cst", `not in the listing: ${cq.n}`);
+};
+export const _cstReset = () => { _cst = null; }; // tests
 // ----- server/05-dict.js: dictionary card data (Round 5 5.1.9, task 85): the word -> Wiktionary, cached forever -----
 // SPEC.md Category cards 9 + the 2026-12-07 rule (only on a search that asks about the word: core dictAsk + answers
 // dictQuery decide that on the page; only the word comes here). Meanings + examples from Wiktionary's REST
@@ -11700,6 +12285,15 @@ export const routes = [
     },
   },
   {
+    // Physical constants (task 336): the search's words only; the value is NIST's CODATA listing's (server/05-cst)
+    method: "get",
+    path: "/cst",
+    async handler(req) {
+      const cq = cstQuery(new URL(req.url).searchParams.get("q") || "");
+      return jsonOut(cxSend({ c: cq ? await cstFor(cq) : null }));
+    },
+  },
+  {
     // Round 5 flight card (task 85): the flight number only, with the key from Settings (server/05-flt)
     method: "get",
     path: "/flt",
@@ -13146,7 +13740,8 @@ export const smLook = async (q) => {
 // CX_V 2 (task 176): medicines and free software got a kind (server/03 kpLate) and "none" rows say why: all rows again.
 // CX_V 3 (task 224): + `fail` (the must-show rows that did not show, with their code: m:<step it dropped at>, a:<why held>) and `ms` (the kind's exam time).
 // CX_V 5 (task 335): + almanac (sun, moon, eclipses, public holidays, on this day).
-const CX_V = 5, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
+// CX_V 6 (task 336): + constants (NIST CODATA).
+const CX_V = 6, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
 const CX_TEXT = `
 # person
 marie curie|curie
@@ -13694,6 +14289,27 @@ sugar in a mango
 -low calorie foods
 -nutrition degree
 -iron man
+# constants
+speed of light
+planck constant
+gravitational constant
+avogadro's number
+boltzmann constant
+charge of an electron
+mass of a proton
+gas constant
+-speed of light movie
+-light speed camera
+-planck satellite
+-gravity falls
+-avogadro's restaurant
+-boltzmann brain
+-electron app
+-proton mail
+-gas prices
+-constant headache
+-speed test
+-faraday cage
 # almanac
 sunrise sunset london
 sunset in paris
@@ -13844,6 +14460,7 @@ const CX_DATA = {
   versions: async (q) => { const e = eolQuery(q), j = e ? await eolFor(e.slug) : null; return j && j.cycles ? eolAnswer(e, j.cycles) : null; },
   facts: async (q) => { const w = wdQuery(q), d = w ? await wdFor(w.fact, w.s, w.s2) : null; return d ? wdAnswer(w, d) : null; },
   food: async (q) => { const f = foodQuery(q), d = f ? await Promise.all(f.foods.map((w) => foodFor(w, f.one && f.foods.length === 1))) : null; return d && d.every((x) => x && !x.nf) ? foodAnswer(f, { f: d }) : null; },
+  constants: async (q) => { const c = cstQuery(q); return c ? cstAnswer(c, await cstFor(c)) : null; },
   almanac: async (q) => { const c = calQuery(q); return c ? calAnswer(c, await calFor(c)) : null; },
   course: async (q) => { const id = String(q).trim().replace(/^(\d{2})-?(\d{3})$/, "$1-$2"), c = await cmuFor(id); return c && c.course ? cmuAnswer({ id }, c.course, c.fces) : null; },
   sports: async (q) => { const g = await sportsFor(q); return g ? sportsAnswer(g) : null; },
