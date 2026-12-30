@@ -4,6 +4,7 @@
 // told ct-vision (not Basalt) about games.
 import { test, expect } from "bun:test";
 import fs from "node:fs";
+import { fileURLToPath } from "node:url";
 const S = await import("../files/index.js");
 
 const rs = [{ t: "Golden Gate Bridge history", s: "The Golden Gate Bridge opened in 1937.", u: "https://a.example.com/ggb" }];
@@ -117,3 +118,33 @@ test("task 318.1: a version bump installs packages before switching, and keeps t
   expect(boot.indexOf("use = Choose();")).toBeLessThan(boot.indexOf("File.Exists(Bin)"));
   expect(job).toContain("static string Bin { get { return BinOf(use); } }");
 });
+
+// Task 338 (Alex 2026-12-30): the 35B is the uncensored pack (task 314's numbers); stq3.basalt stays as the fallback when the new
+// file is missing or failed to load, and a watcher that adopts a running Basalt restarts it once, idle, when its config changed
+// (task 318.1: the old settings stayed until Basalt itself restarted).
+test("task 338: the watcher runs the uncensored pack, falls back to stq3, and applies a changed config to an adopted Basalt", () => {
+  const job = fs.readFileSync(new URL("../../autoupdate-job.ps1", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  expect(job).toContain('public const string Want = @"models\\Qwen4-35B-A3B-Uncensored-STQ-3.000bpw-16GB.basalt", Old = @"models\\stq3.basalt";');
+  expect(job).toContain("public static string Pick(bool wantThere, long wantSize, string failed) { return wantThere && failed != Mark(wantSize) ? Want : Old; }");
+  expect(job).toContain('"alias\\": \\"qwen4\\"'); // the API's name stays: degoog, the chat app, OpenCode, OpenWhispr unchanged
+  const boot = job.slice(job.indexOf("static void Boot()"), job.indexOf("static void Mind()"));
+  expect(boot).not.toContain('B(@"models\\stq3.basalt")'); // no hard-coded old pack
+  expect(boot).toMatch(/model = B\(ModelRule\.Pick\(File\.Exists\(w\), ws, failed\)\);/);
+  expect(boot).toContain('": starting " + ModelRule.Old);'); // the fallback is logged
+  expect(boot).toMatch(/if \(!Adopt\(\)\) Launch\(\);\n\s*else \{[\s\S]*stale = ModelRule\.Stale\(/);
+  // a failed load marks the file and starts the old one; Basalt ending before it ever loaded the new one is a failed load
+  expect(job).toMatch(/static void Fail\(string why\) \{[\s\S]*model-failed\.txt[\s\S]*model = B\(ModelRule\.Old\); cfg = Config\(model\); File\.WriteAllText\(B\("degoog\.json"\), cfg\);[\s\S]*Restart\(/);
+  expect(job).toMatch(/if \(!loadedOnce && model == B\(ModelRule\.Want\) && \(DateTime\.Now - started\)\.TotalMinutes < 15\) \{\n\s*new Thread\(\(\) => Fail\(/);
+  // the config a launched Basalt reads is kept, so the next watcher can tell; the restart waits for no answer in flight and no game
+  expect(job).toMatch(/File\.Copy\(B\("degoog\.json"\), B\("running\.json"\), true\)/);
+  expect(job).toMatch(/if \(ModelRule\.RestartNow\(stale, inFlight, paused\)\) \{ stale = false; Restart\("config changed"\); \}/);
+  if (process.platform !== "win32") return;
+  // the watcher compiles this with PowerShell's Add-Type, where a warning is an error (2026-12-30: "Unreachable code" from
+  // Ver == Base on two equal constants made the whole game + Basalt watch fail): compile it the same way and run the rules
+  const ps1 = `$s = [IO.File]::ReadAllText($env:CT_JOB); $a = $s.IndexOf('$gameCs = @"'); $b = $s.IndexOf("\`n" + '"@', $a)
+Invoke-Expression ($s.Substring($a, $b - $a + 3)); Add-Type -TypeDefinition $gameCs -ErrorAction Stop
+$w = [Ct.ModelRule]::Want
+@(([Ct.ModelRule]::Pick($true, 7, '') -eq $w), ([Ct.ModelRule]::Pick($false, 0, '') -eq [Ct.ModelRule]::Old), ([Ct.ModelRule]::Pick($true, 7, [Ct.ModelRule]::Mark(7)) -eq [Ct.ModelRule]::Old), ([Ct.ModelRule]::Pick($true, 8, [Ct.ModelRule]::Mark(7)) -eq $w), ([Ct.ModelRule]::Stale($null, 'x')), (-not [Ct.ModelRule]::Stale('x', 'x')), ([Ct.ModelRule]::RestartNow($true, 0, $false)), (-not [Ct.ModelRule]::RestartNow($true, 1, $false)), (-not [Ct.ModelRule]::RestartNow($true, 0, $true)), (-not [Ct.ModelRule]::RestartNow($false, 0, $false))) -join ','`;
+  const r = Bun.spawnSync(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", ps1], { env: { ...process.env, CT_JOB: fileURLToPath(new URL("../../autoupdate-job.ps1", import.meta.url)) }, stdout: "pipe", stderr: "pipe" });
+  expect(r.stderr.toString() + r.stdout.toString().trim()).toBe(Array(10).fill("True").join(","));
+}, 120000);
