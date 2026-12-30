@@ -103,3 +103,67 @@ export const calc = (q) => {
   return { kind: "calc", label: "Calculator", value: fmtNum(v, 10), detail: `${shown} = ${exact(v)}`, copy: plain(v) };
 };
 
+// ----- Balance a chemical equation (task 334): "balance h2+o2=h2o" -> 2H₂ + O₂ → 2H₂O. Pure math, nothing looked up:
+// atoms counted per element (per letter when typed all lowercase, which keeps every real balance), the one integer
+// solution of the counts' null space; none or more than one = no box.
+const ONE_LETTER = /^[hbcnofpskvyiwu]+$/; // the elements written with one letter: lowercase input made of only these reads as capitals
+const chemAtoms = (f, upper) => {
+  const st = [{}];
+  const re = upper ? /([A-Z][a-z]?)(\d*)|(\()|(\))(\d*)/g : /([a-z])(\d*)|(\()|(\))(\d*)/g;
+  let m, last = 0;
+  while ((m = re.exec(f))) {
+    if (m.index !== last) return null;
+    last = re.lastIndex;
+    if (m[1]) { const t = st[st.length - 1]; t[m[1]] = (t[m[1]] || 0) + Number(m[2] || 1); }
+    else if (m[3]) st.push({});
+    else { if (st.length < 2) return null; const t = st.pop(), k = Number(m[5] || 1), u = st[st.length - 1]; for (const e in t) u[e] = (u[e] || 0) + t[e] * k; }
+  }
+  return last === f.length && st.length === 1 && Object.keys(st[0]).length ? st[0] : null;
+};
+const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
+export const balance = (q) => {
+  const s0 = String(q || "").trim().replace(/[?!.]+$/, "");
+  const lead = /^(?:balance|balancing|balanced)(?: the)?(?: (?:chemical )?equation)?:? /i.exec(s0);
+  const s = lead ? s0.slice(lead[0].length) : s0;
+  if (s.length > 80 || !/^[A-Za-z0-9()+ ]+(?:=|->|→|=>)[A-Za-z0-9()+ ]+$/.test(s)) return null;
+  const [l, r] = s.split(/=>|->|→|=/).map((x) => x.split("+").map((y) => y.trim().replace(/^\d+\s*/, "")));
+  const all = [...l, ...r];
+  if (all.some((x) => !x || !/[A-Za-z]/.test(x)) || all.length < 3 || all.length > 8) return null;
+  if (!lead && !all.some((x) => /\d/.test(x))) return null; // "a+b=c" is algebra
+  const upper = all.some((x) => /[A-Z]/.test(x));
+  const atoms = all.map((x) => chemAtoms(x, upper));
+  if (atoms.some((a) => !a) || new Set(all.map((x) => x.toLowerCase())).size < all.length) return null;
+  const els = [...new Set(atoms.flatMap((a) => Object.keys(a)))];
+  if (!els.every((e) => atoms.slice(0, l.length).some((a) => a[e]) && atoms.slice(l.length).some((a) => a[e]))) return null;
+  // rows = elements, columns = species (products negative); reduced row echelon form in fractions [num, den]
+  const n = all.length, M = els.map((e) => atoms.map((a, i) => (a[e] || 0) * (i < l.length ? 1 : -1)));
+  const piv = [];
+  let row = 0;
+  for (let c = 0; c < n && row < M.length; c++) {
+    const p = M.findIndex((x, i) => i >= row && Math.abs(x[c]) > 1e-9);
+    if (p < 0) continue;
+    [M[row], M[p]] = [M[p], M[row]];
+    const d = M[row][c];
+    M[row] = M[row].map((x) => x / d);
+    for (let i = 0; i < M.length; i++) if (i !== row && Math.abs(M[i][c]) > 1e-9) { const f = M[i][c]; M[i] = M[i].map((x, j) => x - f * M[row][j]); }
+    piv.push(c); row++;
+  }
+  const free = [...Array(n).keys()].filter((c) => !piv.includes(c));
+  if (free.length !== 1) return null;
+  const x = Array(n).fill(0);
+  x[free[0]] = 1;
+  piv.forEach((c, i) => { x[c] = -M[i][free[0]]; });
+  if (x.some((v) => !(v > 1e-9))) return null;
+  // smallest whole numbers
+  let k = 0;
+  for (let t = 1; t <= 1000 && !k; t++) if (x.every((v) => Math.abs(v * t - Math.round(v * t)) < 1e-6)) k = t;
+  if (!k) return null;
+  let co = x.map((v) => Math.round(v * k));
+  const g = co.reduce(gcd);
+  co = co.map((v) => v / g);
+  const shown = (f) => (!upper && ONE_LETTER.test(f.replace(/[\d()]/g, "")) ? f.toUpperCase() : f);
+  const sub = (f) => shown(f).replace(/(?<=[A-Za-z)])\d+/g, (d) => [...d].map((c) => "₀₁₂₃₄₅₆₇₈₉"[c]).join(""));
+  const side = (xs, o) => xs.map((f, i) => `${co[o + i] > 1 ? co[o + i] : ""}${sub(f)}`).join(" + ");
+  const value = `${side(l, 0)} → ${side(r, l.length)}`;
+  return { kind: "calc", label: "Balanced equation", value, detail: `coefficients ${co.join(", ")}`, copy: value };
+};

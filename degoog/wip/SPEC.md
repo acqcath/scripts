@@ -353,6 +353,10 @@ Per category:
 17. Timer, stopwatch, countdown, metronome (task 333, Alex 2026-12-29, "first seven groups"): on-page tools, computed locally,
     nothing sent anywhere; the existing answer card look (the coin card's value row with its pills, one line under it); the
     timer sounds at the end, the metronome clicks (Web Audio); exact wording only. No guitar tuner (not wanted).
+18. Facts: countries, codes, elements, molar mass, planets (task 334, Alex 2026-12-29, "first seven groups"): each fact looked up
+    live when searched at a named source shown in the card's head (Wikidata's current claim only; PubChem for molar mass; NASA
+    for moon counts); no fact tables in the code; source down = no box. Balancing an equation is math, done locally. The
+    existing answer card look (value + one detail line), no new style.
 
 ## 8. Dictionary-like things
 "how about definitions  or anything related never appear anywhere unless i explicitly say definition or some equivalent thing or related thing"

@@ -219,7 +219,20 @@ export const eolFor = async (slug) => {
 // Why a lookup came back empty (last time per feature), for the installer self-check only: no search words kept
 export const WHY = {};
 const why = (k, r) => { WHY[k] = r; return null; };
-const WD = { height: "P2048", population: "P1082", born: "P569", age: "P569", died: "P570", founded: "P571", ceo: "P169", released: "P577", distance: "P625" };
+const WD = { height: "P2048", population: "P1082", born: "P569", age: "P569", died: "P570", founded: "P571", ceo: "P169", released: "P577", distance: "P625",
+  // task 334: p = the asked property (or the first of these the item has), x = a few more shown on the detail line,
+  // cur = the current claim only (an ended one is never shown), n = how many values, hit = the item must be described so,
+  // top = the name's first meaning must be the item (not for runtime, length, codes, elements: the fact itself says what kind of thing it is)
+  capital: { p: ["P36"], cur: 1, n: 3, top: 1 }, currency: { p: ["P38"], cur: 1, n: 3, top: 1 }, president: { p: ["P35"], cur: 1, top: 1 }, pm: { p: ["P6"], cur: 1, top: 1 },
+  area: { p: ["P2046"], n: 4, top: 1 }, languages: { p: ["P37"], cur: 1, n: 6, top: 1 }, director: { p: ["P57"], n: 3, top: 1 }, runtime: { p: ["P2047"], n: 4 },
+  length: { p: ["P2043"], n: 4 }, coords: { p: ["P625"], top: 1 }, ccode: { p: ["P297"], x: ["P298", "P474", "P78"] },
+  callcode: { p: ["P474"], x: ["P297"] }, iso: { p: ["P218", "P297"], x: ["P220", "P298"] }, symbol: { p: ["P246"], x: ["P1086", "P2067"] },
+  amass: { p: ["P2067"], x: ["P246", "P1086"], n: 4 }, anum: { p: ["P1086"], x: ["P246", "P2067"] }, mass: { p: ["P2067"], n: 4, top: 1 },
+  fromearth: { p: ["P2583"], n: 4 }, tld: { p: ["P17"], hit: /domain/i, find: 0 },
+  // a code or number -> the item that holds it (CirrusSearch haswbstatement; the element number is a quantity: SPARQL)
+  dial: { rev: "P474", x: [] }, iata: { rev: "P238" }, elemn: { rev: "P1086", x: ["P246", "P2067"] },
+  molar: { src: "PubChem" }, moons: { src: "NASA" } };
+const wdSpec = (fact) => { const w = WD[fact]; return !w ? null : typeof w === "string" ? { p: [w], x: w === "P569" ? ["P570"] : [], n: 1 } : { x: [], n: 1, find: 1, ...w }; };
 const WD_API = "https://www.wikidata.org/w/api.php";
 // Wikimedia's User-Agent policy asks for a project link; requests without one get throttled (429). degoog's public
 // project page is used: nothing that identifies this server or its owner.
@@ -229,7 +242,8 @@ let _wdBusy = 0; const _wdWait = [];
 const wdSlot = async () => { if (_wdBusy >= 2) await new Promise((ok) => _wdWait.push(ok)); _wdBusy++; };
 const wdFree = () => { _wdBusy--; const n = _wdWait.shift(); if (n) n(); };
 const wdGet = async (params) => {
-  const u = `${WD_API}?${new URLSearchParams({ ...params, format: "json" })}`;
+  const { _again, ...pr } = params;
+  const u = `${WD_API}?${new URLSearchParams({ ...pr, format: "json" })}`;
   await wdSlot();
   let r;
   try {
@@ -239,6 +253,8 @@ const wdGet = async (params) => {
   if (r.status !== 200) { wdGet.last = `wikidata ${params.action} ${r.status ? `http ${r.status}` : "no answer"}`; return null; }
   let j;
   try { j = JSON.parse(r.text); } catch { wdGet.last = `wikidata ${params.action} not JSON`; return null; }
+  // the search back end sheds load now and then ("cirrussearch-too-busy-error"): once more after a second
+  if (j && j.error && /busy|maxlag/i.test(String(j.error.code || "")) && !params._again) { await new Promise((ok) => setTimeout(ok, 1000)); return wdGet({ ...params, _again: 1 }); }
   if (j && j.error) { wdGet.last = `wikidata ${params.action} error ${String(j.error.code || j.error.info || "").slice(0, 40)}`; return null; }
   return j;
 };
@@ -258,45 +274,133 @@ const wdValue = (c) => {
   if (typeof v === "string") return v;
   return null;
 };
-const wdOne = async (name, prop) => {
-  const s = await wdGet({ action: "wbsearchentities", search: name, language: "en", uselang: "en", type: "item", limit: "3" });
-  if (!s) return why("wd", wdGet.last);
-  const hits = (Array.isArray(s.search) ? s.search : []).filter((x) => x && x.id);
+// item ids -> English labels (and descriptions)
+const wdLabels = async (ids) => {
+  if (!ids.length) return {};
+  // many people's names are now kept once for every language ("mul"), not under "en"
+  const e = await wdGet({ action: "wbgetentities", ids: ids.join("|"), props: "labels|descriptions", languages: "en|mul" });
+  const out = {};
+  for (const id of ids) { const x = e && e.entities && e.entities[id], l = x && x.labels && (x.labels.en || x.labels.mul); if (l) out[id] = { label: l.value, desc: (x.descriptions && x.descriptions.en && x.descriptions.en.value) || "" }; }
+  return out;
+};
+const wdVals = (claims, sp) => wdBest(claims).filter((c) => !sp.cur || !(c.qualifiers && c.qualifiers.P582)).map(wdValue).filter(Boolean).slice(0, sp.n);
+// an item's first value of each extra property (strings and quantities as they are, an item by its label)
+const wdExtra = async (id, props) => {
+  const x = {};
+  for (const p of props) {
+    const g = await wdGet({ action: "wbgetclaims", entity: id, property: p });
+    const v = g && wdBest(g.claims && g.claims[p]).map(wdValue).filter(Boolean)[0];
+    if (v && v.id) { const l = await wdLabels([v.id]); if (l[v.id]) x[p] = l[v.id].label; } else if (v) x[p] = v;
+  }
+  return x;
+};
+const wdOne = async (name, sp) => {
+  if (typeof sp === "string") sp = { p: [sp], x: sp === "P569" ? ["P570"] : [], n: 1 };
+  // task 334's facts: the items named exactly so that hold the property, best-known first (CirrusSearch ranks by links:
+  // "jupiter" is the planet, not a ship once called that, "dune" the newest film); else the name search's top three
+  let hits = [], held = null;
+  if (sp.find) {
+    const c = await wdGet({ action: "query", list: "search", srsearch: `inlabel:"${name.replace(/["\\]/g, "")}" haswbstatement:${sp.p.join("|")}`, srlimit: "5", srnamespace: "0", srprop: "" });
+    if (!c) return why("wd", wdGet.last); // Wikidata's search is down: no box (a looser guess could name the wrong thing)
+    const ids = ((c && c.query && c.query.search) || []).map((x) => x.title).filter((x) => /^Q\d+$/.test(x));
+    const l = await wdLabels(ids), low = name.toLowerCase();
+    hits = ids.filter((id) => l[id] && l[id].label.toLowerCase() === low).map((id) => ({ id, label: l[id].label, description: l[id].desc }));
+    held = new Set(ids);
+  }
+  const ws = sp.top || !hits.length ? await wdGet({ action: "wbsearchentities", search: name, language: "en", uselang: "en", type: "item", limit: "3" }) : null;
+  if (!hits.length && !ws) return why("wd", wdGet.last);
+  // what the name means first ("photography" the art, not a film called so): if that doesn't hold the fact, no box
+  const w0 = ws && Array.isArray(ws.search) && ws.search[0];
+  if (sp.top && held && w0 && String(w0.label || "").toLowerCase() === name.toLowerCase() && !held.has(w0.id)) return why("wd", "the name means something else first");
+  const s = hits.length ? { search: hits } : ws;
+  // (no exact name: the name search's top three that also hold the property, so "flight to paris" never finds a river)
+  hits = (Array.isArray(s.search) ? s.search : []).filter((x) => x && x.id && (!held || held.has(x.id)) && (!sp.hit || sp.hit.test(x.description || "")));
   if (!hits.length) return why("wd", "no Wikidata item");
   // The top item first; the next two only if it has no such value (e.g. a disambiguation page came first)
-  const props = prop === "P569" ? ["P569", "P570"] : [prop];
-  let hit = null, got = null, vals = [];
+  let hit = null, vals = [], prop = sp.p[0];
   for (const h of hits) {
-    got = await Promise.all(props.map((p) => wdGet({ action: "wbgetclaims", entity: h.id, property: p })));
-    if (!got[0]) return why("wd", wdGet.last);
-    vals = wdBest(got[0].claims && got[0].claims[prop]).map(wdValue).filter(Boolean).slice(0, 1);
+    for (const p of sp.p) {
+      const got = await wdGet({ action: "wbgetclaims", entity: h.id, property: p });
+      if (!got) return why("wd", wdGet.last);
+      vals = wdVals(got.claims && got.claims[p], sp);
+      if (vals.length) { prop = p; break; }
+    }
     if (vals.length) { hit = h; break; }
   }
   if (!vals.length) return why("wd", "item has no value for it");
   const out = { label: hit.label || name, desc: hit.description || "", v: vals };
-  if (props[1]) { const d = wdBest(got[1] && got[1].claims && got[1].claims.P570).map(wdValue).filter(Boolean)[0]; if (d && d.time) out.died = d.time; }
-  // CEO is another item: its name
-  if (vals[0].id) {
-    const e = await wdGet({ action: "wbgetentities", ids: vals[0].id, props: "labels", languages: "en" });
-    const l = e && e.entities && e.entities[vals[0].id] && e.entities[vals[0].id].labels && e.entities[vals[0].id].labels.en;
-    if (!l || !l.value) return null;
-    out.v = [{ label: l.value }];
+  if (sp.p.length > 1) out.p = prop;
+  const x = sp.x.length ? await wdExtra(hit.id, sp.x) : {};
+  if (x.P570 && x.P570.time) out.died = x.P570.time;
+  delete x.P570;
+  if (Object.keys(x).length) out.x = x;
+  // an item value (CEO, capital, language...) is another item: its name
+  const ids = vals.filter((v) => v.id).map((v) => v.id);
+  if (ids.length) {
+    const l = await wdLabels(ids);
+    out.v = ids.map((id) => l[id] && { label: l[id].label }).filter(Boolean);
+    if (!out.v.length) return null;
   }
   return out;
 };
+// "dial code 44", "airport code jfk", "element 26": the item holding that value (the best-known first: CirrusSearch ranks
+// by links), with its name and description
+const wdRev = async (sp, val) => {
+  let id = null;
+  if (sp.rev === "P1086") {
+    const r = await net(`https://query.wikidata.org/sparql?${new URLSearchParams({ query: `SELECT ?e WHERE { ?e wdt:P31 wd:Q11344 ; wdt:P1086 ?n . FILTER(?n = ${Number(val)}) } LIMIT 1`, format: "json" })}`, { timeout: 5000, max: 100_000, accept: "application/sparql-results+json", headers: WD_UA }).catch(() => null);
+    try { id = r && r.status === 200 ? String(JSON.parse(r.text).results.bindings[0].e.value).split("/").pop() : null; } catch { id = null; }
+    if (!id) return why("wd", `sparql ${r ? r.status : "no answer"}`);
+  } else {
+    const q = await wdGet({ action: "query", list: "search", srsearch: `haswbstatement:${sp.rev}=${sp.rev === "P474" ? `+${val}` : val}`, srlimit: "1", srnamespace: "0" });
+    id = q && q.query && q.query.search && q.query.search[0] && q.query.search[0].title;
+    if (!id || !/^Q\d+$/.test(id)) return why("wd", q ? "no item holds it" : wdGet.last);
+  }
+  const l = (await wdLabels([id]))[id];
+  if (!l) return null;
+  const out = { label: l.label, desc: l.desc, v: [l] };
+  const x = sp.x && sp.x.length ? await wdExtra(id, sp.x) : {};
+  if (Object.keys(x).length) out.x = x;
+  return out;
+};
+// Molar mass (task 334): PubChem (NIH) by the compound's name or formula; only the name goes out
+export const pubchemFor = async (name) => {
+  const r = await net(`https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/${encodeURIComponent(name)}/property/MolecularFormula,MolecularWeight,Title/JSON`, { timeout: 5000, max: 200_000, accept: "application/json" }).catch(() => null);
+  if (!r || r.status !== 200) return why("wd", `pubchem ${r ? r.status : "no answer"}`);
+  let p;
+  try { p = JSON.parse(r.text).PropertyTable.Properties[0]; } catch { return why("wd", "pubchem not JSON"); }
+  const mw = Number(p && p.MolecularWeight);
+  if (!p || !Number.isFinite(mw) || mw <= 0) return why("wd", "pubchem no weight");
+  return { label: String(p.Title || name), desc: "", v: [{ amount: String(mw), unit: "g/mol", f: String(p.MolecularFormula || "") }], src: "PubChem" };
+};
+// Moons (task 334): NASA's own page for the planet ("Saturn has 274 confirmed moons..."), its count sentence only
+export const nasaMoons = async (name) => {
+  if (!/^[a-z]{3,12}$/.test(name)) return null;
+  const r = await net(`https://science.nasa.gov/${name}/moons/`, { timeout: 6000, max: 2_000_000, accept: "text/html" }).catch(() => null);
+  if (!r || r.status !== 200) return why("wd", `nasa ${r ? r.status : "no answer"}`);
+  return nasaMoonsOf(name, r.text);
+};
+export const nasaMoonsOf = (name, html) => {
+  const m = /<meta name="description" content="([^"]*)"/.exec(String(html || ""));
+  const t = m ? m[1].replace(/&#0?39;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"') : "";
+  const n = /^([A-Z][a-z]+) has (more than \d+|\d+|one|two) (?:confirmed |known |officially recognized |named )?moons?\b/.exec(t);
+  if (!n || n[1].toLowerCase() !== name) return why("wd", "nasa no count");
+  const sent = (/^[^.]*?(?:\.(?=\s|$)|$)/.exec(t) || [t])[0].trim();
+  return { label: n[1], desc: sent, v: [{ n: n[2].charAt(0).toUpperCase() + n[2].slice(1) }], src: "NASA" };
+};
 const _wd = new Lru(1000);
 export const wdFor = async (fact, s, s2) => {
-  const prop = WD[fact];
+  const sp = Object.hasOwn(WD, fact) ? wdSpec(fact) : null;
   s = String(s || "").trim().slice(0, 80); s2 = String(s2 || "").trim().slice(0, 80);
-  if (!prop || s.length < 2 || (fact === "distance" && s2.length < 2)) return null;
+  if (!sp || s.length < (sp.rev ? 1 : 2) || (fact === "distance" && s2.length < 2)) return null;
   const key = createHash("sha256").update(`${fact}\n${s}\n${s2}`).digest("hex").slice(0, 24);
   const hit = memoHit(_wd, key, TTL);
   if (hit) return hit.v;
   return shareRun(`wd\n${key}`, async () => {
     let v = null;
     try {
-      v = await wdOne(s, prop);
-      if (v && fact === "distance") { const b = await wdOne(s2, prop); v = b ? { ...v, b } : null; }
+      v = fact === "molar" ? await pubchemFor(s) : fact === "moons" ? await nasaMoons(s.toLowerCase()) : sp.rev ? await wdRev(sp, s) : await wdOne(s, sp);
+      if (v && fact === "distance") { const b = await wdOne(s2, sp); v = b ? { ...v, b } : null; }
     } catch (e) { v = why("wd", `error: ${String(e && e.message || e).slice(0, 80)}`); }
     return memoPut(_wd, key, v, TTL);
   });
