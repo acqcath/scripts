@@ -637,3 +637,5 @@
 {"t":1798693598444,"k":"pc","id":"pc","busy":false,"ver":"v597","upd":"346"}
 {"t":1798693812326,"k":"end","id":"346","h":"f9bb827979","cost":1.4576,"turns":62,"refused":[],"did":"Fixed the failing sockets test: GitHub runs PowerShell as \"pwsh\", not \"powershell\", so the test now accepts either name; the watcher code is unchanged.","more":[],"say":[],"out":"done","v":"v599","pr":1394,"worked":true,"min":24.7,"est":45}
 {"t":1798693816262,"k":"pc","id":"pc","busy":false,"ver":"v597"}
+{"t":1798693820914,"k":"start","id":"347","h":"79af5b75f0","m":"opus"}
+{"t":1798693820914,"k":"start","id":"348","h":"8c9cf49d5c","m":"sonnet"}
