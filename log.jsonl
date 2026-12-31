@@ -632,3 +632,4 @@
 {"t":1798690033937,"k":"start","id":"345.5","h":"8de2dedbf7","m":"sonnet"}
 {"t":1798692326105,"k":"end","id":"345.5","h":"8de2dedbf7","cost":0.2931,"turns":30,"refused":[],"did":"SPEC now says once, next to \"Earns its place\", that a box is built from what it must show and never by filling a frame (SPEC rows 16-19 no longer ask for a detail line); the task brief now tells a change to the page to leave out empty pieces and to look at a phone and PC drawing; `add` refuses an answers, cards or page task whose \"Done when\" doesn't say what the box shows and why.","more":[],"say":[],"out":"done","v":"v597","pr":1393,"worked":true,"min":38.2,"est":30}
 {"t":1798692330862,"k":"start","id":"346","h":"f9bb827979","m":"sonnet"}
+{"t":1798692584270,"k":"pc","id":"pc","busy":false,"ver":"v597"}
