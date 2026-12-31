@@ -10491,17 +10491,17 @@ export const proveFrom = (H, gate = null) => {
 const AIW_HEAD = "You write the AI answer at the top of a search results page, like Google's AI Overview but better: accurate, specific and useful. Use the numbered search results below; state only what they support, and never invent a number or a name. Plain text only: no headings, no bold, no citations or source names, never mention 'the results', 'the search' or 'sources'. Never say you can't answer: give the best answer the results allow. Start with the direct answer.";
 const AIW_SIZE = {
   short: { n: 90, say: "Answer in 1 or 2 short sentences, under 35 words: the answer itself first (the number with its unit, the name, the date, or yes/no), then the one detail that matters most." },
-  medium: { n: 220, say: "Answer in under 90 words: one sentence that answers directly, then the most useful details (why, how, what it is used for, what to pick) as 2-3 more short sentences, or as 3-4 short lines starting with \"- \" when listing things." },
+  medium: { n: 220, say: "Answer in under 90 words: one sentence that answers directly, then up to 3 more short sentences (or up to 4 short lines starting with \"- \" when listing things), each adding something not yet said: a number, a reason, a catch, or what to do next. Stop when nothing new is left; never end by restating the answer." },
   steps: { n: 240, say: "Give the steps as numbered lines (\"1. ...\"), at most 8, each one short imperative step under 14 words. Before them at most one short sentence, only if it is needed." },
 };
 const AIW_FU_TB = "Answer the follow-up question as the table it asks for (its form is given with the question), from the results only.";
-const AIW_FU = "Answer the follow-up question in 1-3 short sentences of plain text, from the results first (say so briefly if they don't settle it).";
+const AIW_FU = "Answer the follow-up question in 1-3 short sentences of plain text, from the results first (say so briefly if they don't settle it). Give only what the earlier answers did not already say.";
 export const AIW = new Lru(300);
 // v321 (task 83): the check's counters live in SPDS.aiwc (saved with the speed counters): before, a restart (every
 // install) zeroed them, so the feed's spd.aiw read n 0 next to 31 answers in spd.ai.aiw. dk = the last 20 dropped
 // sentences' failing number or name ("n:230", "w:Moisseiff"; never the search's words), so task (b) can see whether the
 // check is wrong. Read through aiwS(): ctrApply replaces the object on load.
-const aiwS = () => { const o = SPDS.aiwc || (SPDS.aiwc = {}); for (const [k, v] of [["n", 0], ["fail", 0], ["kept", 0], ["drop", 0], ["d1", 0], ["retry", 0]]) if (typeof o[k] !== "number") o[k] = v; if (!o.sizes || typeof o.sizes !== "object") o.sizes = {}; if (!o.tool || typeof o.tool !== "object") o.tool = { ask: 0, lost: 0, ran: 0, none: 0, back: 0 }; if (!o.rw || typeof o.rw !== "object") o.rw = {}; if (!Array.isArray(o.dk)) o.dk = []; for (const k of ["box", "bg", "fu"]) if (!o[k] || typeof o[k] !== "object") o[k] = { n: 0, fail: 0 }; return o; };
+const aiwS = () => { const o = SPDS.aiwc || (SPDS.aiwc = {}); for (const [k, v] of [["n", 0], ["fail", 0], ["kept", 0], ["drop", 0], ["rep", 0], ["d1", 0], ["retry", 0]]) if (typeof o[k] !== "number") o[k] = v; if (!o.sizes || typeof o.sizes !== "object") o.sizes = {}; if (!o.tool || typeof o.tool !== "object") o.tool = { ask: 0, lost: 0, ran: 0, none: 0, back: 0 }; if (!o.rw || typeof o.rw !== "object") o.rw = {}; if (!Array.isArray(o.dk)) o.dk = []; for (const k of ["box", "bg", "fu"]) if (!o[k] || typeof o[k] !== "object") o[k] = { n: 0, fail: 0 }; return o; };
 // task 242 (task 234: 220 of 1028 answers ended empty, but n counted every hook-started answer, looked at or not): box =
 // answers a page read to their end (fail = ended with nothing shown: the share Alex sees, target under 2%), fu = the same
 // for follow-ups (AI box and facts box), bg = answers that ended before any page asked for them (probe searches, and
@@ -10829,6 +10829,35 @@ export const aiwCut = (t, i, last) => {
   }
   return last ? t.length : -1;
 };
+// ===== Task 350: the AI answer never says the same thing twice =====
+// Alex 2026-12-30, on what was repetitive: "the ai answer". The medium size asked for "2-3 more" sentences whatever the
+// results held, so the 35B padded with a closing line that said the first again ("Wired headphones are the simplest choice"
+// after listing them); the sentence check read each sentence against the results only. Now the size says "up to 3, each
+// adding a number, a reason, a catch or what to do next; stop when nothing new is left", and a follow-up is told to give only
+// what the earlier answers didn't say. Here, in the same per-sentence pass (no second model call): a sentence that brings at
+// most one content word not already in the answer (or, for a follow-up, the earlier answers), and no new number or name, is
+// dropped before it shows; the next sentence takes its place, and the answer may simply end sooner.
+// Measured first on yesterday's 122 recorded exam answers (scratch338 box.json, read blind): 9 sentences only restated an
+// earlier one, 4 more mostly did, all of them rewordings with 2+ new words ("simplest choice", "authoritative reference").
+// No word-count, word-rarity or results-backing line held them apart from right sentences that add something ("Pin 3
+// receives the unregulated DC voltage" has fewer new words than most of them), so this drop stays at sentences with almost
+// no new word: 0 of the 122 answers' 380 right later sentences dropped; the prompt does the rest.
+// The answer's first sentence is never dropped (a follow-up may have to repeat the fact it asks about).
+const aiwSaidWs = (s) => [...new Set(aiwWs(aiwFold(String(s).replace(/^\s*(?:\d+[.)]|[-•*])\s+/, "")).replace(/(\d),(\d{3})(?!\d)/g, "$1$2"))
+  .filter((w) => w !== "|" && (/^\d/.test(w) || (w.length >= 3 && !AIW_STOP.has(w) && !AIW_NEG.has(w)))))];
+const aiwSaidSt = (w) => (/^\d/.test(w) ? w : w.slice(0, Math.max(4, w.length - 2)));
+// "" = sent adds something to before (the text already said), else what it says again ("rep:<its one new word or ->")
+export const aiwSaid = (sent, before) => {
+  const ws = aiwSaidWs(sent);
+  if (ws.length < 3) return ""; // too short to tell
+  const had = aiwSaidWs(before);
+  const nw = ws.filter((w) => !had.some((p) => p === w || (!/^\d/.test(w) && !/^\d/.test(p) && (p.startsWith(aiwSaidSt(w)) || w.startsWith(aiwSaidSt(p))))));
+  if (nw.length > 1) return "";
+  // a new number, or a new name (written capitalized past the sentence's first word), is a new fact by itself
+  const caps = new Set(String(sent).split(/\s+/).slice(1).filter((w) => /^\p{Lu}/u.test(w)).map((w) => aiwFold(w).replace(/[^\p{L}\p{N}]+$/u, "").replace(/['’]s$/, "")));
+  if (nw.some((w) => /^\d/.test(w) || caps.has(w))) return "";
+  return `rep:${(nw[0] || "-").slice(0, 30)}`;
+};
 const aiwFeed = (job, last = false) => {
   for (;;) {
     const e = aiwCut(job.raw, job.pos, last);
@@ -10837,7 +10866,8 @@ const aiwFeed = (job, last = false) => {
     job.pos = e;
     if (!seg.trim()) { if (/\n/.test(seg) && job.shown && !/\n$/.test(job.shown)) job.shown += "\n"; continue; }
     const clean = seg.replace(/\*\*|__/g, "").replace(/^(\s*)#+\s*/, "$1");
-    const why = aiwWhy(clean.trim(), job.hay);
+    const why = aiwWhy(clean.trim(), job.hay) || (job.kept ? aiwSaid(clean, `${job.shown} ${job.f ? `${job.base} ${job.h.map((x) => x[1]).join(" ")}` : ""}`) : "");
+    if (why.startsWith("rep:")) job.rep = (job.rep || 0) + 1;
     if (!why) { job.shown += clean; job.kept++; if (!job.first) job.first = Date.now() - job.t0; }
     else { if (!job.kept && !job.drop) job.d1 = true; job.drop++; if (job.mine) { const dk = aiwS().dk; dk.push(why); if (dk.length > 20) dk.shift(); } if (/\n$/.test(seg) && job.shown && !/\n$/.test(job.shown)) job.shown += "\n"; }
   }
@@ -11276,7 +11306,7 @@ const aiwRun = async (job) => {
   if (!job.seen) aiwTally("bg", job);
   if (!job.mine) return aiwWake(job);
   const S = aiwS();
-  S.n++; if (job.fail) S.fail++; S.kept += job.kept; S.drop += job.drop; if (job.d1) S.d1++; if (job.retry) S.retry++;
+  S.n++; if (job.fail) S.fail++; S.kept += job.kept; S.drop += job.drop; S.rep += job.rep || 0; if (job.d1) S.d1++; if (job.retry) S.retry++;
   if (!job.f) { const z = S.sizes[job.size] || (S.sizes[job.size] = { n: 0, w: [] }); z.n++; z.w.push(job.shown.split(/\s+/).filter(Boolean).length); if (z.w.length > 100) z.w.shift(); }
   const o = SPDS.ai.aiw || (SPDS.ai.aiw = { n: 0, look: 0 });
   o.n++; if (meta && meta.lookup) o.look++;
@@ -11338,7 +11368,7 @@ export const aiwPoll = async (b, ms = 8000) => {
   if (job.done && !job.told) { job.told = true; aiwTally(job.f ? "fu" : "box", job); try { ctrSave(); } catch {} }
   return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size, ...(job.done && job.tb ? { tb: job.tb } : {}), ...((job.game || job.off || job.nb) && job.fail ? { g: job.game ? 1 : job.off ? 2 : 3 } : {}) };
 };
-export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, d1: S.d1, retry: S.retry, box: { ...S.box }, fu: { ...S.fu }, tool: { ...S.tool }, bg: { ...S.bg }, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };
+export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, rep: S.rep, d1: S.d1, retry: S.retry, box: { ...S.box }, fu: { ...S.fu }, tool: { ...S.tool }, bg: { ...S.bg }, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };
 // ----- server/11-rank.js: results text for the model, the results hook __ctResults (reranker scores, featured snippet) -----
 // ===== Results as ai-summary's model reads them (used by /aiw and the samples probe) =====
 // (M4's shaped answers, /shape with SHAPE_SYS / shapeFor / shapeParse, were cut in task 244: unchecked tables, timelines

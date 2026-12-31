@@ -255,6 +255,9 @@ searches; without one it is the same look without the left part.
   who, yes/no, define) = 2 lines; Medium (why, explain, what is, product overview, best x) = 5 lines; Steps (how to, lists) = 8
   numbered lines. Then the follow-up field. Text past the size = Show more on your tap; it never closes or grows by itself.
   Compare uses the compare rows, not a size.
+- Each thing once (task 350, Alex 2026-12-30 on what was repetitive: "the ai answer"): every line adds what the ones before lack
+  (a number, a reason, a catch, a next step); a line that only says an earlier one again is dropped before it shows, and the
+  answer may end sooner, the box ending with the text as short answers do. A follow-up gives only what is new.
 - No shaped first answers (Alex 2026-12-24, task 244): no AI compare table, timeline, bar chart or steps list in the first answer. An
   X-vs-Y or how-to search gets this checked answer (a how-to's steps stay numbered here); X vs Y with a data compare card gets that card.
   Follow-ups may answer with a table (task 309, Alex 2026-12-27: "this shit should be like gemini just lock in just be better i cut
