@@ -2,6 +2,7 @@
 const fs = require("fs");
 const { Window } = require("happy-dom");
 const CODE = fs.readFileSync(require("path").join(__dirname, "../files/ct-page.js"), "utf8");
+const CSS = fs.readFileSync(require("path").join(__dirname, "../files/custom.css"), "utf8");
 const page = (w = 1280) => {
   const win = new Window({ url: "https://degoog.local/settings" });
   win.happyDOM.setViewport({ width: w, height: 900 });
@@ -13,14 +14,17 @@ const page = (w = 1280) => {
     get: (t, k) => { if (k === "MutationObserver") return MO; if (k === Symbol.unscopables) return undefined; if (!(k in t)) return globalThis[k]; const v = Reflect.get(t, k); return typeof v === "function" && typeof k === "string" && /^[a-z]/.test(k) ? v.bind(t) : v; },
     set: (t, k, v) => { t[k] = v; return true; },
   });
-  const out = new Function("scope", `with (scope) {\nconst __PLUGIN_ID__="clean-titles";\n${CODE}\nreturn { ansCard, answer: CT.answer, wx: (w) => CT.wxAnswer(w, { f: false }) };\n}`)(scope);
+  const out = new Function("scope", `with (scope) {\nconst __PLUGIN_ID__="clean-titles";\n${CODE}\nreturn { ansCard, answer: CT.answer, wx: (w) => CT.wxAnswer(w, { f: false }), CT, live: CT };\n}`)(scope);
+  // task 354: the page's own stylesheet, so a line's wrapping and clipping are the page's
+  const st = win.document.createElement("style"); st.textContent = CSS; win.document.head.append(st);
   return { win, ...out };
 };
 module.exports = { page };
 // What the box shows, as the pieces a person reads: every leaf text (not buttons, the calendar or "Copied"), cut at " · "
 // A strip's cells (the weather's hours and days) are a table: same numbers in two cells are two facts, so a cell is only
 // held against the box's other pieces (today's high at the top and in the Today row: a repeat)
-const CELL = ".ct-wx-hr, .ct-wx-day";
+// (task 354: a list's rows are cells too: recipes side by side, a word's senses)
+const CELL = ".ct-wx-hr, .ct-wx-day, .ct-rcp > *, .ct-dict-ol > li";
 const pieces = (box, cells) => {
   const out = [];
   const walk = (el) => {
@@ -63,3 +67,24 @@ const repeats = (box) => {
   return [...seen].filter(([, ix]) => ix.size > 1 && [...ix].some((i) => !cells[i])).map(([f, ix]) => [f, [...ix].map((i) => ps[i])]);
 };
 module.exports.pieces = pieces; module.exports.facts = facts; module.exports.repeats = repeats;
+// Task 354 (Alex: "born 1865" showed as "born 1" on a phone): the texts of a box that run out of it. A text kept on one line
+// (white-space nowrap) inside a box that clips is cut where the box ends; a .ct-fit line shortens at an item (page/09c
+// fitLine) and is never cut. happy-dom draws no layout, so a text's width is its letters at the font's size (0.5 em each,
+// a fair average of the page's sans; capitals and digits are wider) against the results column (phone: the screen less
+// 16 px each side; PC: 652 px).
+const cuts = (box, win, w) => {
+  const room = w < 768 ? w - 32 : 652, out = [];
+  for (const el of box.querySelectorAll("*")) {
+    if (el.closest("button, select, option, .ct-cal, .ct-ans-copied, [hidden], .ct-fit")) continue;
+    const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join("").trim();
+    if (!own) continue;
+    const cs = win.getComputedStyle(el);
+    if (cs.whiteSpace !== "nowrap" && cs.whiteSpace !== "pre") continue;
+    let clip = false;
+    for (let a = el; a && a !== box.parentNode; a = a.parentElement) { const s = win.getComputedStyle(a); if (/hidden|clip/.test(`${s.overflow} ${s.overflowX}`) || s.textOverflow === "ellipsis") { clip = true; break; } }
+    const px = el.textContent.trim().length * 0.5 * (parseFloat(cs.fontSize) || 16);
+    if (clip && px > room) out.push(`${el.className || el.tagName}: "${el.textContent.trim()}" (${Math.round(px)} of ${room} px)`);
+  }
+  return out;
+};
+module.exports.cuts = cuts;
