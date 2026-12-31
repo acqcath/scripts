@@ -283,7 +283,7 @@ const snapTake = (state) => {
   const shifts = SNAP_SHIFT.filter((x) => performance.now() - x.t < 15000).map((x) => `${x.v.toFixed(3)} ${x.src.join(" | ")}`);
   const lines = shown.slice(0, 160).map(([e, r, cs, t]) => `${snapName(e)} ${R(r)}${cs.position === "fixed" || cs.position === "sticky" ? " " + cs.position : ""}${t ? ` "${t.slice(0, 50)}"` : ""}`);
   return { state, at: Math.round(performance.now()), view: `${W}x${H}${vv ? ` visible ${Math.round(vv.width)}x${Math.round(vv.height)}+${Math.round(vv.offsetTop)}` : ""} scroll ${Math.round(scrollY)} dpr ${devicePixelRatio}`,
-    ua: navigator.userAgent.slice(0, 160), gap, push: (() => { const l = document.getElementById("results-layout"); return l ? parseFloat(l.style.getPropertyValue("--ct-top")) || 0 : null; })(), bugs: [...new Set(bugs)].slice(0, 30), errors: SNAP_ERR.slice(-10), shifts: shifts.slice(-8), items: lines };
+    ua: navigator.userAgent.slice(0, 160), gap, bugs: [...new Set(bugs)].slice(0, 30), errors: SNAP_ERR.slice(-10), shifts: shifts.slice(-8), items: lines };
 };
 // ===== Picture of the screen (NEXT task 36, v236): every ⚑ carries what the screen showed, drawn by the page =====
 // A page can't take a real screenshot without a prompt each time (none at all on iPhone), so it draws itself: a copy
@@ -448,7 +448,6 @@ const flagBox = (btn) => {
     if (vv) { vv.removeEventListener("resize", place); vv.removeEventListener("scroll", place); }
     document.removeEventListener("touchmove", still, { capture: true }); document.removeEventListener("visibilitychange", appBack); removeEventListener("pageshow", appBack); if (rafId) cancelAnimationFrame(rafId); rafId = 0;
     document.documentElement.classList.remove("ct-typing");
-    safe("gap", topGap); // measured again now the keyboard and the box are gone (never while they're up: v110)
   };
   // While the note is being typed (phone): the page doesn't scroll (only the note itself, when it's longer than its
   // box), and the sheet is kept on the keyboard every frame (Safari moves the visible area after the focus event)

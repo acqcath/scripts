@@ -5,8 +5,17 @@ Every new decision of Alex goes into the section it touches, in his words where 
 that replaces one here replaces it (no history kept here: git has it). Values in examples are made up.
 
 ## 1. Principles
-Approved by Alex: "check everything". Every change and every review is judged against these and the sections below. Where a
-specific rule below and a principle clash, the specific rule wins (it was made for that case).
+Approved by Alex: "check everything". Every change and every review is judged against these and the sections below.
+Alex, 2026-12-31: "outline ur design principles that way u dont have anything contradictory and everything is a unified form factor. and all decisions make sense and raent just ther because i said sao or u said so"
+Seven, in this order: when two clash, the higher one wins. The lists under them say what each means in detail.
+1. True: nothing it doesn't know is shown. One made-up fact ruins trust in the rest.
+2. What was searched for comes first. That is the whole job.
+3. Fast and private: nothing waits on extras, nothing new leaves the device.
+4. Nothing moves by itself, and it goes straight from A to C ("i dont like when things go from point a to b to c. would much prefer coutting out any middle shit that might occur unexpectedly or even expedctly and just go from point a to c"): a tap lights up, one loading screen, then the results land once; in hand = no loading screen. What is drawn is known before it is drawn (columns, sizes, which box). Counted: the different screens between a tap and done, at most 2.
+5. One thing, one way: the same kind of thing looks and acts the same on every tab and width, and is made in one place in the code.
+6. Everything earns its spot: nothing new to say = gone; a box is as big as what it holds; space belongs to what is shown, so hidden and empty things take none.
+7. Always a next step and a way back.
+A rule below comes from one of these. A rule that clashes with them is wrong and is changed; it does not win by being specific. On purpose, with their reason: dictionary pages never show (section 8: he never searches for them by accident and never wants them); the size of a box settles once, when the results land (4 before 6): later data never resizes it; room for pills is kept only while loading (4 and 6).
 
 Decisions are not frozen: "by the way stop tlelling me about stale deicisions and holding onto them. i gave u the formats and convos as inspiration. pretend that they were form somewhere else, let nothing persist too long. i need u to make use of imagination in order to truly better this into something useable"
 Where Alex hands a call over ("make the best calls, and build them"), Claude makes it and builds it. A design that Claude already knows is bad is
@@ -24,7 +33,7 @@ No reason = remove it or find the right value; counts follow what is actually wo
 3. Earns its place: anything shown must be worth more than what it pushes aside, or it goes. A box is built from what it must show, never by filling a frame: its look is the type, colours and places; a title, a corner note or a line is there only when that box needs it ("can we also et rid of the cause ... make sure all the snippets are optimal in this way", 2026-12-30, after the timer said "5 minutes" three times). A task adding one says what it shows and why each piece is there.
 4. Reversible over destructive: set aside with a way back, unless Alex said a thing should never appear.
 5. Quiet: no filler, no labels stating the obvious, no surprises, nothing that needs Alex.
-6. Specific beats general: the rule made for the exact case wins; write the decision down so the clash never recurs.
+6. Two rules that clash: the principle higher in the list above decides, and the losing rule is changed the same day.
 
 ### Sensibility (acts the way a thoughtful person would expect, without Alex having to think)
 1. Matches intent, not just words (find a site, learn a fact, compare, browse).
@@ -55,6 +64,7 @@ No reason = remove it or find the right value; counts follow what is actually wo
   > body (snippets, facts, answers, buttons, the top box's name) > meta (sources, counts, dates). Phone body 15 px (Apple HIG body
   17 pt, Material 14-16 sp; "i think discussions and forums text might be a smidge too small. u tlel me tho": thread titles match result titles, block headings sit above
   them). A fifth size, "value", only for the one answer number of a category card (section 7). The top box keeps its 24 px line grid.
+- Space between the parts (2026-12-31, "make sure theres never gaps anywhere"): every part has its space under it and none above; 20 px under a row of controls (tabs, pills, the typo line), 16 px at phone width; 24 px between blocks, the same as between two results. Set once in custom.css, never measured by a script (test/gaps.test.js: every mix of parts, tab and width, on the drawn page).
 - One left edge for header, tabs and results at every width, never centred: the top part does not move between tabs and a browser
   sidebar can't throw it off-centre.
 - Windows ("best behavior for my windows… perform well, look good, no bad text formatting at any point, always consistent and expectable"):

@@ -66,6 +66,11 @@ const snipBody = (tx, a) => {
 // box is a pure function of what has arrived, never of the order it arrived in. Sources have a fixed rank (a checked
 // Wikipedia card over product / repo facts over the AI's facts); a card only ever gives way to a higher rank, never to
 // a later arrival of the same or a lower one. The v229 browser memo (it froze a wrong first answer for 12 h) is gone.
+// The one place that turns an answer into its box (principle: one thing, one way). An answer keeps its box: degoog empties the
+// area over the results once more while it draws them, and the box used to be built again there, the facts card in the old plain
+// look (every facts search flashed one box, then showed another 12-60 px shorter; measured 2026-12-31).
+const BOXES = new WeakMap();
+const boxFor = (a) => { let b = BOXES.get(a); if (!b) { b = a.kind === "info" && CT.factKind(a.g) ? factCard(a.g, a) : ansCard(a); BOXES.set(a, b); } return b; };
 const BOX_RANK = { kp: 3, prod: 2, ai: 1 };
 const infoTop = (g, kind, tapped) => {
   const top = document.getElementById("at-a-glance");
@@ -91,7 +96,7 @@ const infoTop = (g, kind, tapped) => {
   const a = { kind: "info", from: kind, label: g.label || (g.src && g.src.t ? `From ${g.src.t}` : "About"), name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", gl: g.gl || null, pic: "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
   // task 221: every other wiki kind gets one look, facts always showing (factCard), drawn in the same pass or on a tap
   const fresh = !tapped && drawnFor !== searchId(), fc = !!CT.factKind(g); // task 228: late data too (same card, in the room already on screen)
-  const card = fc ? factCard(g, a) : ansCard(a);
+  const card = boxFor(a);
   kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
   ansVal = a; aiVal = false;
   if (!fc) setLines(card, lines);

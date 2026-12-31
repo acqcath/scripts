@@ -2026,3 +2026,31 @@ test("date card: a month calendar with the day marked; a month-only search draws
   expect(document.querySelector(".ct-cal")).toBeNull();
   expect(document.querySelector('#at-a-glance > .ct-ans[data-kind="date"]')).toBeNull();
 });
+
+// 2026-12-31 (Alex: "i dont like when things go from point a to b to c. would much prefer ... just go from point a to c"):
+// degoog empties the area over the results once more while it draws them. The box that was there goes back as it was: it used
+// to be built again in another look, so every facts search showed two boxes. Fails up to v613.
+test("one box: emptied by degoog, the same box comes back, never another look of it", async () => {
+  const kp = { qid: "Q999223", title: "Qellan Bridge", name: "Qellan Bridge", type: "structure", desc: "suspension bridge in Vorrik",
+    facts: [{ k: "Location", v: "Vorrik" }, { k: "Height", v: "227 m" }, { k: "Opened", v: "1931" }, { k: "Architect", v: "Bo Park" }] };
+  const res = [{ url: "https://en.wikipedia.org/wiki/Qellan_Bridge", title: "Qellan Bridge - Wikipedia", snippet: "The Qellan Bridge is a suspension bridge in Vorrik." },
+    ...Array.from({ length: 5 }, (_, i) => ({ url: `https://bridges${i}.example.com/qellan`, title: `Qellan Bridge facts ${i}`, snippet: "The Qellan Bridge, a suspension bridge in Vorrik, is 227 m tall and opened in 1931." }))];
+  const a = await run("qellan bridge", { res, engines: 40, bridge: { kp: { data: { kp }, delay: 5 } } });
+  const g = a.document.getElementById("at-a-glance"), box = g.querySelector(".ct-ans");
+  expect(box && box.classList.contains("ct-fc")).toBe(true);
+  g.innerHTML = "";
+  a.fire([]);
+  expect(g.querySelectorAll(".ct-ans").length).toBe(1);
+  expect(g.querySelector(".ct-ans") === box).toBe(true);
+  expect(a.errors).toEqual([]);
+});
+// "mercury" and "iphone 16 vs pixel 9" kept a blank 32 px row under the tabs for good. Fails up to v613.
+test("pills: room kept while loading goes when the results land without any", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Zorbel guide ${i}`, url: `https://site${i}.example.com/z`, snippet: "About zorbel counters.", sources: ["bing"] }));
+  // the last search had pills: the first-paint copy is up with their room, and the placeholder keeps it
+  const held = (win, d) => { const e = { b: [[0, 0, 9, 9, 0]], h: 52 }; for (const k of ["ct-skel1", "ct-skel4"]) win.localStorage.setItem(k, JSON.stringify(Object.fromEntries(["p", "d"].map((x) => [`web|${x}|${win.innerWidth}`, e])))); const c = d.createElement("div"); c.id = "ct-sk0"; d.body.append(c); const sk = d.createElement("div"); sk.className = "skeleton-results"; d.getElementById("results-list").append(sk); };
+  for (const bridge of [{}, { kp: { data: { kp: null }, delay: 5 } }, { kp: { data: { kp: null }, delay: 400 } }]) {
+    const a = await run("zorbel", { res, engines: 40, bridge, pre: held });
+    expect(a.document.querySelectorAll(".ct-mean-hold").length).toBe(0);
+  }
+});

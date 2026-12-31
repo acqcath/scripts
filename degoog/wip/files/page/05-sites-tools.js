@@ -318,7 +318,7 @@ const tools = () => {
   tabs.append(t);
   t.addEventListener("click", () => {
     let f = document.getElementById("ct-adv");
-    if (f) { f.remove(); t.setAttribute("aria-expanded", "false"); topGap(); return; }
+    if (f) { f.remove(); t.setAttribute("aria-expanded", "false"); return; }
     t.setAttribute("aria-expanded", "true");
     let q = "";
     q = qRaw();
@@ -355,7 +355,6 @@ const tools = () => {
       if (nq) { const to = goTo(nq); if (!goSearch(to)) location.href = to; } // task 344.5: in place, as a tab
     });
     tabs.after(f);
-    topGap();
     if (!TOUCH.matches) f.elements.all.focus();
   });
 };

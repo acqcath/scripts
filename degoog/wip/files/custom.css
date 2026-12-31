@@ -62,7 +62,7 @@ html:root { --ct-desc-lh-phone: 22px; --ct-desc-lines: 2; } /* U12: one body siz
 .ct-alts a:visited { color: var(--text-link-visited); }
 .ct-alts a:hover { text-decoration: underline; }
 /* Typo fix line above results (Google's "Showing results for") */
-#ct-fix { margin: 0 0 18px; padding-left: var(--ct-x, 0px); font-size: 14px; line-height: 21px; color: var(--text-secondary); }
+#ct-fix { margin: 0 0 var(--ct-g); padding-left: var(--ct-x, 0px); font-size: 14px; line-height: 21px; color: var(--text-secondary); }
 /* One motion for the whole page (v133, page/11 enterPass): every result, card and block rises 6 px and fades in, once,
    in --ct-dur on one decelerating curve (quick start, soft landing: noticed as "arriving", never as movement to
    follow); a cascade of 20 ms steps (--ct-d) for what arrives together. Pictures inside a box that already entered
@@ -120,15 +120,22 @@ html:root { --ct-desc-lh-phone: 22px; --ct-desc-lines: 2; } /* U12: one body siz
 /* Images tab: no side panel, full width */
 #results-layout.media-mode #sidebar-col,
 #results-layout.media-mode #image-filters-bar { display: none !important; }
-/* flow-root (v196): as a plain block (phones) the first box's top margin (the answer card's 16 px) collapsed through
-   the layout, so --ct-top under 16 px moved nothing and topGap took two passes to land, the second after paint: a 4 px
-   jump of everything under the tabs (headless cls 0.00325 at 390). The desktop grid never collapsed. */
-#results-layout { margin-top: var(--ct-top, 0px) !important; display: flow-root; }
-html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
+/* ===== Space between the parts =====
+   Every part has its space UNDER it and none above, so what is hidden or empty takes its space with it, on every tab and width
+   (test/gaps.test.js measures the drawn page). --ct-g = under a row of controls (tabs, pills, the typo line); 24px = between
+   blocks, the same as between two results. */
+html:root { --ct-g: 20px; }
+@media (max-width: 767px) { html:root { --ct-g: 16px; } }
+#results-layout { margin-top: var(--ct-g) !important; display: flow-root; }
+#at-a-glance { margin: 0 !important; }
+#at-a-glance > *, #sidebar-col :is(#slot-above-sidebar, #slot-below-sidebar, #results-sidebar > *):not(:empty) { margin: 0 0 24px !important; }
+.no-results { padding: 0 0 24px var(--ct-x, 0px) !important; }
+/* nothing under the tabs draws before the tabs do (the answer box showed at the top of the empty page for a frame, then fell 86-148 px) */
+#results-page:has(> #results-tabs:empty) #results-layout { visibility: hidden; }
 /* v153 ⚑: degoog's own glance placeholder (4 grey lines it draws while a slot panel is "pending", then clears when none
    comes) never shows, on any tab: on Web our AI spot already holds the space at its final size, elsewhere it was a box
    that vanished and pulled every result ~160 px up. ai-summary's own skeleton inside its panel is not this one. */
-#at-a-glance > .glance-box:has(> .skeleton-glance) { display: none !important; }
+#at-a-glance > :has(.skeleton-glance):not(.ct-ans, .ct-ai), #at-a-glance > .skeleton-glance { display: none !important; }
 #results-layout.media-mode #results-main { max-width: none !important; }
 /* v259 (⚑ 1795989093802: a list artifact flashes on every Images load): on Images nothing of the list tabs draws, not even
    for the frame before degoog's own tab code settles: no list skeleton cards, no result rows. v262 ⚑ (1796874798385: "why is
@@ -167,7 +174,6 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 
 /* Summary box */
 #at-a-glance > :not(.ct-ans, .ct-ai) {
-  margin: 16px 0 0 -16px !important;
   background: rgba(42, 45, 74, 0.85) !important;
   border: none !important; border-radius: 12px !important;
 }
@@ -179,7 +185,6 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
 /* Phones: panel on top (degoog default), proper spacing, summary card below it */
 @media (max-width: 767px) {
   .sidebar-accordion .degoog-accordion-body { padding-top: 16px !important; }
-  #at-a-glance > :not(.ct-ans, .ct-ai) { margin: 12px 0 12px 0 !important; }
 }
 
 @media (min-width: 768px) {
@@ -235,12 +240,8 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
   #results-layout:not(.media-mode) #results-main > .ct-mean { order: 0; } /* the pills: right under the tabs, above every box */
   #results-layout:not(.media-mode) #sidebar-col {
     grid-column: 1; order: 0; width: auto !important;
-    margin: 0 0 0 -16px !important; max-width: calc(44rem + 16px) !important;
+    max-width: 44rem !important;
   }
-  /* its 16 px sits on what it shows, so an empty column takes no room (test/gaps.test.js) */
-  #results-layout:not(.media-mode) #sidebar-col :is(#slot-above-sidebar, #slot-below-sidebar, #results-sidebar > *):not(:empty) { margin-top: 16px !important; }
-  /* a grid adds the pills' and the box's margins up; a phone's page takes the larger one: 16 px on both */
-  #results-layout:not(.media-mode) .ct-mean + #at-a-glance:not(.ct-blank) { margin-top: -12px !important; }
   #results-layout:not(.media-mode) .skeleton-card,
   #results-layout:not(.media-mode) .command-result { max-width: none !important; }
 }
@@ -280,8 +281,8 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
    15px snippet, 28px between results). Inside a result the lines sit tight so they read as one
    block; the bigger gap between results does the separating. Tab sections below only add differences */
 .result-item { margin: 0 !important; padding: 12px 0 !important; border: 0 !important; }
-/* First result sits a bit closer to the tabs */
-.result-item:nth-child(1 of .result-item) { padding-top: 6px !important; }
+/* the space over the first result shown is its neighbour's above it */
+.result-item:nth-child(1 of .result-item:not([style*="display: none"])) { padding-top: 0 !important; }
 .result-item .result-body { display: flex !important; flex-direction: column !important; }
 .result-item .result-body > * { order: 4; }
 .result-url-row { order: 0 !important; gap: 8px !important; margin-top: 0 !important; height: 18px !important; align-items: center !important; overflow: visible !important; min-width: 0 !important; }
@@ -332,7 +333,6 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
   /* Phones: forums keep the tighter 24px gaps (short results read better close together) */
   @media (max-width: 767px) and (pointer: coarse) {
     & .result-item { padding-block: 12px !important; }
-    & .result-item:nth-child(1 of .result-item) { padding-top: 6px !important; }
   }
 }
 
@@ -362,7 +362,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
   & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) { grid-column: 1 / -1 !important; }
   /* Stories with a picture are tiles; stories without one are a compact list split by thin lines (same as
      Discussions and People also ask), not a stack of mostly-empty tiles */
-  & .result-item:has(.result-thumbnail-wrap:not([style*="none"]) img) { margin: 8px 0 !important; }
+  & .result-item:has(.result-thumbnail-wrap:not([style*="none"]) img) { margin: 0 0 16px !important; }
   & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) { background: transparent !important; border-radius: 0 !important; border-bottom: 1px solid var(--ct-line) !important; }
   & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) .result-body { padding: 12px 16px !important; }
   & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) .result-thumbnail-wrap { display: none !important; }
@@ -384,7 +384,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
      the headline (news sources rarely have a sharp full-width copy, so big banners came out blurry) */
   @media (max-width: 767px) and (pointer: coarse) {
     & :has(> .result-item) { grid-template-columns: minmax(0, 1fr) !important; gap: 0 !important; margin: 0 !important; max-width: none !important; }
-    & .result-item:has(.result-thumbnail-wrap:not([style*="none"]) img) { margin: 6px 0 !important; }
+    & .result-item:has(.result-thumbnail-wrap:not([style*="none"]) img) { margin: 0 0 12px !important; }
     & .result-title { font-size: 18px !important; line-height: 24px !important; }
     & .result-item-inner { flex-direction: row-reverse !important; align-items: flex-start !important; }
     & .result-thumbnail-wrap { order: 0 !important; flex: none !important; width: 92px !important; height: 92px !important; aspect-ratio: auto !important; border-radius: 8px !important; margin: 16px 16px 16px 0 !important; align-self: flex-start !important; }
@@ -759,7 +759,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* v226 (task 18; Alex v187: no quoted sentence anywhere): degoog's own box (one sentence quoted from a result, its
    link, "Found on: <engine>") never shows, with or without our top box. Only that box has .glance-sources. */
 .results-slot-panel:has(.glance-box > .glance-sources), .glance-box:has(> .glance-sources) { display: none !important; }
-.ct-ans { position: relative; margin: 16px 0 8px; padding: 2px 0; cursor: default; border-radius: 8px; }
+.ct-ans { position: relative; padding: 0; cursor: default; border-radius: 8px; }
 .ct-ans[data-copy] { cursor: copy; }
 .ct-ans:focus-visible { outline: 2px solid var(--text-link); outline-offset: 4px; }
 .ct-ans-label { position: relative; font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; }
@@ -843,8 +843,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 
 /* ===== AI spot: reserved before the results are drawn. Task 132: it holds our streamed answer box (.ct-aiw, its own
    size from core aiSize; task 244 cut the shaped answers). ai-summary's panel is never shown. */
-#at-a-glance:has(> .ct-ai) { position: relative; display: flex; flex-direction: column; }
-#at-a-glance > .ct-ai { order: -1; position: relative; margin: 16px 0 8px; }
+#at-a-glance > .ct-ai { position: relative; }
 .ct-ai-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* v222: screen readers only, as on the card */
 .ct-ai-line { display: block; height: 10px; border-radius: 5px; background: var(--bg-light); }
 .ct-ai-line:nth-of-type(3) { width: 60%; }
@@ -1159,7 +1158,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* Meaning switcher (v105): one row of chips at the top of the results, the same on every tab, phone and PC. One
    line always (its height is known before it's drawn): more chips than fit scroll sideways, never wrap or cut. */
 :is(#results-list, #results-main) > .ct-mean { grid-column: 1 / -1; }
-.ct-mean { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 0 12px; padding: 0; }
+.ct-mean { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 0 var(--ct-g); padding: 0; }
 .ct-mean::-webkit-scrollbar { display: none; }
 .ct-mean-a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--border, rgba(82, 90, 154,.4)); border-radius: 16px; font-size: 14px; line-height: 20px; text-decoration: none; white-space: nowrap; }
 /* the glance card's meanings (v135): the same chips, one swipe row under the facts */
@@ -1201,7 +1200,6 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* Phones: the answer area (answer card, AI summary, knowledge panel) keeps the same 24px before what follows as on
    PC (degoog's own 1rem made it 16 on phones only) */
 @media (max-width: 767px) {
-  #at-a-glance:not(:empty) { margin-bottom: 24px !important; }
   .ct-kp { margin-bottom: 24px; }
 }
 /* Image/video preview: the title is the link to the page (picture too); looks like the title, underline on hover */
@@ -1475,7 +1473,7 @@ html:root { --ct-h: 22px; --ct-h-lh: 28px; --ct-t: 21px; --ct-t-lh: 26px; --ct-b
 
 /* task 175: the picture card (SPEC.md The picture card): flat, 18 px corners, 16 px padding, theme colours. Picture 104 px
    wide, 12 px corners (poster 2:3; album, place, product, person square), its frame there before the picture is. */
-#at-a-glance .ct-ans.ct-pc { margin: 16px 0 8px; cursor: pointer; }
+#at-a-glance .ct-ans.ct-pc { cursor: pointer; }
 .ct-pc-main { display: flex; gap: 16px; align-items: flex-start; min-width: 0; }
 .ct-pc-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .ct-pc-name { font-size: 21px; line-height: 26px; font-weight: 500; color: var(--text-primary); text-decoration: none; overflow-wrap: anywhere; }
