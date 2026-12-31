@@ -1550,7 +1550,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `init` :148
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :178
 
-## core.js (940 lines)
+## core.js (939 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -1678,7 +1678,6 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `cardOff` :916
 - **The AI answer's size (v282, NEXT task 42; SPEC.md AI answer: "really be logical here")** :922
   - `aiSize` :932
-  - `prodShow` :939
 
 ## answers/01-math.js (171 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :3
@@ -1790,7 +1789,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `stkWhen` :190
   - `stkAnswer` :192
 
-## answers/08-kp-glance.js (348 lines)
+## answers/08-kp-glance.js (347 lines)
   - `kpQuery` :14
   - `kpNorm` :24
   - `kpMatch` :33
@@ -1811,16 +1810,15 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `cardAsks` :244
   - `glanceKind` :251
   - `cardGood` :254
-  - `kpCompare` :267
-  - `vsQuery` :268
-  - `lyWords` :274
-  - `svcLinks` :282
-  - `kpTrust` :306
-  - `kpGlance` :307
-  - `srcGlance` :314
-  - `ldGlance` :319
-  - `factKind` :336
-  - `factRows` :343
+  - `vsQuery` :267
+  - `lyWords` :273
+  - `svcLinks` :281
+  - `kpTrust` :305
+  - `kpGlance` :306
+  - `srcGlance` :313
+  - `ldGlance` :318
+  - `factKind` :335
+  - `factRows` :342
 
 ## answers/09-meaning.js (171 lines)
   - `meanFold` :9

@@ -18,7 +18,6 @@ test("task 348: the 15 cut types are gone, not blocked: no list, no kind, no exa
   for (const f of ["pkgQuery", "pkgAnswer", "fltQuery", "fltAnswer", "fltUrl", "prodCompare", "priceFill", "picOn", "picLines", "songAct", "vsProd"]) expect([f, typeof A[f]]).toEqual([f, "undefined"]);
   // what the kept cards and the AI answer still use stays: the film's Watch icons, the AI's "x vs y" reading, the repo and recipe cards
   expect(typeof A.svcLinks).toBe("function"); expect(typeof A.vsQuery).toBe("function"); expect(A.svcLinks("song", "x", [], "y")).toEqual([]);
-  expect([A.kpCompare(), A.kpSongAsk(), A.prodGlance()]).toEqual([null, false, null]); // empty stand-ins: build.py's export list is locked
 });
 
 test("task 348: no request is made for a cut card (page asks, server routes, data read)", () => {
