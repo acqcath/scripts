@@ -16,7 +16,7 @@ fi
 cd /tmp/mt/ff
 if [ ! -x x/bin/FirefoxApp/firefox ]; then # Firefox from conda-forge: the one source this sandbox reaches
   f=$(curl -s https://conda.anaconda.org/conda-forge/linux-64/current_repodata.json | python3 -c "import json,sys;d=json.load(sys.stdin);print([k for k,v in d['packages.conda'].items() if v['name']=='firefox'][-1])")
-  curl -s -o f.conda https://conda.anaconda.org/conda-forge/linux-64/$f; python3 -m zipfile -e f.conda .; mkdir -p x; which unzstd >/dev/null || apt-get install -y -qq zstd >/dev/null 2>&1; tar --use-compress-program=unzstd -xf pkg-*.tar.zst -C x
+  curl -s -o f.conda https://conda.anaconda.org/conda-forge/linux-64/$f; python3 -m zipfile -e f.conda .; mkdir -p x; which unzstd >/dev/null || { apt-get update -qq; apt-get install -y -qq zstd; } >/dev/null 2>&1; tar --use-compress-program=unzstd -xf pkg-*.tar.zst -C x
   curl -sL https://github.com/mozilla/geckodriver/releases/download/v0.36.0/geckodriver-v0.36.0-linux64.tar.gz | tar xz; pip install --break-system-packages -q selenium 2>/dev/null
 fi
 cd /tmp/mt/app/materialious; export PUBLIC_INTERNAL_AUTH=true PUBLIC_REQUIRE_AUTH=false PUBLIC_CAPTCHA_DISABLED=true RATE_LIMIT_DISABLED=true COOKIE_SECRET=$(head -c 48 /dev/urandom | base64 | tr -d '\n') DATABASE_CONNECTION_URI=sqlite:////tmp/mt/m.db ORIGIN=http://127.0.0.1:3011 PORT=3000

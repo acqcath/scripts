@@ -47,7 +47,10 @@ SPEC.md holds his decisions; one that clashes with these is brought to him, not 
 - Questions and results for him go into "For Alex"; the degoog chat of 2026-12-31 tells him. Never ask in a chat he doesn't see.
 
 ## Done
-(nothing yet)
+(worked from the degoog chat of 2026-12-31; measured in the test rig, 87 page loads per round, 375 to 2560 px)
+- Step 1: `test-rig/walk.py` (every page and size, list of what is wrong) and `moves.py` (clicks through the app, counts screens). Still missing in them: Firefox, saved real answers, live and upcoming videos.
+- Round 1, each seen before and gone after: search and tags blank until the answer (now the list's shape after 0.25 s); the page started in another dark (#141316) than the theme; page edges 0/12/14/16/24 px, now 16 everywhere; a channel's text at 60% width; the fourth channel tab off a phone's screen; Back stuck in a channel once per tab clicked; the phone's search field stayed open on other pages and hid settings and queue; the side list's names under the menu button; comments pushed the videos down on narrow screens (shift 0.13 to 0.27, now 0.008); names and titles 17 to 21 px high, now 24 and more; the small player on top of settings; settings' save buttons cut off on a phone; an unreadable link in a red box; failed pages had no way on (Try again).
+- Known, not fixed: live videos in lists carry no mark (the app never fills it in for YouTube). Skeletons on quick pages stay unseen for 0.1 s on purpose.
 
 ## For Alex
 (nothing yet)
