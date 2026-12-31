@@ -30,7 +30,8 @@ const PSL = fs.readFileSync(path.join(W, "psl.enc"), "utf8").trim();
 const TPL = fs.readFileSync(path.join(W, "test/fixtures/result.html"), "utf8");
 const IMG = fs.readFileSync(path.join(W, "test/fixtures/image-card.html"), "utf8");
 const HDR = fs.readFileSync(path.join(W, "test/fixtures/header.html"), "utf8");
-const NET = Number(process.env.CT_NET || 400), DG_MS = 150, PAR = Number(process.env.CT_PAR || 4);
+const PVT = fs.readFileSync(path.join(W, "test/fixtures/media-preview.html"), "utf8"); // degoog's own preview panel template (search-templates/media-preview.html)
+const NET = Number(process.env.CT_NET || 400), DG_MS = 150, PAR = Number(process.env.CT_PAR || 6);
 // Written exceptions (kind or category -> why). Nothing else may break a rule.
 const EXCUSE = {
   // "Search instead" keeps the words as typed: its address carries ct_keep, which degoog's own search start drops, so it
@@ -93,6 +94,40 @@ const search = async (q, type, push) => {
   if (seq !== window.__dg.n) return;
   document.getElementById("results-list").innerHTML = j.ctHtml;
 };
+// degoog's picture and video preview (client/modules/media/media.tsx openMediaPreview / closeMediaPreview, as far as this check
+// needs it): a tap on a card fills the panel (title, link, Visit / Watch, Download, the "more" strip), marks the card selected and
+// opens the panel; prev/next open the card before/after; close shuts it and clears the mark. The markup is degoog's own.
+const PV = { idx: -1, sel: "" };
+const pvOpen = (idx, sel) => {
+  const panel = document.getElementById("media-preview-panel"), card = document.querySelector(sel + '[data-idx="' + idx + '"]');
+  if (!panel || !card) return;
+  if (!panel.hasChildNodes()) panel.innerHTML = ${JSON.stringify(PVT)};
+  const vid = sel === ".video-card", im = card.querySelector("img"), src = im ? im.getAttribute("src") : "";
+  const ti = (card.querySelector(".image-title, .video-title") || {}).textContent || "", host = (card.querySelector(".image-source, .video-source") || {}).textContent || "";
+  const href = "https://" + host + "/";
+  const pi = document.getElementById("media-preview-img"); pi.src = src; pi.style.display = "";
+  document.getElementById("media-preview-domain").textContent = host;
+  document.getElementById("media-preview-info").innerHTML = '<h3 class="media-preview-title"></h3><a class="media-preview-link" href="' + href + '">' + host + '</a><div class="media-preview-engines"><span class="result-engine-tag degoog-badge">bing</span></div><div class="media-preview-actions"><a class="degoog-btn degoog-btn--primary media-preview-visit" href="' + href + '">' + (vid ? "Watch" : "Visit") + "</a>" + (vid ? "" : '<a class="degoog-btn degoog-btn--secondary media-preview-download" href="' + src + '" download="image">Download</a>') + "</div>";
+  document.querySelector("#media-preview-info .media-preview-title").textContent = ti;
+  const more = document.getElementById("media-preview-more"); more.replaceChildren();
+  const g = document.createElement("div"); g.className = "media-preview-more-grid";
+  [...document.querySelectorAll(sel)].filter((c) => c !== card).slice(0, 15).forEach((c) => { const b = document.createElement("button"); b.type = "button"; b.className = "media-preview-more-item"; const t = document.createElement("img"); t.className = "media-preview-more-img"; t.src = c.querySelector("img").getAttribute("src"); t.alt = ""; b.append(t); b.addEventListener("click", () => pvOpen(Number(c.dataset.idx), sel)); g.append(b); });
+  more.append(g);
+  document.querySelectorAll(sel).forEach((c) => c.classList.remove("selected")); card.classList.add("selected");
+  PV.idx = idx; PV.sel = sel; panel.classList.add("open");
+  const near = (d) => document.querySelector(sel + '[data-idx="' + (idx + d) + '"]');
+  document.getElementById("media-preview-prev").disabled = !near(-1); document.getElementById("media-preview-next").disabled = !near(1);
+};
+const pvClose = () => { document.getElementById("media-preview-panel")?.classList.remove("open"); document.querySelectorAll(".image-card, .video-card").forEach((c) => c.classList.remove("selected")); PV.idx = -1; };
+document.addEventListener("click", (e) => {
+  const card = e.target.closest && e.target.closest("#results-list .image-card, #results-list .video-card");
+  if (card) { const sel = card.classList.contains("video-card") ? ".video-card" : ".image-card", i = Number(card.dataset.idx); if (document.getElementById("media-preview-panel").classList.contains("open") && PV.idx === i && PV.sel === sel) pvClose(); else pvOpen(i, sel); return; }
+  const pn = e.target.closest && e.target.closest("#media-preview-panel");
+  if (!pn) return;
+  if (e.target.closest("#media-preview-close")) pvClose();
+  else if (e.target.closest("#media-preview-prev")) { if (PV.idx >= 0) pvOpen(PV.idx - 1, PV.sel); }
+  else if (e.target.closest("#media-preview-next")) { if (PV.idx >= 0) pvOpen(PV.idx + 1, PV.sel); }
+});
 addEventListener("popstate", (e) => { const s = e.state; if (s && s.degoog) search(s.query, s.type, null); });
 setTimeout(() => {
   document.getElementById("results-header").innerHTML = ${JSON.stringify(HDR)};
@@ -106,9 +141,9 @@ setTimeout(() => {
   search(q0, t0, null);
 }, ${DG_MS});
 `;
-const page = () => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>/* degoog's own: tabs are pressable, loading shapes have a size */.results-tab{cursor:pointer;display:inline-block;padding:8px 10px}.skeleton-card{padding:8px 0}.skeleton-line{height:14px;margin:6px 0;background:#e4e4e4}.skeleton-image-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.skeleton-image{height:110px;background:#e4e4e4}</style><style id="degoog-custom-css">${CSS}</style>
+const page = () => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>/* degoog's own: tabs are pressable, loading shapes have a size */.results-tab{cursor:pointer;display:inline-block;padding:8px 10px}.image-card,.video-card{cursor:pointer}#media-preview-panel{display:none;position:fixed;left:0;right:0;bottom:0;max-height:70vh;overflow:auto;background:#fff;z-index:50}#media-preview-panel.open{display:block}.media-preview-nav,.media-preview-close{min-width:36px;min-height:36px}.media-preview-img{max-width:100%;max-height:200px}.media-preview-more-item{width:60px;height:60px}.media-preview-more-img{width:100%;height:100%}.skeleton-card{padding:8px 0}.skeleton-line{height:14px;margin:6px 0;background:#e4e4e4}.skeleton-image-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.skeleton-image{height:110px;background:#e4e4e4}</style><style id="degoog-custom-css">${CSS}</style>
 <script>window.CT_PSL=${JSON.stringify(PSL)};localStorage.setItem("ct-sites-auto", ${JSON.stringify(JSON.stringify({ auto: [], seo: false, ai: { on: true } }))});</script></head>
-<body class="has-results"><div id="app"><div id="results-page"><div id="results-header"></div><div id="results-tabs"></div><div id="results-meta"></div><div id="results-layout"><div id="results-main"><div id="at-a-glance"></div><div id="slot-above-results"></div><div id="results-list"></div><div id="pagination"></div></div><div id="sidebar-col"><div id="results-sidebar"></div></div></div></div></div>
+<body class="has-results"><div id="app"><div id="results-page"><div id="results-header"></div><div id="results-tabs"></div><div id="results-meta"></div><div id="results-layout"><div id="results-main"><div id="at-a-glance"></div><div id="slot-above-results"></div><div id="results-list"></div><div id="pagination"></div></div><div id="sidebar-col"><div id="results-sidebar"></div></div><div id="media-preview-panel"></div></div></div></div>
 <script type="module">${FAKE.replace(/<\/script/gi, "<\\/script")}</script><script type="module">const __PLUGIN_ID__="clean-titles";\n${CODE.replace(/<\/script/gi, "<\\/script")}\n</script></body></html>`;
 
 // ---- in the page: find the controls, and record every frame
@@ -154,15 +189,17 @@ const ARM = (i) => {
   // what's above: for a search the bar, tabs, Tools form, pill row; for any other control every box above it
   const fixed = () => ["#results-header", "#results-tabs", "#ct-adv", "#results-main > .ct-mean:not(.ct-mean-hold)"];
   // the area a control changes is the box it is part of (a card, a result, the header, the tab row): what is above that box stays
-  const zone = el.closest("#at-a-glance > *, #results-list > *, #results-main > *, #results-header, #results-tabs, #results-sidebar > *") || el;
+  const zone = el.closest("#at-a-glance > *, #results-list > *, #results-main > *, #results-header, #results-tabs, #results-sidebar > *, #media-preview-panel") || el;
   const er = zone.getBoundingClientRect(), y0 = er.top + sy();
   const above = [...document.querySelectorAll("#results-page *")].filter((x) => ct.vis(x) && !x.contains(el) && !el.contains(x) && !zone.contains(x) && x.getBoundingClientRect().bottom + sy() <= y0 + 0.5 && ![...x.children].some((c) => ct.vis(c))).slice(-80);
   A.above = above;
   const rect = (x) => { const r = x.getBoundingClientRect(); return `${Math.round(r.left)},${Math.round(r.top + sy())},${Math.round(r.width)},${Math.round(r.height)}`; };
   const sigOf = (x) => { if (!x || !x.isConnected) return "gone"; const s = getComputedStyle(x); return [String(x.getAttribute("class")), x.getAttribute("aria-current"), x.getAttribute("aria-expanded"), x.getAttribute("aria-pressed"), x.getAttribute("aria-selected"), (x.textContent || "").slice(0, 60), x.value, s.color, s.backgroundColor, s.borderBottomColor, s.boxShadow, s.textDecorationLine, s.outlineStyle, s.fontWeight, s.opacity, document.activeElement === x].join("|"); };
+  // what the preview panel shows (its picture, title, strip): a control that changes it did something beyond itself
+  const pvSig = () => { const p = document.getElementById("media-preview-panel"); return p && p.classList.contains("open") ? [...p.querySelectorAll("img")].map((i) => i.getAttribute("src")).join(",") + "|" + (p.querySelector(".media-preview-title") || {}).textContent : ""; };
   const visCount = () => { let n = 0; for (const x of document.body.querySelectorAll("*")) if (x.getClientRects().length) n++; return n; };
   const fr = () => {
-    const f = { t: performance.now(), href: location.href, sig: sigOf(A.el), vc: visCount() };
+    const f = { t: performance.now(), href: location.href, sig: sigOf(A.el), vc: visCount(), pv: pvSig() };
     f.top = fixed().map((s) => { const x = document.querySelector(s); return x && ct.vis(x) ? `${s} ${rect(x)} ${x.textContent.replace(/\s+/g, " ").slice(0, 200)}` : `${s} -`; });
     f.ab = above.map((x) => (x.isConnected && ct.vis(x) ? rect(x) : "gone"));
     const L = document.getElementById("results-list");
@@ -175,7 +212,7 @@ const ARM = (i) => {
     A.fr.push(f);
     if (!A.stop && A.fr.length < 900) requestAnimationFrame(fr);
   };
-  const f0 = { t: performance.now(), href: location.href, sig: sigOf(el), vc: visCount() };
+  const f0 = { t: performance.now(), href: location.href, sig: sigOf(el), vc: visCount(), pv: pvSig() };
   A.base = f0;
   // one of a row of choices (a tab, a pill): it must mark itself; a lone button (search, Ask) may show the press by what it opens
   A.choice = !!el.parentElement && [...el.parentElement.children].some((c) => c !== el && ct.vis(c) && ct.kind(c) === ct.kind(el));
@@ -283,12 +320,14 @@ async function main(chromium, outdir) {
     try { R = await p.evaluate(() => { const A = window.__A; A.stop = true; return { choice: A.choice, fr: A.fr, tap: A.tap, clk: A.clk || A.tap, base: A.base, titles: A.titles, row: A.row, leaves: A.leaves || "", active: document.activeElement ? document.activeElement.tagName + "." + document.activeElement.className : "", field: !!(document.activeElement && document.activeElement.matches("input:not([type=button]):not([type=submit]),textarea,select,[contenteditable=true]")), href: location.href }; }); } catch {}
     const fails = [];
     let what;
-    if (!R || st.loads > loads0) what = "reload";
+    // a press that sent the page itself to another site (the preview's picture): the browser's loading shows it
+    if (!R && st.leftTo && st.loads === loads0) what = "leaves";
+    else if (!R || st.loads > loads0) what = "reload";
     else if (R.leaves || st.leftTo || st.popups) what = "leaves";
     else if (R.href !== href0 || st.asks > asks0) what = "search";
     else {
       const last = R.fr.at(-1) || R.base;
-      what = last.vc !== R.base.vc || last.sig.split("|")[2] !== R.base.sig.split("|")[2] ? "menu" : R.field ? "field" : last.sig !== R.base.sig ? "self" : "nothing";
+      what = last.vc !== R.base.vc || last.pv !== R.base.pv || last.sig.split("|")[2] !== R.base.sig.split("|")[2] ? "menu" : R.field ? "field" : last.sig !== R.base.sig ? "self" : "nothing";
     }
     if (R && what === "nothing") {
       // sorted by what it does: a long press on the same spot (copy a fact); judged on that press
@@ -307,7 +346,7 @@ async function main(chromium, outdir) {
       const before = R.fr.filter((f) => f.t <= R.tap).at(-1) || R.fr[0];
       const f1 = after[0];
       // 1: the next frame shows the press (the control looks different, or something opened, or the field has the caret)
-      if (what !== "leaves" && (!f1 || (f1.sig === before.sig && (R.choice || (f1.vc === before.vc && !R.field))))) fails.push(`1 ${R.choice ? "the tapped choice is not marked" : "not shown"} by the next frame`);
+      if (what !== "leaves" && (!f1 || (f1.sig === before.sig && (R.choice || (f1.vc === before.vc && f1.pv === before.pv && !R.field))))) fails.push(`1 ${R.choice ? "the tapped choice is not marked" : "not shown"} by the next frame`);
       if (what === "nothing") fails.push("1 nothing visible happens");
       // 2: what's above stays: same place, same text, every frame
       if (what === "search") {
@@ -344,6 +383,7 @@ async function main(chromium, outdir) {
         else if (back.titles !== R.titles || back.row !== R.row) fails.push("4 back shows something else");
         if (st.asks > asks1) fails.push(`4 back asked the server again (${st.askU.slice(asks1).join(", ")})`);
       }
+    } else if (what === "leaves") { /* the page left: nothing left to watch, the browser's own loading shows it */
     } else if (!/->keep$/.test(x.k)) fails.push("2 the whole page loads again");
     if (st.errors.length) fails.push(`error: ${st.errors[0]}`);
     if (process.env.CT_CTRL_DEBUG && R && fails.length) fs.writeFileSync(path.join(outdir, `frames-${x.width}-${x.tab}-${x.k.replace(/\W+/g, "_").slice(0, 60)}.txt`), R.fr.filter((f) => f.t > R.tap - 40).map((f) => `${Math.round(f.t - R.tap)} old=${f.old} sk=${f.sk} nw=${f.nw} ${f.href.slice(15)} ${f.ls || ""}\n   ${f.top.join(" / ").slice(0, 300)}`).join("\n"));
