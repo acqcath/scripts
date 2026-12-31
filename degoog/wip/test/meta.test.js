@@ -177,3 +177,27 @@ test("reply counts (task 281): a Reddit count set off by separators and ended wi
   expect(C.commentAny("5 yr ago · 1,204 replies, 3 votes").n).toBe(1204);
   expect(C.commentAny("We found 5 comments. Then more")).toBe(null);
 });
+
+// Task 356: the Images engines send each picture's size in their own answers (degoog's result has none); it rides on the
+// result as ctAR (height / width) so the page draws the tile in that shape before the picture arrives. Fails before 356.
+test("image engines: each picture's shape from the engine's own answer", async () => {
+  const q = (o) => JSON.stringify(o).replace(/"/g, "&quot;");
+  const bing = `<a class="iusc" style="height:180px" m="${q({ murl: "https://a.example/full1.jpg", turl: "https://ts1.mm.bing.net/th?id=OIP.aa&pid=15.1" })}" href="/images/search?view=detailV2&amp;exph=1440&amp;expw=1920&amp;q=x">` +
+    `<a class="iusc" m="${q({ murl: "https://a.example/nosize.jpg", turl: "https://ts1.mm.bing.net/th?id=OIP.bb" })}" href="/images/search?q=x">`;
+  await run("Bing Images", "https://www.bing.com/images/async?q=x", bing, []);
+  const brave = `results:[{title:"t",thumbnail:{src:"https://imgs.search.brave.com/abc/rs:fit:500:0",alt:null,height:750,width:500,original:r},properties:{url:r}},{thumbnail:{src:"https://imgs.search.brave.com/def",alt:null,height:null,width:null}}]`;
+  await run("Brave Images", "https://search.brave.com/images?q=x", brave, []);
+  await run("DuckDuckGo Images", "https://duckduckgo.com/i.js?o=json&q=x", JSON.stringify({ results: [{ image: "https://c.example/d.png", thumbnail: "https://tse3.mm.bing.net/th/id/OIP.cc", width: 600, height: 300 }] }), []);
+  const sp = `x\nReact.createElement(UIStartpage.AppSerpImages, ${JSON.stringify({ render: { presenter: { regions: { mainline: [{ display_type: "images-bing", results: [{ clickUrl: "/av/proxy-image?piurl=x", rawImageUrl: "https://e.example/f.jpg", thumbnailUrl: "/av/proxy-image?piurl=th1", width: 1000, height: 1250 }] }] } } } })}),\n`;
+  await run("Startpage Images", "https://www.startpage.com/sp/search?cat=images", sp, []);
+  const got = applied([
+    { url: "https://p1", imageUrl: "https://a.example/full1.jpg", thumbnail: "/api/proxy/image?url=" + encodeURIComponent("https://ts1.mm.bing.net/th?id=OIP.aa&pid=15.1") },
+    { url: "https://p2", imageUrl: "https://a.example/nosize.jpg", thumbnail: "https://ts1.mm.bing.net/th?id=OIP.bb" },
+    { url: "https://p3", imageUrl: "https://x.example/y.jpg", thumbnail: "/api/proxy/image?url=" + encodeURIComponent("https://imgs.search.brave.com/abc/rs:fit:500:0") },
+    { url: "https://p4", imageUrl: "https://x.example/z.jpg", thumbnail: "https://imgs.search.brave.com/def" },
+    { url: "https://p5", imageUrl: "https://c.example/d.png", thumbnail: "https://tse3.mm.bing.net/th/id/OIP.cc" },
+    { url: "https://p6", imageUrl: "https://e.example/f.jpg", thumbnail: "https://www.startpage.com/av/proxy-image?piurl=th1" },
+  ], "images");
+  expect(got.map((r) => r.ctAR)).toEqual([0.75, undefined, 1.5, undefined, 0.5, 1.25]);
+  expect(S.mtStatus()["Bing Images"]).toBeTruthy(); // the share with a size is in the status feed, per engine
+});

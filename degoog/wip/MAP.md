@@ -944,44 +944,48 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `_thFetch` :128
   - `_thReset` :130
 
-## server/18-meta.js (281 lines)
-  - `mtText` :13
-  - `mtVidKey` :18
-  - `mtTitleKey` :23
-  - `mtWhen` :27
-  - `mtVid` :34
-  - `mtPaper` :44
-  - `mtJson` :57
-  - `mtArr` :58
-  - `mtJsStr` :59
-  - `mtBing` :62
-  - `mtBrave` :81
-  - `mtDdg` :90
-  - `mtStartpage` :91
-  - `mtYoutube` :99
-  - `mtEuropepmc` :108
-  - `mtOpenalex` :109
-  - `mtSemantic` :110
-  - `mtCrossref` :114
-  - `mtCore` :115
-  - `mtTag` :116
-  - `mtArxiv` :117
-  - `mtPubmed` :118
-  - `mtParse` :131
-  - `mtShape` :142
-  - `mtMeta` :153
-  - `mtCount` :158
-  - `MT_SPWEB` :168
-  - `mtGsp` :169
-  - `mtWrap` :177
-  - `mtHook` :207
-  - `mtApply` :215
-  - `mtStatus` :225
-  - `mtType` :228
-  - `mtVideoSite` :232
-  - `mtIsVideo` :238
-  - `mtVideosOnly` :239
-  - `mtFill` :257
+## server/18-meta.js (293 lines)
+  - `mtText` :14
+  - `mtVidKey` :19
+  - `mtTitleKey` :24
+  - `mtWhen` :28
+  - `mtVid` :35
+  - `mtPaper` :45
+  - `mtJson` :58
+  - `mtArr` :59
+  - `mtJsStr` :60
+  - `mtPic` :63
+  - `mtBingI` :64
+  - `mtBraveI` :67
+  - `mtBing` :69
+  - `mtBrave` :88
+  - `mtDdg` :97
+  - `mtStartpage` :98
+  - `mtYoutube` :107
+  - `mtEuropepmc` :116
+  - `mtOpenalex` :117
+  - `mtSemantic` :118
+  - `mtCrossref` :122
+  - `mtCore` :123
+  - `mtTag` :124
+  - `mtArxiv` :125
+  - `mtPubmed` :126
+  - `mtParse` :140
+  - `mtShape` :151
+  - `mtAR` :162
+  - `mtMeta` :163
+  - `mtCount` :169
+  - `MT_SPWEB` :179
+  - `mtGsp` :180
+  - `mtWrap` :188
+  - `mtHook` :218
+  - `mtApply` :226
+  - `mtStatus` :237
+  - `mtType` :240
+  - `mtVideoSite` :244
+  - `mtIsVideo` :250
+  - `mtVideosOnly` :251
+  - `mtFill` :269
 
 ## server/19-same.js (51 lines)
 - **Sameness (task 69, Alex 2026-12-10): same input -> same page, by function, never a frozen page** :2
@@ -1216,7 +1220,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `handle` :472
   - `scan` :481
 
-## page/04-early.js (457 lines)
+## page/04-early.js (446 lines)
   - `bangFor` :7
   - `markDrawn` :28
 - **Speed, measured where Alex waits (v213, NEXT task 19)** :36
@@ -1233,13 +1237,12 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ask` :196
   - `kpWith` :203
   - `fixWith` :207
-  - `imPre` :211
-  - `ready` :218
-  - `earlyStart` :220
-  - `nearWord` :332
-  - `lower` :343
-  - `wordsOf` :344
-  - `extras` :346
+  - `ready` :208
+  - `earlyStart` :210
+  - `nearWord` :321
+  - `lower` :332
+  - `wordsOf` :333
+  - `extras` :335
 
 ## page/05-sites-tools.js (363 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -1328,12 +1331,13 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `predNote` :253
   - `predTop` :254
   - `predFinal` :263
-  - `frameAR` :289
-  - `picLoad` :296
+  - `picAR` :290
+  - `frameAR` :291
+  - `picLoad` :298
   - `thumbLoad` :318
   - `noUsage` :330
 
-## page/08-blocks.js (518 lines)
+## page/08-blocks.js (516 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
   - `slSearch` :5
   - `ytId` :21
@@ -1350,22 +1354,21 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `favImg` :103
   - `moreBtn` :110
   - `scroller` :119
-  - `imFrame` :132
-  - `section` :141
-  - `forumRow` :144
-  - `siteName` :163
-  - `videoCard` :164
-  - `storyCard` :189
-  - `vidBoxStack` :201
-  - `used` :228
-  - `shown` :229
-  - `fmtNow` :233
-  - `isBox` :234
-  - `placeAt` :235
-  - `rkBox` :254
-  - `rkSlots` :255
-  - `rkReport` :265
-  - `groups` :278
+  - `section` :139
+  - `forumRow` :142
+  - `siteName` :161
+  - `videoCard` :162
+  - `storyCard` :187
+  - `vidBoxStack` :199
+  - `used` :226
+  - `shown` :227
+  - `fmtNow` :231
+  - `isBox` :232
+  - `placeAt` :233
+  - `rkBox` :252
+  - `rkSlots` :253
+  - `rkReport` :263
+  - `groups` :276
 
 ## page/09a-ai-spot.js (47 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
