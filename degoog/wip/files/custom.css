@@ -238,7 +238,7 @@ html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
     margin: 0 0 0 -16px !important; max-width: calc(44rem + 16px) !important;
   }
   /* its 16 px sits on what it shows, so an empty column takes no room (test/gaps.test.js) */
-  #results-layout:not(.media-mode) #sidebar-col > * { margin-top: 16px !important; }
+  #results-layout:not(.media-mode) #sidebar-col :is(#slot-above-sidebar, #slot-below-sidebar, #results-sidebar > *):not(:empty) { margin-top: 16px !important; }
   /* a grid adds the pills' and the box's margins up; a phone's page takes the larger one: 16 px on both */
   #results-layout:not(.media-mode) .ct-mean + #at-a-glance:not(.ct-blank) { margin-top: -12px !important; }
   #results-layout:not(.media-mode) .skeleton-card,

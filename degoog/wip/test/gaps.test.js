@@ -18,7 +18,7 @@ test("the gap under the pills is 16 px on every width, whatever the empty side c
   const { chromium } = await import(pwDir);
   const browser = await chromium.launch({ executablePath: findChrome(), args: ["--no-sandbox"] });
   try {
-    for (const w of [390, 768, 1280, 1920]) for (const side of ["", '<div style="display:none">x</div>']) {
+    for (const w of [390, 768, 1280, 1920]) for (const side of ["", '<div id="results-sidebar"></div>', '<div id="slot-above-sidebar" style="display:none">x</div><div id="results-sidebar"><div class="skeleton-sidebar-panel"></div></div>']) {
       const p = await browser.newPage({ viewport: { width: w, height: 800 } });
       await p.setContent(page(side));
       const gap = await p.evaluate(() => Math.round(document.querySelector(".ct-ans").getBoundingClientRect().top - document.querySelector(".ct-mean").getBoundingClientRect().bottom));
