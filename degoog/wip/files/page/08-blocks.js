@@ -10,7 +10,7 @@ const slSearch = (host) => {
   f.addEventListener("submit", (e) => {
     e.preventDefault();
     const q = `${i.value.trim() || curQ()} site:${host}`;
-    try { const u = new URL(location.href); u.searchParams.set("q", q); u.searchParams.delete("page"); location.href = u.pathname + u.search; } catch { location.href = `?q=${encodeURIComponent(q)}`; }
+    const to = goTo(q); if (!goSearch(to)) location.href = to; // task 344.5: in place, as a tab
   });
   return f;
 };

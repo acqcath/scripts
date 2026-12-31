@@ -100,10 +100,15 @@ const tabRescue = () => {
   document.addEventListener("click", (e) => {
     const tab = e.target && e.target.closest ? e.target.closest("#results-tabs .results-tab") : null;
     if (!tab || repeating) return; // our own repeated taps never start another rescue
+    // task 344.5: the tapped tab is marked in the next frame, not when degoog's search gets going; so "taken" is
+    // degoog's own new history entry for it (SG moves), not the underline
+    const was = tab.classList.contains("active"), sg0 = SG;
+    if (!was && tab.style.display !== "none") for (const t of tab.parentElement.querySelectorAll(".results-tab")) t.classList.toggle("active", t === tab);
+    if (was) return;
     const id = ++rescueId;
     const t0 = Date.now();
     const tick = () => {
-      if (id !== rescueId || !tab.isConnected || tab.classList.contains("active") || Date.now() - t0 > 12000) return;
+      if (id !== rescueId || !tab.isConnected || SG !== sg0 || Date.now() - t0 > 12000) return;
       repeating = true; try { tab.click(); } finally { repeating = false; }
       setTimeout(tick, 450);
     };

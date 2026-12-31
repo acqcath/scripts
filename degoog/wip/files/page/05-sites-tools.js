@@ -352,7 +352,7 @@ const tools = () => {
       if (v("site")) parts.push(`site:${v("site").replace(/^https?:\/\//, "").replace(/\/.*$/, "")}`);
       if (v("ft")) parts.push(`filetype:${v("ft").replace(/^\./, "")}`);
       const nq = parts.filter(Boolean).join(" ");
-      if (nq) location.href = goTo(nq);
+      if (nq) { const to = goTo(nq); if (!goSearch(to)) location.href = to; } // task 344.5: in place, as a tab
     });
     tabs.after(f);
     topGap();
