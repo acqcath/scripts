@@ -248,7 +248,7 @@ const skel = (root) => {
 // the feed's spd.pred gives the match rate per class and the mean shift in px. Only the class and numbers are sent.
 const PRED = "ct-pred2"; // v402: the meanings row left the list (above the box), so older tops counted it
 const predGet = () => { try { return JSON.parse(localStorage.getItem(PRED) || "{}") || {}; } catch { return {}; } };
-const predK = (cls) => `${curType()}|${PHONE.matches ? "p" : "d"}|${cls}`;
+const predK = (cls, ty = curType()) => `${ty}|${PHONE.matches ? "p" : "d"}|${cls}`;
 let SKP = null; // this search's skeleton: what it predicted
 const predNote = (o) => { const q = curQ(), cls = CT.predClass(q); if (SKP && SKP.q === q.toLowerCase() && SKP.ty === curType()) return; SKP = { q: q.toLowerCase(), ty: curType(), cls, t: performance.now(), top: null, pt: 0, pm: null, ...o }; };
 const predTop = (last, keep) => {

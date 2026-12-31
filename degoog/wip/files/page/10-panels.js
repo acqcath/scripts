@@ -54,8 +54,7 @@ onClick(".ct-qv-b", async (e, b) => {
   const v = j && j.v && Array.isArray(j.v.facts) && Array.isArray(j.v.lists) && Array.isArray(j.v.text) ? j.v : null;
   const nb = qvBox(v);
   box.replaceWith(nb);
-  nb.querySelectorAll(".ct-fit").forEach(fitLine);
-  if (fitRO) fitRO.observe(nb);
+  fitOn(nb);
   // The page says it's for subscribers (isAccessibleForFree: false): the Paywall word joins the source line
   const cite = el.querySelector(".result-cite");
   if (v && v.facts.some(([k, x]) => k === "Access" && x === "Paywall") && cite && !el.querySelector(".result-url-row .ct-paywall:not(.ct-pdf)")) cite.after(mk("span", "ct-paywall", "Paywall"));
@@ -154,13 +153,11 @@ const meanHold = (key, list) => {
   const likely = SKC && SKC.key === key ? SKC.h > 0 : SKP && SKP.q === q && SKP.ty === curType() && SKP.pm === 1; // a copy was up: as it was
   if (meanHoldKey === key) return;
   meanHoldKey = key;
-  if (!likely) { meanDraw(null); return; }
-  const h = mk("nav", "ct-mean ct-mean-hold");
-  h.setAttribute("aria-hidden", "true");
-  h.style.visibility = "hidden";
-  h.append(mk("span", "ct-mean-a", " "));
-  meanDraw(h);
+  meanDraw(likely ? meanRoom() : null);
 };
+const meanRoom = () => { const h = mk("nav", "ct-mean ct-mean-hold"); h.setAttribute("aria-hidden", "true"); h.style.visibility = "hidden"; h.append(mk("span", "ct-mean-a", " ")); return h; };
+// Task 358: a press loading other words decides the row with its loading screen, by meanHold's rule (the old row stayed, then went)
+const meanAt = (q, ty) => { if (SHOW.mean !== false && !meanKept(q)) meanDraw(CT.predPick((predGet()[predK(CT.predClass(q), ty)] || {}).m) === 1 ? meanRoom() : null); };
 const meanPass = () => {
   if (SHOW.mean !== false) meanBox();
   const key = searchId(), list = document.getElementById("results-list");

@@ -1180,7 +1180,7 @@ test("v226: the tab in use is scrolled into the swipeable strip once, never agai
   const box = (left, width) => () => ({ left, right: left + width, width });
   const tab = { getBoundingClientRect: box(480, 70) };
   const row = { clientWidth: 390, scrollLeft: 0, getBoundingClientRect: box(0, 390), querySelector: () => tab };
-  const tabSee = new Function("document", `${src}; return tabSee;`)({ getElementById: () => row });
+  const tabSee = new Function("document", "requestAnimationFrame", `${src}; return tabSee;`)({ getElementById: () => row }, (f) => f()); // task 358: measured in the next frame
   tabSee();
   expect(row.scrollLeft).toBe(320);
   row.scrollLeft = 0; tabSee();
