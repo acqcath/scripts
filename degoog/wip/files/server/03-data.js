@@ -634,12 +634,19 @@ const kpRun = async (name, key) => {
     // in Wikidata's order. No count: the request's page (50, the API's max) is the only bound.
     const nf = (t) => txtWords(t).map((w) => w.replace(/(?<=\p{L}{3}[^s])s$/u, "")).join(" ");
     const want = nf(name);
-    const cand = (s && Array.isArray(s.search) ? s.search : []).filter((x) => x && x.id && x.label && x.description && !/disambiguation|wikimedia|family name|given name|surname|scholarly article|list of/i.test(x.description) && (nf(x.label) === want || nf(x.match && x.match.text) === want));
+    const okD = (x) => x && x.id && x.label && x.description && !/disambiguation|wikimedia|family name|given name|surname|scholarly article|list of/i.test(x.description);
+    const cand = (s && Array.isArray(s.search) ? s.search : []).filter((x) => okD(x) && (nf(x.label) === want || nf(x.match && x.match.text) === want));
+    // task 344.7: things whose name starts with the search ("Delta Air Lines" for "delta"), from the same answer and the
+    // same sitelinks ask (no added wait): server/08 meanSort adds one as a meaning when several results from different
+    // sites are clearly about it
+    const pre = (s && Array.isArray(s.search) ? s.search : []).filter((x) => okD(x) && !cand.includes(x) && nf(x.label).startsWith(`${want} `)).slice(0, Math.max(0, 50 - cand.length));
     const [sl, e] = await Promise.all([
-      cand.length >= 2 ? wdGet({ action: "wbgetentities", ids: cand.map((x) => x.id).join("|"), props: "sitelinks", sitefilter: "enwiki" }) : null,
+      cand.length >= 2 ? wdGet({ action: "wbgetentities", ids: [...cand, ...pre].map((x) => x.id).join("|"), props: "sitelinks", sitefilter: "enwiki" }) : null,
       h && h.id ? wdGet({ action: "wbgetentities", ids: [...new Set([h.id, ...cand.slice(0, KP_MORE + 1).map((x) => x.id)])].join("|"), props: "claims|sitelinks", sitefilter: "enwiki" }) : null,
     ]);
-    const alts = cand.filter((x) => sl && sl.entities && sl.entities[x.id] && sl.entities[x.id].sitelinks && sl.entities[x.id].sitelinks.enwiki).map((x) => ({ id: x.id, label: String(x.label).slice(0, 80), desc: String(x.description).slice(0, 120), wiki: String(sl.entities[x.id].sitelinks.enwiki.title || "").slice(0, 120) }));
+    const wk = (x) => sl && sl.entities && sl.entities[x.id] && sl.entities[x.id].sitelinks && sl.entities[x.id].sitelinks.enwiki;
+    const alt = (x) => ({ id: x.id, label: String(x.label).slice(0, 80), desc: String(x.description).slice(0, 120), wiki: String(wk(x).title || "").slice(0, 120) });
+    const alts = cand.filter(wk).map(alt), longer = pre.filter(wk).slice(0, 12).map((x) => ({ ...alt(x), add: 1 }));
     const ent = e && e.entities && e.entities[h.id];
     if (!s) why("kp", wdGet.last); else if (!h) why("kp", "no Wikidata item"); else if (!ent) why("kp", wdGet.last || "item not returned");
     if (ent) v = await kpCard(h, ent);
@@ -651,7 +658,7 @@ const kpRun = async (name, key) => {
       const cards = {}; more.forEach((a, i) => { if (got[i] && got[i].title) cards[a.id] = got[i]; });
       if (Object.keys(cards).length) v = { ...(v || {}), cards };
     }
-    if (alts.length >= 2) v = { ...(v || {}), alts: islandOf(alts, e && e.entities) };
+    if (alts.length >= 2) v = { ...(v || {}), alts: islandOf(alts, e && e.entities), ...(longer.length ? { more: longer } : {}) };
   } catch (e) { v = why("kp", `error: ${String(e && e.message || e).slice(0, 80)}`); }
   memoPut(_kp, key, v, TTL);
   return v;

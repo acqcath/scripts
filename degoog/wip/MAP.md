@@ -38,7 +38,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (660 lines)
+## server/03-data.js (667 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -366,7 +366,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `usedBy` :1054
   - `meantSwap` :1061
 
-## server/08-vision.js (330 lines)
+## server/08-vision.js (383 lines)
   - `_setVis` :6
   - `vis` :7
   - `visDown` :17
@@ -386,26 +386,30 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ctxWalk` :166
   - `ctxFor` :174
   - `meanTexts` :201
-  - `meanPlace` :204
-  - `meanShares` :214
-  - `meanDef` :221
-  - `meanRows` :227
-  - `meanScores` :236
-  - `meanOtherLead` :252
-  - `meanNear` :263
-  - `bodyOf` :270
-  - `selfUrl` :274
-  - `qOf` :276
-  - `jsonOut` :277
-  - `stripT` :284
-  - `sentences` :285
-  - `doiPrefixOf` :289
-  - `doihLoad` :295
-  - `doihSave` :296
-  - `doiLanding` :297
-  - `doiHostAsk` :303
-  - `favFor` :317
-  - `doiNames` :321
+  - `meanPlace` :217
+  - `meanNewOf` :229
+  - `meanSort` :239
+  - `meanAt` :256
+  - `meanShares` :270
+  - `meanDef` :272
+  - `meanRows` :279
+  - `meanHost` :287
+  - `meanScores` :291
+  - `meanOtherLead` :308
+  - `meanNear` :316
+  - `bodyOf` :323
+  - `selfUrl` :327
+  - `qOf` :329
+  - `jsonOut` :330
+  - `stripT` :337
+  - `sentences` :338
+  - `doiPrefixOf` :342
+  - `doihLoad` :348
+  - `doihSave` :349
+  - `doiLanding` :350
+  - `doiHostAsk` :356
+  - `favFor` :370
+  - `doiNames` :374
 
 ## server/08a-ai.js (42 lines)
 - **AI ask: English-only rule, own client (AICL), ct-vision fallback** :2
@@ -652,7 +656,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwPoll` :856
   - `aiwStatus` :866
 
-## server/11-rank.js (1147 lines)
+## server/11-rank.js (1148 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
   - `cell` :5
   - `resText` :6
@@ -731,27 +735,27 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ctResults0` :832
   - `meanPillOf` :913
   - `meanDrop` :925
-  - `meanCut` :946
-  - `kpMake` :955
-  - `kpbPut` :965
-  - `kpbPend` :970
-  - `kpbOpen` :975
-  - `kpBundle` :978
-  - `_meanHs` :999
-  - `meanSeed` :1000
-  - `meanTab` :1002
-  - `meanSide` :1016
-  - `meanKey` :1017
-  - `meanFor` :1018
-  - `meanQual` :1036
-  - `globalThis.__ctQ` :1052
-  - `globalThis.__ctPre` :1055
-  - `fixWith` :1076
-  - `prbPut` :1088
-  - `prodBundle` :1089
-  - `prodWith` :1094
-  - `relBundle` :1108
-  - `rankPart` :1114
+  - `meanCut` :947
+  - `kpMake` :956
+  - `kpbPut` :966
+  - `kpbPend` :971
+  - `kpbOpen` :976
+  - `kpBundle` :979
+  - `_meanHs` :1000
+  - `meanSeed` :1001
+  - `meanTab` :1003
+  - `meanSide` :1017
+  - `meanKey` :1018
+  - `meanFor` :1019
+  - `meanQual` :1037
+  - `globalThis.__ctQ` :1053
+  - `globalThis.__ctPre` :1056
+  - `fixWith` :1077
+  - `prbPut` :1089
+  - `prodBundle` :1090
+  - `prodWith` :1095
+  - `relBundle` :1109
+  - `rankPart` :1115
 
 ## server/12-feed.js (170 lines)
 - **Status feed (v106)** :2
@@ -1810,22 +1814,22 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `factKind` :336
   - `factRows` :343
 
-## answers/09-meaning.js (151 lines)
+## answers/09-meaning.js (154 lines)
   - `meanFold` :9
   - `meanWords` :10
   - `prim` :13
   - `chipText` :18
   - `meaningSwitch` :33
-  - `sameMeaning` :66
-  - `meaningTyped` :78
-  - `meanOther` :85
-  - `meanLead` :90
-  - `meaningRow` :100
-  - `visualQ` :116
-  - `deeplUrl` :121
-  - `answer` :131
-  - `qaStem` :143
-  - `qaAbout` :144
+  - `sameMeaning` :69
+  - `meaningTyped` :81
+  - `meanOther` :88
+  - `meanLead` :93
+  - `meaningRow` :103
+  - `visualQ` :119
+  - `deeplUrl` :124
+  - `answer` :134
+  - `qaStem` :146
+  - `qaAbout` :147
 
 ## answers/10-expect.js (28 lines)
 - **Right expectations before anything loads (task 76)** :2
