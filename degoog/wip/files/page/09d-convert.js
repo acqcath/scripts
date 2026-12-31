@@ -27,7 +27,11 @@ const cvBody = (box, label, a) => {
   const val = mk("div", "ct-cv-val");
   const sw = mk("button", "ct-cv-swap", "⇅"); sw.type = "button"; sw.setAttribute("aria-label", "Swap");
   val.append(cvPick("ct-cv-to", cvOpts(a), c.to, "Convert to", a.value), sw);
-  box.append(lead, val, mk("div", "ct-cv-rule", c.rule));
+  // task 349: a rule that only says the answer again ("1 dozen = 12" under 12) isn't drawn, for the card's whole life
+  // (redrawn from the pickers, so the card never grows a line while it's used)
+  const dup = c.n === "1" && String(c.rule || "").endsWith(`= ${a.value}`);
+  box.append(lead, val);
+  if (!dup) box.append(mk("div", "ct-cv-rule", c.rule));
   if (c.set === "cur") fxBody(box);
 };
 // The currency card's one chart (5.1.4): the pair's ECB rate over 30D / 1Y / 5Y, from this server's copy of the ECB
@@ -91,13 +95,13 @@ const fxHold = (e) => {
   ch.querySelector(".ct-stk-x").style.left = `${x}%`;
   const dot = ch.querySelector(".ct-stk-pt"); dot.style.left = `${x}%`; dot.style.top = `${ch._xy.Y(p[1])}%`;
   const day = new Date(p[0]).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
-  box.querySelector(".ct-cv-rule").textContent = `${day} · 1 ${c.from.toUpperCase()} = ${p[1].toLocaleString("en-US", { maximumSignificantDigits: 5 })} ${c.to.toUpperCase()}`;
+  const rl = box.querySelector(".ct-cv-rule"); if (rl) rl.textContent = `${day} · 1 ${c.from.toUpperCase()} = ${p[1].toLocaleString("en-US", { maximumSignificantDigits: 5 })} ${c.to.toUpperCase()}`;
 };
 const fxLet = (e) => {
   const ch = e.target.closest && e.target.closest(".ct-fx-chart"), box = ch && ch.closest(".ct-ans");
   if (!box || !box._cv) return;
   ch.classList.remove("ct-stk-on");
-  box.querySelector(".ct-cv-rule").textContent = box._cv.cv.rule;
+  const rl = box.querySelector(".ct-cv-rule"); if (rl) rl.textContent = box._cv.cv.rule;
 };
 document.addEventListener("pointermove", (e) => { if (e.pointerType === "mouse" || e.buttons) fxHold(e); }, { passive: true });
 document.addEventListener("pointerdown", fxHold, { passive: true });
@@ -119,7 +123,7 @@ const cvSet = (box, a) => {
   box.querySelector(".ct-cv-to .ct-cv-pt").textContent = a.value;
   box.querySelector(".ct-cv-from .ct-cv-sel").value = c.from;
   box.querySelector(".ct-cv-to .ct-cv-sel").value = c.to;
-  box.querySelector(".ct-cv-rule").textContent = c.rule;
+  const rl = box.querySelector(".ct-cv-rule"); if (rl) rl.textContent = c.rule;
   if (c.set === "cur") fxLoad(box);
 };
 const cvEdit = (box, swap) => {

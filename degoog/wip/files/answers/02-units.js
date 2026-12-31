@@ -6,7 +6,8 @@ const longest = (a) => a.reduce((x, y) => (y.length > x.length ? y : x), "");
 const unit = (kind, factor, names, show) => {
   const words = names.filter((n) => /^[a-z][a-z ]{2,}$/.test(n));
   const one = longest(words.filter((n) => !/s$/.test(n))) || show || names[0];
-  const many = longest(words.filter((n) => /s$/.test(n) || n === "feet")) || one;
+  // a plural is a name whose singular is a name too ("mpg us" ends in s but is no plural: task 349's "Mpg us")
+  const many = longest(words.filter((n) => (/s$/.test(n) && names.some((x) => x === n.slice(0, -1) || x === n.slice(0, -2) || `${x}s` === n || n.endsWith(" of arc"))) || n === "feet")) || one;
   const u = { kind, factor, show: show || names[0], one, many, names };
   for (const n of names) U[n] = u;
 };
@@ -234,7 +235,7 @@ export const convert = (q) => {
     if (b === "K" && r < 0) return null;
     const value = `${fmtNum(r, 4)}${a === "K" || b === "K" ? NBSP : ""}${b === "K" ? "K" : `°${b}`}`;
     return { kind: "unit", label: "Unit converter", value, detail: `${exact(v)}${a === "K" ? " K" : ` °${a}`} = ${exact(r)}${b === "K" ? " K" : ` °${b}`}`, copy: plain(r),
-      cv: { head: `${TEMP_FULL[a][2]} to ${TEMP_FULL[b][2]}`, n: plain(v), lead: TEMP_FULL[a][Math.abs(v) === 1 ? 0 : 1], value, rule: TEMP_RULE[a + b], from: a.toLowerCase(), to: b.toLowerCase(), set: "temp", src: "" } };
+      cv: { head: "Unit converter", n: plain(v), lead: TEMP_FULL[a][Math.abs(v) === 1 ? 0 : 1], value, rule: TEMP_RULE[a + b], from: a.toLowerCase(), to: b.toLowerCase(), set: "temp", src: "" } };
   }
   const a = U[from], b = U[to];
   if (!a || !b) return null;
@@ -246,7 +247,7 @@ export const convert = (q) => {
     const r = a.kind === "vol" ? (v * a.factor * perL) / b.factor : (v * a.factor / perL) / b.factor;
     const value = `${fmtNum(r, 3)} ${unitShow(b, r)}`;
     return { kind: "unit", label: `Cooking · ${ing}`, value, detail: `${exact(v)} ${unitShow(a, v)} ${ing} ≈ ${exact(Number(r.toPrecision(4)))} ${unitShow(b, r)} · 1 cup = ${g} g`, copy: plain(Number(r.toPrecision(4))),
-      cv: { head: `${cap1(a.many)} of ${ing} to ${b.many}`, n: plain(v), lead: `${Math.abs(v) === 1 ? a.one : a.many} of ${ing}`, value, rule: `1 cup of ${ing} ≈ ${g} g`, from: ukey(a), to: ukey(b), ing, set: "cook", src: "" } };
+      cv: { head: "Cooking", n: plain(v), lead: `${Math.abs(v) === 1 ? a.one : a.many} of ${ing}`, value, rule: `1 cup ≈ ${g} g`, from: ukey(a), to: ukey(b), ing, set: "cook", src: "" } };
   }
   if (a === b) return null;
   // Fuel economy: L/100 km is the inverse of km/L, so the sum goes through km per litre (task 331)
@@ -254,7 +255,7 @@ export const convert = (q) => {
   if (!Number.isFinite(r)) return null;
   const value = unitVal(r, b, 6);
   return { kind: "unit", label: "Unit converter", value, detail: `${withU(exact(v), a, v)} = ${withU(exact(r), b, r)}`, copy: plain(r),
-    cv: { head: `${cap1(a.many)} to ${b.many}`, n: plain(v), lead: Math.abs(v) === 1 ? a.one : a.many, value, rule: cvRule(a, b), from: ukey(a), to: ukey(b), set: a.kind, src: "" } };
+    cv: { head: "Unit converter", n: plain(v), lead: Math.abs(v) === 1 ? a.one : a.many, value, rule: cvRule(a, b), from: ukey(a), to: ukey(b), set: a.kind, src: "" } };
 };
 
 

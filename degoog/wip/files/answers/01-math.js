@@ -97,10 +97,10 @@ export const calc = (q) => {
   // The sum as read: "12 × 350", "√" kept as the function name, π for pi, spaced operators
   const shown = toks.map((k, n) => {
     if (k.t === "n") return k.c ? (k.c === "e" ? "e" : "π") : exact(k.v);
-    if (k.t === "f") return k.v;
+    if (k.t === "f") return toks[n + 1] && toks[n + 1].t === "n" ? `${k.v} ` : k.v; // task 349: "sqrt 144", never "sqrt14 4"
     const o = { "*": " × ", "/": " ÷ ", "-": n === 0 || (toks[n - 1].t === "o" && toks[n - 1].v !== ")" && toks[n - 1].v !== "!") ? MINUS : ` ${MINUS} `, "+": " + " }[k.v];
     return o || k.v;
-  }).join("").replace(/([a-z]\d*)(?=[\dπe])/g, "$1 ").replace(/(\d)(?=[π(a-z])/g, "$1").trim();
+  }).join("").replace(/(\d)(?=[π(a-z])/g, "$1").trim();
   return { kind: "calc", label: "Calculator", value: fmtNum(v, 10), detail: `${shown} = ${exact(v)}`, copy: plain(v) };
 };
 
@@ -166,5 +166,5 @@ export const balance = (q) => {
   const sub = (f) => shown(f).replace(/(?<=[A-Za-z)])\d+/g, (d) => [...d].map((c) => "₀₁₂₃₄₅₆₇₈₉"[c]).join(""));
   const side = (xs, o) => xs.map((f, i) => `${co[o + i] > 1 ? co[o + i] : ""}${sub(f)}`).join(" + ");
   const value = `${side(l, 0)} → ${side(r, l.length)}`;
-  return { kind: "calc", label: "Balanced equation", value, detail: `coefficients ${co.join(", ")}`, copy: value };
+  return { kind: "calc", label: "Balanced equation", value, copy: value };
 };

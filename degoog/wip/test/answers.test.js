@@ -11,7 +11,7 @@ test("answers: math (safe parser, radians, implicit multiply, factorial)", () =>
   expect(v("(1+2)*3/4")).toBe("2.25");
   expect(v("what is 7 * 6")).toBe("42");
   expect(v("-3 - -2")).toBe("−1");
-  expect(A.answer("12 x 350", now).detail).toBe("12 × 350 = 4,200");
+  expect(A.answer("12 x 350", now).detail).toBe("12 × 350");
   expect(v("1/0")).toBe(null);
   expect(v("2x+3")).toBe(null);
   for (const q of ["2026-11-23", "11/23/2026"]) expect([q, A.answer(q, now).kind]).toEqual([q, "date"]); // task 324: a date is a date card, never a sum
@@ -89,7 +89,7 @@ test("answers: versions and support from endoflife.date cycles", () => {
   expect(A.eolAnswer(A.eolQuery("is windows 10 supported"), win, now)).toMatchObject({ label: "Windows 10 support", value: "No", detail: "Ended Oct 14, 2025 · 22H2 · latest 10.0.19045" });
   expect(A.eolAnswer(A.eolQuery("is windows 11 supported"), win, now)).toMatchObject({ value: "Yes", detail: "Supported until Oct 12, 2027 · 25H2 · latest 10.0.26200" });
   const py = [{ cycle: "3.14", releaseDate: "2025-10-07", eol: "2030-10-31", latest: "3.14.1", latestReleaseDate: "2026-11-18" }, { cycle: "3.8", eol: "2024-10-07", latest: "3.8.20" }];
-  expect(A.eolAnswer(A.eolQuery("latest python"), py, now)).toMatchObject({ value: "Python 3.14.1", detail: "Released 5 days ago · supported until Oct 31, 2030", copy: "3.14.1" });
+  expect(A.eolAnswer(A.eolQuery("latest python"), py, now)).toMatchObject({ value: "3.14.1", detail: "Released 5 days ago · supported until Oct 31, 2030", copy: "3.14.1" });
   expect(A.eolAnswer(A.eolQuery("python 3.8 end of life"), py, now).value).toBe("No");
   expect(A.eolAnswer(A.eolQuery("is python 2.7 supported"), py, now)).toBe(null); // unknown cycle: nothing
   expect(A.eolQuery("node latest version").slug).toBe("nodejs");
@@ -105,7 +105,7 @@ test("answers: Wikidata facts (query shapes, metric + imperial, as-of, age, dist
   expect(A.wdAnswer(A.wdQuery("eiffel tower height"), { label: "Eiffel Tower", desc: "tower in Paris, France", v: [{ amount: "+330", unit: "Q11573" }] }, now)).toMatchObject({ value: "330 m", detail: "1,083 ft · tower in Paris, France", src: "Wikidata" });
   expect(A.wdAnswer(A.wdQuery("pittsburgh population"), { label: "Pittsburgh", desc: "city in Pennsylvania", v: [{ amount: "+302971", asOf: "+2020-04-01T00:00:00Z" }] }, now)).toMatchObject({ value: "302,971", detail: "as of 2020 · city in Pennsylvania" });
   expect(A.wdAnswer(A.wdQuery("how old is taylor swift"), { label: "Taylor Swift", desc: "American singer-songwriter", v: [{ time: "+1989-12-13T00:00:00Z", prec: 11 }] }, now)).toMatchObject({ value: "36 years", detail: "born December 13, 1989 · American singer-songwriter" });
-  expect(A.wdAnswer(A.wdQuery("distance between pittsburgh and new york"), { label: "Pittsburgh", v: [{ lat: 40.4397, lon: -79.9764 }], b: { label: "New York City", v: [{ lat: 40.7127, lon: -74.0059 }] } }, now)).toMatchObject({ value: "505 km", detail: "314 mi as the crow flies" });
+  expect(A.wdAnswer(A.wdQuery("distance between pittsburgh and new york"), { label: "Pittsburgh", v: [{ lat: 40.4397, lon: -79.9764 }], b: { label: "New York City", v: [{ lat: 40.7127, lon: -74.0059 }] } }, now)).toMatchObject({ value: "505 km", detail: "314 mi" });
   expect(A.wdAnswer(A.wdQuery("eiffel tower height"), { label: "Eiffel Tower", v: [{ amount: "+330", unit: "Q99999" }] }, now)).toBe(null); // unknown unit: nothing
 });
 
@@ -635,7 +635,7 @@ test("chance: coin, dice and random number intents (task 148); topic words alone
 // task 333: timer, stopwatch, countdown and metronome: the intent and its first value, worked out locally
 test("timers: timer, stopwatch, countdown and metronome intents (task 333); topic words alone get no card", () => {
   const c = (q, at = now) => A.answer(q, at);
-  expect(c("timer 5 minutes")).toMatchObject({ kind: "timer", t: "timer", sec: 300, value: "5:00", src: "5 minutes" });
+  expect(c("timer 5 minutes")).toMatchObject({ kind: "timer", t: "timer", sec: 300, value: "5:00", src: "" });
   expect(c("set a timer for 1 hour 30 minutes")).toMatchObject({ t: "timer", sec: 5400, value: "1:30:00" });
   expect(c("10 minute timer")).toMatchObject({ t: "timer", sec: 600 });
   expect(c("1h30m timer")).toMatchObject({ t: "timer", sec: 5400 });
@@ -649,7 +649,8 @@ test("timers: timer, stopwatch, countdown and metronome intents (task 333); topi
   // countdown: to that day's local midnight; a day already past this year is next year's
   const d30 = new Date(2026, 11, 30, 10, 0, 0).getTime(), jan1 = new Date(2027, 0, 1).getTime();
   expect(c("countdown to jan 1", d30)).toMatchObject({ kind: "timer", t: "count", at: jan1, label: "Countdown to January 1", value: "1 day 14:00:00" });
-  expect(c("countdown to jan 1", d30).detail).toContain("Friday, January 1, 2027");
+  expect(c("countdown to jan 1", d30).detail).toBe("Friday · 12:00 AM your time"); // task 349: the head names the day
+  expect(c("countdown to christmas", d30).detail).toContain("December 25");
   expect(c("new years countdown", d30)).toMatchObject({ at: jan1, label: "Countdown to New Year's Day" });
   expect(c("countdown to christmas", d30)).toMatchObject({ at: new Date(2027, 11, 25).getTime() });
   expect(c("countdown to jan 1", new Date(2026, 11, 31, 23, 59, 50).getTime()).value).toBe("0:00:10");

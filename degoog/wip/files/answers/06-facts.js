@@ -38,7 +38,7 @@ export const eolAnswer = (e, cycles, now = Date.now()) => {
     if (!c || !c.latest) return null;
     const v = String(c.latest).startsWith(String(c.cycle).split("-")[0]) || /^\d/.test(String(c.latest)) ? c.latest : `${c.cycle} (${c.latest})`;
     const rel = isDate(c.latestReleaseDate) ? dayText(c.latestReleaseDate, now) : "";
-    return { kind: "version", label: `Latest ${e.name}`, value: `${e.name} ${v}`, detail: [rel && `Released ${rel}`, ended(c) ? "no longer supported" : isDate(c.eol) ? `supported until ${dayText(c.eol, now)}` : "supported"].filter(Boolean).join(" · "), copy: String(v), src: "endoflife.date" };
+    return { kind: "version", label: `Latest ${e.name}`, value: String(v), say: `${e.name} ${v}`, detail: [rel && `Released ${rel}`, ended(c) ? "no longer supported" : isDate(c.eol) ? `supported until ${dayText(c.eol, now)}` : "supported"].filter(Boolean).join(" · "), copy: String(v), src: "endoflife.date" };
   }
   // Support: that cycle ("10", "3.8", "20.04"); Windows' enterprise / IoT / LTSC editions aren't what people mean
   const want = String(e.cycle).toLowerCase();
@@ -159,7 +159,7 @@ export const wdAnswer = (w, d, now = Date.now()) => {
     const b = d.b;
     if (!b || !b.label || !Array.isArray(b.v) || !b.v.length || !Number.isFinite(v.lat) || !Number.isFinite(b.v[0].lat)) return null;
     const km = hav(v, b.v[0]), mi = km / 1.609344;
-    return { kind: "fact", label: `${who} to ${b.label} · straight line`, value: `${fmtNum(km, 3)} km`, detail: `${Math.round(mi).toLocaleString("en-US")} mi as the crow flies`, copy: `${Math.round(km)} km`, src };
+    return { kind: "fact", label: `${who} to ${b.label} · straight line`, value: `${fmtNum(km, 3)} km`, detail: `${Math.round(mi).toLocaleString("en-US")} mi`, copy: `${Math.round(km)} km`, src };
   }
   return wdMore(w, d, who, desc, d.src || src);
 };

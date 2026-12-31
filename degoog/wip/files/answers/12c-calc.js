@@ -91,9 +91,9 @@ const mcTheory = (s) => {
     const n = +m[1];
     if (n > LIM) return null;
     let nx = n + 1; while (!mcIsPrime(nx)) nx++;
-    if (mcIsPrime(n)) return mcCard("Prime number", `Yes, ${n.toLocaleString("en-US")} is prime`, `Only divisible by 1 and itself · next prime ${nx.toLocaleString("en-US")}`, "yes");
-    const why = n < 2 ? `Primes start at 2` : `${n.toLocaleString("en-US")} = ${mcPow(mcFactor(n))}`;
-    return mcCard("Prime number", `No, ${n.toLocaleString("en-US")} is not prime`, `${why} · next prime ${nx.toLocaleString("en-US")}`, "no");
+    if (mcIsPrime(n)) return mcCard(`Is ${n.toLocaleString("en-US")} prime?`, "Yes", `Only divisible by 1 and itself · next prime ${nx.toLocaleString("en-US")}`, "yes");
+    const why = n < 2 ? `Primes start at 2` : mcPow(mcFactor(n));
+    return mcCard(`Is ${n.toLocaleString("en-US")} prime?`, "No", `${why} · next prime ${nx.toLocaleString("en-US")}`, "no");
   }
   if ((m = /^(?:prime factors?|prime factori[sz]ation|factori[sz]ation|factori[sz]e) (?:of )?(\d{1,13})$/.exec(s))) {
     const n = +m[1];
@@ -108,7 +108,7 @@ const mcTheory = (s) => {
     for (let d = 1; d * d <= n; d++) if (n % d === 0) { lo.push(d); if (d * d !== n) hi.unshift(n / d); }
     const all = [...lo, ...hi];
     if (all.length > 60) return null;
-    return mcCard("Factors", all.join(", "), `${all.length} factors of ${n.toLocaleString("en-US")}`, all.join(", "));
+    return mcCard("Factors", all.join(", "), `${all.length} in all`, all.join(", "));
   }
   if ((m = new RegExp(`^(?:the )?(gcd|gcf|hcf|greatest common (?:factor|divisor)|highest common factor|lcm|least common multiple|lowest common multiple)(?: of)? ${MC_LIST}$`).exec(s))) {
     const xs = mcInts(m[2]);
@@ -116,7 +116,7 @@ const mcTheory = (s) => {
     const lcm = /^l/.test(m[1]);
     const v = xs.reduce((a, b) => (lcm ? (a / mcGcd(a, b)) * b : mcGcd(a, b)));
     if (!Number.isSafeInteger(v)) return null;
-    return mcCard(lcm ? "Least common multiple" : "Greatest common factor", v.toLocaleString("en-US"), `${lcm ? "LCM" : "GCF"} of ${xs.map((x) => x.toLocaleString("en-US")).join(", ")}: ${xs.map((x) => `${x.toLocaleString("en-US")} = ${mcFactor(x).length ? mcPow(mcFactor(x)) : "1"}`).join(" · ")}`, v);
+    return mcCard(lcm ? "Least common multiple" : "Greatest common factor", v.toLocaleString("en-US"), `${xs.map((x) => `${x.toLocaleString("en-US")} = ${mcFactor(x).length ? mcPow(mcFactor(x)) : "1"}`).join(" · ")}`, v);
   }
   if ((m = /^(\d{1,4}) (?:choose|c) (\d{1,4})$/.exec(s)) || (m = /^(\d{1,4})c(\d{1,4})$/.exec(s)) || (m = /^(?:combinations|ways to choose) (\d{1,4}) (?:from|of) (\d{1,4})$/.exec(s))) {
     let n = +m[1], k = +m[2];
@@ -299,7 +299,7 @@ const mcBmi = (s) => {
   else if ((x = / ([4-7]) ?(?:'|ft|feet|foot) ?(?:(\d{1,2}(?:\.\d)?) ?(?:"|''|in|inch|inches)?)? /.exec(t))) { cm = (+x[1] * 12 + +(x[2] || 0)) * 2.54; t = t.replace(x[0], " "); }
   if (!kg || !cm || t.trim() || kg < 20 || kg > 350 || cm < 100 || cm > 250) return null;
   const b = kg / (cm / 100) ** 2;
-  return mcCard("BMI", fmtNum(Math.round(b * 10) / 10), `${mcBmiCat(b)} · ${fmtNum(Math.round(kg * 10) / 10)} kg, ${fmtNum(Math.round(cm))} cm · weight ÷ height²`, (Math.round(b * 10) / 10).toFixed(1));
+  return mcCard("BMI", fmtNum(Math.round(b * 10) / 10), `${mcBmiCat(b)} · ${fmtNum(Math.round(kg * 10) / 10)} kg, ${fmtNum(Math.round(cm))} cm · kg ÷ m²`, (Math.round(b * 10) / 10).toFixed(1));
 };
 const MC_RACE = { marathon: 42.195, "half marathon": 21.0975, "half-marathon": 21.0975 };
 const mcClock = (t) => { // "1:45:00", "25:00"
@@ -330,7 +330,7 @@ const mcDue = (s, nowMs) => {
   const days = Math.floor((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - lmp) / 864e5);
   if (days < -60 || days > 300) return null;
   const along = days >= 0 && days <= 294 ? ` · today ${Math.floor(days / 7)} weeks ${days % 7} days` : "";
-  return mcCard("Due date", longDate(due), `40 weeks after the last period began (${longDate(lmp)})${along}`, isoDay(due));
+  return mcCard("Due date", longDate(due), `40 weeks after the last period began (${lmp.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })})${along}`, isoDay(due));
 };
 
 // The local calculator words (answer() asks this before the plain sum)

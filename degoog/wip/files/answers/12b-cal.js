@@ -139,7 +139,7 @@ export const calLocal = (q, nowMs = Date.now()) => {
     const p = m[1] || m[2] || m[3] ? calDay(m[1] || m[2] || m[3], now) : { d: new Date(now.getFullYear(), now.getMonth(), now.getDate()) };
     if (!p) return null;
     const { w, y } = isoWeek(p.d), mon = new Date(p.d.getFullYear(), p.d.getMonth(), p.d.getDate() - ((p.d.getDay() + 6) % 7)), sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
-    return { kind: "date", label: m[1] || m[2] || m[3] ? `Week number · ${calShort(p.d)}` : "Week number · today", value: `Week ${w}`, detail: `ISO week ${w} of ${y} · ${calShort(mon, false)} – ${calShort(sun)}`, copy: String(w), cal: calCal(p.d) };
+    return { kind: "date", label: m[1] || m[2] || m[3] ? `Week number · ${calShort(p.d)}` : "Week number · today", value: `Week ${w}`, detail: `ISO week · ${calShort(mon, false)} – ${calShort(sun)}`, copy: String(w), cal: calCal(p.d) };
   }
   // "days between jan 1 and mar 1", "workdays between jan 1 and mar 1", "business days from may 1 2027 to june 1 2027"
   if ((m = /^(days|weekdays|workdays|work days|working days|business days|weeks)(?: are there)? (?:between|from) (.+?) (?:and|to|until|till) (.+?)(?: are there)?$/.exec(s))) {
@@ -154,7 +154,7 @@ export const calLocal = (q, nowMs = Date.now()) => {
     const span = `${calShort(a.d)} – ${calShort(b.d)}`;
     if (m[1] === "weeks") return { kind: "date", label: "Weeks between", value: `${+(days / 7).toFixed(2)} weeks`, detail: `${span} · ${calN(days, "day")}`, copy: String(+(days / 7).toFixed(2)), cal: { d: calIso(b.d), from: calIso(a.d) } };
     return work
-      ? { kind: "date", label: "Workdays between", value: calN(wk, "workday"), detail: `${span} · Monday to Friday, end day not counted, holidays not removed · ${calN(days, "day")} in all`, copy: String(wk), cal: { d: calIso(b.d), from: calIso(a.d) } }
+      ? { kind: "date", label: "Workdays", value: wk.toLocaleString("en-US"), detail: `${span} · Monday to Friday, end day not counted, holidays not removed · ${calN(days, "day")} in all`, copy: String(wk), cal: { d: calIso(b.d), from: calIso(a.d) } }
       : { kind: "date", label: "Days between", value: calN(days, "day"), detail: `${span} · end day not counted · ${calN(wk, "weekday")}`, copy: String(days), cal: { d: calIso(b.d), from: calIso(a.d) } };
   }
   // "is 2028 a leap year", "2028 leap year", "next leap year", "when is the next leap year"
@@ -162,7 +162,7 @@ export const calLocal = (q, nowMs = Date.now()) => {
     const y = +(m[1] || m[2] || m[3]) || 0;
     if (y) {
       const leap = c5isLeap(y), why = y % 400 === 0 ? "divisible by 400" : y % 100 === 0 ? "divisible by 100 but not 400" : y % 4 === 0 ? "divisible by 4" : "not divisible by 4";
-      return { kind: "date", label: `Is ${y} a leap year?`, value: leap ? "Yes" : "No", detail: `${y} has ${leap ? 366 : 365} days · ${why}${leap ? ` · February 29 is a ${new Date(y, 1, 29).toLocaleDateString("en-US", { weekday: "long" })}` : ""}`, copy: leap ? "Yes" : "No" };
+      return { kind: "date", label: `Is ${y} a leap year?`, value: leap ? "Yes" : "No", detail: `${leap ? 366 : 365} days · ${why}${leap ? ` · February 29 is a ${new Date(y, 1, 29).toLocaleDateString("en-US", { weekday: "long" })}` : ""}`, copy: leap ? "Yes" : "No" };
     }
     let n = now.getFullYear() + 1; while (!c5isLeap(n)) n++;
     const f = new Date(n, 1, 29);
@@ -172,11 +172,11 @@ export const calLocal = (q, nowMs = Date.now()) => {
   if ((m = new RegExp(`^days (?:are )?(?:there )?in (?:the month of )?${CAL_MON}(?:,? (\\d{4}))?$`).exec(s))) {
     const y = m[2] ? +m[2] : now.getFullYear(), mo = calMon(m[1]), n = new Date(y, mo + 1, 0).getDate();
     const name = new Date(y, mo, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
-    return { kind: "date", label: `Days in ${name}`, value: `${n} days`, detail: mo === 1 ? `${y} is ${c5isLeap(y) ? "" : "not "}a leap year` : `${name} starts on a ${new Date(y, mo, 1).toLocaleDateString("en-US", { weekday: "long" })}`, copy: String(n) };
+    return { kind: "date", label: `Days in ${name}`, value: `${n} days`, detail: mo === 1 ? `${c5isLeap(y) ? "a" : "not a"} leap year` : `${name} starts on a ${new Date(y, mo, 1).toLocaleDateString("en-US", { weekday: "long" })}`, copy: String(n) };
   }
   if ((m = /^days (?:are )?(?:there )?in (?:the year )?(\d{4})$/.exec(s))) {
     const y = +m[1], n = c5isLeap(y) ? 366 : 365;
-    return { kind: "date", label: `Days in ${y}`, value: `${n} days`, detail: c5isLeap(y) ? `${y} is a leap year` : `${y} is not a leap year`, copy: String(n) };
+    return { kind: "date", label: `Days in ${y}`, value: `${n} days`, detail: c5isLeap(y) ? "a leap year" : "not a leap year", copy: String(n) };
   }
   // "jan 1 + 45 days", "march 3 2027 plus 2 weeks", "45 days after jan 1", "10 days before christmas" stays with 03-dates
   let base = null, n = 0, u = "", sign = 1;
@@ -188,7 +188,7 @@ export const calLocal = (q, nowMs = Date.now()) => {
     const d = new Date(p.d), un = u.replace(/s$/, "");
     if (un === "day") d.setDate(d.getDate() + sign * n); else if (un === "week") d.setDate(d.getDate() + sign * n * 7); else if (un === "month") d.setMonth(d.getMonth() + sign * n); else d.setFullYear(d.getFullYear() + sign * n);
     if (isNaN(d)) return null;
-    return { kind: "date", label: `${calShort(p.d)} ${sign < 0 ? "−" : "+"} ${calN(n, un)}`, value: calLong(d), detail: `${calN(Math.abs(dayDiff(p.d, d)), "day")} ${sign < 0 ? "before" : "after"} ${calLong(p.d)}`, copy: calIso(d), cal: { d: calIso(d), from: calIso(p.d) } };
+    return { kind: "date", label: `${calShort(p.d, p.d.getFullYear() !== d.getFullYear())} ${sign < 0 ? "−" : "+"} ${calN(n, un)}`, value: calLong(d), detail: un === "day" ? "" : `${calN(Math.abs(dayDiff(p.d, d)), "day")} ${sign < 0 ? "before" : "after"}`, copy: calIso(d), cal: { d: calIso(d), from: calIso(p.d) } };
   }
   // star sign: "zodiac sign march 3", "march 3 zodiac", "what sign is march 3", "star sign for 3rd of march"
   if ((m = /^(?:(?:what )?(?:zodiac|star|astrological|astrology|horoscope) sign(?: is| for| of)?|(?:what )?sign is|zodiac(?: for| of)?) (.+)$|^(.+?) (?:zodiac|zodiac sign|star sign|sign|horoscope sign)$/.exec(s))) {
@@ -199,7 +199,7 @@ export const calLocal = (q, nowMs = Date.now()) => {
       while (c5signOf(new Date(a.getFullYear(), a.getMonth(), a.getDate() - 1)) === i) a.setDate(a.getDate() - 1);
       while (c5signOf(new Date(b.getFullYear(), b.getMonth(), b.getDate() + 1)) === i) b.setDate(b.getDate() + 1);
       const md = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-      return { kind: "date", label: `Star sign · ${p.d.toLocaleDateString("en-US", { month: "long", day: "numeric" })}`, value: c5SIGNS[i], detail: `${c5SIGNS[i]}: ${md(a)} – ${md(b)} in ${y} (by the sun's position; edges move a day some years)`, copy: c5SIGNS[i] };
+      return { kind: "date", label: `Star sign · ${p.d.toLocaleDateString("en-US", { month: "long", day: "numeric" })}`, value: c5SIGNS[i], detail: `${md(a)} – ${md(b)} in ${y} (by the sun's position; edges move a day some years)`, copy: c5SIGNS[i] };
     }
   }
   // Chinese zodiac: "chinese zodiac 1990", "1990 chinese zodiac", "what chinese zodiac is 1990", "year of the 2027"
@@ -210,7 +210,7 @@ export const calLocal = (q, nowMs = Date.now()) => {
     if (!a || !b) return null;
     const animal = c5ANIMALS[(((y - 4) % 12) + 12) % 12], el = c5ELEMENTS[Math.floor((((y % 10) + 10) % 10) / 2)];
     const end = new Date(b.getFullYear(), b.getMonth(), b.getDate() - 1);
-    return { kind: "date", label: `Chinese zodiac · ${y}`, value: animal, detail: `${el} ${animal} · ${a.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} – ${end.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} (Chinese calendar); born in January or early February = the year before's animal`, copy: animal };
+    return { kind: "date", label: `Chinese zodiac · ${y}`, value: `${el} ${animal}`, detail: `${a.toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${end.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}; born in January or early February = the year before's animal`, copy: animal };
   }
   // the date in another calendar: "today in hebrew calendar", "hebrew date today", "hijri date", "jan 1 2027 in hebrew"
   if ((m = new RegExp(`^(?:${CAL_TODAY}|(.+?)) (?:in|on) (?:the )?(hebrew|jewish|islamic|hijri|arabic|chinese|lunar) (?:calendar|date)$|^(?:what is )?(?:the )?(?:${CAL_TODAY} )?(?:(hebrew|jewish|islamic|hijri|chinese|lunar) (?:calendar )?date)(?: today| now| of (.+?))?$|^(hebrew|jewish|islamic|hijri) date (?:of|for) (.+)$`).exec(s))) {
@@ -219,7 +219,7 @@ export const calLocal = (q, nowMs = Date.now()) => {
     if (!p || !c5ALT_CAL[k]) return null;
     const [cal, label] = c5ALT_CAL[k], v = c5altDate(cal, p.d);
     if (!v) return null;
-    return { kind: "date", label: `${label} · ${when ? calShort(p.d) : "today"}`, value: v, detail: `${calLong(p.d)}${cal === "hebrew" ? " · Hebrew dates begin at the sundown before" : cal === c5ISL ? " · Umm al-Qura calendar" : ""}`, copy: v, cal: calCal(p.d) };
+    return { kind: "date", label: `${label} · ${when ? calShort(p.d) : "today"}`, value: v, detail: `${calLong(p.d)}${cal === "hebrew" ? " · begins at the sundown before" : cal === c5ISL ? " · Umm al-Qura calendar" : ""}`, copy: v, cal: calCal(p.d) };
   }
   // a day of another calendar: "ramadan 2027", "when is diwali", "lunar new year 2027 date", "eid al adha 2027"
   if ((m = /^(?:(when|what day|what date)(?: is| does| will| was)? )?(?:the )?(.+?)(?: (\d{4}))?(?: (date|dates|start|begin|begins|start date|day))?$/.exec(s))) {
