@@ -18,6 +18,9 @@ const fdcWords = (s) => String(s || "").toLowerCase().replace(/\([^)]*\)/g, " ")
 const FDC_FORM = /^(?:babyfood|dried|dehydrated|canned|frozen|juice|juiced|sweetened|breaded|added|fried|stewed|boiled|microwave|microwaved|braised|cooked|roasted|grilled|baked|without|powder|mix|prepared|enriched|salted|pickled|candied|cured|smoked|solution|chip|sauce|spread|drink|beverage|dessert|pie|fast|imitation|substitute)$/;
 // a segment naming only a part people don't mean by the food ("Potatoes, raw, skin"), or the plain food itself
 const FDC_PART = /^(?:skin|skin only|peel|seeds?|separable fat|giblets|leaves|stems?)$/, FDC_PLAIN = /^(?:raw|whole|fresh|all .*)$/;
+// right after the food's name, not a kind of it (task 354): the whole food as eaten ("Potatoes, flesh and skin", "Cucumber,
+// with peel") and USDA's own default class of a meat ("Chicken, broilers or fryers", which the box's name drops too)
+const FDC_WHOLE = /^(?:with (?:skin|peel)|flesh and skin)$/, FDC_DEFAULT = /^broilers? or fryers$/i;
 // The search's food words + USDA's search rows -> the one exact generic entry, or null
 export const foodPick = (name, foods) => {
   const q = fdcWords(name);
@@ -31,8 +34,11 @@ export const foodPick = (name, foods) => {
     const head = fdcWords(segs[0]), all = segs.flatMap(fdcWords);
     if (!head.length || head.some((w) => !qs.has(w)) || q.some((w) => !all.includes(w))) continue;
     if (all.some((w) => !qs.has(w) && FDC_FORM.test(w)) || segs.some((x) => FDC_PART.test(x))) continue;
-    // one word right after the food's name is its kind ("Pepper, banana", "Peppers, sweet"): another food than the plain one
-    if (segs[1] && !/\s/.test(segs[1]) && !FDC_PLAIN.test(segs[1]) && !fdcWords(segs[1]).every((w) => qs.has(w))) continue;
+    // anything right after the food's name but its plain form is a kind of it ("Pepper, banana", "Lettuce, red leaf",
+    // "Lettuce, iceberg (includes ...)"): one kind is not the food people mean (task 354: "lettuce" showed red leaf), so
+    // no SR entry; the survey foods' plain one ("Lettuce, raw") is asked next, else no box. The whole food as eaten and USDA's
+    // default class of a meat are not kinds (FDC_WHOLE, FDC_DEFAULT).
+    if (segs[1] && !FDC_PLAIN.test(segs[1]) && !FDC_WHOLE.test(segs[1]) && !FDC_DEFAULT.test(segs[1]) && !fdcWords(segs[1]).every((w) => qs.has(w))) continue;
     // fewest extra qualifiers ("raw", "whole" and "all ..." are the plain food); for a cut of meat USDA's plain one is "meat only"
     const extra = segs.slice(1).filter((x) => !FDC_PLAIN.test(x) && !fdcWords(x).every((w) => qs.has(w))).length - (segs.includes("meat only") ? 10 : 0);
     if (!best || extra < best.extra || (extra === best.extra && f.description.length < best.f.description.length)) best = { f, extra };
@@ -71,7 +77,7 @@ export const foodPickSurvey = (name, foods) => {
 // a survey row's portions ("1 medium", "1 cup, cooked") in the shape of a food's portions
 const fdcMeasures = (f) => ((f && (f.foodMeasures || f.foodPortions)) || []).map((m) => /^1 (.+)$/.exec(String(m.disseminationText || m.portionDescription || ""))).map((m, i) => m && { amount: 1, modifier: m[1], gramWeight: ((f.foodMeasures || f.foodPortions)[i] || {}).gramWeight }).filter(Boolean);
 // the entry's name as the box shows it: USDA's words, without its program notes and "broilers or fryers"
-export const foodName = (d) => String(d || "").replace(/\s*\([^)]*\)/g, "").split(",").map((x) => x.trim()).filter((x) => x && !/^broilers? or fryers$/i.test(x)).join(", ");
+export const foodName = (d) => String(d || "").replace(/\s*\([^)]*\)/g, "").split(",").map((x) => x.trim()).filter((x) => x && !FDC_DEFAULT.test(x)).join(", ");
 // per 100 g, from a search row (nutrientNumber) or a food's details (nutrient.number)
 export const foodNutr = (f) => {
   const n = {};

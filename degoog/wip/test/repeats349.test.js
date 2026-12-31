@@ -2,7 +2,8 @@
 // thing once. Draws every kind of box the way the page does (the built ct-page.js's ansCard), from the card exam's
 // searches, FEATURES.md's examples and test/repeats349.list.txt, at phone and PC width, and fails when a number, date or
 // word stands in two places of one box in any form (5:00 = 5 minutes, Sat = Saturday) or a line is left empty.
-// A needed repeat is listed in ALLOW with its reason. Kinds come from the code: a kind no search draws must be in LIVE.
+// A needed repeat is listed in ALLOW with its reason. Kinds come from the code: every kind is drawn.
+// Task 354: the live kinds too, from one public reply each (test/live354.json), and no text runs out of its box (R.cuts).
 import { test, expect } from "bun:test";
 import fs from "node:fs";
 const R = require("./repeats349.js");
@@ -23,8 +24,34 @@ const ALLOW = [
   [/^chmod/, "*", "read / write / execute said for each group"],
   [/\d+\.\d+\.\d+\.\d+/, "*", "an address's parts (10.0.0.0 – 10.255.255.255)"],
   [/rgb|hsl|#[0-9a-f]{3}|random colou?r/i, "*", "a color's channels in each notation share numbers by chance"],
+  // task 354: the live kinds
+  [/^random date/, "*", "the range and a date drawn from it can meet by chance"],
+  [/ stock$/, "close", "the last session's close (its time) and the day before's closing price are two facts"],
+  [/^define serendipity$/, "chance", "a synonym can be a word one of the senses uses"],
+  [/^\d{2}-?\d{3}$/, "15", "a course's number starts with its department's, so do its prerequisites'"],
+  [/ supported$/, "3.9", "a cycle's newest release is numbered from the cycle (3.9 -> 3.9.25)"],
+  [/^moon phase$/, "moon", "the next phase's name says moon (New moon)"],
+  [/^public holidays/, "26", "two holidays on the 26th of two months"],
+  [/^public holidays/, "monday", "two holidays on Mondays"],
+  [/^who died today$/, "pope", "Wikipedia's line says what he was; two popes are two people"],
+  [/^eiffel tower height$/, "tower", "Wikidata's line says what kind of thing the name is"],
 ];
-const LIVE = { wx: 1, stk: "chart and facts need a market feed", sports: "ESPN", recipes: "recipe pages", food: "USDA", pkg: "a registry", flt: "a flight feed", dict: "Wiktionary", cmu: "cmucourses", cal: "Open-Meteo / USNO / Nager / Wikipedia", fact: "Wikidata", version: "endoflife.date", const: "NIST file on the server", currency: 1, tz: 1 };
+const REC = JSON.parse(read("test/live354.json"));
+// a recorded reply -> its box, by the page's own answer function for that kind (as page/09 does with the route's reply)
+const liveBox = (p, { kind, q, d }) => {
+  const L = p.live, at = REC.at;
+  if (kind === "stk") return L.stkAnswer(d, { now: at });
+  if (kind === "sports") return L.sportsAnswer(d, at);
+  if (kind === "recipes") return p.CT.recipesAnswer(d);
+  if (kind === "dict") return L.dictAnswer(d, L.dictQuery(q).mode);
+  if (kind === "cmu") return L.cmuAnswer({ id: q, level: true, prof: false }, d.course, d.fces);
+  if (kind === "version") return L.eolAnswer(L.eolQuery(q), d, at);
+  if (kind === "const") return L.cstAnswer(L.cstQuery(q), d);
+  if (kind === "cal") return L.calAnswer(L.calQuery(q), d);
+  if (kind === "fact") return L.wdAnswer(L.wdQuery(q), d, at);
+  if (kind === "food") return L.foodAnswer(L.foodQuery(q), { f: d });
+  throw new Error(`no box for ${kind}`);
+};
 const searches = () => {
   const qs = new Set(read("test/repeats349.list.txt").split("\n").map((x) => x.trim()).filter(Boolean));
   const ex = /CX_TEXT = `([\s\S]*?)`/.exec(read("files/server/21d-exam.js"))[1];
@@ -39,26 +66,28 @@ const wxData = () => ({
   days: Array.from({ length: 7 }, (_, i) => ({ d: `2026-11-${23 + i}`, hi: 7 + i, lo: -2 + i, code: 3, p: 0 })),
 });
 const bad = [], drawn = new Set();
-const check = (p, q, a) => {
+const check = (p, q, a, w) => {
   const box = p.ansCard(a); p.win.document.body.append(box);
+  for (const c of R.cuts(box, p.win, w)) bad.push(`${a.kind} "${q}" at ${w} px: cut off, ${c}`);
   drawn.add(a.kind);
   for (const [f, where] of R.repeats(box)) if (!ALLOW.some(([re, fa]) => re.test(q) && (fa === "*" || fa === f))) bad.push(`${a.kind} "${q}": "${f}" in ${where.map((x) => `"${x}"`).join(" and ")}`);
   for (const el of box.querySelectorAll(".ct-ans-detail, .ct-ch-d, .ct-cv-rule")) if (!el.textContent.trim()) bad.push(`${a.kind} "${q}": an empty line (${el.className})`);
   box.remove();
 };
-test("task 349: every answer box says each thing once, no empty line (phone and PC)", () => {
+test("task 349/354: every answer box says each thing once, live ones too, no empty line, nothing cut off (phone and PC)", () => {
   for (const w of [390, 1280]) {
     const p = R.page(w);
     for (const q of searches()) {
       let a; try { a = p.answer(q, now, { fx }); } catch { a = null; }
-      if (a && !/github/i.test(a.label || "")) check(p, q, a);
+      if (a && !/github/i.test(a.label || "")) check(p, q, a, w);
     }
-    check(p, "weather pittsburgh", p.wx(wxData()));
+    check(p, "weather pittsburgh", p.wx(wxData()), w);
+    for (const r of REC.live) { const a = liveBox(p, r); if (!a || a.kind !== r.kind) bad.push(`${r.kind} "${r.q}": the recorded reply drew no box`); else check(p, r.q, a, w); }
   }
   expect(bad).toEqual([]);
-  // kinds from the code: each is drawn here, or needs live data (LIVE, with its source)
+  // kinds from the code: each is drawn here (task 354: no kind left unchecked)
   const kinds = new Set([...fs.readdirSync(W + "files/answers").map((f) => read(`files/answers/${f}`)).join("\n").matchAll(/kind: "([a-z]+)"/g)].map((m) => m[1]));
-  const missing = [...kinds].filter((k) => !drawn.has(k) && !LIVE[k]);
+  const missing = [...kinds].filter((k) => !drawn.has(k));
   expect(missing).toEqual([]);
 });
 test("task 349: the timer's corner says its state, the timer has no line under the clock", () => {

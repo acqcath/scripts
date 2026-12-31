@@ -75,8 +75,11 @@ const fitLine = (line) => {
   if (!its.length) return;
   its.forEach((x) => { x.hidden = false; });
   if (more) more.hidden = true;
+  line.classList.remove("ct-fit-wrap");
   let hid = 0;
   while (line.scrollWidth > line.clientWidth + 1 && hid < its.length - 1) { its[its.length - 1 - hid].hidden = true; hid++; if (more) { more.hidden = false; more.textContent = `+${hid}`; } }
+  // task 354: one item wider than the line wraps at its words, never cut
+  if (line.scrollWidth > line.clientWidth + 1) line.classList.add("ct-fit-wrap");
 };
 // Task 324 (Alex approved: a small month calendar in the top box for date searches): the month of the answer's day,
 // that day marked, the days from today to it tinted (when today is in those weeks), today ringed. Always 6 weeks (8 rows of 18 px = 6 lines of 24),

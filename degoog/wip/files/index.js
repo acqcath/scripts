@@ -1816,7 +1816,7 @@ var wdAnswer = (w, d, now = Date.now()) => {
     const age = v.prec >= 11 ? ageAt(v.time, now, d.died) : null;
     if (age == null || d.died)
       return null;
-    return { kind: "fact", label: `${who} \xB7 age`, value: `${age} years`, detail: `born ${wdDay(v.time, v.prec)}${desc}`, copy: String(age), src };
+    return { kind: "fact", label: `${who} \xB7 age`, value: `${age} years`, detail: `born ${wdDay(v.time, v.prec)}${desc.replace(/\s*\((?:born|b\.) [^()]*\)/, "")}`, copy: String(age), src };
   }
   if (w.fact === "born" || w.fact === "died" || w.fact === "founded" || w.fact === "released") {
     const day = wdDay(v.time, v.prec);
@@ -3271,14 +3271,14 @@ var calAnswer = (cq, d) => {
     if (!hits.length)
       return null;
     const a = c5ymd(hits[0]);
-    return { kind: "cal", label: `Next ${cq.n} moon`, src: "U.S. Naval Observatory", value: calLong(a), parts: [`${hits[0].time} UTC`, ...hits.slice(1, 3).map((x) => `then ${calShort(c5ymd(x))}`)], copy: calIso(a), cal: { d: calIso(a) } };
+    return { kind: "cal", label: `Next ${cq.n} moon`, src: "U.S. Naval Observatory", value: calLong(a), parts: [`${hits[0].time} UTC`, ...hits.slice(1, 3).map((x) => `then ${calShort(c5ymd(x), c5ymd(x).getFullYear() !== a.getFullYear())}`)], copy: calIso(a), cal: { d: calIso(a) } };
   }
   if (cq.k === "eclipse") {
     const e = Array.isArray(d.e) ? d.e.filter((x) => x && x.year && /eclipse/i.test(x.event || "")) : [];
     if (!e.length)
       return null;
-    const a = c5ymd(e[0]), kind = String(e[0].event).replace(/ of .*$/, "");
-    return { kind: "cal", label: cq.y ? `Solar eclipses ${cq.y}` : "Next solar eclipse", src: "U.S. Naval Observatory", value: `${kind} \xB7 ${calShort(a)}`, parts: e.slice(1, 3).map((x) => `${String(x.event).replace(/ of .*$/, "")} \xB7 ${calShort(c5ymd(x))}`), copy: `${e[0].event}`, cal: { d: calIso(a) } };
+    const a = c5ymd(e[0]), kindOf = (x) => String(x.event).replace(/ of .*$/, "").replace(/\s*solar eclipse$/i, "") || "Solar eclipse";
+    return { kind: "cal", label: cq.y ? `Solar eclipses ${cq.y}` : "Next solar eclipse", src: "U.S. Naval Observatory", value: `${kindOf(e[0])} \xB7 ${calShort(a, !cq.y)}`, parts: e.slice(1, 3).map((x) => `${kindOf(x)} \xB7 ${calShort(c5ymd(x), c5ymd(x).getFullYear() !== (cq.y || a.getFullYear()))}`), copy: `${e[0].event}`, cal: { d: calIso(a) } };
   }
   if (cq.k === "hol") {
     const h = Array.isArray(d.h) ? d.h.filter((x) => x && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.name) : [];
@@ -3292,7 +3292,8 @@ var calAnswer = (cq, d) => {
     const one = (x, at) => `${at} ${x.name}${x.where ? ` (${x.where})` : ""}`;
     const md = (x) => day(x).toLocaleDateString("en-US", { month: "short", day: "numeric" });
     const today = d.today ? c5ymd(d.today) : null, next = today && list.find((x) => day(x) >= today);
-    return { kind: "cal", label: `Public holidays \xB7 ${d.country} ${d.y}`, src: "Nager.Date", value: next && !cq.y ? `Next: ${one(next, "").trim()} \xB7 ${calShort(day(next))}` : `${(nat.length ? nat : list).length} nationwide public holidays`, parts: list.map((x) => one(x, md(x))), copy: list.map((x) => one(x, x.date)).join(`
+    const nx = next && !cq.y ? next : null;
+    return { kind: "cal", label: `Public holidays \xB7 ${d.country} ${d.y}`, src: "Nager.Date", value: nx ? `Next: ${one(nx, "").trim()} \xB7 ${calShort(day(nx), day(nx).getFullYear() !== +d.y)}` : `${(nat.length ? nat : list).length} nationwide public holidays`, parts: list.filter((x) => x !== nx).map((x) => one(x, md(x))), copy: list.map((x) => one(x, x.date)).join(`
 `) };
   }
   if (cq.k === "otd") {
@@ -3307,8 +3308,14 @@ var calAnswer = (cq, d) => {
       return { kind: "cal", label: `${cq.y ? `${date}, ${cq.y}` : `On this day \xB7 ${date}`}`, src: "Wikipedia", value: c5yr(pick[0]), detail: pick[0].text.replace(/ \([^()]*pictured\)/g, ""), copy: pick.slice(0, 4).map((x) => `${c5yr(x)}: ${x.text}`).join(`
 `) };
     }
-    const who = (x) => String(x.text).split(",")[0], what = (x) => String(x.text).split(",").slice(1).join(",").trim();
-    return { kind: "cal", label: `${cq.t === "births" ? "Born" : "Died"} on ${date}`, src: "Wikipedia", value: who(it[0]), detail: `${what(it[0]) ? `${what(it[0])}, ` : ""}${cq.t === "births" ? "born" : "died"} ${c5yr(it[0])}`, parts: it.slice(1, 8).map((x) => `${who(x)} (${c5yr(x)})`), copy: it.slice(0, 8).map((x) => `${c5yr(x)}: ${x.text}`).join(`
+    const other = (x) => {
+      const m = /\((?:died|born|d\.|b\.) (?:c\. )?(\d+(?: BC)?)\)/.exec(String(x.text));
+      return m ? m[1] : "";
+    };
+    const bare = (t) => t.replace(/\s*\((?:died|born|d\.|b\.) [^()]*\)/g, "").trim();
+    const who = (x) => bare(String(x.text).split(",")[0]), what = (x) => bare(String(x.text).split(",").slice(1).join(","));
+    const life = (x) => other(x) ? cq.t === "births" ? `${c5yr(x)}\u2013${other(x)}` : `${other(x)}\u2013${c5yr(x)}` : c5yr(x);
+    return { kind: "cal", label: `${cq.t === "births" ? "Born" : "Died"} on ${date}`, src: "Wikipedia", value: who(it[0]), detail: `${what(it[0]) ? `${what(it[0])}, ` : ""}${life(it[0])}`, parts: it.slice(1, 8).map((x) => `${who(x)} (${c5yr(x)})`), copy: it.slice(0, 8).map((x) => `${c5yr(x)}: ${x.text}`).join(`
 `) };
   }
   return null;
@@ -6844,6 +6851,9 @@ const fdcWords = (s) => String(s || "").toLowerCase().replace(/\([^)]*\)/g, " ")
 const FDC_FORM = /^(?:babyfood|dried|dehydrated|canned|frozen|juice|juiced|sweetened|breaded|added|fried|stewed|boiled|microwave|microwaved|braised|cooked|roasted|grilled|baked|without|powder|mix|prepared|enriched|salted|pickled|candied|cured|smoked|solution|chip|sauce|spread|drink|beverage|dessert|pie|fast|imitation|substitute)$/;
 // a segment naming only a part people don't mean by the food ("Potatoes, raw, skin"), or the plain food itself
 const FDC_PART = /^(?:skin|skin only|peel|seeds?|separable fat|giblets|leaves|stems?)$/, FDC_PLAIN = /^(?:raw|whole|fresh|all .*)$/;
+// right after the food's name, not a kind of it (task 354): the whole food as eaten ("Potatoes, flesh and skin", "Cucumber,
+// with peel") and USDA's own default class of a meat ("Chicken, broilers or fryers", which the box's name drops too)
+const FDC_WHOLE = /^(?:with (?:skin|peel)|flesh and skin)$/, FDC_DEFAULT = /^broilers? or fryers$/i;
 // The search's food words + USDA's search rows -> the one exact generic entry, or null
 export const foodPick = (name, foods) => {
   const q = fdcWords(name);
@@ -6857,8 +6867,11 @@ export const foodPick = (name, foods) => {
     const head = fdcWords(segs[0]), all = segs.flatMap(fdcWords);
     if (!head.length || head.some((w) => !qs.has(w)) || q.some((w) => !all.includes(w))) continue;
     if (all.some((w) => !qs.has(w) && FDC_FORM.test(w)) || segs.some((x) => FDC_PART.test(x))) continue;
-    // one word right after the food's name is its kind ("Pepper, banana", "Peppers, sweet"): another food than the plain one
-    if (segs[1] && !/\s/.test(segs[1]) && !FDC_PLAIN.test(segs[1]) && !fdcWords(segs[1]).every((w) => qs.has(w))) continue;
+    // anything right after the food's name but its plain form is a kind of it ("Pepper, banana", "Lettuce, red leaf",
+    // "Lettuce, iceberg (includes ...)"): one kind is not the food people mean (task 354: "lettuce" showed red leaf), so
+    // no SR entry; the survey foods' plain one ("Lettuce, raw") is asked next, else no box. The whole food as eaten and USDA's
+    // default class of a meat are not kinds (FDC_WHOLE, FDC_DEFAULT).
+    if (segs[1] && !FDC_PLAIN.test(segs[1]) && !FDC_WHOLE.test(segs[1]) && !FDC_DEFAULT.test(segs[1]) && !fdcWords(segs[1]).every((w) => qs.has(w))) continue;
     // fewest extra qualifiers ("raw", "whole" and "all ..." are the plain food); for a cut of meat USDA's plain one is "meat only"
     const extra = segs.slice(1).filter((x) => !FDC_PLAIN.test(x) && !fdcWords(x).every((w) => qs.has(w))).length - (segs.includes("meat only") ? 10 : 0);
     if (!best || extra < best.extra || (extra === best.extra && f.description.length < best.f.description.length)) best = { f, extra };
@@ -6897,7 +6910,7 @@ export const foodPickSurvey = (name, foods) => {
 // a survey row's portions ("1 medium", "1 cup, cooked") in the shape of a food's portions
 const fdcMeasures = (f) => ((f && (f.foodMeasures || f.foodPortions)) || []).map((m) => /^1 (.+)$/.exec(String(m.disseminationText || m.portionDescription || ""))).map((m, i) => m && { amount: 1, modifier: m[1], gramWeight: ((f.foodMeasures || f.foodPortions)[i] || {}).gramWeight }).filter(Boolean);
 // the entry's name as the box shows it: USDA's words, without its program notes and "broilers or fryers"
-export const foodName = (d) => String(d || "").replace(/\s*\([^)]*\)/g, "").split(",").map((x) => x.trim()).filter((x) => x && !/^broilers? or fryers$/i.test(x)).join(", ");
+export const foodName = (d) => String(d || "").replace(/\s*\([^)]*\)/g, "").split(",").map((x) => x.trim()).filter((x) => x && !FDC_DEFAULT.test(x)).join(", ");
 // per 100 g, from a search row (nutrientNumber) or a food's details (nutrient.number)
 export const foodNutr = (f) => {
   const n = {};
