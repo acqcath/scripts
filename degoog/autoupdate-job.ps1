@@ -258,6 +258,23 @@ function WLog($t) {
     if ((Get-Item $f).Length -gt 100KB) { $k = Get-Content $f -Tail 100; Set-Content -Path $f -Value $k -Encoding UTF8 }
   } catch {}
 }
+# Task 346: Windows logged "all ports in use" 13 times in a month (Tcpip 4231/4266, mostly UDP) and the culprit could not be found
+# afterwards. On a wake the watcher already has (no timer, no poll of its own) it counts sockets per process from one `netstat -ano`
+# and, only when the total is above $limit (normal on this PC: ~450), returns one log line with the top 3 processes ('' = normal).
+function Sock-Top($lines, $limit) {
+  $by = @{}; $tcp = 0; $udp = 0
+  foreach ($l in @($lines)) {
+    if ("$l" -match '^\s*(TCP|UDP)\s+\S+\s+\S+\s+(?:\S+\s+)?(\d+)\s*$') {
+      if ($Matches[1] -eq 'TCP') { $tcp++ } else { $udp++ }
+      $by[$Matches[2]] = 1 + [int]$by[$Matches[2]]
+    }
+  }
+  if ($tcp + $udp -le $limit) { return '' }
+  $top = @($by.GetEnumerator() | Sort-Object @{ Expression = { $_.Value }; Descending = $true } | Select-Object -First 3 | ForEach-Object {
+    $n = '?'; try { $n = (Get-Process -Id ([int]$_.Key) -ErrorAction Stop).ProcessName } catch {}
+    "$n (pid $($_.Key)) $($_.Value)" })
+  "many sockets: $($tcp + $udp) in use (TCP $tcp, UDP $udp; over $limit); top: $($top -join ', ')"
+}
 function Git-Exe {
   $g = (Get-Command git -ErrorAction SilentlyContinue).Source
   foreach ($p in @("$env:ProgramFiles\Git\cmd\git.exe", (Join-Path $d 'mingit\cmd\git.exe'))) { if (-not $g -and (Test-Path $p)) { $g = $p } }
@@ -830,6 +847,8 @@ while ($true) {
       continue
     }
     WLog "woke: $($ev.kind)"
+    # task 346: one netstat per wake; a line only when the socket count is unusually high (CT_SOCK_MAX lowers the limit for a test)
+    try { $lim = if ($env:CT_SOCK_MAX) { [int]$env:CT_SOCK_MAX } else { 3000 }; $ns = Timed 'netstat.exe' '-ano' 20; if ($ns.code -eq 0) { $sl = Sock-Top ($ns.out -split "`r?`n") $lim; if ($sl) { WLog $sl } } } catch {}
     if ($ev.kind -eq 'update') { $since = [string]$ev.id; Set-Content -Path $sinceF -Value $since }
     # NEXT task 10: the control chat sent 'signin [<code>]' on the ntfy topic: the code goes to the sign-in helper; the
     # job then checks the sign-in (Check-Signin) and refreshes the note (a fresh URL) or clears it

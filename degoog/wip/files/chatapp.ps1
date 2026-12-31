@@ -80,9 +80,21 @@ for i, b, name, params, d in rows:
     n += 1
 c.commit(); print('added %d' % n)
 '@
+# Task 346: the seed used to go in through `docker exec -i ct-chat python3 -` (stdin from the pipeline). On this PC the
+# podman client never returned from that (its python had long finished; stale `podman.exe exec -i ct-chat python3 -` stayed
+# for hours), so every install stopped there with no output until the watcher's 30 min limit ended it (2026-12-29 21:18
+# on: v572's installs, 14 of them). Now: no stdin (the script goes in as base64 on the command line), and the call is
+# stopped after 60 s whatever happens.
 function Sync-ChatModels {
   try {
-    $r = ($chatSeed | docker exec -i ct-chat python3 - 2>&1 | Out-String).Trim()
+    $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($chatSeed))
+    $al = 'exec ct-chat python3 -c "import base64;exec(base64.b64decode(''' + $b64 + '''))"'
+    $psi = New-Object Diagnostics.ProcessStartInfo $(if ($ctPodman) { 'podman.exe' } else { 'docker.exe' }), $al
+    $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true; $psi.CreateNoWindow = $true
+    $pr = [Diagnostics.Process]::Start($psi); $pr.StandardInput.Close()
+    $oT = $pr.StandardOutput.ReadToEndAsync(); $eT = $pr.StandardError.ReadToEndAsync()
+    if (-not $pr.WaitForExit(60000)) { try { $pr.Kill() } catch {}; "chat app: the model list was not checked (no answer in 60 s)"; return }
+    $r = ($oT.Result + $eT.Result).Trim()
     if ($r -match 'added [1-9]') { "chat app: the two ways to ask (normal, thinking) added to the model list" }
     if ($r -match 'renamed') { "chat app: 'Qwen, think harder' is now 'Qwen Thinking'" }
   } catch {}

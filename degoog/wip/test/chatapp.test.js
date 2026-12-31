@@ -82,7 +82,7 @@ test("task 316: the model list gets normal (thinking off) and think harder (low 
   expect(seed).toContain('select 1 from model where id=?'); // a row that is there is never touched
   expect(seed).toContain("'model', i, 'user', '*', 'read'");
   const fn2 = (ps.match(/\nfunction Sync-ChatModels \{[\s\S]*?\n\}\n/) || [""])[0];
-  expect(fn2).toContain("docker exec -i ct-chat python3 -");
+  expect(fn2).toContain("exec ct-chat python3 -c"); // task 346: no stdin (the piped form hung every install)
   expect(ps).toMatch(/\nSync-ChatApp\nSync-ChatModels\n/);
   expect(fn).not.toContain("Sync-ChatModels"); // the app's own setup is unchanged
 });
