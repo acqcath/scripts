@@ -196,8 +196,9 @@ export const foodQuery = (q) => {
 const foodShort = (w) => w.charAt(0).toUpperCase() + w.slice(1);
 const foodFmt = (v, unit) => { const x = unit === "kcal" || v >= 100 ? Math.round(v) : Math.round(v * 10) / 10; return x.toLocaleString("en-US"); };
 const foodSay = (k, v) => { const [, word, unit] = FOOD_NUT[k]; return unit === "kcal" ? `${foodFmt(v, unit)} calories` : `${foodFmt(v, unit)} ${unit} ${word}`; };
-// fq: foodQuery; d: the server's reply { f: [entry per food] } (an entry: { d, n, p } or { nf }). No exact food, or USDA
-// didn't answer = no card.
+// fq: foodQuery; d: the server's reply { f: [entry per food] } (an entry: { d, n, p, w } or { nf }). No exact food, or USDA
+// didn't answer = no card. w = the entry's form (task 347: "raw", "cooked" or "" for a survey food like bread; no w = raw).
+const foodForm = (f) => (f.w == null ? "raw" : String(f.w));
 export const foodAnswer = (fq, d) => {
   const fs = d && Array.isArray(d.f) ? d.f : [];
   if (!fq || fs.length !== fq.foods.length || fs.some((f) => !f || !f.d || !f.n || typeof f.n !== "object")) return null;
@@ -207,7 +208,8 @@ export const foodAnswer = (fq, d) => {
   if (fs.length === 2) {
     const [a, b] = fs, [na, nb] = fq.foods.map(foodShort);
     const value = `${na} ${foodFmt(a.n[num], FOOD_NUT[k][2])} · ${nb} ${foodFmt(b.n[num], FOOD_NUT[k][2])} ${FOOD_NUT[k][2] === "kcal" ? "calories" : `${FOOD_NUT[k][2]} ${FOOD_NUT[k][1]}`}`;
-    return { kind: "food", label: `${na} vs ${fq.foods[1]}, raw`, src, value, parts: ["per 100 g", a.d, b.d], copy: `${value} per 100 g` };
+    const fa = foodForm(a), fb = foodForm(b);
+    return { kind: "food", label: `${na} vs ${fq.foods[1]}${fa && fa === fb ? `, ${fa}` : ""}`, src, value, parts: ["per 100 g", a.d, b.d], copy: `${value} per 100 g` };
   }
   const f = fs[0], p = fq.one && f.p && f.p.g > 0 ? f.p : null, per = (v) => (p ? (v * p.g) / 100 : v);
   const others = (fq.n === "all" ? ["protein", "carbs", "fat", "fiber", "sugar"] : k === "cal" ? ["protein", "carbs", "fat"] : ["cal"]).filter((x) => typeof f.n[FOOD_NUT[x][0]] === "number")
@@ -215,6 +217,7 @@ export const foodAnswer = (fq, d) => {
   const value = foodSay(k, per(f.n[num]));
   // the head names the food as searched ("Chicken breast, raw"); USDA's own entry name comes last in the line, which drops
   // whole items from its end where it doesn't fit (page/09c ct-fit-drop)
-  const parts = [p ? `${p.t} (${foodFmt(p.g, "g")} g)` : "per 100 g", p ? `${foodFmt(f.n[num], FOOD_NUT[k][2])} per 100 g` : "", ...others, f.d].filter(Boolean);
-  return { kind: "food", label: `${foodShort(fq.foods[0])}, raw`, src, value, parts, copy: `${f.d}: ${value}${p ? ` (${p.t})` : " per 100 g"}` };
+  const label = `${foodShort(fq.foods[0])}${foodForm(f) ? `, ${foodForm(f)}` : ""}`;
+  const parts = [p ? `${p.t} (${foodFmt(p.g, "g")} g)` : "per 100 g", p ? `${foodFmt(f.n[num], FOOD_NUT[k][2])} per 100 g` : "", ...others, String(f.d).toLowerCase() === label.toLowerCase() ? "" : f.d].filter(Boolean);
+  return { kind: "food", label, src, value, parts, copy: `${f.d}: ${value}${p ? ` (${p.t})` : " per 100 g"}` };
 };

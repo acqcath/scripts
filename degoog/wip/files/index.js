@@ -3076,6 +3076,7 @@ var foodSay = (k, v) => {
   const [, word, unit] = FOOD_NUT[k];
   return unit === "kcal" ? `${foodFmt(v, unit)} calories` : `${foodFmt(v, unit)} ${unit} ${word}`;
 };
+var foodForm = (f) => f.w == null ? "raw" : String(f.w);
 var foodAnswer = (fq, d) => {
   const fs = d && Array.isArray(d.f) ? d.f : [];
   if (!fq || fs.length !== fq.foods.length || fs.some((f) => !f || !f.d || !f.n || typeof f.n !== "object"))
@@ -3087,13 +3088,15 @@ var foodAnswer = (fq, d) => {
   if (fs.length === 2) {
     const [a, b] = fs, [na, nb] = fq.foods.map(foodShort);
     const value = `${na} ${foodFmt(a.n[num], FOOD_NUT[k][2])} \xB7 ${nb} ${foodFmt(b.n[num], FOOD_NUT[k][2])} ${FOOD_NUT[k][2] === "kcal" ? "calories" : `${FOOD_NUT[k][2]} ${FOOD_NUT[k][1]}`}`;
-    return { kind: "food", label: `${na} vs ${fq.foods[1]}, raw`, src, value, parts: ["per 100 g", a.d, b.d], copy: `${value} per 100 g` };
+    const fa = foodForm(a), fb = foodForm(b);
+    return { kind: "food", label: `${na} vs ${fq.foods[1]}${fa && fa === fb ? `, ${fa}` : ""}`, src, value, parts: ["per 100 g", a.d, b.d], copy: `${value} per 100 g` };
   }
   const f = fs[0], p = fq.one && f.p && f.p.g > 0 ? f.p : null, per = (v) => p ? v * p.g / 100 : v;
   const others = (fq.n === "all" ? ["protein", "carbs", "fat", "fiber", "sugar"] : k === "cal" ? ["protein", "carbs", "fat"] : ["cal"]).filter((x) => typeof f.n[FOOD_NUT[x][0]] === "number").map((x) => x === "cal" ? foodSay(x, per(f.n[FOOD_NUT[x][0]])) : `${FOOD_NUT[x][1]} ${foodFmt(per(f.n[FOOD_NUT[x][0]]), FOOD_NUT[x][2])} ${FOOD_NUT[x][2]}`);
   const value = foodSay(k, per(f.n[num]));
-  const parts = [p ? `${p.t} (${foodFmt(p.g, "g")} g)` : "per 100 g", p ? `${foodFmt(f.n[num], FOOD_NUT[k][2])} per 100 g` : "", ...others, f.d].filter(Boolean);
-  return { kind: "food", label: `${foodShort(fq.foods[0])}, raw`, src, value, parts, copy: `${f.d}: ${value}${p ? ` (${p.t})` : " per 100 g"}` };
+  const label = `${foodShort(fq.foods[0])}${foodForm(f) ? `, ${foodForm(f)}` : ""}`;
+  const parts = [p ? `${p.t} (${foodFmt(p.g, "g")} g)` : "per 100 g", p ? `${foodFmt(f.n[num], FOOD_NUT[k][2])} per 100 g` : "", ...others, String(f.d).toLowerCase() === label.toLowerCase() ? "" : f.d].filter(Boolean);
+  return { kind: "food", label, src, value, parts, copy: `${f.d}: ${value}${p ? ` (${p.t})` : " per 100 g"}` };
 };
 var chance = (q) => {
   const s = String(q || "").trim().toLowerCase().replace(/[?!.]+$/, "").replace(/\s+/g, " ");
@@ -3548,10 +3551,11 @@ var calAnswer = (cq, d) => {
       const [y, mo, da] = x.date.split("-").map(Number);
       return new Date(y, mo - 1, da);
     };
-    const nat = h.filter((x) => x.global !== false), list = nat.length ? nat : h;
+    const nat = h.filter((x) => x.global !== false), list = nat.length ? h.filter((x) => x.global !== false || x.where) : h;
+    const one = (x, at) => `${at} ${x.name}${x.where ? ` (${x.where})` : ""}`;
     const md = (x) => day(x).toLocaleDateString("en-US", { month: "short", day: "numeric" });
     const today = d.today ? c5ymd(d.today) : null, next = today && list.find((x) => day(x) >= today);
-    return { kind: "cal", label: `Public holidays \xB7 ${d.country} ${d.y}`, src: "Nager.Date", value: next && !cq.y ? `Next: ${next.name} \xB7 ${calShort(day(next))}` : `${list.length} nationwide public holidays`, parts: list.map((x) => `${md(x)} ${x.name}`), copy: list.map((x) => `${x.date} ${x.name}`).join(`
+    return { kind: "cal", label: `Public holidays \xB7 ${d.country} ${d.y}`, src: "Nager.Date", value: next && !cq.y ? `Next: ${one(next, "").trim()} \xB7 ${calShort(day(next))}` : `${(nat.length ? nat : list).length} nationwide public holidays`, parts: list.map((x) => one(x, md(x))), copy: list.map((x) => one(x, x.date)).join(`
 `) };
   }
   if (cq.k === "otd") {
@@ -6997,6 +7001,13 @@ export const srcFor = async (urls) => {
 // eclipses), a country and year (Nager.Date), a month and day (Wikipedia's on-this-day feed). answers/12b-cal.js
 // calQuery picks the search, calAnswer draws the card from what calFor returns. Replies are kept a while (sun 6 h, the
 // rest a day; Nager.Date's country list 30 days). Counted in WHY.cal.
+// Task 347: a holiday Nager.Date lists per region but that holds in every region it names anywhere that year is nationwide
+// (the UK's New Year's Day: England, Wales, Scotland and Northern Ireland, global false); one that holds in over half of
+// them is shown with the few regions it is (not) in, named by Wikidata (ISO 3166-2 code, P300; names down = left out).
+// People born or died on a day: most known first, by the number of languages their Wikipedia page is in (Wikidata
+// sitelinks, one ask for the day's list); no count = no box.
+const calSparql = (q) => `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`;
+const calRows = (j) => (j && j.results && Array.isArray(j.results.bindings) ? j.results.bindings : []);
 const _cal = new Lru(300);
 const calGet = async (url, ttl, now) => {
   const hit = _cal.get(url);
@@ -7063,7 +7074,28 @@ export const calFor = async (cq, o = {}, now = Date.now()) => {
     let y = cq.y || today.year, h = await calGet(`https://date.nager.at/api/v3/PublicHolidays/${y}/${hit.countryCode}`, 86400e3, now);
     // no year asked and this year's are all past: next year's
     if (!cq.y && Array.isArray(h) && !h.some((x) => x && String(x.date) >= calIsoOf(today))) { y++; h = await calGet(`https://date.nager.at/api/v3/PublicHolidays/${y}/${hit.countryCode}`, 86400e3, now); }
-    return Array.isArray(h) ? { country: hit.name, y, today, h: h.map((x) => ({ date: x.date, name: x.name, global: x.global })) } : null;
+    if (!Array.isArray(h)) return null;
+    // the same day listed twice for two groups of regions (Switzerland's Easter Monday) is one day
+    const days = [];
+    for (const x of h) {
+      if (!x || !x.date) continue;
+      const cs = Array.isArray(x.counties) ? x.counties.filter((c) => /^[A-Z]{2}-[A-Z0-9]{1,3}$/.test(c)) : [], o = days.find((d) => d.date === x.date && d.name === x.name);
+      if (o) { o.all = o.all || x.global !== false; o.cs = [...new Set([...o.cs, ...cs])]; } else days.push({ date: x.date, name: x.name, all: x.global !== false, cs });
+    }
+    const regs = [...new Set(days.flatMap((d) => d.cs))];
+    for (const d of days) if (!d.all && regs.length && regs.every((c) => d.cs.includes(c))) d.all = true;
+    // a regional day in most regions: the shorter side named, at most 3 regions
+    const most = days.filter((d) => !d.all && d.cs.length * 2 > regs.length).map((d) => { const not = regs.filter((c) => !d.cs.includes(c)); return { d, side: not.length <= d.cs.length ? "not in" : "in", cs: not.length <= d.cs.length ? not : d.cs }; }).filter((x) => x.cs.length <= 3);
+    let names = {};
+    if (most.length) {
+      const codes = [...new Set(most.flatMap((x) => x.cs))];
+      for (const b of calRows(await calGet(calSparql(`SELECT ?c ?l WHERE { VALUES ?c { ${codes.map((c) => `"${c}"`).join(" ")} } ?i wdt:P300 ?c ; rdfs:label ?l . FILTER(lang(?l) = "en") }`), 30 * 86400e3, now))) {
+        const c = b.c && b.c.value, l = b.l && b.l.value;
+        if (c && l && !names[c]) names[c] = l;
+      }
+    }
+    const where = new Map(most.filter((x) => x.cs.every((c) => names[c])).map((x) => [x.d, `${x.side} ${x.cs.map((c) => names[c]).join(", ")}`]));
+    return { country: hit.name, y, today, h: days.map((d) => ({ date: d.date, name: d.name, global: d.all, ...(where.has(d) ? { where: where.get(d) } : {}) })) };
   }
   if (cq.k === "otd") {
     const md = cq.md || `${String(today.month).padStart(2, "0")}-${String(today.day).padStart(2, "0")}`, [mm, dd] = md.split("-");
@@ -7073,11 +7105,20 @@ export const calFor = async (cq, o = {}, now = Date.now()) => {
     for (const t of types) {
       const j = await calGet(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/${t}/${mm}/${dd}`, 86400e3, now);
       if (!j || !Array.isArray(j[t])) return null;
-      it.push(...j[t].map((x) => ({ text: x.text, year: x.year, pic: !!(x.pages && x.pages[0] && x.pages[0].thumbnail) })));
+      it.push(...j[t].map((x) => ({ text: x.text, year: x.year, q: String((x.pages && x.pages[0] && x.pages[0].wikibase_item) || "") })));
     }
     it = it.filter((x, i) => it.findIndex((y) => y.text === x.text) === i);
-    // people: ones whose article has a picture, grown up, the newest first (the feed lists every one of the day)
-    if (cq.t !== "events") { const p = it.filter((x) => x.pic && +x.year >= 1900 && +x.year <= today.year - 20); it = (p.length >= 3 ? p : it).sort((a, b) => b.year - a.year); }
+    // people: the most known first, by how many languages' Wikipedias have their page (the feed lists every one of the day,
+    // mostly young athletes); no count = no box
+    if (cq.t !== "events") {
+      const ids = [...new Set(it.map((x) => x.q).filter((q) => /^Q\d+$/.test(q)))], n = {};
+      if (ids.length) for (const b of calRows(await calGet(calSparql(`SELECT ?i ?n WHERE { VALUES ?i { ${ids.map((q) => `wd:${q}`).join(" ")} } ?i wikibase:sitelinks ?n }`), 86400e3, now))) {
+        const q = String((b.i && b.i.value) || "").split("/").pop(), c = +(b.n && b.n.value);
+        if (q && c > 0) n[q] = c;
+      }
+      it = it.filter((x) => n[x.q]).sort((a, b) => n[b.q] - n[a.q]);
+      if (!it.length) return why("cal", "no languages count");
+    }
     return { md, it: it.slice(0, 40).map(({ text, year }) => ({ text, year })) };
   }
   return null;
@@ -7290,8 +7331,12 @@ export const fltFor = async (number, now = Date.now()) => {
 // baby food or a dried/canned/cooked form. DEMO_KEY allows few asks (USDA: 30 an hour, 50 a day; the reply's header said
 // 10 an hour on 2026-12-30), so answers are kept 30 days (USDA's SR Legacy no longer changes), "no such food" 7 days,
 // asks are counted under both caps, and a refusal (429) stops asking for an hour. Counted in WHY.food.
+// Task 347: everyday foods USDA keeps only by kind or as eaten (rice, bread, milk, tomato, bell pepper) have no plain raw
+// SR Legacy entry; then the food is looked up in USDA's survey foods (FNDDS, what people eat), whose entry named only by the
+// food with "raw" or USDA's own "not further specified" mark (NFS, "NS as to ...") is the food as people mean it; the card
+// names what it is made of ("Rice, white, cooked"). The weekly answer-box check (server/21d-exam) may use 3 asks a day.
 const FDC = "https://api.nal.usda.gov/fdc/v1", FDC_KEY = "DEMO_KEY";
-const _food = new Lru(400), FDST = { n: 0, ok: 0, nf: 0 }, FDQ = { h: [], d: [], stop: 0 };
+const _food = new Lru(400), FDST = { n: 0, ok: 0, nf: 0 }, FDQ = { h: [], d: [], x: [], stop: 0 }, FDC_EXAM = 3;
 const fdcSing = (w) => w.replace(/ies$/, "y").replace(/(ch|sh|ss|x|o)es$/, "$1").replace(/([^s])s$/, "$1");
 const fdcWords = (s) => String(s || "").toLowerCase().replace(/\([^)]*\)/g, " ").split(/[^a-z]+/).filter(Boolean).map(fdcSing);
 // a form of the food that is not the plain food itself (a word of the search itself never counts against it)
@@ -7319,6 +7364,37 @@ export const foodPick = (name, foods) => {
   }
   return best ? best.f : null;
 };
+// USDA's "not further specified" marks, and words that only say the food wasn't cooked with fat or named further
+const FDC_UNSPEC = /^(?:nfs|ns as to .*|no added fat)$/;
+const fdcSegs = (d) => String(d || "").replace(/\([^)]*\)/g, " ").split(",").map((x) => x.trim().toLowerCase()).filter(Boolean);
+// a survey entry's name as the box shows it: the one food it is made of ("Rice, cooked, NFS" = "Rice, white, cooked, no added
+// fat"), else its own name; several kinds of the food averaged = "average of kinds"
+const fdcClean = (d) => String(d || "").replace(/\s*\([^)]*\)/g, "").split(",").map((x) => x.trim()).filter((x) => x && !FDC_UNSPEC.test(x.toLowerCase()) && !/^with added vitamin/i.test(x)).join(", ");
+export const foodSurveyName = (f) => {
+  const head = fdcWords(fdcSegs(f.description)[0]), ins = (f.finalFoodInputFoods || f.inputFoods || []).map((x) => String((x && x.foodDescription) || "")).filter((x) => head.every((w) => fdcWords(x).includes(w)));
+  return ins.length === 1 ? fdcClean(ins[0]) : `${fdcClean(f.description)}${ins.length > 1 ? ", average of kinds" : ""}`;
+};
+// The search's food words + USDA's survey rows -> the entry that is the food itself: named by the food (a search word it
+// lacks, "bell", is in every food it is made of), with nothing after it but "raw", "cooked" or USDA's NFS mark; raw first,
+// then USDA's NFS one, then the shortest
+export const foodPickSurvey = (name, foods) => {
+  const q = fdcWords(name);
+  if (!q.length) return null;
+  let best = null;
+  for (const f of Array.isArray(foods) ? foods : []) {
+    if (!f || typeof f.description !== "string" || (f.dataType && f.dataType !== "Survey (FNDDS)")) continue;
+    const segs = fdcSegs(f.description), head = fdcWords(segs[0]);
+    if (!head.length || head.some((w) => !q.includes(w)) || segs.slice(1).some((x) => x !== "raw" && x !== "cooked" && !FDC_UNSPEC.test(x))) continue;
+    const miss = q.filter((w) => !head.includes(w)), ins = (f.finalFoodInputFoods || f.inputFoods || []).map((x) => fdcWords(x && x.foodDescription));
+    if (miss.length && (!ins.length || ins.some((ws) => miss.some((w) => !ws.includes(w))))) continue;
+    const key = [segs.includes("raw") ? 0 : 1, segs.some((x) => FDC_UNSPEC.test(x)) ? 0 : 1, segs.length, f.description.length];
+    const i = best ? key.findIndex((v, j) => v !== best.key[j]) : 0;
+    if (!best || (i >= 0 && key[i] < best.key[i])) best = { f, key };
+  }
+  return best ? best.f : null;
+};
+// a survey row's portions ("1 medium", "1 cup, cooked") in the shape of a food's portions
+const fdcMeasures = (f) => ((f && (f.foodMeasures || f.foodPortions)) || []).map((m) => /^1 (.+)$/.exec(String(m.disseminationText || m.portionDescription || ""))).map((m, i) => m && { amount: 1, modifier: m[1], gramWeight: ((f.foodMeasures || f.foodPortions)[i] || {}).gramWeight }).filter(Boolean);
 // the entry's name as the box shows it: USDA's words, without its program notes and "broilers or fryers"
 export const foodName = (d) => String(d || "").replace(/\s*\([^)]*\)/g, "").split(",").map((x) => x.trim()).filter((x) => x && !/^broilers? or fryers$/i.test(x)).join(", ");
 // per 100 g, from a search row (nutrientNumber) or a food's details (nutrient.number)
@@ -7331,48 +7407,61 @@ export const foodNutr = (f) => {
   return n;
 };
 // a food's portions -> the one a person means by "a banana": "medium", else one named by the food's own word ("breast")
-export const foodPortion = (portions, name) => {
+// (task 347: a survey food's "1 whole" / "1 regular" is that too: "1 plum tomato" is one kind's)
+export const foodPortion = (portions, name, survey = false) => {
   const q = fdcWords(name), ps = (Array.isArray(portions) ? portions : []).filter((p) => p && p.gramWeight > 0 && p.amount > 0 && typeof p.modifier === "string");
   const t = (p) => p.modifier.replace(/\s*\([^)]*\)/g, "").replace(/\s*\d+(?:-\d+\/\d+)?"[^,]*/g, "").split(",")[0].trim();
-  const p = ps.find((x) => /^medium\b/i.test(x.modifier)) || ps.find((x) => fdcWords(t(x)).some((w) => q.includes(w)) && fdcWords(t(x)).length <= 2);
+  const p = ps.find((x) => /^medium\b/i.test(x.modifier)) || (survey && ps.find((x) => /^(?:whole|regular)$/i.test(x.modifier))) || ps.find((x) => fdcWords(t(x)).some((w) => q.includes(w)) && fdcWords(t(x)).length <= 2);
   return p ? { t: `${+p.amount.toFixed(2)} ${t(p)}`, g: +p.gramWeight.toFixed(1) } : null;
 };
-const fdcOk = (now) => {
-  FDQ.h = FDQ.h.filter((t) => now - t < 3600000); FDQ.d = FDQ.d.filter((t) => now - t < 86400000);
-  return now >= FDQ.stop && FDQ.h.length < 10 && FDQ.d.length < 50;
+const fdcOk = (now, exam) => {
+  FDQ.h = FDQ.h.filter((t) => now - t < 3600000); FDQ.d = FDQ.d.filter((t) => now - t < 86400000); FDQ.x = FDQ.x.filter((t) => now - t < 86400000);
+  return now >= FDQ.stop && FDQ.h.length < 10 && FDQ.d.length < 50 && (!exam || FDQ.x.length < FDC_EXAM);
 };
-const fdcGet = async (path, now) => {
-  if (!fdcOk(now)) return { status: -1 };
-  FDQ.h.push(now); FDQ.d.push(now);
+// status -1: the asks are used up; -2: the weekly check's share is
+const fdcGet = async (path, now, exam = false) => {
+  if (!fdcOk(now, exam)) return { status: exam && fdcOk(now) ? -2 : -1 };
+  FDQ.h.push(now); FDQ.d.push(now); if (exam) FDQ.x.push(now);
   const r = await net(`${FDC}${path}${path.includes("?") ? "&" : "?"}api_key=${FDC_KEY}`, { timeout: 5000, max: 3_000_000, accept: "application/json", headers: WD_UA }).catch(() => null);
   const status = (r && r.status) || 0;
   if (status === 429) FDQ.stop = now + 3600000;
   try { return { status, j: status === 200 ? JSON.parse(r.text) : null }; } catch { return { status: 0 }; }
 };
-// -> { d (USDA's name), id, n (per 100 g by nutrient number), p (portion) }, { nf } (no exact generic food), or null
-// (USDA didn't answer or the asks are used up: no box, asked again next time)
-export const foodFor = async (name, portion = false, now = Date.now()) => {
+// -> { d (USDA's name), id, n (per 100 g by nutrient number), p (portion), w (its form: "raw", "cooked" or "") }, { nf } (no
+// exact generic food), { skip } (the weekly check's asks are used up: not looked at, server/21d-exam), or null (USDA didn't
+// answer or the asks are used up: no box, asked again next time)
+export const foodFor = async (name, portion = false, now = Date.now(), o = {}) => {
   const w = String(name || "").toLowerCase().replace(/\s+/g, " ").trim();
   if (!/^[a-z][a-z' -]{1,40}$/.test(w)) return null;
   const c = _food.get(w);
   if (c && now < c.until && (!portion || c.v.nf || c.v.p !== undefined)) return c.v;
   let v = c && now < c.until ? c.v : null, status = 0;
+  const ask = async (path) => { const r = await fdcGet(path, now, !!o.exam); status = r.status; return r; };
   if (!v) {
-    const r = await fdcGet(`/foods/search?query=${encodeURIComponent(`${w} raw`)}&dataType=${encodeURIComponent("SR Legacy")}&pageSize=25`, now);
-    status = r.status;
-    if (r.j) { const f = foodPick(w, r.j.foods); v = f ? { d: foodName(f.description), id: f.fdcId, n: foodNutr(f) } : { nf: true }; if (v.n && !("208" in v.n)) v = { nf: true }; }
+    const r = await ask(`/foods/search?query=${encodeURIComponent(`${w} raw`)}&dataType=${encodeURIComponent("SR Legacy")}&pageSize=25`);
+    if (r.j) { const f = foodPick(w, r.j.foods); v = f ? { d: foodName(f.description), id: f.fdcId, n: foodNutr(f), w: "raw" } : { nf: true }; if (v.n && !("208" in v.n)) v = { nf: true }; }
+    if (v && v.nf) {
+      // 50 rows (rice's own is the 24th); USDA refuses some foods' 50 (bread: 400 on 2026-12-31): 25 then
+      const fn = (n) => ask(`/foods/search?query=${encodeURIComponent(w)}&dataType=${encodeURIComponent("Survey (FNDDS)")}&pageSize=${n}`);
+      let s = await fn(50);
+      if (s.status === 400) s = await fn(25);
+      const f = s.j && foodPickSurvey(w, s.j.foods);
+      if (!s.j) v = null;
+      else if (f) { const segs = fdcSegs(f.description), n = foodNutr(f); if ("208" in n) v = { d: foodSurveyName(f), id: f.fdcId, n, w: segs.includes("raw") ? "raw" : segs.includes("cooked") ? "cooked" : "", p: foodPortion(fdcMeasures(f), w, true) }; }
+    }
   }
   if (v && !v.nf && portion && v.p === undefined) {
-    const r = await fdcGet(`/food/${Number(v.id)}?${FOOD_NUT_NUMS.map((x) => `nutrients=${x}`).join("&")}`, now);
-    if (r.status && r.status !== -1) v = { ...v, p: r.j ? foodPortion(r.j.foodPortions, w) : null };
+    const r = await ask(`/food/${Number(v.id)}?${FOOD_NUT_NUMS.map((x) => `nutrients=${x}`).join("&")}`);
+    if (r.status > 0) v = { ...v, p: r.j ? foodPortion(r.j.foodPortions, w) : null };
   }
+  if (status === -2 && (!v || v.p === undefined && portion)) return { skip: true };
   FDST.n++; if (v && !v.nf) FDST.ok++; if (v && v.nf) FDST.nf++;
   why("food", `ok ${FDST.ok}/${FDST.n} · no such food ${FDST.nf}${v ? "" : ` · last: ${status === -1 ? "asks used up" : status || "no answer"}`}`);
   if (!v) return null;
   _food.set(w, { until: now + (v.nf ? 7 : 30) * 86400000, v });
   return v;
 };
-export const _foodReset = () => { _food.clear(); FDQ.h = []; FDQ.d = []; FDQ.stop = 0; };
+export const _foodReset = () => { _food.clear(); FDQ.h = []; FDQ.d = []; FDQ.x = []; FDQ.stop = 0; };
 // ----- server/05-pkg.js: software package card data (Round 5 5.1.14b, task 85): npm, PyPI, crates.io -----
 // Only the package name goes out, at submit, cached 1 h (no keys). npm: /name/latest decides it exists; the registry
 // search gives the release date and weekly downloads. PyPI: its JSON; weekly downloads from pypistats (left out if it
@@ -15358,7 +15447,8 @@ const CX_DATA = {
   flights: async (q) => { const f = fltQuery(q), a = f ? fltAnswer(f, await fltFor(f.n)) : null; return a && a.ok ? a : null; },
   versions: async (q) => { const e = eolQuery(q), c = e ? await eolFor(e.slug) : null; return Array.isArray(c) && c.length ? eolAnswer(e, c) : null; }, // task 241: eolFor gives the cycles themselves
   facts: async (q) => { const w = wdQuery(q), d = w ? await wdFor(w.fact, w.s, w.s2) : null; return d ? wdAnswer(w, d) : null; },
-  food: async (q) => { const f = foodQuery(q), d = f ? await Promise.all(f.foods.map((w) => foodFor(w, f.one && f.foods.length === 1))) : null; return d && d.every((x) => x && !x.nf) ? foodAnswer(f, { f: d }) : null; },
+  // task 347: the check uses at most 3 of USDA's 50 asks a day (server/05-food); a food it may not ask about isn't judged ("x")
+  food: async (q) => { const f = foodQuery(q), d = f ? await Promise.all(f.foods.map((w) => foodFor(w, f.one && f.foods.length === 1, Date.now(), { exam: true }))) : null; return d && d.some((x) => x && x.skip) ? { skip: true } : d && d.every((x) => x && !x.nf) ? foodAnswer(f, { f: d }) : null; },
   constants: async (q) => { const c = cstQuery(q); return c ? cstAnswer(c, await cstFor(c)) : null; },
   almanac: async (q) => { const c = calQuery(q); return c ? calAnswer(c, await calFor(c)) : null; },
   course: async (q) => { const id = String(q).trim().replace(/^(\d{2})-?(\d{3})$/, "$1-$2"), c = await cmuFor(id); return c && c.course ? cmuAnswer({ id, level: true, prof: false }, c.course, c.fces) : null; }, // task 241: a bare course number asks about the course (core cmuCourse level)
@@ -15370,6 +15460,7 @@ const cxWants = (type, q) => type === "sports" ? !snipWord(q) && /^[a-z][a-z .'&
 export const cxLive = async (type, row, data = CX_DATA[type]) => {
   if (!cxWants(type, row.q)) return row.want ? "m:words" : "-";
   const a = await data(row.q);
+  if (a && a.skip) return "x"; // its source's asks for the check are used up: not judged this time
   if (!a) return row.want ? "m:no data" : "-";
   const why = cardUseful(a, row.q, {});
   return row.want ? (why ? `a:${why}` : "s") : why ? "-" : `w:${type}`;

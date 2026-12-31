@@ -423,7 +423,8 @@ const CX_DATA = {
   flights: async (q) => { const f = fltQuery(q), a = f ? fltAnswer(f, await fltFor(f.n)) : null; return a && a.ok ? a : null; },
   versions: async (q) => { const e = eolQuery(q), c = e ? await eolFor(e.slug) : null; return Array.isArray(c) && c.length ? eolAnswer(e, c) : null; }, // task 241: eolFor gives the cycles themselves
   facts: async (q) => { const w = wdQuery(q), d = w ? await wdFor(w.fact, w.s, w.s2) : null; return d ? wdAnswer(w, d) : null; },
-  food: async (q) => { const f = foodQuery(q), d = f ? await Promise.all(f.foods.map((w) => foodFor(w, f.one && f.foods.length === 1))) : null; return d && d.every((x) => x && !x.nf) ? foodAnswer(f, { f: d }) : null; },
+  // task 347: the check uses at most 3 of USDA's 50 asks a day (server/05-food); a food it may not ask about isn't judged ("x")
+  food: async (q) => { const f = foodQuery(q), d = f ? await Promise.all(f.foods.map((w) => foodFor(w, f.one && f.foods.length === 1, Date.now(), { exam: true }))) : null; return d && d.some((x) => x && x.skip) ? { skip: true } : d && d.every((x) => x && !x.nf) ? foodAnswer(f, { f: d }) : null; },
   constants: async (q) => { const c = cstQuery(q); return c ? cstAnswer(c, await cstFor(c)) : null; },
   almanac: async (q) => { const c = calQuery(q); return c ? calAnswer(c, await calFor(c)) : null; },
   course: async (q) => { const id = String(q).trim().replace(/^(\d{2})-?(\d{3})$/, "$1-$2"), c = await cmuFor(id); return c && c.course ? cmuAnswer({ id, level: true, prof: false }, c.course, c.fces) : null; }, // task 241: a bare course number asks about the course (core cmuCourse level)
@@ -435,6 +436,7 @@ const cxWants = (type, q) => type === "sports" ? !snipWord(q) && /^[a-z][a-z .'&
 export const cxLive = async (type, row, data = CX_DATA[type]) => {
   if (!cxWants(type, row.q)) return row.want ? "m:words" : "-";
   const a = await data(row.q);
+  if (a && a.skip) return "x"; // its source's asks for the check are used up: not judged this time
   if (!a) return row.want ? "m:no data" : "-";
   const why = cardUseful(a, row.q, {});
   return row.want ? (why ? `a:${why}` : "s") : why ? "-" : `w:${type}`;

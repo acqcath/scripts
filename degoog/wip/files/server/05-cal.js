@@ -4,6 +4,13 @@
 // eclipses), a country and year (Nager.Date), a month and day (Wikipedia's on-this-day feed). answers/12b-cal.js
 // calQuery picks the search, calAnswer draws the card from what calFor returns. Replies are kept a while (sun 6 h, the
 // rest a day; Nager.Date's country list 30 days). Counted in WHY.cal.
+// Task 347: a holiday Nager.Date lists per region but that holds in every region it names anywhere that year is nationwide
+// (the UK's New Year's Day: England, Wales, Scotland and Northern Ireland, global false); one that holds in over half of
+// them is shown with the few regions it is (not) in, named by Wikidata (ISO 3166-2 code, P300; names down = left out).
+// People born or died on a day: most known first, by the number of languages their Wikipedia page is in (Wikidata
+// sitelinks, one ask for the day's list); no count = no box.
+const calSparql = (q) => `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`;
+const calRows = (j) => (j && j.results && Array.isArray(j.results.bindings) ? j.results.bindings : []);
 const _cal = new Lru(300);
 const calGet = async (url, ttl, now) => {
   const hit = _cal.get(url);
@@ -70,7 +77,28 @@ export const calFor = async (cq, o = {}, now = Date.now()) => {
     let y = cq.y || today.year, h = await calGet(`https://date.nager.at/api/v3/PublicHolidays/${y}/${hit.countryCode}`, 86400e3, now);
     // no year asked and this year's are all past: next year's
     if (!cq.y && Array.isArray(h) && !h.some((x) => x && String(x.date) >= calIsoOf(today))) { y++; h = await calGet(`https://date.nager.at/api/v3/PublicHolidays/${y}/${hit.countryCode}`, 86400e3, now); }
-    return Array.isArray(h) ? { country: hit.name, y, today, h: h.map((x) => ({ date: x.date, name: x.name, global: x.global })) } : null;
+    if (!Array.isArray(h)) return null;
+    // the same day listed twice for two groups of regions (Switzerland's Easter Monday) is one day
+    const days = [];
+    for (const x of h) {
+      if (!x || !x.date) continue;
+      const cs = Array.isArray(x.counties) ? x.counties.filter((c) => /^[A-Z]{2}-[A-Z0-9]{1,3}$/.test(c)) : [], o = days.find((d) => d.date === x.date && d.name === x.name);
+      if (o) { o.all = o.all || x.global !== false; o.cs = [...new Set([...o.cs, ...cs])]; } else days.push({ date: x.date, name: x.name, all: x.global !== false, cs });
+    }
+    const regs = [...new Set(days.flatMap((d) => d.cs))];
+    for (const d of days) if (!d.all && regs.length && regs.every((c) => d.cs.includes(c))) d.all = true;
+    // a regional day in most regions: the shorter side named, at most 3 regions
+    const most = days.filter((d) => !d.all && d.cs.length * 2 > regs.length).map((d) => { const not = regs.filter((c) => !d.cs.includes(c)); return { d, side: not.length <= d.cs.length ? "not in" : "in", cs: not.length <= d.cs.length ? not : d.cs }; }).filter((x) => x.cs.length <= 3);
+    let names = {};
+    if (most.length) {
+      const codes = [...new Set(most.flatMap((x) => x.cs))];
+      for (const b of calRows(await calGet(calSparql(`SELECT ?c ?l WHERE { VALUES ?c { ${codes.map((c) => `"${c}"`).join(" ")} } ?i wdt:P300 ?c ; rdfs:label ?l . FILTER(lang(?l) = "en") }`), 30 * 86400e3, now))) {
+        const c = b.c && b.c.value, l = b.l && b.l.value;
+        if (c && l && !names[c]) names[c] = l;
+      }
+    }
+    const where = new Map(most.filter((x) => x.cs.every((c) => names[c])).map((x) => [x.d, `${x.side} ${x.cs.map((c) => names[c]).join(", ")}`]));
+    return { country: hit.name, y, today, h: days.map((d) => ({ date: d.date, name: d.name, global: d.all, ...(where.has(d) ? { where: where.get(d) } : {}) })) };
   }
   if (cq.k === "otd") {
     const md = cq.md || `${String(today.month).padStart(2, "0")}-${String(today.day).padStart(2, "0")}`, [mm, dd] = md.split("-");
@@ -80,11 +108,20 @@ export const calFor = async (cq, o = {}, now = Date.now()) => {
     for (const t of types) {
       const j = await calGet(`https://en.wikipedia.org/api/rest_v1/feed/onthisday/${t}/${mm}/${dd}`, 86400e3, now);
       if (!j || !Array.isArray(j[t])) return null;
-      it.push(...j[t].map((x) => ({ text: x.text, year: x.year, pic: !!(x.pages && x.pages[0] && x.pages[0].thumbnail) })));
+      it.push(...j[t].map((x) => ({ text: x.text, year: x.year, q: String((x.pages && x.pages[0] && x.pages[0].wikibase_item) || "") })));
     }
     it = it.filter((x, i) => it.findIndex((y) => y.text === x.text) === i);
-    // people: ones whose article has a picture, grown up, the newest first (the feed lists every one of the day)
-    if (cq.t !== "events") { const p = it.filter((x) => x.pic && +x.year >= 1900 && +x.year <= today.year - 20); it = (p.length >= 3 ? p : it).sort((a, b) => b.year - a.year); }
+    // people: the most known first, by how many languages' Wikipedias have their page (the feed lists every one of the day,
+    // mostly young athletes); no count = no box
+    if (cq.t !== "events") {
+      const ids = [...new Set(it.map((x) => x.q).filter((q) => /^Q\d+$/.test(q)))], n = {};
+      if (ids.length) for (const b of calRows(await calGet(calSparql(`SELECT ?i ?n WHERE { VALUES ?i { ${ids.map((q) => `wd:${q}`).join(" ")} } ?i wikibase:sitelinks ?n }`), 86400e3, now))) {
+        const q = String((b.i && b.i.value) || "").split("/").pop(), c = +(b.n && b.n.value);
+        if (q && c > 0) n[q] = c;
+      }
+      it = it.filter((x) => n[x.q]).sort((a, b) => n[b.q] - n[a.q]);
+      if (!it.length) return why("cal", "no languages count");
+    }
     return { md, it: it.slice(0, 40).map(({ text, year }) => ({ text, year })) };
   }
   return null;
