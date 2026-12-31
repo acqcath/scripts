@@ -644,3 +644,5 @@
 {"t":1798695361176,"k":"end","id":"348","h":"8c9cf49d5c","cost":4.6784,"turns":152,"refused":[],"out":"held","why":"You've hit your 5-hour limit · resets 1:10am (America/New_York)","min":25.7,"est":45,"claude":true,"until":1798697460000}
 {"t":1798695366138,"k":"end","id":"349","h":"59dcbf7ca4","cost":1.2774,"turns":37,"refused":[],"out":"held","why":"You've hit your 5-hour limit · resets 1:10am (America/New_York)","reps":["1798673407077"],"min":5.5,"est":100,"claude":true,"until":1798697460000}
 {"t":1798695846415,"k":"pc","id":"pc","busy":false,"ver":"v600"}
+{"t":1798697461994,"k":"start","id":"348","h":"8c9cf49d5c","m":"sonnet"}
+{"t":1798697461994,"k":"start","id":"349","h":"59dcbf7ca4","m":"opus"}
