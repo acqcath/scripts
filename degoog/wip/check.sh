@@ -12,6 +12,10 @@
 #   render   headless phone 390 + PC 1280: Web with every answer-card kind (python software card, steps, best, place,
 #            contested, knowledge cards, command cards, AI answers) + Forums/News/Science, plus the same-page check (reload,
 #            resize, background, double tap). A missing browser is a FAILURE (it installs playwright-core itself; never skipped)
+#            Task 344.6 render-controls: every link, button and field found on the page (each tab, with and without the pill
+#            row, each kind of top box, 390 and 1280, slowed network) pressed from a fresh page: marked by the next frame,
+#            nothing above its area moves, loading shapes or results (never empty, never the old search's), back from
+#            memory, the same kind acting the same everywhere (test/headless/controls.cjs; its five breaks: check_control.sh page)
 #            Task 343: a render check whose files (what run.cjs reads + check.sh) are all as on main is skipped, with the reason
 #            printed; tests, build and consist always run
 # Positive control: test/check_control.sh breaks four things and needs this to fail for each. Time is printed (about 3 min).
@@ -66,10 +70,12 @@ pic() { n=$1; h=$2; shift 2
 ( pic render-tabs tabs CT_CASES="python|how to reset airpods" CT_TABS="forums|news|science" ) >"$L/o-r2" 2>&1 &
 ( pic render-same same CT_SAME=1 CT_CASES=python CT_TABS="web|forums" ) >"$L/o-r3" 2>&1 &
 ( pic render-same2 same2 CT_SAME=1 CT_CASES="pittsburgh steelers" CT_TABS="web|forums" ) >"$L/o-r3b" 2>&1 &
+# task 344.6: every control on the page pressed from a fresh page and watched frame by frame (test/headless/controls.cjs)
+( pic render-controls controls CT_CTRL=1 ) >"$L/o-r4" 2>&1 &
 stage consist python3 test/consistency_check.py >"$L/o-c" 2>&1
 wait
-cat "$L/o-c" "$L/o-tests" "$L/o-r1" "$L/o-r1b" "$L/o-r2" "$L/o-r3" "$L/o-r3b"
-for f in tests render-cards render-cards2 render-tabs render-same render-same2; do grep -q "check: $f FAILED" "$L"/o-* && fails="$fails $f"; done
+cat "$L/o-c" "$L/o-tests" "$L/o-r1" "$L/o-r1b" "$L/o-r2" "$L/o-r3" "$L/o-r3b" "$L/o-r4"
+for f in tests render-cards render-cards2 render-tabs render-same render-same2 render-controls; do grep -q "check: $f FAILED" "$L"/o-* && fails="$fails $f"; done
 el=$(( $(date +%s) - T0 ))
 if [ -n "$(echo $fails)" ]; then echo "check: FAILED:$fails ($el s). Nothing ships until this passes."; exit 1; fi
 echo "check: ALL OK ($el s)"

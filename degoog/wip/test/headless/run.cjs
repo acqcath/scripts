@@ -15,6 +15,8 @@ const DEPS = process.env.CT_DEPS ? new Set() : null;
 if (DEPS) { const rf = fs.readFileSync; fs.readFileSync = function (f, ...a) { if (typeof f === "string") DEPS.add(path.resolve(f)); return rf.call(this, f, ...a); }; }
 const { chromium } = DEPS ? {} : require(process.env.CT_PW || "playwright");
 const { render, ctx } = require("../render.js");
+// CT_CTRL=1 (task 344.6): every control pressed and watched frame by frame instead (test/headless/controls.cjs)
+const CTRL = process.env.CT_CTRL ? require("./controls.cjs") : null;
 const W = path.join(__dirname, "..", "..");
 const RECF = path.join(W, "rec/ct-recordings.json.gz"), STUB = !fs.existsSync(RECF);
 const STUB_T = ["what it is and how it works", "a beginner's tutorial", "common mistakes to avoid", "the official documentation", "examples from real projects", "frequently asked questions", "a deep dive for experts", "how it compares with the alternatives", "tips and tricks", "troubleshooting step by step"];
@@ -175,7 +177,8 @@ if (DEPS) {
   fs.writeFileSync(process.env.CT_DEPS, JSON.stringify([...DEPS]));
   process.exit(0);
 }
-(async () => {
+if (CTRL) CTRL(chromium, out);
+else (async () => {
   const browser = await chromium.launch(process.env.CT_CHROME ? { executablePath: process.env.CT_CHROME, args: ["--no-sandbox"] } : {});
   const rows = [];
   const SAME = !!process.env.CT_SAME, diffs = [];

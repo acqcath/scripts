@@ -228,6 +228,50 @@ test("page: task 344.5: a tapped pill switches in place: the row stays, the tapp
   expect(document.querySelectorAll(".ct-mean").length).toBe(0);
   expect(a.errors).toEqual([]);
 });
+// Task 344.6 (test/headless/controls.cjs presses every control): a tab, degoog's own search bar and every link of ours to
+// another search (here the corrected words) show the same loading in the same task as the press, never the old results
+test("page: task 344.6: a tab, the search bar and the corrected words all load the area below at once, in place", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Kalimba guide ${i}`, url: `https://site${i}.com/k-${i}`, snippet: "A thumb piano.", sources: ["bing"] }));
+  const a = await run("kalimba", { res, engines: 40 });
+  const { win, document } = a, list = document.getElementById("results-list");
+  const fresh = () => { list.innerHTML = '<div class="result-item"><a class="result-title" href="https://x.com/">old</a></div>'; };
+  const loading = () => [!!list.querySelector(".skeleton-results, .skeleton-image-grid"), !!list.querySelector(".result-item")];
+  const bar = document.createElement("div"); bar.id = "results-tabs";
+  bar.innerHTML = '<a class="results-tab active" data-type="web">Web</a><a class="results-tab" data-type="images">Images</a><a class="results-tab" data-type="news">News</a>';
+  document.body.prepend(bar);
+  // degoog takes the tab at once (its own history entry), so the repeat stops
+  for (const t of bar.querySelectorAll(".results-tab")) t.addEventListener("click", () => win.history.pushState({ degoog: true, query: "kalimba", type: t.dataset.type, page: 1 }, "", `?q=kalimba&type=${t.dataset.type}`));
+  fresh();
+  bar.querySelectorAll(".results-tab")[2].click();
+  expect(loading()).toEqual([true, false]); // the tab's loading, not the old results
+  fresh();
+  bar.querySelectorAll(".results-tab")[1].click();
+  expect(!!list.querySelector(".skeleton-image-grid")).toBe(true); // the Images tab loads in its own shape
+  // degoog's search bar: its button and Enter
+  const hdr = document.createElement("div");
+  hdr.innerHTML = '<input id="results-search-input" value="kalimba tabs"><button id="results-search-btn">Go</button>';
+  document.body.prepend(hdr);
+  fresh();
+  document.getElementById("results-search-btn").click();
+  expect(loading()).toEqual([true, false]);
+  fresh();
+  document.getElementById("results-search-input").dispatchEvent(new win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  expect(loading()).toEqual([true, false]);
+  // "Showing results for <the corrected words>": in place, like a pill; Search instead (ct_keep) stays a page load
+  fresh();
+  const pops = []; win.addEventListener("popstate", (e) => pops.push(e.state));
+  const seen = []; win.addEventListener("click", (e) => { seen.push(e.defaultPrevented); e.preventDefault(); });
+  const fix = document.createElement("div"); fix.id = "ct-fix";
+  fix.innerHTML = '<a href="/search?q=kalimba+notes">kalimba notes</a> <a class="ct-fix-k" href="/search?q=kalimba&ct_keep=1">kalimba</a>';
+  document.getElementById("results-main").prepend(fix);
+  fix.firstElementChild.dispatchEvent(new win.MouseEvent("click", { bubbles: true, cancelable: true }));
+  expect(seen).toEqual([true]);
+  expect(pops.map((x) => x.query)).toEqual(["kalimba notes"]);
+  expect(loading()).toEqual([true, false]);
+  fix.lastElementChild.dispatchEvent(new win.MouseEvent("click", { bubbles: true, cancelable: true }));
+  expect(seen).toEqual([true, false]);
+  expect(a.errors).toEqual([]);
+});
 test("page: task 344.5: a reload of a pill's search draws the kept row before the first results", async () => {
   const alts = [{ label: "Python", desc: "general-purpose programming language" }, { label: "Python", desc: "genus of reptiles" }];
   const res = [{ title: "Python", url: "https://example.com/p", snippet: "A snake.", sources: ["bing"] }];

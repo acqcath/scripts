@@ -1,5 +1,9 @@
 // ----- page/11-init.js: tab row repair, init (the one observer pass), load timing, DuckDuckGo once -----
 const tabKind = (t) => { const d = t.dataset.type || ""; return d.startsWith("tab:engine:") ? d.slice(11) : d.startsWith("tab:") ? d.slice(4) : d; };
+// Task 344.6: every link of ours to another search (the Only line, a dictionary word, the corrected words, any added
+// later) switches in place through goSearch; added last, so a control's own handler (a pill marks itself) goes first.
+// Its address decides, never its class: another page, another site or a ct_ field (Search instead) stays a real link.
+onClick("a[href]", (e, a) => { if (a.closest('[id^="ct-"], [class^="ct-"], [class*=" ct-"]')) goSearch(a.href, e); });
 // Tab row: degoog redraws its tabs when the page comes back into view (and when extensions are saved) and can leave a
 // copy of a tab, no active tab or the wrong one. One tab per kind, exactly one underlined (the one you're on), and
 // Tools then ⚑ last, after every redraw.
@@ -105,6 +109,7 @@ const tabRescue = () => {
     const was = tab.classList.contains("active"), sg0 = SG;
     if (!was && tab.style.display !== "none") for (const t of tab.parentElement.querySelectorAll(".results-tab")) t.classList.toggle("active", t === tab);
     if (was) return;
+    loadingNow(tab.dataset.type, sg0, 12500); // task 344.6: the tab's loading in the next frame, as every search start
     const id = ++rescueId;
     const t0 = Date.now();
     const tick = () => {

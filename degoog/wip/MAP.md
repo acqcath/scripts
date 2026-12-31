@@ -1133,7 +1133,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `pcProg` :172
   - `pcStatus` :173
 
-## page/01-base.js (358 lines)
+## page/01-base.js (366 lines)
   - `bridgeReq` :3
   - `bridgeOut` :11
   - `bridge` :17
@@ -1159,19 +1159,21 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `hostOf` :198
   - `goTo` :201
   - `goSearch` :214
-  - `backKey` :239
-  - `fetchB` :246
-  - `idle` :257
-  - `pageOf` :258
-  - `onClick` :262
-  - `resultUrl` :269
-  - `shaped` :270
-  - `nameLike` :279
-  - `stripTail` :280
-  - `cleanTitle0` :291
-  - `cleanTitle` :334
-  - `readQuery` :337
-  - `junk` :350
+  - `loadingNow` :230
+  - `barGo` :241
+  - `backKey` :249
+  - `fetchB` :256
+  - `idle` :267
+  - `pageOf` :268
+  - `onClick` :272
+  - `resultUrl` :277
+  - `shaped` :278
+  - `nameLike` :287
+  - `stripTail` :288
+  - `cleanTitle0` :299
+  - `cleanTitle` :342
+  - `readQuery` :345
+  - `junk` :358
 
 ## page/02-list.js (706 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
@@ -1578,20 +1580,20 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `productPass` :383
   - `sideRow` :431
 
-## page/11-init.js (224 lines)
+## page/11-init.js (229 lines)
   - `tabKind` :2
-  - `tabKeep` :7
-  - `passReset` :35
-  - `globalThis.__ctPass` :36
-  - `enterKey` :52
-  - `enterSeen` :58
-  - `enterPass` :66
-  - `safe` :78
-  - `clearX` :84
-  - `tabRescue` :99
-  - `runPasses` :133
-  - `init` :143
-- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :173
+  - `tabKeep` :11
+  - `passReset` :39
+  - `globalThis.__ctPass` :40
+  - `enterKey` :56
+  - `enterSeen` :62
+  - `enterPass` :70
+  - `safe` :82
+  - `clearX` :88
+  - `tabRescue` :103
+  - `runPasses` :138
+  - `init` :148
+- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :178
 
 ## core.js (940 lines)
 - **Sites: registrable domain via the public suffix list** :4
