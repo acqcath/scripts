@@ -1,5 +1,5 @@
-// clean-titles v620
-const CT_VER = "v620";
+// clean-titles v621
+const CT_VER = "v621";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6005,9 +6005,14 @@ document.addEventListener("error", (e) => {
   if (!/\/proxy\//.test(src)) return;
   const n = +(im.dataset.ctTry || 0);
   if (n >= 2) return; // out of tries: degoog's own step (fallback picture, else hide)
+  const base = src.replace(/#ct\d+$/, "");
+  // Task 360: only "busy" is worth another try. degoog's "not found" (a site with no icon: it remembers the miss for
+  // an hour) or a refused address is final, so asking again only repeats it (facebook.com's icon went 3-4 times a
+  // search). Status from the browser's own request record; none there (Safari) = tried again as before.
+  const st = (() => { try { const a = new URL(base, location.href).href; const x = performance.getEntriesByType("resource").filter((r) => r.name.split("#")[0] === a).pop(); return x && typeof x.responseStatus === "number" ? x.responseStatus : 0; } catch { return 0; } })();
+  if (st >= 400 && st < 500 && st !== 408 && st !== 429) return;
   e.stopPropagation();
   im.dataset.ctTry = String(n + 1);
-  const base = src.replace(/#ct\d+$/, "");
   setTimeout(() => { if (im.isConnected) im.setAttribute("src", `${base}#ct${n + 1}`); }, n ? 4000 : 1500);
 }, true);
 // A picture with no title (the engine gave none) gets one from its page's address ("/red-kalimba-17-key" -> "Red
@@ -6269,7 +6274,10 @@ const kpWith = (e) => { try { const w = globalThis.__ctKPW, n = String(JSON.pars
 // /embed shares kp.ms, which the page's own ask doesn't)
 // v262: the typo answer likewise (server/11 fixWith, inline.js __ctFIXW), so a fast tab (Images) has it in the same pass
 const fixWith = (e) => { try { const w = globalThis.__ctFIXW, n = String(JSON.parse(e.sig).q || "").toLowerCase().replace(/\s+/g, " ").trim(); return w && w.has(n) ? w.get(n) : undefined; } catch { return undefined; } };
-const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? (FIXMEM.get(e.sig) ?? fixWith(e)) : route === "kp" ? (kpWith(e) || e.data) : e.data) : undefined; };
+// Task 360: People also ask likewise (server/12 qsWith, inline.js __ctQSW): results that land before the page's own
+// ask answers still have the box in the pass that draws them
+const qsWith = (e) => { try { const w = globalThis.__ctQSW, n = String(JSON.parse(e.sig).q || "").trim().toLowerCase(); return w && w.has(n) ? w.get(n) : undefined; } catch { return undefined; } };
+const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? (FIXMEM.get(e.sig) ?? fixWith(e)) : e.data === undefined && route === "qs" ? qsWith(e) : route === "kp" ? (kpWith(e) || e.data) : e.data) : undefined; };
 let earlyFor = "";
 const earlyStart = () => {
   const key = searchId();

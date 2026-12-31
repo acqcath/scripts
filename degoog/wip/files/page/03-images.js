@@ -442,9 +442,14 @@ document.addEventListener("error", (e) => {
   if (!/\/proxy\//.test(src)) return;
   const n = +(im.dataset.ctTry || 0);
   if (n >= 2) return; // out of tries: degoog's own step (fallback picture, else hide)
+  const base = src.replace(/#ct\d+$/, "");
+  // Task 360: only "busy" is worth another try. degoog's "not found" (a site with no icon: it remembers the miss for
+  // an hour) or a refused address is final, so asking again only repeats it (facebook.com's icon went 3-4 times a
+  // search). Status from the browser's own request record; none there (Safari) = tried again as before.
+  const st = (() => { try { const a = new URL(base, location.href).href; const x = performance.getEntriesByType("resource").filter((r) => r.name.split("#")[0] === a).pop(); return x && typeof x.responseStatus === "number" ? x.responseStatus : 0; } catch { return 0; } })();
+  if (st >= 400 && st < 500 && st !== 408 && st !== 429) return;
   e.stopPropagation();
   im.dataset.ctTry = String(n + 1);
-  const base = src.replace(/#ct\d+$/, "");
   setTimeout(() => { if (im.isConnected) im.setAttribute("src", `${base}#ct${n + 1}`); }, n ? 4000 : 1500);
 }, true);
 // A picture with no title (the engine gave none) gets one from its page's address ("/red-kalimba-17-key" -> "Red

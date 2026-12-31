@@ -731,6 +731,18 @@ test("People also ask is placed by its worth against the results", async () => {
   expect(prev.querySelector("a.result-title").textContent).toBe("Brookvale bridge facts 3");
   expect(box.querySelectorAll("details").length).toBe(3);
 });
+// Task 360: results that land before the page's own People-also-ask answer still get the box: the questions came WITH
+// the results (server/12 qsWith -> inline.js __ctQSW), so the pass that draws the results has them
+test("task 360: People also ask carried by the results is drawn although the page's own ask is still out", async () => {
+  const qs = { q: ["How long is the Brookvale bridge?", "Who built the Brookvale bridge?", "When did the Brookvale bridge open?"], s: [0.9, 0.85, 0.8] };
+  const res = Array.from({ length: 8 }, (_, i) => ({ title: `Brookvale bridge facts ${i}`, url: `https://site${i}.com/brookvale-bridge`, snippet: "The Brookvale bridge is long.", engines: ["a"] }));
+  const aiw = res.map((r, i) => [r.url.replace(/^https:\/\//, ""), { p: 0.9 - i * 0.1, best: null }]);
+  const go = (w) => run("brookvale bridge", { res, aiw, engines: 40, globals: { __ctQSW: w }, bridge: { qs: { data: qs, delay: 3000 }, needs: { data: { n: { f: { video: 0, image: 0, text: 1 }, b: { web: 1, questions: 0.7 } } } } } });
+  try {
+    expect((await go(new Map([["brookvale bridge", qs]]))).document.querySelectorAll("#ct-qa details").length).toBe(3);
+    expect((await go(new Map())).document.getElementById("ct-qa")).toBe(null); // nothing carried: dropped, as before
+  } finally { delete globalThis.__ctQSW; }
+});
 test("People also ask worth more than none of the results is not drawn", async () => {
   const { document } = await paaRun([0.05, 0.04, 0.03], 0.2);
   expect(document.getElementById("ct-qa")).toBe(null);

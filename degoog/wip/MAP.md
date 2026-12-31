@@ -660,7 +660,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwPoll` :886
   - `aiwStatus` :896
 
-## server/11-rank.js (1148 lines)
+## server/11-rank.js (1149 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
   - `cell` :5
   - `resText` :6
@@ -683,83 +683,83 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `qOnlyDrop` :131
   - `rkOpen` :139
   - `globalThis.__ctResults` :140
-- **Video channels (v164)** :225
-  - `ytId` :233
-  - `chOf` :243
-  - `chWith` :256
-  - `chFor` :267
-- **Thin Web results look wider (v160)** :273
-  - `relaxQ` :282
-  - `aiOnTopic` :290
-  - `widen` :291
-- **Google's order leads (v153)** :321
-  - `srcToks` :364
-  - `hostLabels` :365
-  - `isWikiResult` :366
-  - `sourceOf` :372
-  - `scopeHits` :408
-  - `vsOpinion` :443
-  - `queryIntent` :452
-  - `leadHost` :461
-  - `engPos` :462
-  - `siteName` :464
-  - `leadScore` :465
-  - `vsSides` :520
-  - `vsBag` :534
-  - `vsNames` :543
-  - `vsLift` :548
-  - `googleLead` :572
-  - `leadStatus` :586
-- **Engine health from your own searches (v152)** :588
-  - `engFailing` :594
-  - `engAdd` :595
-  - `engSnap` :611
-  - `engPut` :612
-  - `engStatus` :616
-  - `ctResults` :624
-  - `siteOf` :636
-  - `onSite` :637
-  - `wikiSearch` :638
-  - `siteOnly` :644
-  - `wikiHit` :671
-  - `wikiKey` :672
-  - `wikiNamed` :673
-  - `minusToks` :697
-  - `minusIn` :699
-  - `minusDrop` :703
-  - `notTok` :724
-  - `notState` :726
-  - `notOf` :727
-  - `notHit` :743
-  - `notFold` :757
-  - `exN` :784
-  - `exactOf` :785
-  - `exactMiss` :803
-  - `exactFold` :823
-  - `ctResults0` :832
-  - `meanPillOf` :913
-  - `meanDrop` :925
-  - `meanCut` :947
-  - `kpMake` :956
-  - `kpbPut` :966
-  - `kpbPend` :971
-  - `kpbOpen` :976
-  - `kpBundle` :979
-  - `_meanHs` :1000
-  - `meanSeed` :1001
-  - `meanTab` :1003
-  - `meanSide` :1017
-  - `meanKey` :1018
-  - `meanFor` :1019
-  - `meanQual` :1037
-  - `globalThis.__ctQ` :1053
-  - `globalThis.__ctPre` :1056
-  - `fixWith` :1077
-  - `prbPut` :1089
-  - `prodBundle` :1090
-  - `prodWith` :1095
-  - `relBundle` :1109
-  - `rankPart` :1115
+- **Video channels (v164)** :226
+  - `ytId` :234
+  - `chOf` :244
+  - `chWith` :257
+  - `chFor` :268
+- **Thin Web results look wider (v160)** :274
+  - `relaxQ` :283
+  - `aiOnTopic` :291
+  - `widen` :292
+- **Google's order leads (v153)** :322
+  - `srcToks` :365
+  - `hostLabels` :366
+  - `isWikiResult` :367
+  - `sourceOf` :373
+  - `scopeHits` :409
+  - `vsOpinion` :444
+  - `queryIntent` :453
+  - `leadHost` :462
+  - `engPos` :463
+  - `siteName` :465
+  - `leadScore` :466
+  - `vsSides` :521
+  - `vsBag` :535
+  - `vsNames` :544
+  - `vsLift` :549
+  - `googleLead` :573
+  - `leadStatus` :587
+- **Engine health from your own searches (v152)** :589
+  - `engFailing` :595
+  - `engAdd` :596
+  - `engSnap` :612
+  - `engPut` :613
+  - `engStatus` :617
+  - `ctResults` :625
+  - `siteOf` :637
+  - `onSite` :638
+  - `wikiSearch` :639
+  - `siteOnly` :645
+  - `wikiHit` :672
+  - `wikiKey` :673
+  - `wikiNamed` :674
+  - `minusToks` :698
+  - `minusIn` :700
+  - `minusDrop` :704
+  - `notTok` :725
+  - `notState` :727
+  - `notOf` :728
+  - `notHit` :744
+  - `notFold` :758
+  - `exN` :785
+  - `exactOf` :786
+  - `exactMiss` :804
+  - `exactFold` :824
+  - `ctResults0` :833
+  - `meanPillOf` :914
+  - `meanDrop` :926
+  - `meanCut` :948
+  - `kpMake` :957
+  - `kpbPut` :967
+  - `kpbPend` :972
+  - `kpbOpen` :977
+  - `kpBundle` :980
+  - `_meanHs` :1001
+  - `meanSeed` :1002
+  - `meanTab` :1004
+  - `meanSide` :1018
+  - `meanKey` :1019
+  - `meanFor` :1020
+  - `meanQual` :1038
+  - `globalThis.__ctQ` :1054
+  - `globalThis.__ctPre` :1057
+  - `fixWith` :1078
+  - `prbPut` :1090
+  - `prodBundle` :1091
+  - `prodWith` :1096
+  - `relBundle` :1110
+  - `rankPart` :1116
 
 ## server/12-feed.js (170 lines)
 - **Status feed (v106)** :2
@@ -783,65 +783,68 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :167
   - `globalThis.__ctStatusSoon` :168
 
-## server/12-routes.js (704 lines)
+## server/12-routes.js (745 lines)
   - `qsWords` :7
   - `qsNames` :8
-  - `relayPathOk` :16
-  - route `/flag` :25
-  - route `/flagshot` :57
-  - route `/flags` :69
-  - route `/fixednews` :106
-  - route `/vis` :117
-  - route `/status` :129
-  - route `/needs` :140
-  - route `/seen` :153
-  - route `/aiw` :161
-  - route `/owui` :167
-  - route `/speed` :173
-  - route `/cut` :179
-  - route `/rank` :185
-  - route `/near` :195
-  - route `/fix` :204
-  - route `/qs` :217
-  - route `/relay` :231
-  - route `/sites` :251
-  - route `/why` :269
-  - route `/wd` :274
-  - route `/product` :283
-  - route `/qv` :299
-  - route `/qvs` :307
-  - route `/arch` :316
-  - route `/rel` :325
-  - route `/ch` :334
-  - route `/cc` :342
-  - route `/kp` :350
-  - route `/ctx` :359
-  - route `/sports` :370
-  - route `/wx` :379
-  - route `/food` :388
-  - route `/cal` :400
-  - route `/cst` :409
-  - route `/dict` :418
-  - route `/dicta` :427
-  - route `/fxh` :436
-  - route `/stk` :449
-  - route `/cmu` :457
-  - route `/eol` :465
-  - route `/aiimg` :475
-  - route `/seo` :485
-  - route `/history` :496
-  - route `/gallery` :502
-  - route `/import` :512
-  - route `/delete` :518
-  - route `/refind` :524
-  - route `/rec` :530
-  - route `/prefs` :535
-  - route `/spd` :541
-  - route `/rkp` :547
-  - route `/perf` :553
-  - route `/learn` :569
-  - route `/yt` :582
-  - route `/hd` :592
+  - `qsFor` :19
+  - `qsWith` :39
+  - `relayPathOk` :48
+  - route `/flag` :59
+  - route `/flagshot` :91
+  - route `/flags` :103
+  - route `/fixednews` :140
+  - route `/vis` :151
+  - route `/status` :163
+  - route `/needs` :174
+  - route `/seen` :187
+  - route `/aiw` :195
+  - route `/owui` :201
+  - route `/speed` :207
+  - route `/cut` :213
+  - route `/rank` :219
+  - route `/near` :229
+  - route `/fix` :238
+  - route `/qs` :251
+  - route `/relay` :260
+  - route `/boot` :280
+  - route `/sites` :292
+  - route `/why` :310
+  - route `/wd` :315
+  - route `/product` :324
+  - route `/qv` :340
+  - route `/qvs` :348
+  - route `/arch` :357
+  - route `/rel` :366
+  - route `/ch` :375
+  - route `/cc` :383
+  - route `/kp` :391
+  - route `/ctx` :400
+  - route `/sports` :411
+  - route `/wx` :420
+  - route `/food` :429
+  - route `/cal` :441
+  - route `/cst` :450
+  - route `/dict` :459
+  - route `/dicta` :468
+  - route `/fxh` :477
+  - route `/stk` :490
+  - route `/cmu` :498
+  - route `/eol` :506
+  - route `/aiimg` :516
+  - route `/seo` :526
+  - route `/history` :537
+  - route `/gallery` :543
+  - route `/import` :553
+  - route `/delete` :559
+  - route `/refind` :565
+  - route `/rec` :571
+  - route `/prefs` :576
+  - route `/spd` :582
+  - route `/rkp` :588
+  - route `/perf` :594
+  - route `/learn` :610
+  - route `/yt` :623
+  - route `/hd` :633
 
 ## server/13-eval.js (218 lines)
   - `_evalUrls` :23
@@ -1186,7 +1189,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ccAsk` :685
   - `aiImg` :705
 
-## page/03-images.js (502 lines)
+## page/03-images.js (507 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
   - `origOf` :10
   - `imgPage` :12
@@ -1215,12 +1218,12 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `imgDup` :371
   - `imgToWeb` :382
   - `card` :387
-  - `slugTitle` :453
-  - `bareTitle` :464
-  - `handle` :472
-  - `scan` :481
+  - `slugTitle` :458
+  - `bareTitle` :469
+  - `handle` :477
+  - `scan` :486
 
-## page/04-early.js (446 lines)
+## page/04-early.js (449 lines)
   - `bangFor` :7
   - `markDrawn` :28
 - **Speed, measured where Alex waits (v213, NEXT task 19)** :36
@@ -1237,12 +1240,13 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ask` :196
   - `kpWith` :203
   - `fixWith` :207
-  - `ready` :208
-  - `earlyStart` :210
-  - `nearWord` :321
-  - `lower` :332
-  - `wordsOf` :333
-  - `extras` :335
+  - `qsWith` :210
+  - `ready` :211
+  - `earlyStart` :213
+  - `nearWord` :324
+  - `lower` :335
+  - `wordsOf` :336
+  - `extras` :338
 
 ## page/05-sites-tools.js (363 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -2033,9 +2037,9 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `each` :14
   - `cand` :24
 
-## inline.js (328 lines)
+## inline.js (335 lines)
   - `put` :12
-  - `cssTag` :121
+  - `cssTag` :128
 
 ## safeoff.js (154 lines)
   - `wikiHits` :45
