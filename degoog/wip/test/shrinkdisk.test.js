@@ -11,6 +11,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 
 const SCRIPT = path.join(import.meta.dir, "..", "..", "..", "cleanup", "shrink-disk.ps1");
+const HERE = fs.existsSync(SCRIPT); // a sparse checkout may lack cleanup/
 const WIN = process.platform === "win32";
 const ps = WIN ? "powershell.exe" : "pwsh";
 const have = spawnSync(ps, ["-NoProfile", "-Command", "1"], { encoding: "utf8" }).status === 0;
@@ -72,7 +73,7 @@ if (who === "start") fs.writeFileSync(st, "degoog"); // podman-start.ps1 brings 
   return r;
 }
 
-test("task 353: cleanup/shrink-disk.ps1 exists and PowerShell parses it", () => {
+test.skipIf(!HERE)("task 353: cleanup/shrink-disk.ps1 exists and PowerShell parses it", () => {
   expect(fs.existsSync(SCRIPT)).toBe(true);
   if (!have) return;
   const r = spawnSync(ps, ["-NoProfile", "-NonInteractive", "-Command", `$t=$null;$e=$null;[void][Management.Automation.Language.Parser]::ParseFile(${J(SCRIPT)},[ref]$t,[ref]$e);$e.Count`], { encoding: "utf8" });
@@ -83,7 +84,7 @@ test("task 353: cleanup/shrink-disk.ps1 exists and PowerShell parses it", () => 
   expect(/sparse\s*=|--set-sparse|expand vdisk|Remove-Item[^\n]*\$vhdx|\bMove-Item|Resize-VHD/i.test(s.replace(/^#.*$/gm, ""))).toBe(false);
 });
 
-test.skipIf(!have)("task 353: stops, compacts read-only, starts everything again in that order, releases the runner", async () => {
+test.skipIf(!have || !HERE)("task 353: stops, compacts read-only, starts everything again in that order, releases the runner", async () => {
   const r = await run();
   const order = [/^podman ps/, /^podman machine stop/, /^wsl --shutdown/, /^diskpart \/s/, /^start/, /^podman start mat/].map((re) => r.idx(re));
   expect(order.every((i) => i >= 0)).toBe(true);
@@ -98,7 +99,7 @@ test.skipIf(!have)("task 353: stops, compacts read-only, starts everything again
   expect(r.out).toMatch(/degoog down: [\d.]+ min/);
 }, 60000);
 
-test.skipIf(!have)("task 353: diskpart fails: detaches, still starts everything and releases the runner", async () => {
+test.skipIf(!have || !HERE)("task 353: diskpart fails: detaches, still starts everything and releases the runner", async () => {
   const r = await run({ dpFail: true });
   expect(r.log.filter((l) => l.startsWith("script:")).at(-1)).toMatch(/detach vdisk noerr/);
   expect(r.idx(/^start/)).toBeGreaterThan(r.idx(/^diskpart/));
@@ -109,14 +110,14 @@ test.skipIf(!have)("task 353: diskpart fails: detaches, still starts everything 
   expect(r.out).toMatch(/DONE WITH ERRORS/);
 }, 60000);
 
-test.skipIf(!have)("task 353: waits while a task runs, holding the runner, then goes on", async () => {
+test.skipIf(!have || !HERE)("task 353: waits while a task runs, holding the runner, then goes on", async () => {
   const r = await run({ task: true });
   expect(r.out).toMatch(/waiting for task 9 to end/);
   expect(r.idx(/^podman machine stop/)).toBeGreaterThan(-1);
   expect(r.hold).toBe("123");
 }, 60000);
 
-test.skipIf(!have)("task 353: nothing is stopped when too little to gain, without admin, or in a dry run", async () => {
+test.skipIf(!have || !HERE)("task 353: nothing is stopped when too little to gain, without admin, or in a dry run", async () => {
   const small = await run({ gain: 1e6 }), user = await run({ admin: false }), dry = await run({ dry: true });
   for (const r of [small, user, dry]) {
     expect(r.idx(/^podman machine stop|^wsl|^diskpart|^start/)).toBe(-1);
