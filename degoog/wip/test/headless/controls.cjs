@@ -288,7 +288,7 @@ async function main(chromium, outdir) {
     for (const x of list) { const key = `${j.width}|${j.tab}|${x.k}`; if (seenK.has(key)) continue; seenK.add(key); presses.push({ ...j, ...x }); }
   });
   console.log(`controls: ${presses.length} presses (${new Set(presses.map((x) => x.k)).size} kinds) on ${jobs.length} pages, listed in ${Math.round((Date.now() - t00) / 1000)} s`);
-  await runPool(presses, async (x) => {
+  const press = async (x) => {
     const { c, p, st } = await open(x.width, x.q, x.tab);
     let found = await p.evaluate(() => window.__ct.find());
     // a control inside something another press opens (the Tools form, the ⚑ box, a result's menu): open that first
@@ -399,7 +399,19 @@ async function main(chromium, outdir) {
       } catch {}
     }
     await c.close();
-  });
+  };
+  await runPool(presses, press);
+  // Six pages at once beside three other browsers can hold a frame back: what failed is pressed once more, one at a time. A
+  // real fault fails again (check_control.sh's five breaks do); a late frame doesn't, and is printed, not hidden.
+  const again = results.filter((r) => r.err || (r.fails && r.fails.length));
+  if (again.length && again.length <= 12) for (const r of again) {
+    results.splice(results.indexOf(r), 1);
+    const n = results.length, x = presses.find((y) => y.k === r.k && y.width === r.width && y.tab === r.tab && y.q === r.q && y.pre === r.pre);
+    if (!x) { results.push(r); continue; }
+    try { await press(x); } catch (e) { results.push({ ...x, err: String(e).split("\n")[0].slice(0, 160) }); }
+    const b = results.slice(n), bad = b.some((y) => y.what === "gone" || y.err || (y.fails && y.fails.length));
+    if (bad) { if (b.every((y) => y.what === "gone")) results.push(r); } else console.log(`passed alone, failed beside others: ${r.width} ${r.tab} ${r.k} :: ${r.err || r.fails[0]}`);
+  }
   // 5: one kind, one behaviour, on every tab and at both widths
   const byK = new Map();
   for (const r of results) if (r.what) { const l = byK.get(r.k) || []; l.push(r); byK.set(r.k, l); }

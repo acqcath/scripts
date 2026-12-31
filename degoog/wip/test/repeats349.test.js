@@ -99,6 +99,20 @@ test("task 349: the timer's corner says its state, the timer has no line under t
   expect(c.detail).toBe("Friday · 12:00 AM your time");
   expect(p.answer("sqrt 144", now).detail).toBe("sqrt 144");
 });
+test("stock box: the after-hours price is always there, on its own line on a phone", () => {
+  const p = R.page(390), d = structuredClone(REC.boxes ? REC.boxes.find((b) => b.kind === "stk").d : Object.values(REC).flat().find((b) => b && b.kind === "stk").d);
+  Object.assign(d, { open: false, ext: { price: d.price * 1.01, label: "After hours" } });
+  const box = p.ansCard(p.live.stkAnswer(d, { now: REC.at })), m = box.querySelector(".ct-stk-meta");
+  expect(m.textContent).toMatch(/^At close: .+ · After hours [\d.,]+ ▲/);
+  expect(m.classList.contains("ct-fit")).toBe(false); // .ct-fit drops the items that don't fit
+  expect(read("files/custom.css")).toMatch(/\.ct-stk-m \{ display: block; \}/);
+});
+test("person box: the line under the name and the rows never say the same thing (taylor swift, 2026-12-31)", () => {
+  const { CT } = R.page(390), c = (what, facts) => { const g = CT.glanceClean({ name: "X Y", what, facts: facts.map(([k, v]) => ({ k, v })) }); return [g.what, g.facts.map((f) => `${f.k}: ${f.v}`)]; };
+  expect(c("American singer-songwriter (born 1989)", [["Born", "Dec 13, 1989"], ["Known for", "singer-songwriter, singer"]])).toEqual(["American singer-songwriter", ["Born: Dec 13, 1989"]]);
+  expect(c("German-born theoretical physicist (1879–1955)", [["Born", "Mar 14, 1879"], ["Died", "Apr 18, 1955"], ["Known for", "special relativity, general relativity"]])).toEqual(["German-born theoretical physicist", ["Born: Mar 14, 1879", "Died: Apr 18, 1955", "Known for: special relativity, general relativity"]]);
+  expect(c("English actor (born 1970)", [["Known for", "actor, film director"]])).toEqual(["English actor (born 1970)", ["Known for: film director"]]);
+});
 // Task 351 (every box drawn at 390 and 1280 px and looked at): a line breaks between its items, never inside one; the line
 // under an answer says how it was worked out, not the answer again at more digits; a lone die has no line under it.
 test("task 351: answer lines break between items, no answer said twice at two roundings", () => {

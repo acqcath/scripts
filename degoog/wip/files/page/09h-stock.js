@@ -44,8 +44,9 @@ const stkBody = (box, label, a) => {
   v.append(mk("span", "ct-stk-v", a.value), mk("span", "ct-stk-cur", a.cur));
   const ch = mk("div", "ct-stk-chg");
   ch.append(mk("span", "ct-stk-d", a.chg), mk("span", "ct-stk-w", a.when ? ` ${a.when}` : ""));
-  const meta = mk("div", "ct-stk-meta ct-fit"); // task 354: its items drop at the box's edge, never cut mid-word
-  String(a.meta || "").split(" · ").forEach((x) => meta.append(mk("span", "ct-it", x)));
+  // the closing time and the after-hours price: one line on a PC, a line each on a phone; neither is ever dropped (v612)
+  const meta = mk("div", "ct-stk-meta");
+  String(a.meta || "").split(" · ").forEach((x, i) => { if (i) meta.append(mk("span", "ct-stk-dot", " · ")); meta.append(mk("span", "ct-stk-m", x)); });
   box.append(v, ch, meta);
   const chart = mk("div", "ct-stk-chart");
   stkChart(chart, a);

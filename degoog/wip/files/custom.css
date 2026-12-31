@@ -125,7 +125,6 @@ html:root { --ct-desc-lh-phone: 22px; --ct-desc-lines: 2; } /* U12: one body siz
    jump of everything under the tabs (headless cls 0.00325 at 390). The desktop grid never collapsed. */
 #results-layout { margin-top: var(--ct-top, 0px) !important; display: flow-root; }
 html #at-a-glance.ct-blank { margin: 0 !important; padding: 0 !important; }
-html #sidebar-col.ct-blank { margin: 0 !important; padding: 0 !important; }
 /* v153 ⚑: degoog's own glance placeholder (4 grey lines it draws while a slot panel is "pending", then clears when none
    comes) never shows, on any tab: on Web our AI spot already holds the space at its final size, elsewhere it was a box
    that vanished and pulled every result ~160 px up. ai-summary's own skeleton inside its panel is not this one. */
@@ -236,8 +235,12 @@ html #sidebar-col.ct-blank { margin: 0 !important; padding: 0 !important; }
   #results-layout:not(.media-mode) #results-main > .ct-mean { order: 0; } /* the pills: right under the tabs, above every box */
   #results-layout:not(.media-mode) #sidebar-col {
     grid-column: 1; order: 0; width: auto !important;
-    margin: 16px 0 0 -16px !important; max-width: calc(44rem + 16px) !important;
+    margin: 0 0 0 -16px !important; max-width: calc(44rem + 16px) !important;
   }
+  /* its 16 px sits on what it shows, so an empty column takes no room (test/gaps.test.js) */
+  #results-layout:not(.media-mode) #sidebar-col :is(#slot-above-sidebar, #slot-below-sidebar, #results-sidebar > *):not(:empty) { margin-top: 16px !important; }
+  /* a grid adds the pills' and the box's margins up; a phone's page takes the larger one: 16 px on both */
+  #results-layout:not(.media-mode) .ct-mean + #at-a-glance:not(.ct-blank) { margin-top: -12px !important; }
   #results-layout:not(.media-mode) .skeleton-card,
   #results-layout:not(.media-mode) .command-result { max-width: none !important; }
 }
@@ -1025,7 +1028,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-stk-chg { height: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; line-height: 20px; font-variant-numeric: tabular-nums; }
 .ct-stk-d { color: var(--stk); }
 .ct-stk-w { color: var(--text-secondary); }
-.ct-stk-meta { min-height: 18px; margin-top: 4px; overflow: hidden; white-space: nowrap; font-size: 13px; line-height: 18px; color: var(--text-cite); font-variant-numeric: tabular-nums; }
+.ct-stk-meta { min-height: 18px; margin-top: 4px; overflow-wrap: break-word; font-size: 13px; line-height: 18px; color: var(--text-cite); font-variant-numeric: tabular-nums; }
 .ct-stk-chart { position: relative; height: 168px; margin-top: 12px; touch-action: pan-y; cursor: crosshair; -webkit-user-select: none; user-select: none; }
 .ct-stk-chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .ct-stk-line { fill: none; stroke: var(--stk); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
@@ -1048,6 +1051,8 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-stk-52 .ct-wx-bar { flex: 1; min-width: 24px; }
 .ct-stk-52 .ct-wx-dot { background: var(--text-primary); }
 @media (max-width: 767px) {
+  .ct-stk-m { display: block; }
+  .ct-stk-dot { display: none; }
   .ct-stk-now { height: 44px; }
   .ct-stk-v { font-size: 36px; line-height: 44px; }
   .ct-stk-chart { height: 120px; }
