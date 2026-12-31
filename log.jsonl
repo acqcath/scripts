@@ -697,3 +697,4 @@
 {"t":1798746168977,"k":"pc","id":"pc","busy":false,"ver":"v615"}
 {"t":1798746168977,"k":"start","id":"357","h":"0510182f17","m":"opus"}
 {"t":1798747737098,"k":"end","id":"359","h":"3a09588049","cost":4.7124,"turns":129,"refused":[],"did":"build.py is back to main's version. The check that each selector sets a property only once now lives in cssdead.py's dead(), which build.py already refuses to build past. The custom.css tidy is unchanged: 110 doubled settings went to 0, and custom.min.css is 91,011 bytes (main's is 92,376).","more":["The repeats test (test/repeats349.test.js) depends on the clock: a countdown like 4:12:22 shares \"12\" with \"12:00 AM\" and fails, so it should use a fixed time."],"say":[],"out":"done","v":"v616","pr":1413,"worked":true,"min":49.7,"est":90}
+{"t":1798747740869,"k":"pc","id":"pc","busy":false,"ver":"v616"}
