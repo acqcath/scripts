@@ -74,7 +74,7 @@ const ansPass = () => {
   if (ansVal && aiVal) { aiVal = false; g.querySelectorAll(".ct-ai").forEach((x) => x.remove()); }
   aiPass(g, key);
   if (!ansVal || g.querySelector(".ct-ans") || document.querySelector("#results-list > .ct-ans")) return;
-  const card = ansCard(ansVal);
+  const had = BOXES.has(ansVal), card = boxFor(ansVal);
   // Always the first thing under the tabs (v146 ⚑, the user: "snippet should be top result always, and if no
   // snippet then the AI summary"): it is the answer, so it never goes below a result by worth any more. It takes the
   // AI summary's spot (above), so the AI summary is on top only when there is no answer or snippet.
@@ -86,7 +86,7 @@ const ansPass = () => {
   // v282 (task 42): no card = the AI answer at once, streamed (no glance facts first: model-filled cards were 1 in the
   // v278 sample, and waiting for them was most of the box's 3.7 s)
   // task 220: a facts box never turns into the AI answer (its follow-up field asks under the facts)
-  if (ansVal.kind === "nosnip") { card._auto = true; aiOpen(card); }
+  if (ansVal.kind === "nosnip" && !had) { card._auto = true; aiOpen(card); }
 };
 // Task 49 (SPEC.md AI answer: a slot never loads forever): the box's loading lines end by a deadline, whatever
 // the server does (its model calls can each wait up to 20-90 s). Past it: the same as no answer (the AI answer next,

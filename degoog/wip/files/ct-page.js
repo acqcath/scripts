@@ -1,5 +1,5 @@
-// clean-titles v613
-const CT_VER = "v613";
+// clean-titles v50-preview
+const CT_VER = "v50-preview";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -4626,7 +4626,7 @@ const favOf = (h, f) => { if (!f) return FAVS.get(h) || ""; if (!FAVS.has(h)) FA
 // from the results); on PC that box is pulled 1rem left of the column (custom.css), so it clamps to the line's own
 // column edge, where the results start. A sideways-scrolled tab row doesn't move it (its scroll is added back).
 const lineUp = () => {
-  const fix = document.getElementById("ct-fix"), tabs = document.getElementById("results-tabs");
+  const fix = document.getElementById("ct-fix") || document.querySelector("#results-list .no-results"), tabs = document.getElementById("results-tabs");
   if (!fix || !tabs) return;
   const lab = [...tabs.querySelectorAll(".results-tab")].find((t) => t.getClientRects().length);
   if (!lab) return;
@@ -6838,7 +6838,7 @@ const tools = () => {
   tabs.append(t);
   t.addEventListener("click", () => {
     let f = document.getElementById("ct-adv");
-    if (f) { f.remove(); t.setAttribute("aria-expanded", "false"); topGap(); return; }
+    if (f) { f.remove(); t.setAttribute("aria-expanded", "false"); return; }
     t.setAttribute("aria-expanded", "true");
     let q = "";
     q = qRaw();
@@ -6875,7 +6875,6 @@ const tools = () => {
       if (nq) { const to = goTo(nq); if (!goSearch(to)) location.href = to; } // task 344.5: in place, as a tab
     });
     tabs.after(f);
-    topGap();
     if (!TOUCH.matches) f.elements.all.focus();
   });
 };
@@ -7166,7 +7165,7 @@ const snapTake = (state) => {
   const shifts = SNAP_SHIFT.filter((x) => performance.now() - x.t < 15000).map((x) => `${x.v.toFixed(3)} ${x.src.join(" | ")}`);
   const lines = shown.slice(0, 160).map(([e, r, cs, t]) => `${snapName(e)} ${R(r)}${cs.position === "fixed" || cs.position === "sticky" ? " " + cs.position : ""}${t ? ` "${t.slice(0, 50)}"` : ""}`);
   return { state, at: Math.round(performance.now()), view: `${W}x${H}${vv ? ` visible ${Math.round(vv.width)}x${Math.round(vv.height)}+${Math.round(vv.offsetTop)}` : ""} scroll ${Math.round(scrollY)} dpr ${devicePixelRatio}`,
-    ua: navigator.userAgent.slice(0, 160), gap, push: (() => { const l = document.getElementById("results-layout"); return l ? parseFloat(l.style.getPropertyValue("--ct-top")) || 0 : null; })(), bugs: [...new Set(bugs)].slice(0, 30), errors: SNAP_ERR.slice(-10), shifts: shifts.slice(-8), items: lines };
+    ua: navigator.userAgent.slice(0, 160), gap, bugs: [...new Set(bugs)].slice(0, 30), errors: SNAP_ERR.slice(-10), shifts: shifts.slice(-8), items: lines };
 };
 // ===== Picture of the screen (NEXT task 36, v236): every ⚑ carries what the screen showed, drawn by the page =====
 // A page can't take a real screenshot without a prompt each time (none at all on iPhone), so it draws itself: a copy
@@ -7331,7 +7330,6 @@ const flagBox = (btn) => {
     if (vv) { vv.removeEventListener("resize", place); vv.removeEventListener("scroll", place); }
     document.removeEventListener("touchmove", still, { capture: true }); document.removeEventListener("visibilitychange", appBack); removeEventListener("pageshow", appBack); if (rafId) cancelAnimationFrame(rafId); rafId = 0;
     document.documentElement.classList.remove("ct-typing");
-    safe("gap", topGap); // measured again now the keyboard and the box are gone (never while they're up: v110)
   };
   // While the note is being typed (phone): the page doesn't scroll (only the note itself, when it's longer than its
   // box), and the sheet is kept on the keyboard every frame (Safari moves the visible area after the focus event)
@@ -7614,126 +7612,23 @@ const fixedNote = () => bridge("fixednews", {}, "").then((j) => {
 globalThis.__ctSnap = (st) => snapTake(st || "replay");
 globalThis.__ctLog = () => recDump();
 globalThis.__ctRecBugs = recBugs; // tests
-// ----- page/07-layout.js: top gap, loading skeletons in the real shape, picture loading -----
-// Gap from the tab row to the first thing under it (answer card, info panel or the first result's source line):
-// measured, so empty or hidden blocks above the results can't add to it; the same on every tab and screen size
-let gapEl = null; // what topGap last found highest (the first result's source line, the answer card...)
-const topGap = () => {
-  gapEl = null;
-  // Never while the report box is open: the phone keyboard moves and shrinks the visible area mid-measure (v110:
-  // results ended up far below the tabs after a report); measured again when the box closes
-  if (document.getElementById("ct-flagbox")) return;
-  lineUp(); // the typo line's place (page/01): settled in the same pass, before paint
-  const tabs = document.getElementById("results-tabs"), lay = document.getElementById("results-layout");
-  if (!tabs || !lay) return;
-  // The answer area counts as empty when nothing in it is showing (hidden leftovers otherwise kept degoog's
-  // "not empty" margin, an extra 24 px gap above the results)
-  const g = document.getElementById("at-a-glance");
-  // A box above the results that takes room but shows nothing (an empty or failed panel, one hidden by visibility)
-  // is taken out of the flow, so it never leaves a blank gap under the tabs; it comes back once it has something to
-  // show (v135: a 154 px empty gap above the first result). Placeholders that mean "coming" (skeletons, the AI spot,
-  // the glance card) are never touched.
-  // All reads first, then all writes: a style read after a display change forced the browser to restyle once per box
-  const boxes = [...(g ? g.children : []), ...(document.getElementById("sidebar-col")?.children || [])]
-    .filter((e) => !(/skeleton|ct-sk|ct-ai|ct-glance/.test(e.className) || e.dataset.ctFixing || e.querySelector('[class*="skeleton"], .ct-skc')))
-    .map((e) => [e, getComputedStyle(e).visibility === "hidden" || (!e.textContent.trim() && !e.querySelector("img, svg, video, canvas, iframe, input"))]);
+// ----- page/07-layout.js: empty boxes, loading skeletons in the real shape, picture loading -----
+// ===== Space between the parts of the page =====
+// One rule, all in custom.css ("Space between the parts"): every part has its space UNDER it and none above, so a part that is
+// hidden, empty or gone takes its space with it. Nothing is measured. Up to v613 a script measured the first text under the
+// tabs and pushed the page to fit after every change; the blank band it left was fixed at least 9 times (v72, v115, v131,
+// v135, v142, v146, v160, v196, v495) and came back each time in another place.
+// What CSS can't see: a box degoog put above the results with nothing in it (an empty or failed panel). It is taken out until it
+// has something to show. Placeholders that mean "coming" are never touched. All reads first, then all writes.
+const emptyBoxes = () => {
+  lineUp();
+  const boxes = [...(document.getElementById("at-a-glance")?.children || []), ...(document.getElementById("sidebar-col")?.children || [])]
+    .filter((e) => !(/skeleton|ct-sk|ct-ai|ct-ans|ct-glance/.test(e.className) || e.dataset.ctFixing || e.querySelector('[class*="skeleton"], .ct-skc')))
+    .map((e) => [e, !e.textContent.trim() && !e.querySelector("img, svg, video, canvas, iframe, input")]);
   for (const [e, empty] of boxes) {
     if (empty && !e.dataset.ctGhost && e.style.display !== "none") { e.dataset.ctGhost = "1"; e.style.display = "none"; }
     else if (!empty && e.dataset.ctGhost) { delete e.dataset.ctGhost; e.style.display = ""; }
   }
-  if (g) g.classList.toggle("ct-blank", ![...g.children].some((e) => e.getClientRects().length));
-  let top = Infinity;
-  // Results, pictures and videos: only the first showing one of each list (or picture column) can be the highest, so
-  // the rest (hundreds after a few endless-scroll pages) aren't measured
-  const firsts = [];
-  const first = (els) => { for (const e of els) if (e.getBoundingClientRect().height > 0) { firsts.push(e); return; } };
-  first(lay.querySelectorAll(".result-item .result-url-row"));
-  for (const c of lay.querySelectorAll(".image-column")) first(c.querySelectorAll(".image-card"));
-  first(lay.querySelectorAll(".image-grid > .image-card"));
-  first(lay.querySelectorAll(".video-card"));
-  // "No results" is the same on every tab: its text starts where the tab labels' text starts, at the same gap under
-  // the tabs (on Images it sat flush with the screen edge on phones and wasn't measured for the gap)
-  const nr = lay.querySelector(".no-results");
-  if (nr) {
-    const lab = [...tabs.querySelectorAll(".results-tab")].find((t) => t.getClientRects().length);
-    const tn = lab && [...lab.childNodes].find((n) => n.nodeType === 3 && n.data.trim());
-    const tx = (() => { const n = [...nr.childNodes].find((x) => x.nodeType === 3 && x.data.trim()) || nr.firstChild; if (!n) return null; const r = document.createRange(); r.selectNodeContents(n); return r.getClientRects()[0] || null; })();
-    if (tn && tx) {
-      const r = document.createRange(); r.selectNodeContents(tn);
-      const want = r.getClientRects()[0], pad = parseFloat(nr.style.paddingLeft) || 0;
-      if (want) { const next = Math.max(0, Math.round(pad + want.left - tx.left)); if (Math.abs(next - pad) >= 1) nr.style.paddingLeft = `${next}px`; }
-    }
-  }
-  let boxTop = Infinity;
-  // The results' own top: everything the push moves starts at or under it. A box above it is out of the results' flow
-  // (fixed, absolute, pulled up): pushing the page never moves it, so lining it up pushed the page again on every pass
-  // (v142 ⚑: results ~4000 px under the tabs on a phone after ~20 passes). Such boxes don't count.
-  const cur = parseFloat(lay.style.getPropertyValue("--ct-top")) || 0, layTop = lay.getBoundingClientRect().top;
-  // v160 ⚑: every box at the top of the results list counts, not only the meaning row: a glance card (knowledge,
-  // product) above the first result wasn't measured, so lining up the first result's source line pulled the card up
-  // under the header and the tabs. Only the first showing one can be the highest.
-  first(lay.querySelectorAll("#results-list > :not(.result-item)"));
-  for (const e of [...lay.querySelectorAll("#ct-fix, #results-main > .ct-mean, #at-a-glance > *, #sidebar-col > *, .skeleton-card, .ct-skc, .ct-skimg, .command-result, .no-results"), ...firsts]) {
-    const r = restRect(e);
-    if (!(r.height > 0) || r.top >= top || r.top < layTop - 1) continue; // a box's text never starts above its top: no style read needed
-    // a line of text starts where its letters start, not where its line spacing starts; a measured placeholder row
-    // where its result's link line will start
-    const t = e.dataset.ut != null ? r.top + +e.dataset.ut : textTop(e, r);
-    if (t < top) { top = t; gapEl = e; boxTop = r.top; }
-  }
-  if (top === Infinity) { gapEl = null; return; }
-  const want = TOUCH.matches ? 16 : 20; // v98: the user found 12/16 too tight ("bump it ever so slightly")
-  // measured from whatever sits right above the results: the tab row, or the open Tools fields under it (measuring from
-  // the tabs alone pulled the results up under the open fields)
-  const adv = document.getElementById("ct-adv"), above = Math.max(tabs.getBoundingClientRect().bottom, adv ? adv.getBoundingClientRect().bottom : 0);
-  // Never more than the gap itself: with nothing above the results the page's own spacing is already ≥ 0, so a bigger
-  // push down only comes from a moment when the first results weren't showing (regrouping, the keyboard, endless
-  // scroll), which left the whole top blank after scrolling back up or after a report (v115)
-  // and never so far up that the box it lined up (not just its text) reaches under the tabs: lining up a padded box by
-  // its text ("No results found.") pulled its padding over the tab row, which took every tap meant for the tabs (v127).
-  // Only that one box counts: v127 took the highest of every box measured, and one far above (not in the results'
-  // flow) pushed the whole page down by ~1000 px (v129)
-  // Hard limit, whatever was measured (v146, the crux of every blank band under the tabs: v115, v129, v142 and four
-  // reports since): the push down is never more than the gap itself. degoog's own spacing under the tabs is never
-  // below zero, so the most any measurement can legitimately ask for is `want`; everything above that came from a
-  // moment the measurement was wrong (results regrouping or hidden, the keyboard, iOS's bounce at the top, a box out
-  // of the flow, a layout box with no box of its own) and then stayed. Pulling up stays free.
-  const next = Math.min(want, Math.max(Math.round(cur + above - boxTop), Math.round(cur + want - (top - above))));
-  if (Math.abs(next - cur) >= 1) {
-    lay.style.setProperty("--ct-top", `${next}px`);
-    // The push must move the page by what was set; when it didn't (a margin collapsing through, a min-height...) the
-    // gap is measured again now, in this pass, so it settles before paint instead of jumping a frame later (v196)
-    if (!gapAgain && Math.abs(lay.getBoundingClientRect().top - layTop - (next - cur)) >= 1) { gapAgain = true; try { topGap(); } finally { gapAgain = false; } }
-  }
-};
-let gapAgain = false;
-// v353 (task 93, jank trace): from the page's DOM-change pass the gap is measured once per frame, in the frame's own
-// requestAnimationFrame (still before paint, so a changed gap never shows). Run in every pass it forced 2 whole-page
-// style recalcs per pass, and endless scroll's page going in runs ~3 passes (degoog redraws the sidebar's engine
-// panel each time): 5-6 forced recalcs = ~150-250 ms of a 330-550 ms frame on a phone-speed CPU.
-let gapRaf = 0;
-const gapSoon = () => {
-  if (gapRaf) return;
-  if (typeof requestAnimationFrame !== "function") { safe("gap", topGap); return; }
-  gapRaf = requestAnimationFrame(() => { gapRaf = 0; safe("gap", topGap); });
-};
-
-// topGap is needed again unless everything that changed sits after the thing it found highest, in the results list or
-// endless scroll's line under it (a page going in under the results, its placeholder, a fold or sitelink row): then nothing above
-// moved and measuring would only force the browser to lay out the new page in the middle of the pass (~6 ms a page)
-const gapSkip = (muts) => {
-  const e = gapEl, list = document.getElementById("results-list");
-  if (!e || !list || !e.isConnected || e.closest(".result-item")?.style.display === "none") return false;
-  const after = (n) => { const p = e.compareDocumentPosition(n); return n === e || (p & 4 && !(p & 8)); }; // 4 following, 8 contains e
-  for (const m of muts) {
-    // inside the list, endless scroll's "more" line under it, or the list's own box (that line going in)
-    const t = m.target;
-    if (m.type !== "childList" || !(list.contains(t) || t === list.parentElement || t.closest?.(".degoog-infinite"))) return false;
-    if (t !== e && after(t)) continue; // the whole box that changed comes after it
-    for (const n of m.addedNodes) if (!after(n)) return false;
-    if (m.removedNodes.length && !(m.previousSibling && (after(m.previousSibling) || e.compareDocumentPosition(m.previousSibling) & 8))) return false;
-  }
-  return true;
 };
 
 // ===== Loading skeletons in the shape of what comes =====
@@ -7746,12 +7641,11 @@ const gapSkip = (muts) => {
 // "whys there two loading screens now. goes from tall to short to variable"; the shapes used to follow the last search's).
 const IMPAT = [1, 1.68, 1.05, 0.75, 1.3, 1, 0.8, 1.45]; // height / width
 const imPat = (c, r) => IMPAT[(c + 2 * r) % IMPAT.length]; // column, row
-const SKEL = "ct-skel";
+const SKEL = "ct-skel3";
 const skelGet = () => { try { return JSON.parse(localStorage.getItem(SKEL) || "{}") || {}; } catch { return {}; } };
 const skelPut = (k, v) => { const all = skelGet(); all[k] = v; try { localStorage.setItem(SKEL, JSON.stringify(all)); } catch {} };
 const skelKey = (w) => `${curType()}|${PHONE.matches ? "p" : "d"}|${Math.round(w / 50)}`;
-// Where a box's text starts, as topGap measures it (letters, not line spacing), so a placeholder sits exactly where
-// the results will
+// Where a box's text starts (letters, not line spacing), so a placeholder sits exactly where the results will
 // Where a box sits at rest: its rectangle without the entrance animation's rise (v133: everything enters with a 6 px
 // rise, and a gap or a placeholder measured mid-rise came out 6 px off, then moved the page when measured again).
 // Only boxes inside an entering one (.ct-in) pay the style read.
@@ -7833,8 +7727,8 @@ const skelDefRows = (w) => {
 // The copy and the placeholder that replaces it are the same picture (⚑ 1798691289416): b = the boxes with no pill row
 // above, h = the pill row's height; both follow the last finished search (sk0Learn, the moment its rows are kept), and
 // the placeholder that takes over from a copy keeps the copy's room instead of guessing anew (SKC).
-const SK0 = "ct-skel1";
-try { localStorage.removeItem("ct-skel0"); } catch {} // up to v601: boxes of an older search
+const SK0 = "ct-skel4";
+try { for (const k of ["ct-skel", "ct-skel0", "ct-skel1"]) localStorage.removeItem(k); } catch {} // up to v613: boxes at the old spacing
 const sk0All = () => { try { return JSON.parse(localStorage.getItem(SK0) || "{}") || {}; } catch { return {}; } };
 const pillH = () => { const r = document.querySelector("#results-main > .ct-mean, #results-list > .ct-mean"); return r && r.getClientRects().length ? r.getBoundingClientRect().height + (parseFloat(getComputedStyle(r).marginBottom) || 0) : 0; };
 let SKC = null; // { key, h }: this search's loading screen took over from a copy
@@ -7880,11 +7774,17 @@ const sk0Put = (g) => {
 // another tab's results, Alex 2026-12-21). Safety: not replaced within 400 ms = drawn after all.
 // (3) Not in hand: this tab's own placeholder at once (below), in the same frame degoog clears the old results.
 let skShown = "";
+// The 400 ms count from the search's first placeholder, not this one: degoog may draw several, and each used to start the
+// wait again (Videos stayed blank for 1.9 s, measured 2026-12-31)
+let heldFor = "", heldAt = 0;
 const skelHeld = (g) => {
   if (g.ctOut) return false;
   const has = globalThis.__ctHas;
   if (typeof has !== "function" || !has(curQ(), curType(), pageOf())) return false;
-  if (!g.ctHeld) { g.ctHeld = 1; setTimeout(() => { if (g.isConnected && !g.dataset.ctSkel) { g.ctOut = 1; skel(g); } }, 400); }
+  if (heldFor !== searchId()) { heldFor = searchId(); heldAt = performance.now(); }
+  const left = 400 - (performance.now() - heldAt);
+  if (left <= 0) return false;
+  if (!g.ctHeld) { g.ctHeld = 1; setTimeout(() => { if (g.isConnected && !g.dataset.ctSkel) { g.ctOut = 1; skel(g); } }, left); }
   return true;
 };
 // degoog just drew a placeholder: redraw it in the shape of what comes, before the screen updates
@@ -9374,6 +9274,11 @@ const snipBody = (tx, a) => {
 // box is a pure function of what has arrived, never of the order it arrived in. Sources have a fixed rank (a checked
 // Wikipedia card over product / repo facts over the AI's facts); a card only ever gives way to a higher rank, never to
 // a later arrival of the same or a lower one. The v229 browser memo (it froze a wrong first answer for 12 h) is gone.
+// The one place that turns an answer into its box (principle: one thing, one way). An answer keeps its box: degoog empties the
+// area over the results once more while it draws them, and the box used to be built again there, the facts card in the old plain
+// look (every facts search flashed one box, then showed another 12-60 px shorter; measured 2026-12-31).
+const BOXES = new WeakMap();
+const boxFor = (a) => { let b = BOXES.get(a); if (!b) { b = a.kind === "info" && CT.factKind(a.g) ? factCard(a.g, a) : ansCard(a); BOXES.set(a, b); } return b; };
 const BOX_RANK = { kp: 3, prod: 2, ai: 1 };
 const infoTop = (g, kind, tapped) => {
   const top = document.getElementById("at-a-glance");
@@ -9399,7 +9304,7 @@ const infoTop = (g, kind, tapped) => {
   const a = { kind: "info", from: kind, label: g.label || (g.src && g.src.t ? `From ${g.src.t}` : "About"), name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", gl: g.gl || null, pic: "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
   // task 221: every other wiki kind gets one look, facts always showing (factCard), drawn in the same pass or on a tap
   const fresh = !tapped && drawnFor !== searchId(), fc = !!CT.factKind(g); // task 228: late data too (same card, in the room already on screen)
-  const card = fc ? factCard(g, a) : ansCard(a);
+  const card = boxFor(a);
   kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
   ansVal = a; aiVal = false;
   if (!fc) setLines(card, lines);
@@ -9952,7 +9857,7 @@ const ansPass = () => {
   if (ansVal && aiVal) { aiVal = false; g.querySelectorAll(".ct-ai").forEach((x) => x.remove()); }
   aiPass(g, key);
   if (!ansVal || g.querySelector(".ct-ans") || document.querySelector("#results-list > .ct-ans")) return;
-  const card = ansCard(ansVal);
+  const had = BOXES.has(ansVal), card = boxFor(ansVal);
   // Always the first thing under the tabs (v146 ⚑, the user: "snippet should be top result always, and if no
   // snippet then the AI summary"): it is the answer, so it never goes below a result by worth any more. It takes the
   // AI summary's spot (above), so the AI summary is on top only when there is no answer or snippet.
@@ -9964,7 +9869,7 @@ const ansPass = () => {
   // v282 (task 42): no card = the AI answer at once, streamed (no glance facts first: model-filled cards were 1 in the
   // v278 sample, and waiting for them was most of the box's 3.7 s)
   // task 220: a facts box never turns into the AI answer (its follow-up field asks under the facts)
-  if (ansVal.kind === "nosnip") { card._auto = true; aiOpen(card); }
+  if (ansVal.kind === "nosnip" && !had) { card._auto = true; aiOpen(card); }
 };
 // Task 49 (SPEC.md AI answer: a slot never loads forever): the box's loading lines end by a deadline, whatever
 // the server does (its model calls can each wait up to 20-90 s). Past it: the same as no answer (the AI answer next,
@@ -10357,7 +10262,8 @@ const meanHold = (key, list) => {
 const meanPass = () => {
   if (SHOW.mean !== false) meanBox();
   const key = searchId(), list = document.getElementById("results-list");
-  if (!list || SHOW.mean === false || meanKey === key || drawnFor === key) return;
+  const hold = document.querySelector(".ct-mean-hold");
+  if (!list || SHOW.mean === false || meanKey === key || (drawnFor === key && !hold)) return;
   const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((x) => x.style.display !== "none");
   const q = meantQ();
   let row = meanKept(q);
@@ -10369,7 +10275,15 @@ const meanPass = () => {
   }
   if (!row) {
     const d = ready("kp", key);
-    if (d === undefined) return; // still waiting: the next pass before paint tries again
+    if (d === undefined) {
+      // still waiting: the next pass before paint tries again. Room is for loading only: it goes when the results land ("mercury"
+      // and "iphone 16 vs pixel 9" kept a blank row for good), except when the pills are asked for and 9 of the last 10 such
+      // searches had them: then they may still land in it, for 1.5 s, moving nothing
+      const e = early.get("kp");
+      if (hold && !(e && e.key === key && SKP && SKP.pm === 1)) hold.remove();
+      else if (hold && !hold.ctT) hold.ctT = setTimeout(() => { if (hold.isConnected) hold.remove(); }, 1500);
+      return;
+    }
     row = meanOwn(q, d && d.kp, rows);
   }
   meanKey = key;
@@ -10749,7 +10663,7 @@ const PASSES = [
   ["query", readQuery], ["early", earlyStart], ["answer", ansPass], ["list", listPass], ["tabs", tabPass], ["rel", relPass], ["cardcheck", cardCheck],
   ["scan", scan, "node"], ["thumbs", thumbLoad, "node"], ["skeleton", skel, "node"], ["usage", noUsage, "node"],
   ["extras", extras], ["groups", groups], ["forums", forumPass], ["folds", foldPass], ["foldend", ufCheck], ["ask", paa], ["tools", tools], ["tabsee", tabSee], ["flag", flagBtn],
-  ["gap", topGap, "init"], ["gap", (muts) => { if (!gapSkip(muts)) gapSoon(); }, "obs"],
+  ["empty", emptyBoxes],
   ["clearx", clearX], ["tabkeep", tabKeep], ["enter", enterPass], ["card", glance],
   ["kp", kpPass], ["only", onlyPass], ["mean", meanPass], ["stars", starsPass], ["preview", previewPass, "obs"], ["prod", productPass],
   ["drawn", markDrawn], ["skellearn", skelLearn, "obs"],
@@ -10780,18 +10694,6 @@ const init = () => {
     passReset();
     runPasses(muts);
   }).observe(document.body, { childList: true, subtree: true });
-  // The gap is measured again whenever something above the results changes size without a DOM change (a box
-  // hidden by a style, a picture or font arriving, a card filling in place) and when scrolling ends at the top (iOS
-  // bounces past it): a gap measured once and never again is what stayed on screen after the report box closed
-  // (v146 ⚑: "disappears when I open and close the report"). Before paint, so a changed gap never shows.
-  try {
-    const ro = new ResizeObserver(() => { if (!document.getElementById("ct-flagbox")) safe("gap", topGap); });
-    const watch = () => { for (const id of ["results-tabs", "at-a-glance", "sidebar-col", "ct-fix", "ct-adv"]) { const e = document.getElementById(id); if (e && !e.dataset.ctRo) { e.dataset.ctRo = "1"; ro.observe(e); } } };
-    watch(); new MutationObserver(watch).observe(document.body, { childList: true, subtree: true });
-    const atTop = () => { if (scrollY <= 0 && !document.getElementById("ct-flagbox")) safe("gap", topGap); };
-    addEventListener("scrollend", atTop, { passive: true });
-    let st = 0; addEventListener("scroll", () => { clearTimeout(st); st = setTimeout(atTop, 150); }, { passive: true });
-  } catch {}
 };
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
 else init();

@@ -133,7 +133,7 @@ const favOf = (h, f) => { if (!f) return FAVS.get(h) || ""; if (!FAVS.has(h)) FA
 // from the results); on PC that box is pulled 1rem left of the column (custom.css), so it clamps to the line's own
 // column edge, where the results start. A sideways-scrolled tab row doesn't move it (its scroll is added back).
 const lineUp = () => {
-  const fix = document.getElementById("ct-fix"), tabs = document.getElementById("results-tabs");
+  const fix = document.getElementById("ct-fix") || document.querySelector("#results-list .no-results"), tabs = document.getElementById("results-tabs");
   if (!fix || !tabs) return;
   const lab = [...tabs.querySelectorAll(".results-tab")].find((t) => t.getClientRects().length);
   if (!lab) return;

@@ -164,7 +164,8 @@ const meanHold = (key, list) => {
 const meanPass = () => {
   if (SHOW.mean !== false) meanBox();
   const key = searchId(), list = document.getElementById("results-list");
-  if (!list || SHOW.mean === false || meanKey === key || drawnFor === key) return;
+  const hold = document.querySelector(".ct-mean-hold");
+  if (!list || SHOW.mean === false || meanKey === key || (drawnFor === key && !hold)) return;
   const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((x) => x.style.display !== "none");
   const q = meantQ();
   let row = meanKept(q);
@@ -176,7 +177,15 @@ const meanPass = () => {
   }
   if (!row) {
     const d = ready("kp", key);
-    if (d === undefined) return; // still waiting: the next pass before paint tries again
+    if (d === undefined) {
+      // still waiting: the next pass before paint tries again. Room is for loading only: it goes when the results land ("mercury"
+      // and "iphone 16 vs pixel 9" kept a blank row for good), except when the pills are asked for and 9 of the last 10 such
+      // searches had them: then they may still land in it, for 1.5 s, moving nothing
+      const e = early.get("kp");
+      if (hold && !(e && e.key === key && SKP && SKP.pm === 1)) hold.remove();
+      else if (hold && !hold.ctT) hold.ctT = setTimeout(() => { if (hold.isConnected) hold.remove(); }, 1500);
+      return;
+    }
     row = meanOwn(q, d && d.kp, rows);
   }
   meanKey = key;

@@ -78,7 +78,7 @@ const page = () => {
     const ov = await p.evaluate(() => [...document.querySelectorAll("#ct-sk0 > .ct-skb")].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }));
     await p.waitForFunction(() => document.querySelector("#results-list > .skeleton-results[data-ct-skel]"), null, { timeout: 5000 }).catch(() => {});
     const real = await p.evaluate(() => [...document.querySelectorAll("#results-list .ct-skb")].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }));
-    if (process.env.DBG) console.log(JSON.stringify(ov.slice(0, 4)), JSON.stringify(real.slice(0, 4)), await p.evaluate(() => localStorage.getItem("ct-skel1").slice(0, 300)));
+    if (process.env.DBG) console.log(JSON.stringify(ov.slice(0, 4)), JSON.stringify(real.slice(0, 4)), await p.evaluate(() => localStorage.getItem("ct-skel4").slice(0, 300)));
     let off = ov.length ? 0 : null;
     for (let i = 0; i < Math.min(ov.length, real.length, 20); i++) off = Math.max(off, ...ov[i].map((v, k) => Math.abs(v - real[i][k])));
     await p.waitForTimeout(AFTER_MS + 1200);

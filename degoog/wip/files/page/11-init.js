@@ -129,7 +129,7 @@ const PASSES = [
   ["query", readQuery], ["early", earlyStart], ["answer", ansPass], ["list", listPass], ["tabs", tabPass], ["rel", relPass], ["cardcheck", cardCheck],
   ["scan", scan, "node"], ["thumbs", thumbLoad, "node"], ["skeleton", skel, "node"], ["usage", noUsage, "node"],
   ["extras", extras], ["groups", groups], ["forums", forumPass], ["folds", foldPass], ["foldend", ufCheck], ["ask", paa], ["tools", tools], ["tabsee", tabSee], ["flag", flagBtn],
-  ["gap", topGap, "init"], ["gap", (muts) => { if (!gapSkip(muts)) gapSoon(); }, "obs"],
+  ["empty", emptyBoxes],
   ["clearx", clearX], ["tabkeep", tabKeep], ["enter", enterPass], ["card", glance],
   ["kp", kpPass], ["only", onlyPass], ["mean", meanPass], ["stars", starsPass], ["preview", previewPass, "obs"], ["prod", productPass],
   ["drawn", markDrawn], ["skellearn", skelLearn, "obs"],
@@ -160,18 +160,6 @@ const init = () => {
     passReset();
     runPasses(muts);
   }).observe(document.body, { childList: true, subtree: true });
-  // The gap is measured again whenever something above the results changes size without a DOM change (a box
-  // hidden by a style, a picture or font arriving, a card filling in place) and when scrolling ends at the top (iOS
-  // bounces past it): a gap measured once and never again is what stayed on screen after the report box closed
-  // (v146 ⚑: "disappears when I open and close the report"). Before paint, so a changed gap never shows.
-  try {
-    const ro = new ResizeObserver(() => { if (!document.getElementById("ct-flagbox")) safe("gap", topGap); });
-    const watch = () => { for (const id of ["results-tabs", "at-a-glance", "sidebar-col", "ct-fix", "ct-adv"]) { const e = document.getElementById(id); if (e && !e.dataset.ctRo) { e.dataset.ctRo = "1"; ro.observe(e); } } };
-    watch(); new MutationObserver(watch).observe(document.body, { childList: true, subtree: true });
-    const atTop = () => { if (scrollY <= 0 && !document.getElementById("ct-flagbox")) safe("gap", topGap); };
-    addEventListener("scrollend", atTop, { passive: true });
-    let st = 0; addEventListener("scroll", () => { clearTimeout(st); st = setTimeout(atTop, 150); }, { passive: true });
-  } catch {}
 };
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
 else init();
