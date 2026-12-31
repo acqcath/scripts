@@ -265,8 +265,8 @@ history of the roman empire
 -tesla stock
 -define serendipity
 -time in tokyo
--npm install lodash
 -5 mi in km
 -days until christmas
 -#ff5733
--iphone 16 vs iphone 17
+-roll 2d6
+-100 eur to gbp

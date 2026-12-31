@@ -131,7 +131,7 @@ const PASSES = [
   ["extras", extras], ["groups", groups], ["forums", forumPass], ["folds", foldPass], ["foldend", ufCheck], ["ask", paa], ["tools", tools], ["tabsee", tabSee], ["flag", flagBtn],
   ["gap", topGap, "init"], ["gap", (muts) => { if (!gapSkip(muts)) gapSoon(); }, "obs"],
   ["clearx", clearX], ["tabkeep", tabKeep], ["enter", enterPass], ["card", glance],
-  ["kp", kpPass], ["vs", vsPass], ["only", onlyPass], ["mean", meanPass], ["stars", starsPass], ["preview", previewPass, "obs"], ["prod", productPass],
+  ["kp", kpPass], ["only", onlyPass], ["mean", meanPass], ["stars", starsPass], ["preview", previewPass, "obs"], ["prod", productPass],
   ["drawn", markDrawn], ["skellearn", skelLearn, "obs"],
   ["ai", () => { const g = document.getElementById("at-a-glance"); if (g) aiPass(g, searchId()); }, "obs"],
 ];

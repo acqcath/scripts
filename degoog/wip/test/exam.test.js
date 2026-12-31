@@ -51,8 +51,8 @@ test("exam: right, sent to the AI and wrong cards counted; a wrong show turns th
   expect(S.progStatus(2000).m165).toBeUndefined();
   // on the card data, for the page; a kind that shows rarely but right stays on
   expect(S.cxSend({ kp: 1 })).toMatchObject({ kp: 1, off: ["band"] }); expect(typeof S.cxSend({ kp: 1 }).at).toBe("number"); expect(S.cxSend(null)).toBe(null); // task 240: + when it was sent
-  expect(S.smCard("glass rivers", at("Glass Rivers"), song("Glass Rivers"), null, null, { off: S.cxOff() })).toBe(null);
-  expect(S.smCard("glass rivers", at("Glass Rivers"), song("Glass Rivers"), null, null)).toMatchObject({ kind: "band" });
+  expect(S.smCard("glass rivers", at("Glass Rivers"), song("Glass Rivers"), null, { off: S.cxOff() })).toBe(null);
+  expect(S.smCard("glass rivers", at("Glass Rivers"), song("Glass Rivers"), null)).toMatchObject({ kind: "band" });
   // restart
   S.ctrWrite(); S._cxSet({ reset: 1 }); expect(S.cxOff()).toEqual([]); S.ctrLoad(); expect(S.cxOff()).toEqual(["band"]);
   // nothing due before its time; then only the kind with a wrong show
@@ -87,36 +87,21 @@ test("exam codes: another thing's card is wrong for the kind it is, another kind
 
 test("cardGood: a kind that is off is not good; repo and package cards have a kind of their own", () => {
   const g = A.srcGlance({ name: "lodash", what: "a build product", facts: [{ k: "Latest", v: "4.17.21" }], src: { t: "npm", u: "https://www.npmjs.com/package/lodash" } }, "lodash");
-  expect(A.glanceKind(g)).toBe("package");
-  expect(A.cardGood(g, "lodash")).toBe("cut package"); // task 241: package cards are cut (its description's last word made it a product before)
+  expect(A.glanceKind(g)).toBe(""); // task 348: package cards are cut for good (an npm card has no kind, and "product" in its description gave it none)
   const r = A.srcGlance({ name: "redis", what: "in-memory database", facts: [{ k: "Stars", v: "68k" }], src: { t: "GitHub", u: "https://github.com/redis/redis" } }, "redis");
   expect(A.glanceKind(r)).toBe("repo");
   expect(A.cardGood(r, "redis", "", ["repo"])).toBe("off repo");
   expect(A.cardGood(r, "redis", "", ["film"])).toBe("");
 });
 
-// task 176: the exam's medication kind showed 0/6 and repo/package/software mostly no card: Wikidata types medicines
-// "chemical compound" / "group of stereoisomers" and open programs only "free software", no card kind (feed probe.m165,
-// v441; the PC's rows: every medication row "m"). FAILS on v441 (type "", no `none` on the feed).
-test("card kinds: medicines by their ATC code, free software and libraries are software, after the subclass walk; a specific type wins", () => {
-  const snak = (value) => ({ rank: "normal", mainsnak: { snaktype: "value", datavalue: { value } } }), item = (id) => snak({ "entity-type": "item", id });
-  const ibu = { claims: { P31: [item("Q113145171")], P267: [snak("M01AE01")], P2175: [item("Q81938")] }, sitelinks: { enwiki: { title: "Ibuprofen" } } };
-  expect(S.kpPlan(ibu).type).toBe(""); // first look: kpCard then walks the subclasses
-  expect(S.kpPlan(ibu, {})).toMatchObject({ type: "medication", rows: [{ k: "Used for" }] });
-  expect(S.kpPlan({ claims: { P31: [item("Q59199015")], P2175: [item("Q1")] } }, {}).type).toBe(""); // no ATC code: not a medicine card
-  const nvim = { claims: { P31: [item("Q341"), item("Q80592893")], P348: [snak("0.11.5")] } };
-  expect(S.kpPlan(nvim, {}).type).toBe("software");
-  expect(S.kpPlan({ claims: { P31: [item("Q341"), item("Q7889")] } }, {}).type).toBe("game");
-  expect(S.kpPlan({ claims: { P31: [item("Q783866")] } }, { Q783866: ["Q188860"] }).type).toBe("software"); // Lodash: JavaScript library
-});
 
 test("exam: a row with no card says the step that dropped it, and the feed counts them per kind (`none`)", async () => {
   const typeless = { ...song("Glass Rivers"), type: "" };
   const o = {};
-  expect(S.smCard("glass rivers", at("Glass Rivers"), typeless, null, null, o)).toBe(null);
+  expect(S.smCard("glass rivers", at("Glass Rivers"), typeless, null, o)).toBe(null);
   expect(o.lost).toBe("no kind/no page data");
   const o2 = {};
-  expect(S.smCard("glass rivers", at("Glass Rivers"), null, null, null, o2)).toBe(null);
+  expect(S.smCard("glass rivers", at("Glass Rivers"), null, null, o2)).toBe(null);
   expect(o2.lost).toBe("no data/no page data");
   const row = { q: "glass rivers", want: ["glass rivers"] };
   expect(S.cxCode("song", row, null, [], "no kind")).toBe("m:no kind");
@@ -135,6 +120,6 @@ test("exam: a row with no card says the step that dropped it, and the feed count
 test("smCard on a name with several meanings runs meanLead without error", () => {
   const kp = { ...song("Ada Vell"), alts: [{ id: "Q1", label: "Ada Vell", desc: "song by The Quills", wiki: "Ada Vell" }, { id: "Q2", label: "Ada Vell", desc: "American singer", wiki: "Ada Vell (singer)" }], ms: { Q1: 0.8, Q2: 0.2 } };
   const o = {};
-  expect(() => S.smCard("ada vell", at("Ada Vell"), kp, null, null, o)).not.toThrow();
+  expect(() => S.smCard("ada vell", at("Ada Vell"), kp, null, o)).not.toThrow();
   expect(typeof S.meanLead).toBe("function");
 });

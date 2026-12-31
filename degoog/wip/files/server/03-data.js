@@ -437,25 +437,11 @@ export const cmuFor = async (id, now = Date.now()) => {
 // article (spec 3). Facts per type from the item's own "instance of" (P31) values, no subclass walking.
 const KP_TYPES = [
   ["person", ["Q5"], [["Born", "P569"], ["Died", "P570"], ["Known for", "P800|P106", 2]]],
-  ["place", ["Q515", "Q1093829", "Q5119", "Q486972", "Q1549591", "Q3957", "Q532", "Q6256", "Q35657", "Q15284"], [["Country", "P17"], ["Population", "P1082"], ["Area", "P2046"]]],
-  ["company", ["Q4830453", "Q6881511", "Q783794", "Q891723", "Q43229", "Q167037"], [["Founded", "P571"], ["CEO", "P169"], ["Headquarters", "P159"]]],
   ["structure", ["Q41176", "Q811979", "Q12518", "Q12280", "Q570116", "Q2319498", "Q839954"], [["Location", "P131"], ["Height", "P2048"], ["Opened", "P1619|P571"], ["Architect", "P84"]]],
   ["film", ["Q11424"], [["Released", "P577"], ["Director", "P57"], ["Length", "P2047"]]],
-  // v220 (NEXT task 21: same fields for every card of a kind): TV series were "films" (Released/Director/Running
-  // time, which series rarely have, so each showed a different leftover); a show's own fields
-  ["show", ["Q5398426", "Q581714", "Q117467246"], [["First aired", "P580", 1, "year"], ["Network", "P449"], ["Seasons", "P2437"]]],
   // v231 (task 41(c)): apps, programs and programming languages are one kind, software (task 176: + software library,
   // so "JavaScript library" items like Lodash reach it by the subclass walk)
-  ["software", ["Q9143", "Q7397", "Q166142", "Q620615", "Q1639024", "Q218616", "Q188860"], [["Made by", "P178|P287|P170"], ["Latest version", "P348"], ["Runs on", "P306", 3]]],
   // v234 (Round 2 rule 10): animal (taxon) and "any other" kinds are cut: no card fields, only the meanings row data
-  // Medicines: what it treats, then ONE risk row (v104, the user: medication gets one key-risk row; Wikidata's side
-  // effects, best-ranked first, labelled as what they are)
-  ["medication", ["Q12140", "Q28885102"], [["Used for", "P2175", 2], ["Side effects", "P1909", 2]]],
-  // Works (v140, ⚑: "Something" showed no facts: songs, albums, books, games and shows had no type). Songs and
-  // albums: who, on what, when (year: a glance), how long
-  ["song", ["Q7366", "Q134556", "Q105543609", "Q2188189", "Q207628", "Q55850593"], [["Artist", "P175", 2], ["Album", "P361"], ["Released", "P577", 1, "year"], ["Length", "P2047"]]],
-  ["album", ["Q482994", "Q208569", "Q209939", "Q169930", "Q222910", "Q1242743"], [["Artist", "P175", 2], ["Released", "P577", 1, "year"], ["Label", "P264"]]],
-  ["book", ["Q7725634", "Q571", "Q8261", "Q47461344", "Q277759"], [["Author", "P50", 2], ["Published", "P577", 1, "year"], ["Series", "P179"]]],
   ["game", ["Q7889"], [["Made by", "P178"], ["Released", "P577", 1, "year"], ["Platforms", "P400", 3]]],
   ["band", ["Q215380", "Q2088357", "Q5741069"], [["Origin", "P740"], ["Formed", "P571", 1, "year"], ["Genre", "P136", 2]]],
 ];
@@ -465,17 +451,10 @@ const KP_TYPES = [
 // card leaves empty, and only when a shown result says that value (page/09l snipMore); never a card row.
 export const KP_SPARE = {
   person: [["Spouse", "P26", 1], ["Born in", "P19"]],
-  place: [["Capital", "P36"], ["Language", "P37", 2]],
-  company: [["Founded by", "P112", 2], ["Owned by", "P127"]],
   structure: [["Owned by", "P127"], ["Built by", "P193"]],
   film: [["Starring", "P161", 2], ["Written by", "P58", 2], ["Music by", "P86"]],
-  show: [["Created by", "P170", 2], ["Starring", "P161", 2]],
-  song: [["Written by", "P86|P676", 2], ["Producer", "P162", 2]],
-  album: [["Producer", "P162", 2], ["Genre", "P136", 2]],
-  book: [["Genre", "P136", 2], ["Publisher", "P123"]],
   game: [["Series", "P179"], ["Genre", "P136", 2]],
   band: [["Members", "P527", 3], ["Label", "P264"]],
-  software: [["Written in", "P277", 2], ["License", "P275"]],
 };
 const kpRows = (cl, defs) => {
   const rows = [];
@@ -487,20 +466,6 @@ const kpRows = (cl, defs) => {
   }
   return rows;
 };
-// Products (phones, laptops, consoles, cars, cameras…): any item with a manufacturer or brand that isn't one of the
-// types above. Wikidata gives the dates and a few specs; the Wikipedia infobox fills in the rest (kpInfobox).
-const KP_PRODUCT = ["product", [], [["Released", "P577|P571"], ["Price", "P2284"], ["Made by", "P176|P1716"], ["Processor", "P880"], ["Memory", "P2928"], ["OS", "P306", 2]]];
-// Task 176 (card exam probe.m165: medication 0/6 and software/repo/package mostly no card): Wikidata types most medicines
-// "chemical compound" / "group of stereoisomers" (ibuprofen, metformin...) and most open programs only "free software" /
-// "open-source software" (Neovim, Ollama, LibreOffice, Pi-hole...), none of them a card kind, so those got no card at all.
-// Asked last, after the subclass walk (a specific type wins: a free game stays a game): an ATC code (P267) is given to medicines only; the
-// licence-kind types are software.
-const KP_SOFT_LATE = ["Q341", "Q1130645", "Q506883"];
-const kpLate = (p31, cl) => (cl.P267 ? KP_TYPES.find(([k]) => k === "medication") : p31.some((x) => KP_SOFT_LATE.includes(x)) ? KP_TYPES.find(([k]) => k === "software") : null) || null;
-// ...and such a medicine's own description is that chemistry class ("chemical compound"): it says "medication" instead,
-// the word its card is shown as and that drug pages say (kpAgree looks for a description word in the results)
-const kpDesc = (type, d) => (type === "medication" && /^(?:chemical compound|group of stereoisomers|type of chemical entity|chemical substance|pharmaceutical compound)$/i.test(String(d).trim()) ? "medication" : d);
-const KP_ORDER = ["Price", "Released", "Made by", "Processor", "Graphics", "Memory", "Storage", "Display", "Battery", "Camera", "OS", "Engine", "Weight"];
 // entity JSON (wbgetentities) -> {type, rows: [{k, prop, vals: [wdValue...], max}], image, title}
 // up: {P31 value: its own "subclass of" (P279) values}, asked only when no P31 value is a known type
 // (Golden Gate Bridge is a "suspension bridge", which is a subclass of "bridge")
@@ -508,83 +473,17 @@ export const kpPlan = (ent, up0) => {
   const up = up0 || {};
   const cl = (ent && ent.claims) || {};
   const p31 = wdBest(cl.P31).map(wdValue).filter((v) => v && v.id).map((v) => v.id);
-  const t = KP_TYPES.find(([, ids]) => p31.some((x) => ids.includes(x))) || ((cl.P176 || cl.P1716) && KP_PRODUCT) || KP_TYPES.find(([, ids]) => p31.some((x) => (up[x] || []).some((y) => ids.includes(y)))) || (up0 ? kpLate(p31, cl) : null); // after the subclass walk (kpCard passes up)
+  const t = KP_TYPES.find(([, ids]) => p31.some((x) => ids.includes(x))) || KP_TYPES.find(([, ids]) => p31.some((x) => (up[x] || []).some((y) => ids.includes(y)))); // after the subclass walk (kpCard passes up)
   const rows = kpRows(cl, t ? t[2] : []); // v234: no KP_ANY, the "other" kind is cut (rule 10)
   const spare = t ? kpRows(cl, KP_SPARE[t[0]]) : [];
   const site = wdBest(cl.P856).map(wdValue).find((x) => typeof x === "string") || "";
   const img = wdBest(cl.P18).map((c) => c.mainsnak.datavalue.value).find((x) => typeof x === "string");
   const title = ent && ent.sitelinks && ent.sitelinks.enwiki && ent.sitelinks.enwiki.title;
-  // task 175: an album's (or single's) MusicBrainz release group = its Cover Art Archive cover; a film/show's first 4
-  // cast members with the role they play (P453 qualifier), for the picture card's cast row
-  const mb = wdBest(cl.P436).map(wdValue).find((x) => typeof x === "string" && /^[0-9a-f-]{36}$/.test(x)) || "";
-  const cast = t && (t[0] === "film" || t[0] === "show") ? wdBest(cl.P161).slice(0, 4).map((c) => { const v = wdValue(c), r = c.qualifiers && c.qualifiers.P453 && c.qualifiers.P453[0] && c.qualifiers.P453[0].datavalue && c.qualifiers.P453[0].datavalue.value; return v && v.id ? { id: v.id, role: (r && r.id) || "" } : null; }).filter(Boolean) : [];
-  return { type: t ? t[0] : "", rows, spare, image: img || "", title: title || "", p31, site, mb, cast };
+  return { type: t ? t[0] : "", rows, spare, image: img || "", title: title || "", p31, site };
 };
 // Units and currencies read by their English label (no guessed item ids)
 const CUR_SYM = { "united states dollar": "$", "euro": "€", "pound sterling": "£", "japanese yen": "¥", "canadian dollar": "CA$", "australian dollar": "A$", "indian rupee": "₹", "renminbi": "CN¥" };
 const UNIT_ABBR = { "gigabyte": "GB", "megabyte": "MB", "terabyte": "TB", "kilobyte": "KB", "gibibyte": "GiB", "mebibyte": "MiB", "gram": "g", "kilogram": "kg", "millimetre": "mm", "centimetre": "cm", "inch": "in", "milliampere hour": "mAh", "watt": "W", "gigahertz": "GHz", "megahertz": "MHz", "megapixel": "MP" };
-// ----- Wikipedia infobox -> [{k, v}] (product specs). Wikitext of the article's lead section; values cleaned of
-// references, links and templates; dates from {{Start date|2023|9|22}} etc. written like Wikidata's ("Sep 22, 2023").
-const IB_KEYS = [["Released", /^(?:release_?date|released|first_?release|launch_?date|date_?released|introduced|introductory_?date)$/], ["Price", /^(?:price|introductory_?price|launch_?price|msrp|retail_?price|price_?launch|introductory_?price_?us)$/], ["Made by", /^(?:manufacturer|maker)$/], ["Processor", /^(?:cpu|soc|processor|chipset)$/], ["Graphics", /^(?:gpu|graphics)$/], ["Memory", /^(?:memory|ram)$/], ["Storage", /^(?:storage|internal_?storage)$/], ["Display", /^(?:display|screen)$/], ["Battery", /^battery$/], ["Camera", /^(?:camera|rear_?camera|primary_?camera)$/], ["OS", /^(?:os|operating_?system|operatingsystem)$/], ["Engine", /^engine$/], ["Weight", /^(?:weight|mass)$/]];
-const MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const ibDate = (a) => {
-  const n = a.filter((x) => !x.includes("=")).map((x) => x.trim()).filter(Boolean);
-  const y = +n[0], m = +n[1], d = +n[2];
-  if (!(y > 1000)) return "";
-  return m >= 1 && m <= 12 ? (d >= 1 && d <= 31 ? `${MON3[m - 1]} ${d}, ${y}` : `${MON3[m - 1]} ${y}`) : String(y);
-};
-const ibTpl = (name, a) => {
-  const t = name.trim().toLowerCase();
-  if (/^(?:start date|end date|release date|film date|start date and age|end date and age|date|birth date|dts)$/.test(t)) return ibDate(a);
-  if (/^(?:us\$|usd)$/.test(t)) return `$${(a[0] || "").trim()}`;
-  if (/^(?:€|eur|euro)$/.test(t)) return `€${(a[0] || "").trim()}`;
-  if (/^(?:£|gbp)$/.test(t)) return `£${(a[0] || "").trim()}`;
-  if (/^(?:¥|jpy|yen)$/.test(t)) return `¥${(a[0] || "").trim()}`;
-  if (t === "convert" || t === "cvt") return `${(a[0] || "").trim()} ${(a[1] || "").trim()}`;
-  if (/^(?:nowrap|nobr|small|abbr|tooltip|nowrap begin|lang-?\w*|resize)$/.test(t)) return (t.startsWith("lang") && a.length > 1 ? a[1] : a[0]) || "";
-  if (t === "nbsp" || t === "sp") return " ";
-  if (/^(?:ubl|unbulleted list|plainlist|plain list|flatlist|hlist|bulleted list|ubil|br separated entries)$/.test(t)) return a.filter((x) => !/^\s*\w+\s*=/.test(x)).join("\n");
-  return "";
-};
-export const ibClean = (v) => {
-  let s = String(v || "").replace(/<!--[\s\S]*?-->/g, "").replace(/<ref[^>]*\/>/gi, "").replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, "");
-  s = s.replace(/\[\[(?:File|Image):[^\]]*\]\]/gi, "").replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, "$2").replace(/\[\[([^\]]*)\]\]/g, "$1");
-  for (let i = 0; i < 8 && /\{\{[^{}]*\}\}/.test(s); i++) s = s.replace(/\{\{([^{}]*)\}\}/g, (_, x) => { const [n, ...a] = x.split("|"); return ibTpl(n, a); });
-  s = s.replace(/\{\{|\}\}/g, "").replace(/\[https?:\/\/\S+\s+([^\]]+)\]/g, "$1").replace(/\[https?:\/\/\S+\]/g, "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/'{2,}/g, "").replace(/&nbsp;/g, " ").replace(/&ndash;/g, "–").replace(/&amp;/g, "&");
-  s = s.split("\n").map((x) => x.replace(/^[*#:;\s]+/, "").trim()).filter(Boolean).join(", ");
-  s = s.replace(/\s+/g, " ").replace(/\s+,/g, ",").replace(/,(\s*,)+/g, ",").replace(/^[,;\s]+|[,;:\s]+$/g, "").replace(/\(\s*\)/g, "").trim();
-  if (s.length > 140) s = `${s.slice(0, 140).replace(/[\s,;]+\S*$/, "")}…`;
-  return s;
-};
-export const kpInfobox = (wikitext) => {
-  const w = String(wikitext || ""), at = w.search(/\{\{\s*Infobox/i);
-  if (at < 0) return [];
-  let depth = 0, end = w.length;
-  for (let i = at; i < w.length - 1; i++) {
-    if (w[i] === "{" && w[i + 1] === "{") { depth++; i++; } else if (w[i] === "}" && w[i + 1] === "}") { depth--; i++; if (!depth) { end = i - 1; break; } }
-  }
-  const body = w.slice(at + 2, end), parts = [];
-  let d = 0, cur = "";
-  for (let i = 0; i < body.length; i++) {
-    const c = body[i], two = body.slice(i, i + 2);
-    if (two === "{{" || two === "[[") { d++; cur += two; i++; continue; }
-    if (two === "}}" || two === "]]") { d--; cur += two; i++; continue; }
-    if (c === "|" && d === 0) { parts.push(cur); cur = ""; continue; }
-    cur += c;
-  }
-  parts.push(cur);
-  const out = [];
-  for (const p of parts.slice(1)) {
-    const eq = p.indexOf("=");
-    if (eq < 0) continue;
-    const key = p.slice(0, eq).trim().toLowerCase().replace(/[\s-]+/g, "_");
-    const hit = IB_KEYS.find(([, re]) => re.test(key));
-    if (!hit || out.some((f) => f.k === hit[0])) continue;
-    const v = ibClean(p.slice(eq + 1));
-    if (v) out.push({ k: hit[0], v });
-  }
-  return out;
-};
 export const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
 const UNIT_NAME = { Q11573: ["m", 1], Q712226: ["km²", 1], Q25343: ["m²", 1e-6], Q7727: ["min", 1], Q11574: ["s", 1], Q174728: ["cm", 1] };
 // One fact's text (labels: {Qid: name}); dates as written, "as of" for population, imperial next to metric
@@ -625,46 +524,6 @@ export const fillStatus = () => {
   for (const src of ["s", "a", "m"]) for (const [k, e] of Object.entries(FILL[src] || {})) out[`${src}.${k}`] = `n${e.n} ${Object.entries(e.f).map(([f, c]) => `${f.replace(/ /g, "_")}=${c}`).join(" ")}`;
   return out;
 };
-// v291 (task 41, Round 2 rule 13 "drug card": Used for / Common side effects from official labels): the FDA's drug
-// label (openFDA, public, no key) for a medication card. Side effects = the label's own "most common adverse
-// reactions" list (first 3); Used for = an OTC label's Purpose line ("Pain reliever/fever reducer"). Anything the
-// label doesn't state in those words keeps Wikidata's value (prescription "Used for" stays Wikidata's: label
-// indications are paragraphs, not a glance value).
-export const fdaUrl = (name) => {
-  const n = String(name || "").toLowerCase().replace(/[^a-z0-9 -]/g, "").trim().slice(0, 60);
-  if (n.length < 3) return "";
-  return `https://api.fda.gov/drug/label.json?search=${encodeURIComponent(`openfda.generic_name:"${n}"`)}+${encodeURIComponent(`openfda.brand_name:"${n}"`)}&limit=5`;
-};
-const fdaStr = (x) => (Array.isArray(x) ? x.join(" ") : String(x || "")).replace(/\s+/g, " ").trim();
-export const fdaSide = (text) => {
-  const t = fdaStr(text).replace(/≥|>=|&gt;/g, ">");
-  const m = /most (?:common|frequent|commonly (?:reported|observed)) (?:adverse (?:reactions?|events?)|side effects)\b(?:\s*\([^)]*\))?(?:[^.:;]{0,160}?)\b(?:are|were|is|was|include|included|includes)\s*:?\s*([^.;]{3,300})/i.exec(t);
-  if (!m) return [];
-  const out = [];
-  for (let x of m[1].replace(/\([^)]*\)/g, "").replace(/\[[^\]]*\]/g, "").split(/,|\band\b|\bor\b/)) {
-    x = x.replace(/^\s*(?:and|or)\s+/i, "").replace(/\s*\d+(?:\.\d+)?\s*%.*$/, "").trim().toLowerCase();
-    if (x.length < 3 || x.length > 40 || /\b(?:placebo|patients?|incidence|trials?|studies|treated|compared|greater|than)\b/.test(x)) continue;
-    if (!out.includes(x)) out.push(x);
-    if (out.length === 3) break;
-  }
-  return out;
-};
-export const fdaPurpose = (purpose) => {
-  const p = fdaStr(purpose).replace(/^purposes?\s*:?\s*/i, "").replace(/\s*\*.*$/, "").trim();
-  return p.length >= 3 && p.length <= 60 && !/[.;]/.test(p) ? p.charAt(0).toUpperCase() + p.slice(1) : "";
-};
-// openFDA answer JSON -> {used, side} (each "" when no label says it plainly)
-export const fdaFacts = (j) => {
-  const rs = (j && Array.isArray(j.results) ? j.results : []);
-  let side = [], used = "";
-  for (const r of rs) {
-    if (!side.length) side = fdaSide(r.adverse_reactions);
-    if (!used) used = fdaPurpose(r.purpose);
-  }
-  return { used, side: side.join(", ") };
-};
-// One meaning's card data (glance card) from its Wikidata item: h = {id, label, description}, ent = the item with
-// claims + enwiki sitelink. Shared by the search's top item, the other likely meanings and a tap on a meaning (v135).
 // Meanings besides the top item whose cards come in the first answer: what a phone's swipe row shows without
 // scrolling (the rest load on tap)
 const KP_MORE = 3;
@@ -680,16 +539,10 @@ const kpCard = async (h, ent) => {
   if (!plan.title) why("kp", "no English Wikipedia article");
   if (plan.title) {
     const ids = [...new Set([...plan.rows, ...(plan.spare || [])].flatMap((r) => r.vals.flatMap((x) => x.id ? [x.id] : x.unit && /^Q\d+$/.test(x.unit) && !UNIT_NAME[x.unit] ? [x.unit] : [])))].slice(0, 30);
-    const prod = plan.type === "product", maker = prod && (plan.rows.find((r) => r.k === "Made by") || { vals: [] }).vals.find((x) => x.id);
     const page = encodeURIComponent(plan.title.replace(/ /g, "_"));
-    const fu = plan.type === "medication" ? fdaUrl(h.label || plan.title) : "";
-    const [lab, sum, raw, mk, fda, cast] = await Promise.all([
+    const [lab, sum] = await Promise.all([
       ids.length ? wdGet({ action: "wbgetentities", ids: ids.join("|"), props: "labels", languages: "en|mul" }) : null,
       net(`https://en.wikipedia.org/api/rest_v1/page/summary/${page}`, { timeout: 3000, max: 200000, accept: "application/json", headers: WD_UA }),
-      prod ? net(`https://en.wikipedia.org/w/index.php?title=${page}&action=raw&section=0`, { timeout: 3000, max: 400000, headers: WD_UA }) : null,
-      maker ? wdGet({ action: "wbgetclaims", entity: maker.id, property: "P856" }) : null,
-      fu ? net(fu, { timeout: 2500, max: 3_000_000, accept: "application/json" }).catch(() => null) : null,
-      plan.cast && plan.cast.length ? pcCast(plan.cast).catch(() => []) : [],
     ]);
     const labels = {};
     for (const id of ids) { const ls = lab && lab.entities && lab.entities[id] && lab.entities[id].labels, l = ls && (ls.en || ls.mul); if (l) labels[id] = l.value; }
@@ -697,36 +550,12 @@ const kpCard = async (h, ent) => {
     try { sj = sum.status === 200 ? JSON.parse(sum.text) : null; } catch {}
     let facts = plan.rows.map((r) => ({ k: r.k, v: kpText(r, labels) })).filter((f) => f.v);
     let more = (plan.spare || []).map((r) => ({ k: r.k, v: kpText(r, labels) })).filter((f) => f.v);
-    // Medications: the FDA label's words win where it states them plainly (v291)
-    if (fu) {
-      let fj = null;
-      try { fj = fda && fda.status === 200 ? JSON.parse(fda.text) : null; } catch {}
-      const ff = fdaFacts(fj);
-      for (const [k, v] of [["Used for", ff.used], ["Side effects", ff.side]]) {
-        if (!v) continue;
-        const at = facts.findIndex((x) => x.k === k);
-        if (at >= 0) facts[at] = { k, v }; else facts.push({ k, v });
-      }
-      facts.sort((a, b) => (a.k === "Used for" ? 0 : 1) - (b.k === "Used for" ? 0 : 1));
-      if (!ff.side) why("kp-fda", fda ? (fda.status === 200 ? "no common-side-effects line" : `http ${fda.status || "no answer"}`) : "not asked");
-    }
-    // Products: the infobox adds what Wikidata lacks (specs, launch price); its official sites back the panel up
-    const hosts = [];
-    if (prod) {
-      const ib = raw && raw.status === 200 ? kpInfobox(raw.text) : [];
-      for (const f of ib) if (!facts.some((x) => x.k === f.k)) facts.push(f);
-      facts.sort((a, b) => KP_ORDER.indexOf(a.k) - KP_ORDER.indexOf(b.k));
-      const ms = mk && mk.claims ? wdBest(mk.claims.P856).map(wdValue).find((x) => typeof x === "string") : "";
-      for (const u of [plan.site, ms]) { const h = u && hostOf(u); if (h && !hosts.includes(h)) hosts.push(h); }
-      if (!ib.length) why("kp-specs", raw ? `infobox ${raw.status === 200 ? "not found" : `http ${raw.status || "no answer"}`}` : "not asked");
-    }
-    const photo = (plan.mb && (plan.type === "album" || plan.type === "song") ? caaUrl(plan.mb) : "") || (plan.image ? commonsUrl(plan.image) : sj && sj.thumbnail && sj.thumbnail.source || "");
-    why("kp", [!plan.type && "type not known", !facts.length && "no facts", !(sj && sj.extract) && `Wikipedia summary ${sum.status ? `http ${sum.status}` : "no answer"}`, !photo && "no photo", photo && !_sign && "no image signer"].filter(Boolean).join(", ") || "ok");
+    why("kp", [!plan.type && "type not known", !facts.length && "no facts", !(sj && sj.extract) && `Wikipedia summary ${sum.status ? `http ${sum.status}` : "no answer"}`].filter(Boolean).join(", ") || "ok");
     // v234 (Round 2 rule 10): a cut kind (no KP_TYPES / product type: taxa, planets, concepts...) keeps qid, title,
     // name, desc and extract (the meanings row and its shares use them) but has no card fields: the page shows no card
     if (!plan.type) facts = more = [];
     try { if (plan.type && !probeKind(h.label || plan.title)) { fillAdd("s", plan.type, kindFacts(plan.type, facts)); fillAdd("m", plan.type, more); } } catch {}
-    v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: kpDesc(plan.type, h.description || (sj && sj.description) || ""), extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, ...(more.length ? { more } : {}), site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? pcUrl(photo) : "", p18: !!plan.image, ...(photo && plan.mb && photo === caaUrl(plan.mb) ? { cover: true } : {}), ...(cast && cast.length ? { cast } : {}), ...(hosts.length ? { hosts } : {}) };
+    v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: h.description || (sj && sj.description) || "", extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, ...(more.length ? { more } : {}), site: /^https?:\/\//.test(plan.site) ? plan.site : "" };
   }
   return v;
 };

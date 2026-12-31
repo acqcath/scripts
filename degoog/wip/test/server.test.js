@@ -392,20 +392,12 @@ test("server: knowledge panel data: type from P31, facts per type with labels, a
   expect(plan.type).toBe("structure");
   expect(plan.title).toBe("Eiffel Tower");
   expect(plan.rows.map((r) => [r.k, srv.kpText(r, { Q90: "Paris", Q20882: "Stephen Sauvestre" })])).toEqual([["Location", "Paris"], ["Height", "330 m (1,083 ft)"], ["Opened", "Mar 31, 1889"], ["Architect", "Stephen Sauvestre"]]);
-  const pgh = { claims: { P31: [item("Q1093829")], P17: [item("Q30")], P1082: [snak({ amount: "+300000" }, { qualifiers: { P585: [{ datavalue: { value: { time: "+2010-04-01T00:00:00Z" } } }] } }), snak({ amount: "+302971" }, { qualifiers: { P585: [{ datavalue: { value: { time: "+2020-04-01T00:00:00Z" } } }] } })], P2046: [snak({ amount: "+151.1", unit: "http://www.wikidata.org/entity/Q712226" })] }, sitelinks: { enwiki: { title: "Pittsburgh" } } };
-  const p2 = srv.kpPlan(pgh);
-  expect(p2.rows.map((r) => srv.kpText(r, { Q30: "United States" }))).toEqual(["United States", "302,971 (2020)", "151.1 km² (58.3 sq mi)"]);
+  // task 348: place, song and the other cut kinds have no type, no rows and no spare facts any more
+  const pgh = { claims: { P31: [item("Q1093829")], P17: [item("Q30")] } };
+  expect([srv.kpPlan(pgh).type, srv.kpPlan(pgh).rows]).toEqual(["", []]);
   expect(srv.kpPlan({ claims: { P31: [item("Q999999")] } }).rows).toEqual([]);
-  // v140 (⚑ 1795999286104): a song gets artist, album, year, length; (v234: an unknown kind gets none)
-  const song = { claims: { P31: [item("Q7366")], P175: [item("Q1299")], P361: [item("Q173643")], P577: [snak({ time: "+1969-10-06T00:00:00Z", precision: 11 })], P2047: [snak({ amount: "+183", unit: "http://www.wikidata.org/entity/Q11574" })] }, sitelinks: { enwiki: { title: "Something (Beatles song)" } } };
-  const ps = srv.kpPlan(song);
-  expect(ps.type).toBe("song");
-  expect(ps.rows.map((r) => [r.k, srv.kpText(r, { Q1299: "The Beatles", Q173643: "Abbey Road" })])).toEqual([["Artist", "The Beatles"], ["Album", "Abbey Road"], ["Released", "1969"], ["Length", "3:03"]]);
-  // v296 (task 72): the song's spare facts from the same claims (composer, else lyricist), never card rows
-  const sp = srv.kpPlan({ ...song, claims: { ...song.claims, P676: [item("Q2599")], P162: [item("Q191819")] } });
-  expect(sp.rows.length).toBe(4);
-  expect(sp.spare.map((r) => [r.k, srv.kpText(r, { Q2599: "Paul McCartney", Q191819: "George Martin" })])).toEqual([["Written by", "Paul McCartney"], ["Producer", "George Martin"]]);
-  expect(ps.spare).toEqual([]);
+  const song = { claims: { P31: [item("Q7366")], P175: [item("Q1299")], P361: [item("Q173643")] } };
+  expect([srv.kpPlan(song).type, srv.kpPlan(song).rows, srv.kpPlan(song).spare]).toEqual(["", [], []]);
   const odd = srv.kpPlan({ claims: { P31: [item("Q999999")], P170: [item("Q5598")], P571: [snak({ time: "+1642-01-01T00:00:00Z", precision: 9 })] } });
   expect(odd.rows).toEqual([]); // v234 (Round 2 rule 10): the "other" kind is cut, no card fields
   const taxon = srv.kpPlan({ claims: { P31: [item("Q16521")], P141: [item("Q211005")] } });
@@ -427,7 +419,6 @@ test("server: knowledge panel data: type from P31, facts per type with labels, a
   expect(kp).toMatchObject({ qid: "Q243", title: "Eiffel Tower", name: "Eiffel Tower", type: "structure", desc: "tower in Paris, France" });
   expect(kp.facts[0]).toEqual({ k: "Location", v: "Paris" });
   expect(kp.extract.startsWith("The Eiffel Tower")).toBe(true);
-  expect(kp.photo.startsWith("/api/proxy/image?url=")).toBe(true);
   expect(urls.length).toBe(4);
   await srv.kpFor("Eiffel Tower");
   expect(urls.length).toBe(4);
@@ -708,33 +699,6 @@ test("server: DOI prefixes, trending words, slow rank kept for the next request"
   } finally { globalThis.fetch = real; }
 }, 15000);
 
-test("server: product panel: manufacturer makes a product, dates to the month, launch price by currency label, infobox specs", async () => {
-  const srv = await import("../files/index.js");
-  const snak = (value) => ({ rank: "normal", mainsnak: { snaktype: "value", datavalue: { value } } });
-  const item = (id) => snak({ "entity-type": "item", id });
-  const ph = { claims: { P31: [item("Q19723451")], P176: [item("Q312")], P577: [snak({ time: "+2023-09-22T00:00:00Z", precision: 11 })], P2669: [snak({ time: "+2024-09-00T00:00:00Z", precision: 10 })], P2284: [snak({ amount: "+999", unit: "http://www.wikidata.org/entity/Q4917" })], P2928: [snak({ amount: "+8", unit: "http://www.wikidata.org/entity/Q79738" })], P856: [snak("https://www.apple.com/iphone-15-pro/")] }, sitelinks: { enwiki: { title: "iPhone 15 Pro" } } };
-  const plan = srv.kpPlan(ph);
-  expect(plan.type).toBe("product");
-  expect(plan.site).toBe("https://www.apple.com/iphone-15-pro/");
-  expect(plan.rows.map((r) => [r.k, srv.kpText(r, { Q312: "Apple", Q4917: "United States dollar", Q79738: "gigabyte" })])).toEqual([["Released", "Sep 22, 2023"], ["Price", "$999"], ["Made by", "Apple"], ["Memory", "8 GB"]]);
-  // A company is still a company, not a product
-  expect(srv.kpPlan({ claims: { P31: [item("Q4830453")], P1716: [item("Q1")] } }).type).toBe("company");
-  const wt = `'''iPhone 15 Pro''' {{Infobox mobile phone
-| name = iPhone 15 Pro
-| released = {{Start date|2023|9|22}}<ref>{{cite web|url=x|title=y}}</ref>
-| discontinued = {{End date|2024|9|9}}
-| price = 15 Pro: {{US$|999}}<br />15 Pro Max: {{US$|1199}}
-| soc = [[Apple A17 Pro|Apple A17 Pro]]
-| memory = 8&nbsp;GB [[LPDDR5]]
-| storage = {{ubl|128 GB|256 GB|512 GB|1 TB}}
-| weight = {{convert|187|g|oz|abbr=on}}
-| display = 6.1 in<!-- note -->
-| colors = Black Titanium
-}}
-The iPhone 15 Pro is...`;
-  expect(srv.kpInfobox(wt)).toEqual([{ k: "Released", v: "Sep 22, 2023" }, { k: "Price", v: "15 Pro: $999, 15 Pro Max: $1199" }, { k: "Processor", v: "Apple A17 Pro" }, { k: "Memory", v: "8 GB LPDDR5" }, { k: "Storage", v: "128 GB, 256 GB, 512 GB, 1 TB" }, { k: "Weight", v: "187 g" }, { k: "Display", v: "6.1 in" }]);
-  expect(srv.kpInfobox("no infobox here")).toEqual([]);
-});
 
 import { NEEDS, needsParse } from "../files/index.js";
 test("needs: one batched pass parses into format shares, needs and block fits", () => {
@@ -745,21 +709,6 @@ test("needs: one batched pass parses into format shares, needs and block fits", 
   expect(Object.keys(v.n)).toContain("fresh");
   expect(Object.keys(v.b)).toContain("forums");
   expect(needsParse([0.1])).toBe(null);
-});
-
-// v291 (task 41, Round 2 rule 13 drug card): FDA label -> Side effects (its "most common" list) + OTC Used for (Purpose)
-test("fdaFacts: common side effects from the label's own list, OTC purpose as Used for, nothing guessed", async () => {
-  const srv = await import("../files/index.js");
-  expect(srv.fdaSide(["6 ADVERSE REACTIONS The following adverse reactions are discussed elsewhere. Most common adverse reactions (>5%) are diarrhea, nausea/vomiting, flatulence, asthenia, indigestion, abdominal discomfort, and headache. (6.1)"])).toEqual(["diarrhea", "nausea/vomiting", "flatulence"]);
-  expect(srv.fdaSide("The most common adverse reactions (≥5% and twice placebo) in pooled placebo-controlled trials were nausea, diarrhea/loose stool, tremor, dyspepsia, decreased appetite, hyperhidrosis, ejaculation failure, and decreased libido.")).toEqual(["nausea", "diarrhea/loose stool", "tremor"]);
-  expect(srv.fdaSide("Adverse reactions were reported in clinical trials. Seizures may occur.")).toEqual([]);
-  expect(srv.fdaPurpose(["Purpose Pain reliever/fever reducer"])).toBe("Pain reliever/fever reducer");
-  expect(srv.fdaPurpose(["Purpose Antihistamine"])).toBe("Antihistamine");
-  expect(srv.fdaPurpose(["This product is used to relieve pain. It also reduces fever and is great for headaches of all sorts."])).toBe("");
-  expect(srv.fdaFacts({ results: [{ purpose: ["Purpose Pain reliever/fever reducer"] }, { adverse_reactions: ["Most common adverse reactions (incidence >5%) are diarrhea, nausea and headache."] }] })).toEqual({ used: "Pain reliever/fever reducer", side: "diarrhea, nausea, headache" });
-  expect(srv.fdaFacts(null)).toEqual({ used: "", side: "" });
-  expect(srv.fdaUrl("Ibuprofen")).toBe('https://api.fda.gov/drug/label.json?search=openfda.generic_name%3A%22ibuprofen%22+openfda.brand_name%3A%22ibuprofen%22&limit=5');
-  expect(srv.fdaUrl("x")).toBe("");
 });
 
 test("M2: first-screen cutoff store keeps a running median", async () => {
@@ -865,16 +814,12 @@ import { srcKind, srcCard, aiWith as srvAiWith } from "../files/index.js";
 test("glance: repo/package/paper kinds and cards from their APIs", () => {
   expect(srcKind("https://github.com/oven-sh/bun")).toEqual({ kind: "github", id: "oven-sh/bun" });
   expect(srcKind("https://github.com/topics/search")).toBeNull();
-  expect(srcKind("https://www.npmjs.com/package/@types/node")).toEqual({ kind: "npm", id: "@types/node" });
-  expect(srcKind("https://pypi.org/project/requests/")).toEqual({ kind: "pypi", id: "requests" });
-  expect(srcKind("https://doi.org/10.1038/nature14539")).toEqual({ kind: "paper", id: "10.1038/nature14539" });
+  for (const u of ["https://www.npmjs.com/package/@types/node", "https://pypi.org/project/requests/", "https://doi.org/10.1038/nature14539"]) expect(srcKind(u)).toBeNull(); // task 348: package and paper cards are cut
   expect(srcKind("https://example.com/10.1038/x")).toBeNull();
   const now = Date.parse("2026-11-28T00:00:00Z");
   const g = srcCard("github", "oven-sh/bun", { full_name: "oven-sh/bun", description: "Fast JS runtime", stargazers_count: 80000, pushed_at: "2026-11-27T00:00:00Z", language: "Zig", license: { spdx_id: "MIT" }, html_url: "https://github.com/oven-sh/bun" }, {}, now);
   expect(g.facts.slice(0, 3)).toEqual([{ k: "Stars", v: "80,000" }, { k: "Last update", v: "yesterday" }, { k: "Language", v: "Zig" }]);
   expect(g.act).toEqual({ t: "Open repo", u: "https://github.com/oven-sh/bun" });
-  expect(srcCard("npm", "x", { name: "left-pad", version: "1.3.0", license: "WTFPL" }, { dl: 1234 }).facts[1]).toEqual({ k: "Weekly downloads", v: "1,234" });
-  expect(srcCard("paper", "10.1/x", { title: "Deep learning", publication_year: 2015, authorships: [{ author: { display_name: "Y. LeCun" } }, { author: { display_name: "Y. Bengio" } }], cited_by_count: 50000, open_access: { is_oa: false } }).what).toBe("Y. LeCun et al., 2015");
   expect(srcCard("github", "a/b", null)).toBeNull();
 });
 

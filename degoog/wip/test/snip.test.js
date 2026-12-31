@@ -12,13 +12,12 @@ const LIVE = Object.fromEntries(Object.entries(S.CX_SET).map(([k, r]) => [k, r.m
 
 test("snip list: every card kind the code can draw has a type, every type its rows (8 must show, 12 look-alikes)", () => {
   const src = [...fs.readdirSync("files/answers").map((f) => `files/answers/${f}`), ...fs.readdirSync("files/page").filter((f) => /^09/.test(f)).map((f) => `files/page/${f}`)];
-  const kinds = new Set([...Object.keys(A.CARD_KINDS), "repo", "package", "paper"]);
+  const kinds = new Set([...Object.keys(A.CARD_KINDS), "repo"]);
   for (const f of src) for (const m of fs.readFileSync(f, "utf8").matchAll(/kind: ?"([a-z0-9_-]+)"/g)) kinds.add(m[1]);
   kinds.delete("info"); // a fact card in the answer spot: its own kind's type (snipTypeOf(info) = a.from's)
   const typed = new Set(A.SNIP_TYPES.flatMap((t) => t.k));
   expect([...kinds].filter((k) => !typed.has(k))).toEqual([]);
   for (const t of A.SNIP_TYPES) {
-    if (t.cut) { expect([t.t, !!LIVE[t.t]]).toEqual([t.t, false]); continue; } // task 241: a cut type has no exam rows
     const rows = t.how === "words" ? WORDS[t.t] : LIVE[t.t];
     expect([t.t, !!rows, rows && rows.filter((r) => r.must).length >= 8, rows && rows.filter((r) => !r.must).length >= 12]).toEqual([t.t, true, true, true]);
   }
@@ -36,7 +35,7 @@ test("snip rows: every type the words decide shows on all its rows and on none o
 });
 test("snip rows: the live types' word gate (the PC's exam rows) asks only on its own rows", () => {
   const bad = [];
-  for (const t of A.SNIP_TYPES.filter((x) => x.gate && !x.cut)) for (const r of LIVE[t.t]) { const got = A.snipWord(r.q, now, fx); if (r.must ? got !== t.t : got === t.t) bad.push(`${t.t} ${r.must ? "must" : "look"}: ${r.q} = ${got || "-"}`); }
+  for (const t of A.SNIP_TYPES.filter((x) => x.gate)) for (const r of LIVE[t.t]) { const got = A.snipWord(r.q, now, fx); if (r.must ? got !== t.t : got === t.t) bad.push(`${t.t} ${r.must ? "must" : "look"}: ${r.q} = ${got || "-"}`); }
   expect(bad).toEqual([]);
 });
 // cardUseful: one test per rule
@@ -51,10 +50,7 @@ test("cardUseful about: a card about another thing than the search does not show
 });
 test("cardUseful facts: 3+ facts (fewer fields: all of them); a fact said under the name counts once, the name itself never", () => {
   expect(A.cardUseful(film(ok3.slice(0, 2)), "heat", o)).toBe("2 facts");
-  expect(A.cardUseful({ kind: "medication", name: "Ibuprofen", what: "drug", facts: [{ k: "Used for", v: "pain" }] }, "ibuprofen", o)).toBe("cut medication"); // task 241
 
-  const place = (f) => ({ kind: "place", name: "Iceland", what: "island country", facts: f.map(([k, v]) => ({ k, v })) });
-  expect(A.cardUseful(place([["Country", "Iceland"], ["Population", "387,758 (2024)"], ["Area", "102,775 km²"]]), "iceland", o)).toBe("cut place"); // task 241
   expect(A.cardUseful({ kind: "person", name: "Dolly Parton", what: "singer", facts: [{ k: "Born", v: "Jan 19, 1946 (age 80)" }, { k: "Known for", v: "Jolene" }] }, "dolly parton", o)).toBe("");
 });
 test("cardUseful empty / unknown / cut off / repeated: none on a card", () => {

@@ -19,13 +19,10 @@ const ansCard = (a) => {
     // Task 220 (Alex 2026-12-23, "yes i love d"): no switch to the AI any more; the facts box ends in "Ask a follow-up"
     // (factsAsk, page/09m) and the AI writes nothing for it until something is asked. A search with no card (nosnip)
     // is the AI answer box itself (aiwOn, its "✦ AI answer" heading).
-    // v288 (task 24): a kind's fixed action (song: Lyrics, CT.songAct) sits at the top right as a pill; the first
-    // line's float makes room for it (ct-ans-act), so no line moves and the card keeps its rows and height
-    if (a.kind === "info" && a.g && a.g.act && a.g.act.fix && /^https?:\/\//.test(a.g.act.u)) { const l = mk("a", "ct-ans-act", `${a.g.act.t} ↗`); l.href = a.g.act.u; l.rel = "noopener"; label.append(l); box.classList.add("ct-has-act"); }
-    // task 85 (Round 5): Listen (song) / Watch (film) service icons from the results sit at the top right too;
+    // task 85 (Round 5): Watch (film) service icons from the results sit at the top right too;
     // --ct-xw adds their width to the first line's float, so no line moves
     if (a.kind === "info" && a.g && a.g.svc && a.g.svc.length) {
-      const verb = a.g.kind === "film" ? "Watch" : "Listen";
+      const verb = "Watch";
       for (const v of a.g.svc) { const l = mk("a", "ct-ans-svc"); l.href = v.u; l.rel = "noopener"; l.title = `${verb} on ${v.t}`; l.setAttribute("aria-label", `${verb} on ${v.t}`); const im = mk("img"); im.alt = ""; im.src = v.f; im.onerror = () => { im.remove(); l.textContent = v.t[0]; }; if (v.f) l.append(im); else l.textContent = v.t[0]; label.append(l); }
       box.style.setProperty("--ct-xw", `${a.g.svc.length * 30}px`);
     }
@@ -38,8 +35,6 @@ const ansCard = (a) => {
   else if (a.kind === "stk") stkBody(box, label, a);
   else if (a.kind === "dict") dictBody(box, label, a);
   else if (a.kind === "recipes") rcpBody(box, a);
-  else if (a.kind === "pkg") pkgBody(box, label, a);
-  else if (a.kind === "flt") fltBody(box, label, a);
   else if (a.cv) cvBody(box, label, a);
   else if (a.kind !== "sports") {
     const v = mk("div", "ct-ans-value");

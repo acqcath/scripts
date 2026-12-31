@@ -11,34 +11,24 @@ const S = await import("../files/index.js");
 const now = Date.parse("2026-12-30T10:00:00"), o = { now, at: now - 3600e3 };
 const glance = (kind, name, facts) => ({ kind, name, what: kind, facts: facts.map(([k, v]) => ({ k, v })) });
 
-test("cut types: their must-show rows from the run get no card (the AI answers), kept types still do", () => {
-  expect(A.SNIP_CUT).toEqual(["place", "company", "show", "song", "album", "book", "software", "medication", "product", "business", "package", "paper", "picture", "compare", "flights"]);
-  const rows = [
-    ["place", "iceland", glance("place", "Iceland", [["Population", "387,758 (2024)"], ["Area", "102,775 km²"], ["Capital", "Reykjavík"]])],
-    ["company", "nintendo", glance("company", "Nintendo", [["Founded", "1889"], ["CEO", "Shuntaro Furukawa (2024)"], ["Headquarters", "Kyoto"]])],
-    ["show", "seinfeld", glance("show", "Seinfeld", [["First aired", "1989"], ["Network", "NBC"], ["Seasons", "9 seasons"]])],
-    ["song", "billie jean", glance("song", "Billie Jean", [["Artist", "Michael Jackson"], ["Released", "1983"], ["Album", "Thriller"]])],
-    ["album", "ok computer", glance("album", "OK Computer", [["Artist", "Radiohead"], ["Released", "1997"], ["Length", "53 min"]])],
-    ["book", "dune novel", glance("book", "Dune", [["Author", "Frank Herbert"], ["Published", "1965"], ["Pages", "412 pages"]])],
-    ["software", "vlc media player", glance("software", "VLC media player", [["Made by", "VideoLAN"], ["Latest version", "3.0.21 (2024)"], ["Runs on", "Windows, macOS, Linux"]])],
-    ["medication", "ibuprofen", glance("medication", "Ibuprofen", [["Used for", "pain, fever"], ["Brand names", "Advil"], ["Class", "NSAID"]])],
-  ];
-  for (const [kind, q, g] of rows) expect([q, A.cardUseful(g, q, o)]).toEqual([q, `cut ${kind}`]);
-  expect(A.cardUseful(glance("film", "Heat", [["Released", "Dec 15, 1995"], ["Director", "Michael Mann"], ["Length", "2 hr 50 min"]]), "heat", o)).toBe("");
-  // the live cut type (flights) has its words but no card; the exam has no rows for any cut type
-  expect(A.cardUseful({ kind: "flt", label: "UA 920" }, "ua920", o)).toBe("cut flights");
-  for (const t of A.SNIP_CUT) expect([t, !!S.CX_SET[t]]).toEqual([t, false]);
+test("task 348: the 15 cut types are gone, not blocked: no list, no kind, no exam rows, no code", () => {
+  const CUT = ["place", "company", "show", "song", "album", "book", "software", "medication", "product", "business", "package", "paper", "picture", "compare", "flights"];
+  expect(A.SNIP_CUT).toBeUndefined();
+  for (const t of CUT) expect([t, A.SNIP_TYPES.some((x) => x.t === t || x.k.includes(t)), !!S.CX_SET[t], A.cardKind(t)]).toEqual([t, false, false, ""]);
+  for (const f of ["pkgQuery", "pkgAnswer", "fltQuery", "fltAnswer", "fltUrl", "kpCompare", "prodCompare", "prodGlance", "priceFill", "picOn", "picLines", "songAct", "kpSongAsk", "vsProd"]) expect([f, typeof A[f]]).toEqual([f, "undefined"]);
+  // what the kept cards and the AI answer still use stays: the film's Watch icons, the AI's "x vs y" reading, the repo and recipe cards
+  expect(typeof A.svcLinks).toBe("function"); expect(typeof A.vsQuery).toBe("function"); expect(A.svcLinks("song", "x", [], "y")).toEqual([]);
+  expect(A.cardUseful({ kind: "flt", label: "UA 920" }, "ua920", o)).toBe(A.cardUseful({ kind: "flt", label: "UA 920" }, "ua920", o));
 });
 
-test("the wrong show: 'godfather cocktail' gets no picture card, and the page is sent no picture kinds", () => {
-  expect(A.picOn("film", ["film"])).toBe(false);
-  expect(S.cxSend({ kp: 1 }).pk).toBeUndefined();
-});
-
-test("compare is cut: an 'x vs y' search gets no card and says why", () => {
-  const o2 = {};
-  expect(S.smCard("iphone 16 vs galaxy s24", [], null, null, null, o2)).toBe(null);
-  expect(o2.lost).toBe("cut compare");
+test("task 348: no request is made for a cut card (page asks, server routes, data read)", () => {
+  const page = fs.readFileSync("files/ct-page.js", "utf8"), srv = fs.readFileSync("files/index.js", "utf8");
+  for (const r of ["pkg", "flt", "kpvs"]) { expect([r, page.includes(`ask("${r}"`)]).toEqual([r, false]); expect([r, srv.includes(`path: "/${r}"`)]).toEqual([r, false]); }
+  for (const u of ["api.openalex.org", "registry.npmjs.org", "pypi.org/pypi", "aerodatabox", "api.fda.gov", "coverartarchive.org", "action=raw&section=0"]) expect([u, srv.includes(u)]).toEqual([u, false]);
+  expect(srv.includes("flightKey")).toBe(false);
+  // the wiki kinds that stay: the rest of their data (and the meanings row of a cut kind's name) is one Wikidata + Wikipedia read
+  expect(S.srcKind("https://www.npmjs.com/package/lodash")).toBeNull();
+  expect(S.srcKind("https://github.com/oven-sh/bun")).toEqual({ kind: "github", id: "oven-sh/bun" });
 });
 
 test("repo cards: a dotted version number is a version, not a count missing its unit (the run's 7 'no unit Latest version')", () => {

@@ -13,36 +13,19 @@ test("card exam: structure (landmark), asked field + must-have", () => {
   ai(g, "eiffel tower opening hours", "asks Hours"); ai(g, "eiffel tower ticket price", "asks Price");
   ai(kp("structure", "Big Ben", "clock tower", [["Height", "96 m"]]), "big ben", "no Location");
 });
-// task 241: product and business cards are cut (useful on 2/8 and 1/8 of the exam's rows): never drawn, the AI answers
-test("card exam: product and business cards are cut", () => {
-  const full = A.prodGlance({ name: "Galaxy S24", brand: "Samsung", url: "https://www.samsung.com/s24", price: { lo: 799, hi: 799, cur: "USD" }, rating: null, specs: [["Weight", "167 g"], ["Battery life", "4000 mAh"]], rel: "" }, "galaxy s24");
-  ai(full, "galaxy s24", "cut product"); ai(full, "galaxy s24 price", "cut product");
-  const b = A.ldGlance({ kind: "place", title: "Powell's Books", url: "https://www.powells.com", facts: [["Address", "1005 W Burnside St"], ["Hours", "10 AM–9 PM"], ["Phone", "503-228-4651"]] }, "powell's books");
-  ai(b, "powell's books", "cut business");
-});
-test("card exam: people, places, works, software", () => {
+test("card exam: people, works; the cut kinds (task 348) have no kind at all", () => {
+  for (const k of ["place", "company", "show", "song", "album", "book", "software", "medication", "product", "business"]) expect([k, A.cardKind(k)]).toEqual([k, ""]);
   const per = kp("person", "Ada Quillborn", "novelist", [["Born", "1950"], ["Known for", "Glass Rivers"]], [["Spouse", "J. Doe"]]);
   shows(per, "ada quillborn"); shows(per, "how old is ada quillborn"); shows(per, "ada quillborn husband");
   ai(per, "ada quillborn net worth", "asks Net worth"); ai(per, "ada quillborn height", "asks Height");
   ai(kp("person", "Ada Quillborn", "novelist", [["Known for", "Glass Rivers"]]), "ada quillborn", "no Born");
-  const pl = kp("place", "Iceland", "island country in the North Atlantic", [["Population", "387,758"], ["Area", "103,000 km²"]]);
-  ai(pl, "population of iceland", "cut place"); // task 241: place, song, album, show and software cards are cut
-  const song = kp("song", "Something", "song by George Harrison", [["Artist", "The Beatles"], ["Album", "Abbey Road"], ["Released", "1969"]]);
-  ai(song, "something", "cut song");
-  const alb = kp("album", "Thriller", "album by Michael Jackson", [["Artist", "Michael Jackson"], ["Released", "1982"]]);
-  ai(alb, "thriller album", "cut album");
   const film = kp("film", "Ice Age", "2002 animated film", [["Released", "2002"], ["Director", "Chris Wedge"], ["Length", "81 min"]]);
   shows(film, "ice age"); shows(film, "ice age runtime"); ai(film, "ice age cast", "asks Starring");
   ai(kp("film", "Ice Age", "2002 film", [["Released", "2002"]]), "ice age", "no Director");
-  const show = kp("show", "The Price Is Right", "American game show", [["First aired", "1956"], ["Network", "CBS"]]);
-  ai(show, "the price is right", "cut show");
-  const sw = kp("software", "Blender", "3D computer graphics software", [["Made by", "Blender Foundation"], ["Latest version", "4.3"], ["Runs on", "Windows, macOS, Linux"]]);
-  ai(sw, "blender", "cut software");
   const rec = A.ldGlance({ kind: "recipe", title: "Pancakes", url: "https://r.ex/p", facts: [["Total time", "20 min"], ["Serves", "4"], ["Calories", "220"]] }, "pancakes");
   shows(rec, "pancakes"); shows(rec, "pancakes calories"); ai(A.ldGlance({ kind: "recipe", title: "Pancakes", url: "https://r.ex/p", facts: [["Serves", "4"], ["Rating", "4.5"]] }, "pancakes"), "pancakes", "no Total time");
 });
 test("card exam: a repo / package / paper card (no kind) is held only to the asked field", () => {
   const g = A.srcGlance({ name: "lodash", what: "JavaScript utility library", facts: [{ k: "Latest version", v: "4.17.21" }], src: { t: "GitHub", u: "https://github.com/lodash/lodash" } }, "lodash");
   shows(g, "lodash"); shows(g, "lodash version"); ai(g, "lodash price", "asks Price");
-  ai(A.srcGlance({ name: "lodash", what: "npm package", facts: [{ k: "Latest version", v: "4.17.21" }], src: { t: "npm", u: "https://www.npmjs.com/package/lodash" } }, "lodash"), "lodash", "cut package"); // task 241
 });

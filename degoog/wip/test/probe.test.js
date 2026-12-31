@@ -74,7 +74,6 @@ test("no made-up number: GitHub stars, citations, the anti-SEO rate, a price's t
   const keys = (c) => c.facts.map((f) => f.k);
   expect(keys(S.srcCard("github", "", { full_name: "a/b" }))).not.toContain("Stars");
   expect(S.srcCard("github", "", { full_name: "a/b", stargazers_count: 0 }).facts[0]).toEqual({ k: "Stars", v: "0" });
-  expect(keys(S.srcCard("paper", "10.1/x", { title: "T" }))).not.toContain("Cited by");
   const src = fs.readFileSync(path.join(import.meta.dir, "../files/server/04-pages.js"), "utf8");
   const { ld1, ldRating } = new Function(`const ld1 = (x) => (Array.isArray(x) ? x[0] : x); ${src.match(/const ldRating = .*/)[0]}; return { ld1, ldRating };`)();
   expect(ldRating({ aggregateRating: { ratingValue: 4.5 } }).v).toBe(4.5);

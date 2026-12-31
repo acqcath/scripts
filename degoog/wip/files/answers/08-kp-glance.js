@@ -4,8 +4,6 @@
 const KP_NOT = /^(?:how|what|whats|why|when|where|who|whos|which|is|are|was|do|does|did|can|could|should|will|define|weather|time|best|top|cheap|buy|download|install|watch|play|login|log|sign|free|near|latest|new)\b|\b(?:vs|versus|or|near me|review|reviews|price|prices|deal|deals|stock|tutorial|login|error|errors|support|setup|fix|not working|lyrics|meaning|tickets|hours|menu|coupon|codes?|app|apk|wallpaper|jobs|careers|salary|today|tonight|score|schedule|news|recipe|pdf|reddit)\b/i;
 // "X specs", "X price", "X release date"… ask for the panel about X (a product's panel has those facts)
 const KP_ASK = / (?:specs|spec sheet|specifications|tech specs|price|msrp|launch price|release date|discontinued|end of production|lyrics|song lyrics|song meaning|chords|guitar chords)$/i;
-// A song's words or chords asked for: the song itself has the card (v172 ⚑ "song info" in the top box)
-export const kpSongAsk = (q) => / (?:lyrics|song lyrics|song meaning|chords|guitar chords)$/i.test(String(q || "").trim());
 // Model numbers (ps5, s24, m1, rtx4090, a7iv) are names; other letter-digit words (tracking numbers, code) aren't
 const KP_MODEL = /^\p{L}{1,4}\d{1,5}\p{L}{0,3}$/u;
 // Task 274: a place asked about by its size ("population of portugal", "whats the population of canada", "how big is
@@ -127,25 +125,14 @@ export const CARD_KINDS = {
   // Developer/Manufacturer, Discontinued/Predecessor/Successor, Occupation, Genre/Label extras gone; app + language
   // folded into software. Product: its 4 fields, then at most 4 specs (PRODUCT_SPECS) in this order.
   person: ["Born", "Died", "Known for"],
-  place: ["Country", "Population", "Area"],
-  company: ["Founded", "CEO", "Headquarters"],
   structure: ["Location", "Height", "Opened", "Architect"],
   film: ["Ratings", "Released", "Director", "Length"],
-  show: ["First aired", "Network", "Seasons"],
-  song: ["Artist", "Album", "Released", "Length"],
-  album: ["Artist", "Released", "Label"],
-  book: ["Author", "Published", "Series"],
   game: ["Made by", "Released", "Platforms"],
   band: ["Origin", "Formed", "Genre"],
-  software: ["Made by", "Latest version", "Runs on", "Price"],
-  medication: ["Used for", "Side effects"],
-  product: ["Price", "Rating", "Released", "Made by", "Processor", "Display", "Memory", "Storage", "Battery", "Graphics", "Camera", "Engine", "Power", "Weight", "OS"],
   recipe: ["Total time", "Serves", "Calories", "Rating"],
-  business: ["Address", "Hours", "Rating", "Phone"],
 };
-export const PRODUCT_SPECS = 4;
 // Kinds sources or the model name that are one of the kinds above (v231: app + language are software)
-export const KIND_ALIAS = { app: "software", language: "software", "programming language": "software", organization: "company", organisation: "company", landmark: "structure", building: "structure", medicine: "medication", shop: "business", restaurant: "business" };
+export const KIND_ALIAS = { landmark: "structure", building: "structure" };
 export const cardKind = (k) => { const t = String(k || "").toLowerCase().trim(); return CARD_KINDS[t] ? t : KIND_ALIAS[t] || ""; };
 // Other names sources use for the same field (lowercase -> label); per kind where a word means different fields
 const CARD_ALIAS = {
@@ -189,9 +176,7 @@ export const kindFacts = (kind0, facts) => {
     if (lab && !by.has(lab)) by.set(lab, f.u && f.u.length ? { k: lab, v: f.v, u: f.u } : { k: lab, v: f.v });
   }
   const out = want.filter((w) => by.has(w)).map((w) => by.get(w));
-  if (kind !== "product") return out;
-  const base = want.slice(0, 4);
-  return [...out.filter((f) => base.includes(f.k)), ...out.filter((f) => !base.includes(f.k)).slice(0, PRODUCT_SPECS)];
+  return out;
 };
 // The card's rows: the facts in the order given (the kind's order, kindFacts), the first GLANCE_ROWS. v220: never
 // reordered by the search's words (v194 already kept Wikipedia cards in order; product/repo cards still moved a fact
@@ -236,11 +221,8 @@ export const glanceClean = (g) => {
 // Counted on the card's facts before glanceClean (a value the name line already says is still on the card).
 // A kind with no entry (repo / package / paper cards) gets only check (2).
 export const CARD_MUST = {
-  person: [["Born"]], place: [["Population"]], company: [["Headquarters", "CEO"]], structure: [["Location"]],
-  film: [["Released"], ["Director", "Length", "Ratings"]], show: [["First aired"], ["Network", "Seasons"]],
-  song: [["Artist"]], album: [["Artist"], ["Released"]], book: [["Author"]], game: [["Released"], ["Platforms", "Made by"]],
-  band: [["Origin", "Genre"]], software: [["Runs on", "Latest version", "Price"]], medication: [["Used for"]],
-  product: [["Price"]], recipe: [["Total time"]], business: [["Hours"], ["Address"]],
+  person: [["Born"]], structure: [["Location"]], film: [["Released"], ["Director", "Length", "Ratings"]],
+  game: [["Released"], ["Platforms", "Made by"]], band: [["Origin", "Genre"]], recipe: [["Total time"]],
 };
 // search words -> the fields that answer them (any one). A field no card carries ("Net worth") = always the AI.
 const CARD_ASK = [
@@ -265,16 +247,12 @@ export const cardAsks = (q, g) => {
   return s.length < 3 ? [] : CARD_ASK.filter(([re]) => re.test(s)).map(([, ls]) => ls);
 };
 // The kind of a card, repo / package / paper cards (srcGlance, no CARD_KINDS kind) included
-const SRC_KIND = { GitHub: "repo", npm: "package", PyPI: "package", OpenAlex: "paper" };
-export const glanceKind = (g, kind0) => cardKind(kind0 || (g && g.kind)) || (g && g.src && SRC_KIND[g.src.t]) || (/\bproduct$/.test((g && g.what) || "") ? "product" : "");
+const SRC_KIND = { GitHub: "repo" };
+export const glanceKind = (g, kind0) => cardKind(kind0 || (g && g.kind)) || (g && g.src && SRC_KIND[g.src.t]) || "";
 // "" = good, else why not (for the feed and the tests): "asks Price" / "no Hours" / "off song"
 // off (task 170): the kinds the PC's card exam saw a wrong card of (server/21d cxOff, on the card data): none is drawn
-// task 241 (Alex: "weed those out and let the ai do the work instead"): the types the v488 exam (580 rows) found useful
-// on under 60% of their must-show rows, or no better than the AI answer for a quick look: never drawn, the AI keeps the box
-export const SNIP_CUT = ["place", "company", "show", "song", "album", "book", "software", "medication", "product", "business", "package", "paper", "picture", "compare", "flights"];
 export const cardGood = (g, q, kind0, off) => {
   if (!g || !g.name) return "no card";
-  if (SNIP_CUT.includes(glanceKind(g, kind0))) return `cut ${glanceKind(g, kind0)}`;
   const has = new Set([...(g.facts || []), ...(Array.isArray(g.more) ? g.more : [])].filter((f) => f && f.k && f.v).map((f) => f.k));
   for (const ls of cardAsks(q, g)) if (!ls.some((l) => has.has(l))) return `asks ${ls[0]}`;
   const kind = glanceKind(g, kind0);
@@ -291,71 +269,12 @@ export const vsQuery = (q) => {
   const a = kpQuery(m[1]), b = kpQuery(m[2]);
   return a && b && a.toLowerCase() !== b.toLowerCase() ? [a, b] : null;
 };
-// The fields with a fixed better direction, set once here for every kind (rule 5: lower price, higher rating, longer
-// battery, more memory/storage); every other field (weight, released, height...) gets no mark
-export const CMP_BETTER = { Price: -1, Rating: 1, Battery: 1, Memory: 1, Storage: 1 };
-// A value's number and its unit ("$1,099" -> 1099 "$"; "4.6 ★ (120)" -> 4.6 "★"; "1 TB" -> 1000 "gb"), or null
-const cmpNum = (v) => {
-  const t = String(v || "").replace(/(\d),(?=\d{3}\b)/g, "$1"), m = /^([^\d]*?)(\d+(?:\.\d+)?)\s*([^\s\d(–-]*)/.exec(t);
-  if (!m) return null;
-  let n = Number(m[2]), u = `${m[1].trim()}${m[3]}`.toLowerCase();
-  if (u === "tb") { n *= 1000; u = "gb"; }
-  return Number.isFinite(n) ? { n, u } : null;
-};
-// Two things' cards (kp objects) -> the compare card's data: both of the same card kind (else null: the AI answer
-// has the spot), rows = the kind's fields both cards hold, in the kind's order, each [label, A's value, B's value,
-// better] (better: -1 = A, 1 = B, 0 = no mark: no fixed direction, a tie, or values not in the same unit). 2+ rows.
-export const kpCompare = (a, b) => {
-  if (!a || !b || !a.name || !b.name || (a.qid && a.qid === b.qid)) return null;
-  const kind = cardKind(a.type);
-  if (!kind || kind !== cardKind(b.type)) return null;
-  return cmpRows(kind, a.name, b.name, kindFacts(kind, a.facts), kindFacts(kind, b.facts));
-};
-const cmpRows = (kind, na, nb, fa0, fb0) => {
-  const fa = new Map(fa0.map((f) => [f.k, f.v])), fb = new Map(fb0.map((f) => [f.k, f.v]));
-  const rows = CARD_KINDS[kind].filter((k) => fa.has(k) && fb.has(k)).map((k) => {
-    const va = fa.get(k), vb = fb.get(k), d = CMP_BETTER[k], x = cmpNum(va), y = cmpNum(vb);
-    const better = d && x && y && x.u === y.u && x.n !== y.n ? (x.n - y.n) * d > 0 ? -1 : 1 : 0;
-    return [k, va, vb, better];
-  }).slice(0, GLANCE_ROWS * 2);
-  // task 240 (cardUseful's facts rule for the compare card): 3+ rows both hold (a kind with fewer fields: all of them)
-  return rows.length >= Math.min(3, CARD_KINDS[kind].length) ? { kind, cols: [na, nb], rows } : null;
-};
-// v286 (rule 5, products with no Wikidata item): two product glances (prodGlance, each from its own search's pages)
-// -> the same compare card; different products only (same name = null); rows = the product fields both hold
-export const prodCompare = (a, b) => {
-  if (!a || !b || !a.name || !b.name || a.name.toLowerCase() === b.name.toLowerCase()) return null;
-  return cmpRows("product", a.name, b.name, a.facts || [], b.facts || []);
-};
-// v288 (task 24 step 2, autocomplete data: after a song's name, autocomplete adds "lyrics" for 22/24 songs; no other kind
-// has a next-step word at >= 60% of >= 20 names: recipe's "recipe" is the kind word, show "cast" 12/21, software
-// "download" 12/22): the song card's one action is Lyrics. Target, from the results already on the page (no request,
-// no wait): the song's own lyrics page only (a lyrics page whose title/URL holds every word of the song's name and of
-// its artist when the card knows it; fresh-eyes review: a half match can be another song's or a cover's lyrics);
-// none = the card keeps its usual action (no Lyrics).
-const LYRIC_HOST = /(?:^|\.)(?:genius\.com|azlyrics\.com|musixmatch\.com|lyrics\.com|songlyrics\.com|lyricsfreak\.com|metrolyrics\.com|lyricstranslate\.com|letras\.com|letras\.mus\.br|lyrics\.az|lyricsondemand\.com|lyricsmode\.com|lyrics\.lyricfind\.com|elyrics\.net|songtexte\.com|paroles\.net)$/;
 const lyWords = (t) => txtWords(String(t || "").replace(/['’]/g, ""));
-export const songAct = (name, res, artist) => {
-  const nw = [...new Set(lyWords(String(name || "").replace(/\s*\([^)]*\)\s*$/, "")))], aw = lyWords(artist);
-  if (!nw.length) return null;
-  for (const r of res || []) {
-    let u; try { u = new URL(r.url); } catch { continue; }
-    if (!/^https?:$/.test(u.protocol)) continue;
-    const host = u.hostname.toLowerCase().replace(/^www\./, ""); let path = u.pathname.toLowerCase(); try { path = decodeURIComponent(path); } catch {}
-    if (!LYRIC_HOST.test(host) && !/\blyrics?\b/.test(`${String(r.title || "").toLowerCase()} ${path.replace(/[-_/.]+/g, " ")}`)) continue;
-    // a site's front page, search or artist index is not the song's lyrics page
-    if (path.length < 2 || /\/(?:search|artists?)(?:\/|$)/.test(path)) continue;
-    const have = new Set(lyWords(`${r.title || ""} ${path}`));
-    if (nw.every((w) => have.has(w)) && aw.every((w) => have.has(w))) return { t: "Lyrics", u: u.href, fix: 1 };
-  }
-  return null;
-};
 // Round 5 (task 85, SPEC.md The card: "where to listen / watch = the services' icons from the results, one tap each"):
 // a song card's Listen icons and a film card's Watch icons are results that are on a known service AND name the thing
 // (every word of its name, and of the song's artist when the card knows it); one icon per service, at most 4, in the
 // results' order. A service with no such result is simply not shown (every optional piece drops alone).
 const SVC = {
-  song: [[/(?:^|\.)spotify\.com$/, "Spotify"], [/^music\.apple\.com$/, "Apple Music"], [/^music\.youtube\.com$/, "YouTube Music"], [/(?:^|\.)(?:youtube\.com|youtu\.be)$/, "YouTube"], [/(?:^|\.)soundcloud\.com$/, "SoundCloud"], [/(?:^|\.)deezer\.com$/, "Deezer"], [/(?:^|\.)tidal\.com$/, "Tidal"], [/(?:^|\.)bandcamp\.com$/, "Bandcamp"], [/^music\.amazon\./, "Amazon Music"]],
   film: [[/(?:^|\.)netflix\.com$/, "Netflix"], [/(?:^|\.)(?:primevideo\.com)$/, "Prime Video"], [/(?:^|\.)disneyplus\.com$/, "Disney+"], [/(?:^|\.)(?:max\.com|hbomax\.com)$/, "Max"], [/(?:^|\.)hulu\.com$/, "Hulu"], [/^tv\.apple\.com$/, "Apple TV"], [/(?:^|\.)peacocktv\.com$/, "Peacock"], [/(?:^|\.)paramountplus\.com$/, "Paramount+"]],
 };
 export const svcLinks = (kind, name, res, artist) => {
@@ -378,7 +297,6 @@ export const svcLinks = (kind, name, res, artist) => {
   return out;
 };
 // Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
-// (a song: Lyrics, songAct above)
 // task 86 (f) (⚑ 1796924592223 'desmos': the card's only row was "Runs on Android"): Wikidata's platform list is
 // often partial, and ONE mobile OS alone reads as "phone-only" for things that run on the web or desktop too (Desmos).
 // A lone Android / iOS / iPadOS value is dropped; two or more values, or a non-mobile one, stay.
@@ -390,30 +308,12 @@ export const kpGlance = (kp, q, res) => {
   // lead with the asked one): ranked against the thing's own name, i.e. the source's order
   return { ...(kp.at ? { at: kp.at } : {}), kind: cardKind(kp.type), name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kpTrust(kindFacts(kp.type, kp.facts)), kp.name, kp.name), act: (cardKind(kp.type) === "song" && songAct(kp.name, res, ((kp.facts || []).find((f) => f.k === "Artist") || {}).v)) || (kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }), src: { t: "Wikipedia", u: wiki }, ...(Array.isArray(kp.cast) && kp.cast.length ? { cast: kp.cast.slice(0, 4) } : {}), link: wiki, ...(Array.isArray(kp.more) && kp.more.length ? { more: kp.more.filter((f) => f && f.k && f.v).slice(0, 6) } : {}), x: String(kp.extract || "").slice(0, 1500), pic: (kp.p18 || kp.cover) && kp.photo ? kp.photo : "" }; // task 175: cover = the Cover Art Archive's album cover
 };
-const glMoney = (n, cur) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${cur}`; } };
-// Product (pages' JSON-LD) -> glance: the maker's list price only, never stores' prices
-export const prodGlance = (p, q) => {
-  const facts = [];
-  // v231 (Round 2 rules 6 + 10): Price from the maker's page or the shops' offers in the results; shops that disagree
-  // = the range, never one at random
-  if (p.price && p.price.lo) facts.push({ k: "Price", v: p.price.hi > p.price.lo ? `${glMoney(p.price.lo, p.price.cur)}–${glMoney(p.price.hi, p.price.cur)}` : glMoney(p.price.lo, p.price.cur) });
-  if (p.rating && p.rating.v) facts.push({ k: "Rating", v: `${Number(p.rating.v).toFixed(1)} ★${p.rating.n ? ` (${Number(p.rating.n).toLocaleString("en-US")})` : ""}` });
-  if (p.rel) facts.push({ k: "Released", v: p.rel });
-  if (p.brand) facts.push({ k: "Made by", v: p.brand });
-  for (const [k, v] of p.specs || []) facts.push({ k, v });
-  // task 41 (Round 2 rule 13): each fact keeps the result pages it came from (server productMerge u), for the tap
-  const su = p.u && typeof p.u === "object" ? p.u : {};
-  for (const f of facts) { const us = su[f.k]; if (Array.isArray(us) && us.length) f.u = us.filter((x) => typeof x === "string" && /^https?:\/\//.test(x)).slice(0, 6); }
-  let host = ""; try { host = new URL(p.url).hostname.replace(/^www\./, ""); } catch {}
-  const ok = /^https?:\/\//.test(p.url || "");
-  return { name: p.name, what: [p.brand, "product"].filter(Boolean).join(" "), facts: glanceFacts(kindFacts("product", facts), q, `${p.brand || ""} ${p.name}`), pic: p.pic || "", act: ok ? { t: "View product", u: p.url } : null, src: ok ? { t: host, u: p.url } : null, link: ok ? p.url : "" };
-};
-// Repo/package/paper card from the server (srcCard) -> glance with its facts ranked the same way
+// Repo card from the server (srcCard) -> glance with its facts ranked the same way
 export const srcGlance = (g, q) => ({ ...g, facts: glanceFacts(g.facts, q, g.name), link: g.src && g.src.u || "" });
 // v220: a top result page whose JSON-LD says what kind of thing it is (a recipe, film, book, app, shop...: server/04
 // qvFrom, read from the pages the product card already fetches) -> that kind's card, structured, with the results
-const LD_KIND = { recipe: "recipe", movie: "film", book: "book", app: "software", place: "business" };
-const LD_WHAT = { recipe: "Recipe", film: "Film", book: "Book", software: "App", business: "Place" };
+const LD_KIND = { recipe: "recipe", movie: "film" };
+const LD_WHAT = { recipe: "Recipe", film: "Film" };
 export const ldGlance = (d, q) => {
   const kind = d && LD_KIND[d.kind];
   if (!kind || !d.title) return null;
@@ -425,82 +325,12 @@ export const ldGlance = (d, q) => {
 };
 
 
-// ----- task 175 (SPEC.md The picture card): the familiar Google/Apple card with a picture on the left -----
-// One layout for film, show, album, song, book, game, person, place (and a business with an address), product: the
-// picture (poster 2:3; album, place, product, person square), the name, one or two quiet lines, a film's scores, two pill
-// buttons (only links the results really hold, or Directions/Call for a place), a film/show's 4 cast photos; tapping it
-// slides the other facts up in a sheet. A kind gets it only once the PC's picture probe found a right picture for at
-// least 60% of its fixed searches (server/24-pics pcOn -> the card data's `pk`); every other kind keeps today's card.
-// No picture = the same card without the left part.
-export const PIC_KINDS = ["film", "show", "album", "song", "book", "game", "person", "place", "business", "product"];
-export const PIC_GROUP = { business: "place" }; // a business is judged with the places
-export const picShape = (k) => (["film", "show", "book", "game"].includes(k) ? "tall" : "sq");
-export const picOn = (kind, pk) => !SNIP_CUT.includes("picture") && PIC_KINDS.includes(kind) && Array.isArray(pk) && pk.includes(PIC_GROUP[kind] || kind);
-const picYear = (v) => { const m = /\b(1[89]\d\d|2[01]\d\d)\b/.exec(String(v || "")); return m ? m[1] : ""; };
-// "8.1 IMDb · 93% RT · 74 Metacritic" -> [{n: "8.1", t: "IMDb"}, ...]
-export const picScores = (v) => String(v || "").split(" · ").map((x) => /^(\S+)\s+(.+)$/.exec(x.trim())).filter(Boolean).map((m) => ({ n: m[1], t: m[2] })).slice(0, 3);
-// The one or two quiet lines under the name, by kind, and the facts they used (the sheet shows the rest)
-const PIC_LINE = {
-  film: [(f) => ["Film", picYear(f.Released), f.Length], ["Director"]], show: [(f) => ["TV series", picYear(f["First aired"]), f.Seasons ? `${f.Seasons} seasons` : ""], ["Network"]],
-  album: [(f) => ["Album", picYear(f.Released)], ["Artist"]], song: [(f) => ["Song", picYear(f.Released), f.Length], ["Artist"]],
-  book: [(f) => ["Book", picYear(f.Published)], ["Author"]], game: [(f) => ["Video game", picYear(f.Released)], ["Made by"]],
-  person: [(f, g) => [g.what], [(x) => x.Born && `Born ${x.Born}`]], place: [(f, g) => [g.what], ["Country"]], business: [(f, g) => [g.what], ["Hours"]], product: [(f, g) => [g.what], ["Price"]],
-};
-const PIC_USED = { film: ["Released", "Length", "Director", "Ratings"], show: ["First aired", "Seasons", "Network"], album: ["Released", "Artist"], song: ["Released", "Length", "Artist"], book: ["Published", "Author"], game: ["Released", "Made by"], person: ["Born"], place: ["Country"], business: ["Hours"], product: ["Price"] };
-export const picLines = (g) => {
-  const f = Object.fromEntries((g.facts || []).map((x) => [x.k, String(x.v)])), d = PIC_LINE[g.kind];
-  if (!d) return { lines: [], rest: [...(g.facts || []), ...(Array.isArray(g.more) ? g.more : [])] };
-  const one = d[0](f, g).filter(Boolean).join(" · "), two = d[1].map((k) => (typeof k === "function" ? k(f) : f[k])).find(Boolean) || "";
-  const used = new Set(PIC_USED[g.kind]);
-  const rest = (g.facts || []).filter((x) => !used.has(x.k));
-  for (const m of Array.isArray(g.more) ? g.more : []) if (m && m.k && m.v && !rest.some((x) => x.k === m.k) && !used.has(m.k)) rest.push(m); // the card's spare facts (Starring, Written by...)
-  return { lines: [one, two].filter(Boolean), open: g.kind === "business" && !!two, rest };
-};
-// The two pill buttons. Film/show: Watch (a streaming result naming it) + Trailer (a video result naming it and
-// "trailer"); album/song: Spotify + Apple Music results naming it (and its artist); place/business: Directions (Apple
-// Maps) + Call (its phone); anything else: its own action. A link the results don't hold is simply not a button.
-const PIC_VIDEO = /(?:^|\.)(?:youtube\.com|youtu\.be|vimeo\.com)$/;
-export const picButtons = (g, res) => {
-  const out = [], f = Object.fromEntries((g.facts || []).map((x) => [x.k, String(x.v)]));
-  if (g.kind === "film" || g.kind === "show") {
-    const w = svcLinks("film", g.name, res)[0];
-    if (w) out.push({ t: "Watch", u: w.u, s: w.t });
-    const nw = lyWords(String(g.name || "").replace(/\s*\([^)]*\)\s*$/, ""));
-    const tr = (res || []).find((r) => { let h = ""; try { h = new URL(r.url).hostname.replace(/^www\./, ""); } catch { return false; } const have = new Set(lyWords(r.title || "")); return PIC_VIDEO.test(h) && have.has("trailer") && nw.length && nw.every((x) => have.has(x)); });
-    if (tr) out.push({ t: "Trailer", u: tr.url });
-  } else if (g.kind === "album" || g.kind === "song") {
-    for (const s of svcLinks("song", g.name, res, f.Artist)) if (s.t === "Spotify" || s.t === "Apple Music") out.push({ t: s.t, u: s.u });
-    if (g.act && g.act.fix && /^https?:\/\//.test(g.act.u)) out.push({ t: g.act.t, u: g.act.u }); // a song's Lyrics page among the results
-  } else if (g.kind === "place" || g.kind === "business") {
-    out.push({ t: "Directions", u: `https://maps.apple.com/?q=${encodeURIComponent([g.name, f.Address].filter(Boolean).join(", "))}` });
-    const tel = String(f.Phone || "").replace(/[^\d+]/g, "");
-    if (tel.length >= 6) out.push({ t: "Call", u: `tel:${tel}` });
-  } else if (g.act && /^https?:\/\//.test(g.act.u)) out.push({ t: g.act.t, u: g.act.u });
-  return out.slice(0, 2);
-};
-// A Wikidata card with no picture of its own takes the top page's JSON-LD picture of the same thing (same name words)
-export const picFill = (g, ld) => {
-  if (!g || g.pic || !ld || !ld.pic || !ld.title) return g;
-  const a = txtWords(g.name).join(" "), b = txtWords(ld.title).join(" ");
-  return a && (a === b || b.startsWith(`${a} `)) ? { ...g, pic: ld.pic } : g;
-};
-// Task 249 (found/245: Price on 20 of 269 product cards): a Wikidata product card with no Price takes the price the result
-// pages' shops gave (server shopPrice, in the page product j.v.price) when it is the SAME product: the card's name equals
-// the page product's name (a leading brand word aside); "iPhone 15" never takes "iPhone 15 Pro"'s price.
-export const priceFill = (g, v) => {
-  if (!g || g.kind !== "product" || !v || !v.price || !(v.price.lo > 0) || !v.name) return g;
-  if ((g.facts || []).some((f) => f.k === "Price")) return g;
-  const a = txtWords(g.name).join(" "), b = txtWords(v.name).join(" "), br = txtWords(v.brand).join(" ");
-  if (!a || !(a === b || (br && (b === `${br} ${a}` || a === `${br} ${b}`)))) return g;
-  const pr = prodGlance({ name: v.name, price: v.price, url: "" }, "").facts.find((f) => f.k === "Price");
-  return pr ? { ...g, facts: [pr, ...(g.facts || [])] } : g;
-};
 // ----- task 221 (SPEC.md The card, Alex 2026-12-24 "go"): one look for every facts box, its facts always showing -----
 // Every wiki kind (a CARD_KINDS kind) but film, show and album (they keep the picture card and its sheet): the picture
 // card's top (picture only by the 60% rule, else the same without the left part), then up to FACT_ROWS facts, always
 // showing: the kind's fields in their order, then its spare facts, minus what the name line already says. No sheet.
 export const FACT_ROWS = 4;
-export const FACT_OWN = ["film", "show", "album"];
+export const FACT_OWN = ["film"];
 export const factKind = (g) => {
   if (!g || !g.name) return "";
   const f = g.gl && g.gl.format;

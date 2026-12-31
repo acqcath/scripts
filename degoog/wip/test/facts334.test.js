@@ -94,7 +94,7 @@ test("task 334: a name Wikidata holds only for all languages (mul) is found in t
   const snak = (value) => ({ rank: "normal", mainsnak: { snaktype: "value", datavalue: { value } } });
   const item = (id) => snak({ "entity-type": "item", id });
   const film = { claims: { P31: [item("Q11424")], P57: [item("Q25191")], P577: [snak({ time: "+2010-07-16T00:00:00Z", precision: 11 })] }, sitelinks: { enwiki: { title: "Inception" } } };
-  const co = { claims: { P31: [item("Q4830453")], P169: [item("Q25191")] }, sitelinks: { enwiki: { title: "Syncopy" } } };
+  const co = { claims: { P31: [item("Q41176")], P84: [item("Q25191")] }, sitelinks: { enwiki: { title: "Syncopy" } } };
   // Wikidata answers only the languages asked for: Christopher Nolan's name is under "mul" alone
   const lab = (q) => { const langs = (q.searchParams.get("languages") || "").split("|"), out = {};
     for (const id of q.searchParams.get("ids").split("|")) out[id] = { labels: langs.includes("mul") ? { mul: { language: "mul", value: "Christopher Nolan" } } : {} };
@@ -113,6 +113,5 @@ test("task 334: a name Wikidata holds only for all languages (mul) is found in t
   const f = await S.kpFor("inception");
   expect((f.facts || []).concat(f.more || []).find((x) => x.k === "Director")).toEqual({ k: "Director", v: "Christopher Nolan" });
   const c = await S.kpFor("syncopy");
-  expect((c.facts || []).find((x) => x.k === "CEO")).toEqual({ k: "CEO", v: "Christopher Nolan" });
-  expect((await S.pcCast([{ id: "Q25191" }])).map((x) => x.n)).toEqual(["Christopher Nolan"]);
+  expect((c.facts || []).find((x) => x.k === "Architect")).toEqual({ k: "Architect", v: "Christopher Nolan" });
 });
