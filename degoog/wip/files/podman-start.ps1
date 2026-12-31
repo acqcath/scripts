@@ -7,7 +7,7 @@ $l = Join-Path $env:LOCALAPPDATA 'clean-titles\podman-start.txt'
 # refused it" on its ssh port): started = `podman ps` answers. Running but not answering = `wsl --shutdown`, 5 s, machine
 # stop, and the next try starts it (what repaired it at 12:38: podman reassigned the ssh port). wsl --shutdown also ends
 # other WSL work, so only then.
-$pm = if ($env:CT_PODMAN) { $env:CT_PODMAN } else { 'podman.exe' }
+$pm = if ($env:CT_PODMAN) { $env:CT_PODMAN } else { (Get-Command podman.exe -CommandType Application | Select-Object -First 1).Source } # the full path: the bare name is the function below, which then called itself without end (2026-12-30 20:31, nothing started)
 $wsl = if ($env:CT_WSL) { $env:CT_WSL } else { 'wsl.exe' }
 function podman.exe { & $pm @args }
 function Test-Podman { & podman.exe ps -q 2>&1 | Out-Null; $LASTEXITCODE -eq 0 }
