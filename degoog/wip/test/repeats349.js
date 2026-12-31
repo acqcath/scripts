@@ -3,6 +3,9 @@ const fs = require("fs");
 const { Window } = require("happy-dom");
 const CODE = fs.readFileSync(require("path").join(__dirname, "../files/ct-page.js"), "utf8");
 const CSS = fs.readFileSync(require("path").join(__dirname, "../files/custom.css"), "utf8");
+// the page's own clock is fixed (a countdown shows 4:12:22 off the real time and shared "12" with "12:00 AM")
+const AT = Date.parse("2026-11-23T10:00:00");
+class FixedDate extends Date { constructor(...a) { if (a.length) super(...a); else super(AT); } static now() { return AT; } }
 const page = (w = 1280) => {
   const win = new Window({ url: "https://degoog.local/settings" });
   win.happyDOM.setViewport({ width: w, height: 900 });
@@ -11,7 +14,7 @@ const page = (w = 1280) => {
   win.fetch = async () => new win.Response("{}", { status: 404 });
   const scope = new Proxy(win, {
     has: () => true,
-    get: (t, k) => { if (k === "MutationObserver") return MO; if (k === Symbol.unscopables) return undefined; if (!(k in t)) return globalThis[k]; const v = Reflect.get(t, k); return typeof v === "function" && typeof k === "string" && /^[a-z]/.test(k) ? v.bind(t) : v; },
+    get: (t, k) => { if (k === "MutationObserver") return MO; if (k === "Date") return FixedDate; if (k === Symbol.unscopables) return undefined; if (!(k in t)) return globalThis[k]; const v = Reflect.get(t, k); return typeof v === "function" && typeof k === "string" && /^[a-z]/.test(k) ? v.bind(t) : v; },
     set: (t, k, v) => { t[k] = v; return true; },
   });
   const out = new Function("scope", `with (scope) {\nconst __PLUGIN_ID__="clean-titles";\n${CODE}\nreturn { ansCard, answer: CT.answer, wx: (w) => CT.wxAnswer(w, { f: false }), CT, live: CT };\n}`)(scope);
