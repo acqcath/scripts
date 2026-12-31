@@ -366,7 +366,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `usedBy` :1054
   - `meantSwap` :1061
 
-## server/08-vision.js (383 lines)
+## server/08-vision.js (425 lines)
   - `_setVis` :6
   - `vis` :7
   - `visDown` :17
@@ -377,39 +377,44 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `visChatName` :55
   - `bBody` :57
   - `visChat` :59
-  - `visChatReady` :71
-  - `visYield` :85
-  - `visChatStream` :88
-  - `embFor` :135
-  - `f16` :152
-  - `dot` :160
-  - `ctxWalk` :166
-  - `ctxFor` :174
-  - `meanTexts` :201
-  - `meanPlace` :217
-  - `meanNewOf` :229
-  - `meanSort` :239
-  - `meanAt` :256
-  - `meanShares` :270
-  - `meanDef` :272
-  - `meanRows` :279
-  - `meanHost` :287
-  - `meanScores` :291
-  - `meanOtherLead` :308
-  - `meanNear` :316
-  - `bodyOf` :323
-  - `selfUrl` :327
-  - `qOf` :329
-  - `jsonOut` :330
-  - `stripT` :337
-  - `sentences` :338
-  - `doiPrefixOf` :342
-  - `doihLoad` :348
-  - `doihSave` :349
-  - `doiLanding` :350
-  - `doiHostAsk` :356
-  - `favFor` :370
-  - `doiNames` :374
+  - `visChatReady` :73
+  - `linePump` :94
+  - `lineTake` :103
+  - `lineGive` :110
+  - `lineStatus` :111
+  - `_lineReset` :112
+  - `visYield` :114
+  - `visChatStream` :117
+  - `embFor` :177
+  - `f16` :194
+  - `dot` :202
+  - `ctxWalk` :208
+  - `ctxFor` :216
+  - `meanTexts` :243
+  - `meanPlace` :259
+  - `meanNewOf` :271
+  - `meanSort` :281
+  - `meanAt` :298
+  - `meanShares` :312
+  - `meanDef` :314
+  - `meanRows` :321
+  - `meanHost` :329
+  - `meanScores` :333
+  - `meanOtherLead` :350
+  - `meanNear` :358
+  - `bodyOf` :365
+  - `selfUrl` :369
+  - `qOf` :371
+  - `jsonOut` :372
+  - `stripT` :379
+  - `sentences` :380
+  - `doiPrefixOf` :384
+  - `doihLoad` :390
+  - `doihSave` :391
+  - `doiLanding` :392
+  - `doiHostAsk` :398
+  - `favFor` :412
+  - `doiNames` :416
 
 ## server/08a-ai.js (42 lines)
 - **AI ask: English-only rule, own client (AICL), ct-vision fallback** :2
@@ -588,77 +593,77 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (897 lines)
+## server/11-aiw.js (901 lines)
 - **The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer)** :2
-  - `aiwS` :29
-  - `aiwTally` :34
-  - `numIn` :41
-  - `aiwWs` :52
-  - `aiwWsHas` :54
-  - `aiwNegAt` :55
-  - `aiwHasNeg` :56
-  - `aiwClauses` :57
-  - `aiwStem` :58
-  - `aiwOpp` :87
-  - `aiwTitles` :89
-  - `aiwSents` :102
-  - `aiwNear` :113
-  - `aiwQty` :132
-  - `aiwDiffs` :136
-  - `aiwWhy` :148
-  - `aiwCheck` :257
-  - `aiwWho` :279
-  - `aiwClash` :293
-  - `aiwSplit` :302
-  - `aiwHay` :329
-  - `aiwCut` :343
-- **Task 350: the AI answer never says the same thing twice** :357
-  - `aiwSaidWs` :371
-  - `aiwSaidSt` :373
-  - `aiwSaid` :375
-  - `aiwFeed` :386
-  - `aiwWake` :400
-  - `aiwOwn` :404
-- **Task 307: a follow-up may search the web (Gemini's way: the model calls search as a tool)** :413
-  - `aiwTool` :428
-  - `aiwTool0` :433
-  - `AIW_HEAD0` :435
-  - `aiwMust` :437
-  - `aiwPageSay` :440
-  - `aiwToolSay` :450
-  - `aiwToolSay0` :451
-  - `aiwToolQ` :457
-  - `aiwSearchSelf` :458
-  - `_setAiwSearch` :467
-  - `owuiSearch` :471
-  - `aiwOpens` :478
-  - `aiwPageText` :481
-  - `_setAiwRead` :489
-  - `aiwReadAll` :492
-  - `aiwCalls` :502
-  - `aiwTok` :503
-  - `aiwIsName` :506
-  - `aiwSq` :518
-  - `aiwSearchAll` :547
-- **Task 309: a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups)** :559
-  - `aiwList` :572
-  - `aiwNamed` :575
-  - `aiwShape` :577
-  - `aiwTblSay` :602
-  - `aiwTblParse` :609
-  - `aiwCw` :617
-  - `aiwCell` :620
-  - `aiwTblMake` :633
-  - `aiwTblEnd` :654
-  - `aiwMsgs` :670
-  - `aiwAsk` :689
-  - `aiwFresh` :729
-  - `aiwYield` :739
-  - `aiwRun` :750
-  - `aiwCard` :860
-  - `aiwJob` :866
-  - `aiwPoll` :886
-  - `aiwStatus` :896
+  - `aiwS` :32
+  - `aiwTally` :37
+  - `numIn` :44
+  - `aiwWs` :55
+  - `aiwWsHas` :57
+  - `aiwNegAt` :58
+  - `aiwHasNeg` :59
+  - `aiwClauses` :60
+  - `aiwStem` :61
+  - `aiwOpp` :90
+  - `aiwTitles` :92
+  - `aiwSents` :105
+  - `aiwNear` :116
+  - `aiwQty` :135
+  - `aiwDiffs` :139
+  - `aiwWhy` :151
+  - `aiwCheck` :260
+  - `aiwWho` :282
+  - `aiwClash` :296
+  - `aiwSplit` :305
+  - `aiwHay` :332
+  - `aiwCut` :346
+- **Task 350: the AI answer never says the same thing twice** :360
+  - `aiwSaidWs` :374
+  - `aiwSaidSt` :376
+  - `aiwSaid` :378
+  - `aiwFeed` :389
+  - `aiwWake` :403
+  - `aiwOwn` :407
+- **Task 307: a follow-up may search the web (Gemini's way: the model calls search as a tool)** :416
+  - `aiwTool` :431
+  - `aiwTool0` :436
+  - `AIW_HEAD0` :438
+  - `aiwMust` :440
+  - `aiwPageSay` :443
+  - `aiwToolSay` :453
+  - `aiwToolSay0` :454
+  - `aiwToolQ` :460
+  - `aiwSearchSelf` :461
+  - `_setAiwSearch` :470
+  - `owuiSearch` :474
+  - `aiwOpens` :481
+  - `aiwPageText` :484
+  - `_setAiwRead` :492
+  - `aiwReadAll` :495
+  - `aiwCalls` :505
+  - `aiwTok` :506
+  - `aiwIsName` :509
+  - `aiwSq` :521
+  - `aiwSearchAll` :550
+- **Task 309: a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups)** :562
+  - `aiwList` :575
+  - `aiwNamed` :578
+  - `aiwShape` :580
+  - `aiwTblSay` :605
+  - `aiwTblParse` :612
+  - `aiwCw` :620
+  - `aiwCell` :623
+  - `aiwTblMake` :636
+  - `aiwTblEnd` :657
+  - `aiwMsgs` :673
+  - `aiwAsk` :692
+  - `aiwFresh` :733
+  - `aiwYield` :743
+  - `aiwRun` :754
+  - `aiwCard` :864
+  - `aiwJob` :870
+  - `aiwPoll` :890
+  - `aiwStatus` :900
 
 ## server/11-rank.js (1149 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
@@ -990,17 +995,25 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `mtVideosOnly` :252
   - `mtFill` :270
 
-## server/19-same.js (51 lines)
+## server/19-same.js (84 lines)
 - **Sameness (task 69, Alex 2026-12-10): same input -> same page, by function, never a frozen page** :2
   - `fnv` :11
   - `seedRnd` :12
-  - `hedgeC` :17
-  - `runOk` :18
-  - `transient` :19
-  - `sleep` :23
-  - `hedge` :24
-  - `globalThis.__ctHedge` :49
-  - `hedgeStatus` :50
+  - `restFile` :24
+  - `restAll` :25
+  - `restSave` :26
+  - `_restReset` :27
+  - `restNow` :29
+  - `restNote` :30
+  - `restStatus` :39
+  - `hedgeC` :43
+  - `runOk` :44
+  - `transient` :45
+  - `sleep` :49
+  - `hedge` :50
+  - `hedge0` :57
+  - `globalThis.__ctHedge` :82
+  - `hedgeStatus` :83
 
 ## server/20-llmp.js (31 lines)
   - `llpBase` :8
@@ -2037,7 +2050,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `each` :14
   - `cand` :24
 
-## inline.js (335 lines)
+## inline.js (339 lines)
   - `put` :12
   - `cssTag` :128
 

@@ -8826,14 +8826,16 @@ const bBody = (messages, maxTokens, stream) => JSON.stringify({ model: BMODEL, m
 // whole answer (cards, facts, the background) -> text or null; meta gets gen/toks
 export const visChat = async (messages, maxTokens = 300, ms = 60000, meta = null) => {
   if ((await basState()) === "game") return null;
+  const end = Date.now() + ms;
+  if (!(await lineTake(2, Date.now(), AbortSignal.timeout(ms)))) return null; // task r20261231: a background ask, behind the box
   try {
     const t0 = Date.now();
-    const r = await fetch(BAS + "/v1/chat/completions", { method: "POST", headers: bHead(), body: bBody(messages, maxTokens, false), signal: AbortSignal.timeout(ms) });
+    const r = await fetch(BAS + "/v1/chat/completions", { method: "POST", headers: bHead(), body: bBody(messages, maxTokens, false), signal: AbortSignal.timeout(Math.max(1000, end - Date.now())) });
     if (!r.ok) return null;
     const j = await r.json(), t = String(j?.choices?.[0]?.message?.content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
     if (meta) { meta.gen = Date.now() - t0; if (j.usage) meta.toks = j.usage.completion_tokens; }
     return t || null;
-  } catch { return null; }
+  } catch { return null; } finally { lineGive(); }
 };
 // the box waits for a loading model (after Basalt starts, or after its idle unload) -> true once it can answer
 export const visChatReady = async (ms = 22000) => {
@@ -8849,6 +8851,33 @@ export const visChatReady = async (ms = 22000) => {
 // Asks running now, so a box ask (pri 0) can stop background ones (pri 2) and an older search's box answer (v323's rule,
 // kept): they end with why "Preempted" and ask again later. Basalt runs two at a time; a third would queue.
 const RUN = new Set();
+// Task r20261231 (PC 2026-12-31: box {n 672, fail 561}, rw "http 503" 408): our own waiting line in front of Basalt. At most
+// LINE_MAX of our asks are at Basalt at once (its max-running is 2; Alex's chat app shares it); the box (pri 0) is first in
+// line, oldest search first; background asks (pri > 0: probes, cards, other tabs' answers) start only when nothing else of
+// ours runs or waits. A 503 (Basalt busy, loading or out of RAM) gives the place back and waits its turn (Retry-After, else
+// 1-4 s), then asks again: it never uses up a try, so a busy AI never ends a box with "Couldn't write an answer yet". The box
+// waits up to LINE_BUSY_MS for that; a background ask gives up at once (it is asked again later).
+export const LINE_MAX = 2, LINE_BUSY_MS = 45000;
+const LINE = { run: 0, q: [], busy: 0 };
+const linePump = () => {
+  LINE.q.sort((a, b) => a.pri - b.pri || a.t - b.t);
+  while (LINE.q.length && LINE.run < LINE_MAX) {
+    const w = LINE.q[0];
+    if (w.pri > 0 && LINE.run > 0) break;
+    LINE.q.shift(); LINE.run++; w.go(true);
+  }
+};
+// -> true once it is this ask's turn (then lineGive() once), false when signal aborted it while it waited
+const lineTake = (pri, t, signal) => new Promise((res) => {
+  if (signal && signal.aborted) return res(false);
+  const w = { pri, t, go: res };
+  LINE.q.push(w);
+  if (signal) signal.addEventListener("abort", () => { const i = LINE.q.indexOf(w); if (i >= 0) { LINE.q.splice(i, 1); res(false); } }, { once: true });
+  linePump();
+});
+const lineGive = () => { LINE.run = Math.max(0, LINE.run - 1); linePump(); };
+export const lineStatus = () => ({ run: LINE.run, wait: LINE.q.length, busy: LINE.busy });
+export const _lineReset = () => { LINE.run = 0; LINE.q = []; LINE.busy = 0; }; // tests
 // task 315: a new search's ranking stops the asks `ok(ask)` picks (they end with why "Preempted", like a newer answer's would do)
 export const visYield = (ok) => { let n = 0; for (const o of RUN) if (!o.pre && ok(o)) { o.pre = true; o.ac.abort(); n++; } return n; };
 // streamed (the top box): onText(piece) as the model writes. firstMs = no first words by then (30 s when the model has
@@ -8860,13 +8889,26 @@ export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firs
   const ac = new AbortController(), me = { pri, t: since == null ? Date.now() : since, ac, pre: false, job };
   if (pri === 0) for (const o of RUN) if (o.pri > 0 || (o.pri === 0 && o.t < me.t)) { o.pre = true; o.ac.abort(); }
   RUN.add(me);
-  const t0 = Date.now();
-  let t = setTimeout(() => ac.abort(), st === "ok" ? firstMs : Math.max(firstMs, 30000)), got = false, first = null, toks = 0, fin = "";
+  let t0 = Date.now(), t = null, got = false, first = null, toks = 0, fin = "", held = false, busy = 0, r = null;
   // cut: the answer stopped at the token cap, so its last sentence is a half one
-  const ok = () => ({ ok: true, meta: { model: BMODEL, first, gen: Date.now() - t0, toks, ...(fin === "length" ? { cut: 1 } : {}) } });
+  const ok = () => ({ ok: true, meta: { model: BMODEL, first, gen: Date.now() - t0, toks, ...(fin === "length" ? { cut: 1 } : {}), ...(busy ? { busy } : {}) } });
+  const busyEnd = Date.now() + (pri === 0 ? LINE_BUSY_MS : 0);
   try {
-    const r = await fetch(BAS + "/v1/chat/completions", { method: "POST", headers: bHead(), body: bBody(messages, maxTokens, true), signal: ac.signal });
-    if (r.status === 503) { BSTATE.t = 0; if ((await basState()) === "game") return { ok: false, why: "game", got }; }
+    for (;;) {
+      if (!(await lineTake(pri, me.t, ac.signal))) throw Object.assign(new Error("aborted"), { name: "AbortError" });
+      held = true; t0 = Date.now();
+      t = setTimeout(() => ac.abort(), st === "ok" ? firstMs : Math.max(firstMs, 30000)); // first words: counted from our turn
+      r = await fetch(BAS + "/v1/chat/completions", { method: "POST", headers: bHead(), body: bBody(messages, maxTokens, true), signal: ac.signal });
+      if (r.status !== 503 && r.status !== 429) break;
+      BSTATE.t = 0; if ((await basState()) === "game") return { ok: false, why: "game", got };
+      try { await r.body?.cancel(); } catch {}
+      clearTimeout(t); held = false; lineGive();
+      const ra = Number(r.headers.get("retry-after")) * 1000, wait = Math.min(4000, ra > 0 ? ra : 1000 * 2 ** Math.min(busy, 2));
+      busy++; LINE.busy++;
+      if (Date.now() + wait > busyEnd) return { ok: false, why: `http ${r.status}`, got, busy };
+      await new Promise((res) => { const w = setTimeout(res, wait); ac.signal.addEventListener("abort", () => { clearTimeout(w); res(); }, { once: true }); });
+      if (ac.signal.aborted) throw Object.assign(new Error("aborted"), { name: "AbortError" });
+    }
     if (!r.ok || !r.body) return { ok: false, why: `http ${r.status}`, got };
     const rd = r.body.getReader(), dec = new TextDecoder();
     let buf = "";
@@ -8892,7 +8934,7 @@ export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firs
     if (me.pre) return { ok: false, why: "Preempted", got };
     if (!(e && (e.name === "AbortError" || e.name === "TimeoutError"))) BSTATE.t = 0;
     return { ok: false, why: (e && e.name) || "error", got };
-  } finally { clearTimeout(t); RUN.delete(me); try { ac.abort(); } catch {} }
+  } finally { clearTimeout(t); RUN.delete(me); if (held) lineGive(); try { ac.abort(); } catch {} }
 };
 // Meaning vectors (ct-vision /embed, Qwen3-Embedding-0.6B): one batched call for the texts not seen yet, kept in
 // memory by text (an LRU of the last 2,000). Returns base64 fp16 unit vectors in the order asked (null where none),
@@ -10521,7 +10563,10 @@ export const AIW = new Lru(300);
 // install) zeroed them, so the feed's spd.aiw read n 0 next to 31 answers in spd.ai.aiw. dk = the last 20 dropped
 // sentences' failing number or name ("n:230", "w:Moisseiff"; never the search's words), so task (b) can see whether the
 // check is wrong. Read through aiwS(): ctrApply replaces the object on load.
-const aiwS = () => { const o = SPDS.aiwc || (SPDS.aiwc = {}); for (const [k, v] of [["n", 0], ["fail", 0], ["kept", 0], ["drop", 0], ["rep", 0], ["d1", 0], ["retry", 0]]) if (typeof o[k] !== "number") o[k] = v; if (!o.sizes || typeof o.sizes !== "object") o.sizes = {}; if (!o.tool || typeof o.tool !== "object") o.tool = { ask: 0, lost: 0, ran: 0, none: 0, back: 0 }; if (!o.rw || typeof o.rw !== "object") o.rw = {}; if (!Array.isArray(o.dk)) o.dk = []; for (const k of ["box", "bg", "fu"]) if (!o[k] || typeof o[k] !== "object") o[k] = { n: 0, fail: 0 }; return o; };
+// Task r20261231: the counters start at 0 once with this change (AIW_CTR; since = when), so a day's numbers are clean:
+// box {n 672, fail 561} on 2026-12-31 mixed months of answers, most from before v404's wait for a loading model
+export const AIW_CTR = "r20261231";
+const aiwS = () => { if (!SPDS.aiwc || SPDS.aiwc.z !== AIW_CTR) SPDS.aiwc = { z: AIW_CTR, since: Date.now() }; const o = SPDS.aiwc; for (const [k, v] of [["n", 0], ["fail", 0], ["kept", 0], ["drop", 0], ["rep", 0], ["d1", 0], ["retry", 0]]) if (typeof o[k] !== "number") o[k] = v; if (!o.sizes || typeof o.sizes !== "object") o.sizes = {}; if (!o.tool || typeof o.tool !== "object") o.tool = { ask: 0, lost: 0, ran: 0, none: 0, back: 0 }; if (!o.rw || typeof o.rw !== "object") o.rw = {}; if (!Array.isArray(o.dk)) o.dk = []; for (const k of ["box", "bg", "fu"]) if (!o[k] || typeof o[k] !== "object") o[k] = { n: 0, fail: 0 }; return o; };
 // task 242 (task 234: 220 of 1028 answers ended empty, but n counted every hook-started answer, looked at or not): box =
 // answers a page read to their end (fail = ended with nothing shown: the share Alex sees, target under 2%), fu = the same
 // for follow-ups (AI box and facts box), bg = answers that ended before any page asked for them (probe searches, and
@@ -11196,6 +11241,7 @@ const aiwAsk = async (job, tool) => {
     // other words after that point used to be ignored, leaving the half answer final. One that changed shown words
     // can't be used (the page only appends) and is counted as rw.div
     const r = await visChatStream(msgs, tool ? Math.max(n, 90) : n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; last = a; if (tool) { const t = a.trimStart(), tl = t.toLowerCase(); if (/^(?:search|open):/i.test(t)) { job.calls = t; return; } if (t.length < 7 && ("search:".startsWith(tl) || "open:".startsWith(tl))) return; } if (job.tbl) { job.raw = a; return; } if (a.length > job.raw.length && a.startsWith(job.raw.slice(0, job.pos))) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0, job, ...(p ? { firstMs: 60000 } : {}) }); // v321: probe searches never queue ahead of a person's answer
+    const nb = r.busy || (r.meta && r.meta.busy) || 0; if (nb && job.mine) { const rw = aiwS().rw; rw.wait503 = (rw.wait503 || 0) + nb; } // waited for a busy Basalt
     if (r.ok) { meta = r.meta; if (k && job.mine && !a.startsWith(job.raw.slice(0, job.pos))) { const rw = aiwS().rw; rw.div = (rw.div || 0) + 1; } }
     else {
       job.why = r.why;
@@ -11388,7 +11434,7 @@ export const aiwPoll = async (b, ms = 8000) => {
   if (job.done && !job.told) { job.told = true; aiwTally(job.f ? "fu" : "box", job); try { ctrSave(); } catch {} }
   return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size, ...(job.done && job.tb ? { tb: job.tb } : {}), ...((job.game || job.off || job.nb) && job.fail ? { g: job.game ? 1 : job.off ? 2 : 3 } : {}) };
 };
-export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, rep: S.rep, d1: S.d1, retry: S.retry, box: { ...S.box }, fu: { ...S.fu }, tool: { ...S.tool }, bg: { ...S.bg }, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };
+export const aiwStatus = () => { const S = aiwS(); return { since: S.since, n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, rep: S.rep, d1: S.d1, retry: S.retry, box: { ...S.box }, fu: { ...S.fu }, tool: { ...S.tool }, bg: { ...S.bg }, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };
 // ----- server/11-rank.js: results text for the model, the results hook __ctResults (reranker scores, featured snippet) -----
 // ===== Results as ai-summary's model reads them (used by /aiw and the samples probe) =====
 // (M4's shaped answers, /shape with SHAPE_SYS / shapeFor / shapeParse, were cut in task 244: unchecked tables, timelines
@@ -14464,7 +14510,33 @@ export const mtFill = async (result, query, params, hs, cap = MT_FILL_MS) => {
 //   engine); a block, captcha or rate limit still is (asking again would only hurt).
 const fnv = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 export const seedRnd = (key) => mulberry(fnv(key)); // uniforms in [0, 1) seeded by the key's hash
-const TRANSIENT = /^(timeout|network|parse_error)$/;
+// task r20261231: parse_error is not transient: the same page comes back at once (Startpage's captcha-block page for the
+// home address reads as "a page without parseable results"; its quick retry doubled every refused ask)
+const TRANSIENT = /^(timeout|network)$/;
+// Task r20261231 (PC 2026-12-31: Startpage 914 refused asks in one hour, 4 per search; Brave/Google/Reddit/Marginalia/Yandex
+// refused every ask for days): an engine that refuses (block, captcha, rate limit, interstitial, a page we can't read) rests:
+// it is not asked again until its rest has passed (10 min, doubled for each refusal right after a rest, at most 6 h; one
+// answer ends it). A resting engine's run is its last refusal again, at 0 ms, never sent. Kept in rest.json (installs restart
+// the plugin often), per engine id (Startpage's Images still answer while its Web rests).
+const REFUSED = /^(blocked|captcha|rate_limited|interstitial|parse_error|forbidden)$/;
+export const REST_MS = 10 * 60000, REST_MAX = 6 * 3600000;
+let REST = null;
+const restFile = () => `${DIR}/rest.json`;
+const restAll = () => { if (!REST) { try { REST = JSON.parse(fs.readFileSync(restFile(), "utf8")) || {}; } catch { REST = {}; } } return REST; };
+const restSave = () => { try { fs.writeFileSync(restFile(), JSON.stringify(restAll())); } catch {} };
+export const _restReset = (reread = false) => { REST = reread ? null : {}; if (!reread) restSave(); }; // tests (reread = a restart)
+// -> the refusal to return instead of asking (null = ask)
+const restNow = (id, now = Date.now()) => { const e = id && restAll()[id]; return e && now < e.until ? e : null; };
+const restNote = (id, r, now = Date.now()) => {
+  if (!id || !r || !r.timing) return;
+  const R = restAll(), e = R[id], st = String(r.timing.status || "");
+  if (runOk(r)) { if (e) { delete R[id]; restSave(); } return; }
+  if (!REFUSED.test(st)) return;
+  const n = e ? e.n + 1 : 1, ms = Math.min(REST_MAX, REST_MS * 2 ** (n - 1));
+  R[id] = { n, until: now + ms, status: st, why: String(r.timing.errorReason || st).slice(0, 120), at: now, name: String(r.timing.name || ""), skip: 0 };
+  restSave();
+};
+export const restStatus = () => Object.fromEntries(Object.entries(restAll()).filter(([, e]) => Date.now() < e.until).map(([id, e]) => [e.name || id, { until: new Date(e.until).toISOString(), status: e.status, n: e.n, skip: e.skip }]));
 // Counters live in SPDS.hedge (saved with the speed counters, task 93): kept in memory only they restarted at 0 on every
 // install (a release every ~10 min), so task 93's "re-read at n >= 150" could never be reached. n counts every engine
 // ask (installer self-check ones included: they time the same engines).
@@ -14475,7 +14547,14 @@ const transient = (r) => !!(r && r.timing && TRANSIENT.test(String(r.timing.stat
 // Never waits past what the first try alone would: when the first try ends badly the second is only waited for up to
 // the engine's own timeout; a second try still running later still fills degoog's cache for the next load.
 const sleep = (ms) => new Promise((res) => { const t = setTimeout(() => res(undefined), Math.max(0, ms)); if (t.unref) t.unref(); });
-export const hedge = async (run, tP, frac = 0.6) => {
+export const hedge = async (run, tP, frac = 0.6, id = "") => {
+  const rest = restNow(id);
+  if (rest) { rest.skip = (rest.skip || 0) + 1; return { results: [], timing: { name: rest.name, id, time: 0, resultCount: 0, status: rest.status, errorReason: `resting until ${new Date(rest.until).toISOString().slice(11, 16)} UTC after: ${rest.why}` } }; }
+  const r = await hedge0(run, tP, frac);
+  restNote(id, r);
+  return r;
+};
+const hedge0 = async (run, tP, frac) => {
   const HEDGE = hedgeC();
   HEDGE.n++;
   const t0 = Date.now();
