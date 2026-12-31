@@ -1133,7 +1133,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `pcProg` :172
   - `pcStatus` :173
 
-## page/01-base.js (308 lines)
+## page/01-base.js (358 lines)
   - `bridgeReq` :3
   - `bridgeOut` :11
   - `bridge` :17
@@ -1158,17 +1158,20 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `curQ` :194
   - `hostOf` :198
   - `goTo` :201
-  - `idle` :209
-  - `pageOf` :210
-  - `onClick` :214
-  - `resultUrl` :219
-  - `shaped` :220
-  - `nameLike` :229
-  - `stripTail` :230
-  - `cleanTitle0` :241
-  - `cleanTitle` :284
-  - `readQuery` :287
-  - `junk` :300
+  - `goSearch` :214
+  - `backKey` :239
+  - `fetchB` :246
+  - `idle` :257
+  - `pageOf` :258
+  - `onClick` :262
+  - `resultUrl` :269
+  - `shaped` :270
+  - `nameLike` :279
+  - `stripTail` :280
+  - `cleanTitle0` :291
+  - `cleanTitle` :334
+  - `readQuery` :337
+  - `junk` :350
 
 ## page/02-list.js (706 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
@@ -1542,7 +1545,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `tmBody` :69
   - `tmOf` :91
 
-## page/10-panels.js (434 lines)
+## page/10-panels.js (467 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :68
@@ -1554,26 +1557,28 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `meanKept` :123
   - `meanOwn` :125
   - `meanBox` :132
-  - `meanPass` :139
-- **Glance card (v104; replaces the knowledge and product panels)** :161
-  - `kpWanted` :169
-  - `kpAny` :176
-  - `glIcon` :185
-  - `glanceCard` :192
-  - `glanceOn` :216
-  - `cardWhy` :223
-  - `kpPass` :224
-  - `vsSide` :296
-  - `vsProd` :300
-  - `vsPass` :305
-  - `prodAbout` :327
-  - `prodCard` :339
-  - `picPk` :340
-  - `prodEarly` :342
-  - `productPass` :350
-  - `sideRow` :398
+  - `meanDraw` :141
+  - `meanHold` :150
+  - `meanPass` :164
+- **Glance card (v104; replaces the knowledge and product panels)** :194
+  - `kpWanted` :202
+  - `kpAny` :209
+  - `glIcon` :218
+  - `glanceCard` :225
+  - `glanceOn` :249
+  - `cardWhy` :256
+  - `kpPass` :257
+  - `vsSide` :329
+  - `vsProd` :333
+  - `vsPass` :338
+  - `prodAbout` :360
+  - `prodCard` :372
+  - `picPk` :373
+  - `prodEarly` :375
+  - `productPass` :383
+  - `sideRow` :431
 
-## page/11-init.js (219 lines)
+## page/11-init.js (224 lines)
   - `tabKind` :2
   - `tabKeep` :7
   - `passReset` :35
@@ -1584,9 +1589,9 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `safe` :78
   - `clearX` :84
   - `tabRescue` :99
-  - `runPasses` :128
-  - `init` :138
-- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :168
+  - `runPasses` :133
+  - `init` :143
+- **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :173
 
 ## core.js (940 lines)
 - **Sites: registrable domain via the public suffix list** :4

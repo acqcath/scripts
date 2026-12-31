@@ -173,10 +173,13 @@ test("page: a tab tapped before degoog can take it is tapped again until it take
   document.body.append(bar);
   const [web, img] = bar.querySelectorAll(".results-tab");
   let taps = 0; const t0 = Date.now();
-  // degoog ignores taps for the first ~200 ms (no current search yet), then takes them and marks the tab active
-  img.addEventListener("click", () => { taps++; if (Date.now() - t0 > 200) { web.classList.remove("active"); img.classList.add("active"); } });
+  // degoog ignores taps for the first ~200 ms (no current search yet), then takes them: its own new history entry
+  img.addEventListener("click", () => { taps++; if (Date.now() - t0 > 200 && !taken) { taken = true; win.history.pushState({ degoog: true, query: "kalimba", type: "images", page: 1 }, "", "?q=kalimba&type=images"); } });
+  let taken = false;
   img.click();
-  await until(() => img.classList.contains("active") && taps >= 2);
+  // task 344.5: the tapped tab is marked at once, not when degoog gets going
+  expect(img.classList.contains("active") && !web.classList.contains("active")).toBe(true);
+  await until(() => taken && taps >= 2);
   expect(img.classList.contains("active")).toBe(true);
   expect(taps).toBeGreaterThanOrEqual(2);
   const n = taps;
@@ -184,6 +187,61 @@ test("page: a tab tapped before degoog can take it is tapped again until it take
   expect(taps).toBe(n); // stopped once taken
 });
 
+// Task 344.5 (Alex 2026-12-30, SPEC.md "Meanings, and loading"): a pill, a tab and a filter change only what is under the
+// pills; the tapped one is marked at once; never the old search's results or another search's row while waiting
+test("page: task 344.5: a tapped pill switches in place: the row stays, the tapped pill is marked at once, only the area below loads", async () => {
+  const alts = [{ label: "Python", desc: "general-purpose programming language" }, { label: "Python", desc: "genus of reptiles" }, { label: "Pythonidae", desc: "family of snakes" }];
+  const res = Array.from({ length: 8 }, (_, i) => ({ title: `Python tutorial ${i}`, url: `https://site${i}.com/python-${i}`, snippet: "Learn the programming language step by step.", sources: ["bing"] }));
+  const a = await run("python", { res, engines: 40, bridge: { kp: { data: { kp: { alts } }, delay: 5 } } });
+  const { win, document } = a;
+  const main = document.getElementById("results-main"), row = main.firstElementChild;
+  expect(row.classList.contains("ct-mean")).toBe(true);
+  const pops = []; win.addEventListener("popstate", (e) => pops.push(e.state)); // degoog's own search start listens here
+  const seen = []; win.addEventListener("click", (e) => { seen.push(e.defaultPrevented); e.preventDefault(); });
+  const pill = row.querySelector("a.ct-mean-a");
+  expect(pill.textContent).toBe("genus of reptiles");
+  pill.dispatchEvent(new win.MouseEvent("click", { bubbles: true, cancelable: true }));
+  expect(seen).toEqual([true]); // no page load
+  expect(pops).toEqual([{ degoog: true, query: "python genus of reptiles", type: "web", page: 1 }]);
+  expect(new URL(win.location.href).searchParams.get("q")).toBe("python genus of reptiles");
+  // the same frame: the row in its place, the tapped pill marked; under it the loading shapes, not the old results
+  expect(main.firstElementChild).toBe(row);
+  expect(pill.classList.contains("ct-mean-cur")).toBe(true);
+  expect(row.querySelectorAll(".ct-mean-cur").length).toBe(1);
+  expect(document.querySelector("#results-list .result-item")).toBe(null);
+  expect(document.querySelector("#results-list .skeleton-results")).toBeTruthy();
+  a.fire([...document.getElementById("results-list").children]); // the pass before the paint
+  const r2 = main.firstElementChild;
+  expect(r2.classList.contains("ct-mean")).toBe(true);
+  expect([...r2.children].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["general-purpose programming language", false], ["genus of reptiles", true], ["family of snakes", false]]);
+  // open in a new tab is still a plain link
+  r2.querySelector("a.ct-mean-a").dispatchEvent(new win.MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }));
+  expect(seen).toEqual([true, false]);
+  expect(pops.length).toBe(1);
+  // a filter to other words (the Only line) goes the same way; the row of a search it doesn't belong to goes at once
+  const only = document.createElement("a"); only.className = "ct-only"; only.href = "/search?q=kalimba+site%3Areddit.com";
+  document.getElementById("results-list").append(only);
+  only.dispatchEvent(new win.MouseEvent("click", { bubbles: true, cancelable: true }));
+  expect(seen).toEqual([true, false, true]);
+  expect(pops[1].query).toBe("kalimba site:reddit.com");
+  a.fire([...document.getElementById("results-list").children]);
+  expect(document.querySelectorAll(".ct-mean").length).toBe(0);
+  expect(a.errors).toEqual([]);
+});
+test("page: task 344.5: a reload of a pill's search draws the kept row before the first results", async () => {
+  const alts = [{ label: "Python", desc: "general-purpose programming language" }, { label: "Python", desc: "genus of reptiles" }];
+  const res = [{ title: "Python", url: "https://example.com/p", snippet: "A snake.", sources: ["bing"] }];
+  const first = await run("python", { res, engines: 40, bridge: { kp: { data: { kp: { alts } }, delay: 5 } } });
+  const session = { "ct-mean": first.win.sessionStorage.getItem("ct-mean") };
+  // the page as it starts: degoog's loading shapes, no results yet
+  const s = await run("python genus of reptiles", { res: [], session });
+  const sk = s.document.createElement("div"); sk.className = "skeleton-results";
+  s.document.getElementById("results-list").append(sk);
+  s.fire([sk]);
+  const row = s.document.getElementById("results-main").firstElementChild;
+  expect(row.classList.contains("ct-mean")).toBe(true);
+  expect(row.querySelector(".ct-mean-cur").textContent).toBe("genus of reptiles");
+});
 test("page M2: papers fetched only when they could beat the first screen, placed by worth; cutoff sample sent", async () => {
   const res = Array.from({ length: 8 }, (_, i) => ({ title: `Crispr off target effects explained part ${i + 1}`, url: `https://site${i}.example.com/crispr-${i}`, snippet: "Crispr off target effects and how they are measured in cells." }));
   const aiw = res.map((r) => [new URL(r.url).hostname.replace(/^www\./, "") + new URL(r.url).pathname, { p: 0.5, best: null }]);

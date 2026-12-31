@@ -65,7 +65,7 @@ window.fetch = async (input, init) => {
   // a background search for another question (People also ask): its verdicts are not about your results (v155)
   if (search && init === BG) { try { if ((new URL(typeof input === "string" ? input : input.url, location.href).searchParams.get("q") || "").trim().toLowerCase() !== curQ().trim().toLowerCase()) return _fetch0(input, init); } catch {} }
   if (search && !globalThis.__ctEarly) { // (the early listener in <head> already reads these: v108)
-    const r = await _fetch0(input, init);
+    const r = await fetchB(input, init);
     try {
       if (r.ok) {
         const j = await r.clone().json();
@@ -79,8 +79,8 @@ window.fetch = async (input, init) => {
     } catch {}
     return r;
   }
-  if (!path && media && init !== BG) return _fetch0(input, init).then((r) => { if (r.ok) r.clone().json().then(mediaEarly, () => {}); return r; });
-  if (!path) return _fetch0(input, init);
+  if (!path && media && init !== BG) return fetchB(input, init).then((r) => { if (r.ok) r.clone().json().then(mediaEarly, () => {}); return r; });
+  if (!path) return init === BG ? _fetch0(input, init) : fetchB(input, init);
   try { return await _fetch0(input, init); }
   catch (e) {
     const o = init || {}, method = String(o.method || (input && input.method) || "GET").toUpperCase();
@@ -205,6 +205,54 @@ const goTo = (text, extra, base = location.href) => {
   for (const [k, v] of Object.entries(extra || {})) u.searchParams.set(k, v);
   return u.toString();
 };
+// Task 344.5 (Alex 2026-12-30: "the pills shouldnt disappear while loading"; SPEC.md "Meanings, and loading"): ONE
+// way every button of ours that means "this search with other words" switches: in place, through degoog's own search
+// start, as a tab does. A new history entry marked as degoog marks its own, then the event degoog's back button listens
+// to, so degoog runs the search exactly as for back/forward (its address, search id, early asks; the bar, tabs and pills
+// are never redrawn, only the area below them). A click with a modifier key (new tab, new window) or an address degoog
+// would rewrite (ct_ fields such as Search instead's ct_keep) is a real page change: false, the caller goes on.
+const goSearch = (to, e) => {
+  if (e && (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) return false;
+  let u; try { u = new URL(to, location.href); } catch { return false; }
+  const q = u.searchParams.get("q") || "";
+  if (u.origin !== location.origin || u.pathname !== location.pathname || !q.trim() || [...u.searchParams.keys()].some((k) => /^ct_/.test(k))) return false;
+  const st = { degoog: true, query: q, type: u.searchParams.get("type") || "web", page: 1 };
+  if (e) e.preventDefault();
+  try { history.pushState(st, "", u.pathname + u.search); const pe = new PopStateEvent("popstate", { state: st }); if (pe.state !== st) Object.defineProperty(pe, "state", { value: st }); dispatchEvent(pe); } catch { return false; }
+  // degoog draws its placeholder after its own short waits: until then the old search's results and box would show
+  // under the new address. The same placeholder now (page/07 skel shapes it before the paint); degoog's replaces it.
+  const list = document.getElementById("results-list");
+  if (list && !list.querySelector(".skeleton-results, .skeleton-image-grid")) {
+    const g = document.getElementById("at-a-glance");
+    if (g) g.replaceChildren();
+    const sk = document.createElement("div");
+    sk.className = "skeleton-results";
+    list.replaceChildren(sk);
+  }
+  return true;
+};
+// Back/forward to a search this page has just shown: its results come from memory, not another request (task 344.5:
+// "going back to something just opened is instant"). Only a real (browser) back/forward, never our own switch above.
+const BACKC = new Map();
+let backAt = -1e9;
+addEventListener("popstate", (e) => { if (e.isTrusted) backAt = performance.now(); }, true);
+const backKey = (input, init) => {
+  try {
+    if (String((init && init.method) || (input && input.method) || "GET").toUpperCase() !== "GET") return "";
+    const u = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
+    return u.origin === location.origin && /^\/api\/(?:search|tab-search)(?:\/stream)?$/.test(u.pathname) ? u.pathname + u.search : "";
+  } catch { return ""; }
+};
+const fetchB = (input, init) => {
+  const k = backKey(input, init);
+  if (!k) return _fetch0(input, init);
+  const c = BACKC.get(k);
+  if (c && performance.now() - backAt < 3000) return Promise.resolve(new Response(c.t, { status: 200, headers: { "Content-Type": c.ty } }));
+  return _fetch0(input, init).then((r) => {
+    if (r.ok) r.clone().text().then((t) => { BACKC.delete(k); BACKC.set(k, { t, ty: r.headers.get("Content-Type") || "application/json" }); if (BACKC.size > 12) BACKC.delete(BACKC.keys().next().value); }, () => {});
+    return r;
+  });
+};
 // f in idle time, at the latest after ms; late = the wait where the browser has no idle callback (audit U8)
 const idle = (f, ms = 1500, late = 50) => (typeof requestIdleCallback === "function" ? requestIdleCallback(f, { timeout: ms }) : setTimeout(f, late));
 const pageOf = (k = location.href) => { try { return Number(keyURL(k).searchParams.get("page") || 1) || 1; } catch { return 1; } };
@@ -216,6 +264,8 @@ document.addEventListener("click", (e) => {
   const t = e.target && e.target.closest ? e.target : null;
   if (t) for (const [sel, fn] of CLICKS) { const el = t.closest(sel); if (el) fn(e, el); }
 });
+// Our own links to another search (the Only line, a dictionary word): in place too; a new tab still opens as a link
+onClick("a.ct-only, a.ct-dict-sl", (e, a) => { goSearch(a.href, e); });
 const resultUrl = (el) => (el && (el.dataset.resultUrl || el.querySelector?.("a.result-title")?.href)) || "";
 const shaped = (q = curQ()) => SHOW.plain !== false && !!(CT.shapeOf(q) || CT.filterSite(q) || /(?:^|\s)site:\S/i.test(q));
 

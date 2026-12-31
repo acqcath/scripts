@@ -1,5 +1,5 @@
-// clean-titles v594
-const CT_VER = "v594";
+// clean-titles v595
+const CT_VER = "v595";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -4796,7 +4796,7 @@ window.fetch = async (input, init) => {
   // a background search for another question (People also ask): its verdicts are not about your results (v155)
   if (search && init === BG) { try { if ((new URL(typeof input === "string" ? input : input.url, location.href).searchParams.get("q") || "").trim().toLowerCase() !== curQ().trim().toLowerCase()) return _fetch0(input, init); } catch {} }
   if (search && !globalThis.__ctEarly) { // (the early listener in <head> already reads these: v108)
-    const r = await _fetch0(input, init);
+    const r = await fetchB(input, init);
     try {
       if (r.ok) {
         const j = await r.clone().json();
@@ -4810,8 +4810,8 @@ window.fetch = async (input, init) => {
     } catch {}
     return r;
   }
-  if (!path && media && init !== BG) return _fetch0(input, init).then((r) => { if (r.ok) r.clone().json().then(mediaEarly, () => {}); return r; });
-  if (!path) return _fetch0(input, init);
+  if (!path && media && init !== BG) return fetchB(input, init).then((r) => { if (r.ok) r.clone().json().then(mediaEarly, () => {}); return r; });
+  if (!path) return init === BG ? _fetch0(input, init) : fetchB(input, init);
   try { return await _fetch0(input, init); }
   catch (e) {
     const o = init || {}, method = String(o.method || (input && input.method) || "GET").toUpperCase();
@@ -4936,6 +4936,54 @@ const goTo = (text, extra, base = location.href) => {
   for (const [k, v] of Object.entries(extra || {})) u.searchParams.set(k, v);
   return u.toString();
 };
+// Task 344.5 (Alex 2026-12-30: "the pills shouldnt disappear while loading"; SPEC.md "Meanings, and loading"): ONE
+// way every button of ours that means "this search with other words" switches: in place, through degoog's own search
+// start, as a tab does. A new history entry marked as degoog marks its own, then the event degoog's back button listens
+// to, so degoog runs the search exactly as for back/forward (its address, search id, early asks; the bar, tabs and pills
+// are never redrawn, only the area below them). A click with a modifier key (new tab, new window) or an address degoog
+// would rewrite (ct_ fields such as Search instead's ct_keep) is a real page change: false, the caller goes on.
+const goSearch = (to, e) => {
+  if (e && (e.defaultPrevented || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) return false;
+  let u; try { u = new URL(to, location.href); } catch { return false; }
+  const q = u.searchParams.get("q") || "";
+  if (u.origin !== location.origin || u.pathname !== location.pathname || !q.trim() || [...u.searchParams.keys()].some((k) => /^ct_/.test(k))) return false;
+  const st = { degoog: true, query: q, type: u.searchParams.get("type") || "web", page: 1 };
+  if (e) e.preventDefault();
+  try { history.pushState(st, "", u.pathname + u.search); const pe = new PopStateEvent("popstate", { state: st }); if (pe.state !== st) Object.defineProperty(pe, "state", { value: st }); dispatchEvent(pe); } catch { return false; }
+  // degoog draws its placeholder after its own short waits: until then the old search's results and box would show
+  // under the new address. The same placeholder now (page/07 skel shapes it before the paint); degoog's replaces it.
+  const list = document.getElementById("results-list");
+  if (list && !list.querySelector(".skeleton-results, .skeleton-image-grid")) {
+    const g = document.getElementById("at-a-glance");
+    if (g) g.replaceChildren();
+    const sk = document.createElement("div");
+    sk.className = "skeleton-results";
+    list.replaceChildren(sk);
+  }
+  return true;
+};
+// Back/forward to a search this page has just shown: its results come from memory, not another request (task 344.5:
+// "going back to something just opened is instant"). Only a real (browser) back/forward, never our own switch above.
+const BACKC = new Map();
+let backAt = -1e9;
+addEventListener("popstate", (e) => { if (e.isTrusted) backAt = performance.now(); }, true);
+const backKey = (input, init) => {
+  try {
+    if (String((init && init.method) || (input && input.method) || "GET").toUpperCase() !== "GET") return "";
+    const u = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url, location.href);
+    return u.origin === location.origin && /^\/api\/(?:search|tab-search)(?:\/stream)?$/.test(u.pathname) ? u.pathname + u.search : "";
+  } catch { return ""; }
+};
+const fetchB = (input, init) => {
+  const k = backKey(input, init);
+  if (!k) return _fetch0(input, init);
+  const c = BACKC.get(k);
+  if (c && performance.now() - backAt < 3000) return Promise.resolve(new Response(c.t, { status: 200, headers: { "Content-Type": c.ty } }));
+  return _fetch0(input, init).then((r) => {
+    if (r.ok) r.clone().text().then((t) => { BACKC.delete(k); BACKC.set(k, { t, ty: r.headers.get("Content-Type") || "application/json" }); if (BACKC.size > 12) BACKC.delete(BACKC.keys().next().value); }, () => {});
+    return r;
+  });
+};
 // f in idle time, at the latest after ms; late = the wait where the browser has no idle callback (audit U8)
 const idle = (f, ms = 1500, late = 50) => (typeof requestIdleCallback === "function" ? requestIdleCallback(f, { timeout: ms }) : setTimeout(f, late));
 const pageOf = (k = location.href) => { try { return Number(keyURL(k).searchParams.get("page") || 1) || 1; } catch { return 1; } };
@@ -4947,6 +4995,8 @@ document.addEventListener("click", (e) => {
   const t = e.target && e.target.closest ? e.target : null;
   if (t) for (const [sel, fn] of CLICKS) { const el = t.closest(sel); if (el) fn(e, el); }
 });
+// Our own links to another search (the Only line, a dictionary word): in place too; a new tab still opens as a link
+onClick("a.ct-only, a.ct-dict-sl", (e, a) => { goSearch(a.href, e); });
 const resultUrl = (el) => (el && (el.dataset.resultUrl || el.querySelector?.("a.result-title")?.href)) || "";
 const shaped = (q = curQ()) => SHOW.plain !== false && !!(CT.shapeOf(q) || CT.filterSite(q) || /(?:^|\s)site:\S/i.test(q));
 
@@ -7061,7 +7111,7 @@ const tools = () => {
       if (v("site")) parts.push(`site:${v("site").replace(/^https?:\/\//, "").replace(/\/.*$/, "")}`);
       if (v("ft")) parts.push(`filetype:${v("ft").replace(/^\./, "")}`);
       const nq = parts.filter(Boolean).join(" ");
-      if (nq) location.href = goTo(nq);
+      if (nq) { const to = goTo(nq); if (!goSearch(to)) location.href = to; } // task 344.5: in place, as a tab
     });
     tabs.after(f);
     topGap();
@@ -8234,7 +8284,7 @@ const slSearch = (host) => {
   f.addEventListener("submit", (e) => {
     e.preventDefault();
     const q = `${i.value.trim() || curQ()} site:${host}`;
-    try { const u = new URL(location.href); u.searchParams.set("q", q); u.searchParams.delete("page"); location.href = u.pathname + u.search; } catch { location.href = `?q=${encodeURIComponent(q)}`; }
+    const to = goTo(q); if (!goSearch(to)) location.href = to; // task 344.5: in place, as a tab
   });
   return f;
 };
@@ -10598,8 +10648,8 @@ const starsPass = () => {
 // first meaning (most of the top results) is the plain search and is marked by default; every other pill switches the
 // WHOLE search to it ("mercury planet": engines, results, box, every tab). The row is kept for this browser tab
 // (sessionStorage ct-mean: {base, chips}), so a switched search and every tab show the same row with that pill
-// marked. Drawn in the pass that draws the results only (its data comes with them: server ctResults waits for it),
-// never later: it never moves what's on screen. One meaning: no row.
+// marked. A new row is drawn in the pass that draws the results only (its data comes with them: server ctResults waits
+// for it), never later: it never moves what's on screen; a kept row is drawn at once (task 344.5). One meaning: no row.
 // Task 163: this search as meant (server/07 meantSwap / readMeant): pills and cards are judged by it, not by a typed
 // word nobody writes. "Search instead" = as typed.
 const meantQ = (q = curQ()) => { try { const m = globalThis.__ctMEANT; return m && m.to && m.q === lower(q) && !new URL(location.href).searchParams.has("ct_keep") ? m.to : q; } catch { return q; } };
@@ -10633,27 +10683,60 @@ const meanBox = () => {
   const typed = st && CT.meaningTyped(st.chips, st.base, curQ());
   if (typed && box.value !== typed) box.value = typed;
 };
+// ⚑ 1797708227452 ("the pill row should always be on top of everything"): the row goes above the answer box and
+// the typo line too (#results-main's first box), not into the results list under them
+const meanDraw = (row) => {
+  document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
+  if (!row) return;
+  const main = document.getElementById("results-main"), list = document.getElementById("results-list"), r = row.nodeType ? row : meanRow(row);
+  if (main && list && main.contains(list)) main.prepend(r); else if (list) list.prepend(r);
+};
+// Task 344.5: while a search is loading, room for a row only when this device's last searches of the kind had one (the
+// skeleton's own guess, page/07 predTop: a read of what is saved here, no request, no wait): the row's height, empty
+let meanHoldKey = "";
+const meanHold = (key, list) => {
+  // no results and nothing loading (an error, "no results"): no room kept
+  if (!list.querySelector(".skeleton-results, .skeleton-image-grid")) { if (document.querySelector(".ct-mean-hold")) meanDraw(null); return; }
+  const q = curQ().toLowerCase();
+  const likely = SKP && SKP.q === q && SKP.ty === curType() && SKP.pm === 1;
+  if (meanHoldKey === key) return;
+  meanHoldKey = key;
+  if (!likely) { meanDraw(null); return; }
+  const h = mk("nav", "ct-mean ct-mean-hold");
+  h.setAttribute("aria-hidden", "true");
+  h.style.visibility = "hidden";
+  h.append(mk("span", "ct-mean-a", " "));
+  meanDraw(h);
+};
 const meanPass = () => {
   if (SHOW.mean !== false) meanBox();
   const key = searchId(), list = document.getElementById("results-list");
   if (!list || SHOW.mean === false || meanKey === key || drawnFor === key) return;
   const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((x) => x.style.display !== "none");
-  if (!rows.length) return;
   const q = meantQ();
   let row = meanKept(q);
+  // Task 344.5 (Alex: "the pills shouldnt disappear while loading"): a search the kept row belongs to (a tapped pill, a
+  // tab, a reload) shows it at once, before the first paint, the tapped pill marked; never another search's row
+  if (!rows.length) {
+    if (row) { meanKey = key; meanDraw(row); } else meanHold(key, list);
+    return;
+  }
   if (!row) {
     const d = ready("kp", key);
     if (d === undefined) return; // still waiting: the next pass before paint tries again
     row = meanOwn(q, d && d.kp, rows);
   }
   meanKey = key;
-  document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
-  if (!row) return;
-  // ⚑ 1797708227452 ("the pill row should always be on top of everything"): the row goes above the answer box and
-  // the typo line too (#results-main's first box), not into the results list under them
-  const main = document.getElementById("results-main"), r = meanRow(row);
-  if (main && main.contains(list)) main.prepend(r); else list.prepend(r);
+  meanDraw(row);
 };
+// A pill switches in place (page/01 goSearch, the one path for pills, tabs' neighbours, filters and Tools): marked in
+// the same frame as the tap; the row itself stays where it is
+onClick("a.ct-mean-a", (e, a) => {
+  if (!goSearch(a.href, e)) return;
+  for (const x of a.parentElement.querySelectorAll(".ct-mean-cur")) { x.classList.remove("ct-mean-cur"); x.removeAttribute("aria-current"); }
+  a.classList.add("ct-mean-cur");
+  a.setAttribute("aria-current", "true");
+});
 
 // ===== Glance card (v104; replaces the knowledge and product panels) =====
 // One card, the same on phone and PC and on every tab it shows on: name, a muted what-it-is line, a few decision facts
@@ -11030,10 +11113,15 @@ const tabRescue = () => {
   document.addEventListener("click", (e) => {
     const tab = e.target && e.target.closest ? e.target.closest("#results-tabs .results-tab") : null;
     if (!tab || repeating) return; // our own repeated taps never start another rescue
+    // task 344.5: the tapped tab is marked in the next frame, not when degoog's search gets going; so "taken" is
+    // degoog's own new history entry for it (SG moves), not the underline
+    const was = tab.classList.contains("active"), sg0 = SG;
+    if (!was && tab.style.display !== "none") for (const t of tab.parentElement.querySelectorAll(".results-tab")) t.classList.toggle("active", t === tab);
+    if (was) return;
     const id = ++rescueId;
     const t0 = Date.now();
     const tick = () => {
-      if (id !== rescueId || !tab.isConnected || tab.classList.contains("active") || Date.now() - t0 > 12000) return;
+      if (id !== rescueId || !tab.isConnected || SG !== sg0 || Date.now() - t0 > 12000) return;
       repeating = true; try { tab.click(); } finally { repeating = false; }
       setTimeout(tick, 450);
     };

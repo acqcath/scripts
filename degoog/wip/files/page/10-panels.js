@@ -101,8 +101,8 @@ const starsPass = () => {
 // first meaning (most of the top results) is the plain search and is marked by default; every other pill switches the
 // WHOLE search to it ("mercury planet": engines, results, box, every tab). The row is kept for this browser tab
 // (sessionStorage ct-mean: {base, chips}), so a switched search and every tab show the same row with that pill
-// marked. Drawn in the pass that draws the results only (its data comes with them: server ctResults waits for it),
-// never later: it never moves what's on screen. One meaning: no row.
+// marked. A new row is drawn in the pass that draws the results only (its data comes with them: server ctResults waits
+// for it), never later: it never moves what's on screen; a kept row is drawn at once (task 344.5). One meaning: no row.
 // Task 163: this search as meant (server/07 meantSwap / readMeant): pills and cards are judged by it, not by a typed
 // word nobody writes. "Search instead" = as typed.
 const meantQ = (q = curQ()) => { try { const m = globalThis.__ctMEANT; return m && m.to && m.q === lower(q) && !new URL(location.href).searchParams.has("ct_keep") ? m.to : q; } catch { return q; } };
@@ -136,27 +136,60 @@ const meanBox = () => {
   const typed = st && CT.meaningTyped(st.chips, st.base, curQ());
   if (typed && box.value !== typed) box.value = typed;
 };
+// ⚑ 1797708227452 ("the pill row should always be on top of everything"): the row goes above the answer box and
+// the typo line too (#results-main's first box), not into the results list under them
+const meanDraw = (row) => {
+  document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
+  if (!row) return;
+  const main = document.getElementById("results-main"), list = document.getElementById("results-list"), r = row.nodeType ? row : meanRow(row);
+  if (main && list && main.contains(list)) main.prepend(r); else if (list) list.prepend(r);
+};
+// Task 344.5: while a search is loading, room for a row only when this device's last searches of the kind had one (the
+// skeleton's own guess, page/07 predTop: a read of what is saved here, no request, no wait): the row's height, empty
+let meanHoldKey = "";
+const meanHold = (key, list) => {
+  // no results and nothing loading (an error, "no results"): no room kept
+  if (!list.querySelector(".skeleton-results, .skeleton-image-grid")) { if (document.querySelector(".ct-mean-hold")) meanDraw(null); return; }
+  const q = curQ().toLowerCase();
+  const likely = SKP && SKP.q === q && SKP.ty === curType() && SKP.pm === 1;
+  if (meanHoldKey === key) return;
+  meanHoldKey = key;
+  if (!likely) { meanDraw(null); return; }
+  const h = mk("nav", "ct-mean ct-mean-hold");
+  h.setAttribute("aria-hidden", "true");
+  h.style.visibility = "hidden";
+  h.append(mk("span", "ct-mean-a", " "));
+  meanDraw(h);
+};
 const meanPass = () => {
   if (SHOW.mean !== false) meanBox();
   const key = searchId(), list = document.getElementById("results-list");
   if (!list || SHOW.mean === false || meanKey === key || drawnFor === key) return;
   const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((x) => x.style.display !== "none");
-  if (!rows.length) return;
   const q = meantQ();
   let row = meanKept(q);
+  // Task 344.5 (Alex: "the pills shouldnt disappear while loading"): a search the kept row belongs to (a tapped pill, a
+  // tab, a reload) shows it at once, before the first paint, the tapped pill marked; never another search's row
+  if (!rows.length) {
+    if (row) { meanKey = key; meanDraw(row); } else meanHold(key, list);
+    return;
+  }
   if (!row) {
     const d = ready("kp", key);
     if (d === undefined) return; // still waiting: the next pass before paint tries again
     row = meanOwn(q, d && d.kp, rows);
   }
   meanKey = key;
-  document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
-  if (!row) return;
-  // ⚑ 1797708227452 ("the pill row should always be on top of everything"): the row goes above the answer box and
-  // the typo line too (#results-main's first box), not into the results list under them
-  const main = document.getElementById("results-main"), r = meanRow(row);
-  if (main && main.contains(list)) main.prepend(r); else list.prepend(r);
+  meanDraw(row);
 };
+// A pill switches in place (page/01 goSearch, the one path for pills, tabs' neighbours, filters and Tools): marked in
+// the same frame as the tap; the row itself stays where it is
+onClick("a.ct-mean-a", (e, a) => {
+  if (!goSearch(a.href, e)) return;
+  for (const x of a.parentElement.querySelectorAll(".ct-mean-cur")) { x.classList.remove("ct-mean-cur"); x.removeAttribute("aria-current"); }
+  a.classList.add("ct-mean-cur");
+  a.setAttribute("aria-current", "true");
+});
 
 // ===== Glance card (v104; replaces the knowledge and product panels) =====
 // One card, the same on phone and PC and on every tab it shows on: name, a muted what-it-is line, a few decision facts

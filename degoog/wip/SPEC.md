@@ -125,6 +125,18 @@ No reason = remove it or find the right value; counts follow what is actually wo
   description (no one-word guessing); nothing is learned from logged searches.
 - Swiping the card sideways = the next or previous meaning (not from the screen edges, where the browser's back swipe lives).
 
+### Meanings, and loading
+Task 344.5, from Alex's ⚑ 1798655521905, talked over in the dg chat 2026-12-30. His words: "the pills shouldnt disappear while loading. can we make sure this experience is unfiied and intuitive as possible in many ways. lets look at things (usually loading transitions between buttons)".
+The rule put to him, and his answers:
+- What is tapped lights up right away.
+- Everything above the results stays put: search bar, tabs, pills.
+- "Only the area below changes. It shows the grey loading shapes, then the results." -> "completely agree"
+- Going back to something just opened is instant.
+- A brand-new search: room for the pill row is kept only when pills are likely, by the guess the loading shapes already make (page/07 predTop) -> "yeah agree. also wdym if its likely doesnt that add latency tryna calc". So the guess stays a read of what this device saved: no request, no wait.
+- "can we make sure absolutely everything is unfieid via tests"
+
+How: pills, tabs, the Only line, dictionary words, the "Search <site>" box and the Tools fields all switch in place through degoog's own search start (page/01 goSearch); open in a new tab still works. The top box belongs to the area below the pills. Real page changes kept: an archived copy (another site) and "Search instead" (its address carries ct_keep, which degoog's own start drops).
+
 ## 5. The top box
 "keep rethinking the snippet seriously. it needs to be better and right now theyre not all answering what i actually need from them"; "speed and reliability and best results, accurate, well sourced, relevant, something i actually want to know".
 Everything in the top box is one technology: "like the large format is still a snippet. everything is going into this snippet technology" / "that doesnt just apply to the larger format, everything interesting we're pursuing that should be in the top box is synonymous with the snippet and should utilize the same core ideas". A new card kind or size extends
