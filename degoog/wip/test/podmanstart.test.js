@@ -15,8 +15,8 @@ const ps = WIN ? "powershell.exe" : "pwsh";
 const have = spawnSync(ps, ["-NoProfile", "-Command", "1"], { encoding: "utf8" }).status === 0;
 
 // mode: "hang" = the first machine start never returns; "refuse" = says running, ps refused until wsl --shutdown;
-// "healthy" = already running and answering
-function run(mode) {
+// "healthy" = already running and answering; bare = podman.exe is found on PATH as on the PC, not named by CT_PODMAN
+function run(mode, bare) {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "ct-pstart-"));
   const fake = path.join(d, "fake.js"), calls = path.join(d, "calls.txt"), st = path.join(d, "state.txt"), broke = path.join(d, "broke.txt");
   if (mode === "refuse") fs.writeFileSync(broke, "1");
@@ -46,13 +46,13 @@ else if (a.startsWith("ps -q")) console.log("c1");
     pm = path.join(d, "podman.cmd"); fs.writeFileSync(pm, `@"${bun}" "${fake}" %*\r\n`);
     wsl = path.join(d, "wsl.cmd"); fs.writeFileSync(wsl, `@"${bun}" "${fake}" wsl %*\r\n`);
   } else {
-    pm = path.join(d, "podman"); fs.writeFileSync(pm, `#!/bin/sh\nexec "${bun}" "${fake}" "$@"\n`); fs.chmodSync(pm, 0o755);
+    pm = path.join(d, bare ? "podman.exe" : "podman"); fs.writeFileSync(pm, `#!/bin/sh\nexec "${bun}" "${fake}" "$@"\n`); fs.chmodSync(pm, 0o755);
     wsl = path.join(d, "wsl"); fs.writeFileSync(wsl, `#!/bin/sh\nexec "${bun}" "${fake}" wsl "$@"\n`); fs.chmodSync(wsl, 0o755);
   }
   fs.mkdirSync(path.join(d, "clean-titles"));
   const t0 = Date.now();
   const r = spawnSync(ps, ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", path.join(import.meta.dir, "..", "files", "podman-start.ps1")], {
-    env: { ...process.env, LOCALAPPDATA: d, CT_PODMAN: pm, CT_WSL: wsl, CT_START_MS: "2000" }, stdio: "ignore", timeout: 60000,
+    env: { ...process.env, PATH: d + path.delimiter + process.env.PATH, LOCALAPPDATA: d, CT_PODMAN: bare ? "" : pm, CT_WSL: wsl, CT_START_MS: "2000" }, stdio: "ignore", timeout: 60000,
   });
   const log = fs.existsSync(calls) ? fs.readFileSync(calls, "utf8").split("\n").filter(Boolean) : [];
   // Windows: clean-titles\podman-start.txt; Linux's pwsh takes the backslash as part of the file name
@@ -89,6 +89,16 @@ test.skipIf(!have)("healthy podman: nothing is stopped or restarted, the contain
   expect(log).not.toContain("wsl --shutdown");
   expect(log).not.toContain("machine stop");
   expect(log.filter((l) => l === "machine start").length).toBe(1);
+  expect(log).toContain("start c1");
+  expect(txt).toMatch(/started; failed: \s*$/);
+}, 90000);
+
+// v586: every test named its podman, so none saw that without CT_PODMAN the script's own podman.exe function called itself without end
+// (2026-12-30 20:31: "failed: podman (not answering)" while podman answered, and nothing was started). Windows can't fake an .exe.
+test.skipIf(!have || WIN)("podman.exe found on PATH, as on the PC: the containers start", () => {
+  const { r, log, txt } = run("healthy", true);
+  expect(r.error?.code).toBeUndefined();
+  expect(log).not.toContain("wsl --shutdown");
   expect(log).toContain("start c1");
   expect(txt).toMatch(/started; failed: \s*$/);
 }, 90000);

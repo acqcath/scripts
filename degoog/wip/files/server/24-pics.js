@@ -121,8 +121,8 @@ export const commonsUrl = (file, w = 330) => `https://commons.wikimedia.org/w/in
 // A film/show's cast [{id, role}] -> [{n: name, r: role, p: photo}] (P18 of each actor; one labels ask + one claims ask each)
 export const pcCast = async (cast) => {
   const ids = [...new Set(cast.flatMap((c) => [c.id, c.role]).filter((x) => /^Q\d+$/.test(x || "")))];
-  const [lab, ...cl] = await Promise.all([wdGet({ action: "wbgetentities", ids: ids.join("|"), props: "labels", languages: "en" }), ...cast.map((c) => wdGet({ action: "wbgetclaims", entity: c.id, property: "P18" }))]);
-  const name = (id) => { const e = id && lab && lab.entities && lab.entities[id]; return (e && e.labels && e.labels.en && e.labels.en.value) || ""; };
+  const [lab, ...cl] = await Promise.all([wdGet({ action: "wbgetentities", ids: ids.join("|"), props: "labels", languages: "en|mul" }), ...cast.map((c) => wdGet({ action: "wbgetclaims", entity: c.id, property: "P18" }))]);
+  const name = (id) => { const e = id && lab && lab.entities && lab.entities[id]; const l = e && e.labels && (e.labels.en || e.labels.mul); return (l && l.value) || ""; };
   return cast.map((c, i) => {
     const f = cl[i] && cl[i].claims ? wdBest(cl[i].claims.P18).map(wdValue).find((x) => typeof x === "string") : "";
     return { n: name(c.id), r: name(c.role), p: f ? pcUrl(commonsUrl(f, 120)) : "" };

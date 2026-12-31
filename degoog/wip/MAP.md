@@ -38,7 +38,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **Shared fetch helper: every outside request goes through here (timeout, size cap, never throws)** :2
   - `net` :8
 
-## server/03-data.js (727 lines)
+## server/03-data.js (831 lines)
 - **AI-image sites, Images tab only (laylavish's HUGE AI Blocklist)** :2
   - `aiDomains` :12
   - `aiFile` :27
@@ -70,43 +70,51 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `eolFor` :200
 - **Wikidata facts for the answer card** :216
   - `why` :221
-  - `wdSlot` :229
-  - `wdFree` :230
-  - `wdGet` :231
-  - `wdBest` :247
-  - `wdValue` :252
-  - `wdOne` :261
-  - `wdFor` :288
-- **CMU course data (ScottyLabs' public CMU Courses API, no login)** :305
-  - `semStart` :309
-  - `cmuFor` :311
-- **Knowledge panel data (Wikidata + Wikipedia), server part** :331
-  - `kpRows` :376
-  - `kpLate` :395
-  - `kpDesc` :398
-  - `kpPlan` :403
-  - `ibDate` :426
-  - `ibTpl` :432
-  - `ibClean` :445
-  - `kpInfobox` :455
-  - `hostOf` :484
-  - `kpText` :487
-  - `fillAdd` :512
-  - `fillStatus` :519
-  - `fdaUrl` :529
-  - `fdaStr` :534
-  - `fdaSide` :535
-  - `fdaPurpose` :548
-  - `fdaFacts` :553
-  - `kpCard` :567
-  - `kpById` :630
-  - `kpSeed` :645
-  - `kpPeek` :646
-  - `kpFor` :654
-  - `kpByTitle` :667
-  - `wdIds` :687
-  - `islandOf` :688
-  - `kpRun` :694
+  - `wdSpec` :235
+  - `wdSlot` :242
+  - `wdFree` :243
+  - `wdGet` :244
+  - `wdBest` :263
+  - `wdValue` :268
+  - `wdLabels` :278
+  - `wdVals` :286
+  - `wdExtra` :288
+  - `wdOne` :297
+  - `wdRev` :348
+  - `pubchemFor` :367
+  - `nasaMoons` :377
+  - `nasaMoonsOf` :383
+  - `wdFor` :392
+- **CMU course data (ScottyLabs' public CMU Courses API, no login)** :409
+  - `semStart` :413
+  - `cmuFor` :415
+- **Knowledge panel data (Wikidata + Wikipedia), server part** :435
+  - `kpRows` :480
+  - `kpLate` :499
+  - `kpDesc` :502
+  - `kpPlan` :507
+  - `ibDate` :530
+  - `ibTpl` :536
+  - `ibClean` :549
+  - `kpInfobox` :559
+  - `hostOf` :588
+  - `kpText` :591
+  - `fillAdd` :616
+  - `fillStatus` :623
+  - `fdaUrl` :633
+  - `fdaStr` :638
+  - `fdaSide` :639
+  - `fdaPurpose` :652
+  - `fdaFacts` :657
+  - `kpCard` :671
+  - `kpById` :734
+  - `kpSeed` :749
+  - `kpPeek` :750
+  - `kpFor` :758
+  - `kpByTitle` :771
+  - `wdIds` :791
+  - `islandOf` :792
+  - `kpRun` :798
 
 ## server/04-pages.js (588 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
@@ -1710,7 +1718,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **The AI answer's size (v282, NEXT task 42; SPEC.md AI answer: "really be logical here")** :923
   - `aiSize` :933
 
-## answers/01-math.js (107 lines)
+## answers/01-math.js (171 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :3
   - `fmtNum` :12
   - `exact` :25
@@ -1719,6 +1727,9 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `tokenize` :33
   - `parse` :51
   - `calc` :83
+  - `chemAtoms` :111
+  - `gcd` :124
+  - `balance` :125
 
 ## answers/02-units.js (321 lines)
   - `longest` :5
@@ -1779,17 +1790,22 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `uuidAnswer` :146
   - `toolLink` :153
 
-## answers/06-facts.js (135 lines)
+## answers/06-facts.js (235 lines)
   - `eolOf` :14
   - `eolQuery` :17
   - `dayText` :29
   - `isDate` :30
   - `eolAnswer` :32
-  - `wdQuery` :67
-  - `wdDay` :75
-  - `ageAt` :83
-  - `hav` :90
-  - `wdAnswer` :92
+  - `wdQuery` :86
+  - `wdDay` :107
+  - `ageAt` :115
+  - `hav` :122
+  - `wdAnswer` :124
+  - `wdQty` :169
+  - `big` :170
+  - `deg` :171
+  - `names` :172
+  - `wdMore` :173
 
 ## answers/07-cards.js (216 lines)
   - `pct` :6
