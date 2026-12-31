@@ -128,9 +128,8 @@ const scroller = () => {
   wrap.upd = () => requestAnimationFrame(upd);
   return [wrap, row];
 };
-// Images row tile's width before its picture arrives (task 60): the shape pictures had on this device's Images tab
-// (frameAR, page/07: "1 / h:w"), as width / height
-const imFrame = () => { const hw = parseFloat(String(frameAR()).split("/")[1]); return (hw > 0 ? Math.min(2, Math.max(0.5, 1 / hw)) : 1.4).toFixed(3); };
+// Images row tile's width / height before its picture arrives (task 60)
+const imFrame = () => "1.400";
 // ⚑ report (Alex, 2026-12-11: "a lot of things popping up in discussions and forums ... lets keep it to 3"): a list box
 // (threads, papers) on Web holds at most 3; worth still decides how many up to it; "More …" opens the full tab.
 // task 265 (Alex: "it just goes on for so long", the same box again): 2, shared by every list box (threads, papers, a

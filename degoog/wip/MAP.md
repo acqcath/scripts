@@ -1291,38 +1291,42 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `globalThis.__ctLog` :732
   - `globalThis.__ctRecBugs` :733
 
-## page/07-layout.js (420 lines)
+## page/07-layout.js (439 lines)
   - `topGap` :5
   - `gapSoon` :102
   - `gapSkip` :111
 - **Loading skeletons in the shape of what comes** :126
-  - `skelGet` :133
-  - `skelPut` :134
-  - `skelKey` :135
-  - `restRect` :141
-  - `textTop` :147
-  - `skelBlock` :151
-  - `skelShape` :153
-  - `skelLearn` :182
-  - `skelDefRows` :213
-  - `sk0Key` :223
-  - `sk0Drop` :224
-  - `sk0Rec` :227
-  - `sk0Put` :228
-  - `skelHeld` :252
-  - `skel` :260
-- **Right expectations before anything loads (task 76)** :328
-  - `predGet` :334
-  - `predK` :335
-  - `predNote` :337
-  - `predTop` :338
-  - `predFinal` :347
-  - `frameAR` :373
-  - `picLoad` :378
-  - `thumbLoad` :400
-  - `noUsage` :412
+  - `imPat` :135
+  - `skelGet` :137
+  - `skelPut` :138
+  - `skelKey` :139
+  - `restRect` :145
+  - `textTop` :151
+  - `skelBlock` :155
+  - `skelShape` :157
+  - `skelLearn` :186
+  - `skelDefRows` :211
+  - `sk0All` :225
+  - `pillH` :226
+  - `sk0Learn` :228
+  - `sk0Key` :243
+  - `sk0Drop` :244
+  - `sk0Rec` :247
+  - `sk0Put` :248
+  - `skelHeld` :270
+  - `skel` :278
+- **Right expectations before anything loads (task 76)** :345
+  - `predGet` :351
+  - `predK` :352
+  - `predNote` :354
+  - `predTop` :355
+  - `predFinal` :364
+  - `frameAR` :390
+  - `picLoad` :397
+  - `thumbLoad` :419
+  - `noUsage` :431
 
-## page/08-blocks.js (519 lines)
+## page/08-blocks.js (518 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
   - `slSearch` :5
   - `ytId` :21
@@ -1339,22 +1343,22 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `favImg` :103
   - `moreBtn` :110
   - `scroller` :119
-  - `imFrame` :133
-  - `section` :142
-  - `forumRow` :145
-  - `siteName` :164
-  - `videoCard` :165
-  - `storyCard` :190
-  - `vidBoxStack` :202
-  - `used` :229
-  - `shown` :230
-  - `fmtNow` :234
-  - `isBox` :235
-  - `placeAt` :236
-  - `rkBox` :255
-  - `rkSlots` :256
-  - `rkReport` :266
-  - `groups` :279
+  - `imFrame` :132
+  - `section` :141
+  - `forumRow` :144
+  - `siteName` :163
+  - `videoCard` :164
+  - `storyCard` :189
+  - `vidBoxStack` :201
+  - `used` :228
+  - `shown` :229
+  - `fmtNow` :233
+  - `isBox` :234
+  - `placeAt` :235
+  - `rkBox` :254
+  - `rkSlots` :255
+  - `rkReport` :265
+  - `groups` :278
 
 ## page/09a-ai-spot.js (47 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
