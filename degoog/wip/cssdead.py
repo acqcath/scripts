@@ -71,7 +71,7 @@ def parse(css):
         i += 1
     return decls, blocks
 
-def dead(css):
+def overridden(css):
     decls, _ = parse(css)
     last = {}  # (ctx, prop) -> list of later decl indexes, walked from the end
     out = []
@@ -107,6 +107,10 @@ def twice(css):
                     out.append((s, prop, [d, e])); break
     return out
 
+def dead(css):
+    """What build.py refuses: overridden declarations, and (task 359) a property set twice for one selector."""
+    return overridden(css) + [(d, e) for _, _, (d, e) in twice(css)]
+
 def line(css, pos): return css.count('\n', 0, pos) + 1
 
 def cut(css, spans):
@@ -123,7 +127,7 @@ def cut(css, spans):
     return '\n'.join(out)
 
 def fix(css):
-    css = cut(css, [(d['start'], d['end']) for d, _ in dead(css)])
+    css = cut(css, [(d['start'], d['end']) for d, _ in overridden(css)])
     while True:  # rules left with nothing but whitespace/comments inside: removed with their header
         _, blocks = parse(css)
         empty = [bl for bl in blocks if bl['close'] is not None and not bl['head'].startswith('@')
@@ -135,7 +139,7 @@ def fix(css):
 if __name__ == '__main__':
     p = 'files/custom.css'
     css = open(p, encoding='utf-8').read()
-    ds = dead(css)
+    ds = overridden(css)
     for d, e in ds:
         print(f"custom.css:{line(css, d['start'])} {' > '.join(d['ctx'])} {{ {d['prop']}: {d['val']}{' !important' if d['imp'] else ''} }}"
               f"  dead: overridden at :{line(css, e['start'])} ({e['val']}{' !important' if e['imp'] else ''})")
