@@ -377,6 +377,16 @@ Per category:
     for moon counts); no fact tables in the code; source down = no box. Balancing an equation is math, done locally. The
     answer card look (only the pieces each fact needs), no new style.
 
+Each thing once (task 349, Alex 2026-12-30, ⚑ "bro shit is so repetitive in this thing. why so much of the same info"; dg chat: "just go thru the snippets rn. and get rid of repetitive shit. like mine was 5 minute timer and it said 4 minutes in so many places like it was weird idk";
+"make sure the things are all efificinet oand dont have unnecssary bs like "bneeps when  its doen" as an example. figure out myy meanin. maake the snipppets optimal and optimally sized and great for info scnaning and esay to use intuivei clear and awesoome and user friednly but kinda minimalist";
+"dont cut most things, i meant cut things that arent necessary for understandin gshow shit works and acutally using it well"). Each piece passes one question: would he understand or use this box worse without it? Yes = it stays; in doubt it stays; no line is added to fill a gap.
+- (1) each fact is on a box once; (2) no fact is lost; (3) the search is echoed only where it shows how it was read; (4) nothing else
+  about the look changes and no box jumps or gets a blank line; (5) a test finds repeats by itself, in new boxes too (test/repeats349.test.js);
+  (6) the answer is the first thing read and the largest, what explains it is one short line; (7) a box is as tall as what it holds, on
+  phone and PC, with no empty line, and keeps that height while used and while live data loads; (8) a control says what it does and sits by what it changes.
+- Timer: Timer, 5:00 and its buttons, no line under it; its state (Ends at 10:20 PM, Paused, Time's up) in the head's right corner.
+- What a tap copies and what a screen reader hears stay complete.
+
 ## 8. Dictionary-like things
 "how about definitions  or anything related never appear anywhere unless i explicitly say definition or some equivalent thing or related thing"
 "i thought dictionary shouldnt show up ever unless i do [a definition] search"

@@ -128,11 +128,28 @@ export const deeplUrl = (q) => {
 };
 
 // ----- The one local answer for a search, or null. CMU course numbers are left to the CMU card (network). -----
+// Task 349 (Alex: "why so much of the same info"): a box says each thing once. A line under the value that only
+// says the answer again ("15% of 80 = 12" under 12, "0xFF = 255" under 0xFF) keeps the part that shows how it was read;
+// a year the head already names ("Ramadan 2027") isn't written again in the value. What a tap copies stays whole.
+const ansOnce = (r) => {
+  if (!r || r.value == null) return r;
+  let v = String(r.value), out = r;
+  const ym = /(?:^|\s)(\d{4})\??$/.exec(String(r.label || ""));
+  if (r.kind === "date" && ym && v.includes(`, ${ym[1]}`)) { v = v.split(`, ${ym[1]}`).join(""); out = { ...out, value: v, copy: out.copy || r.value, say: r.value }; }
+  if (typeof r.detail !== "string" || r.cv) return out; // a converter draws its own rule line, not this one
+  const vs = [v, v.replace(/^[+]/, "")];
+  const segs = r.detail.split(" · ").map((x) => {
+    let t = x;
+    for (const w of vs) { if (t.endsWith(` = ${w}`)) t = t.slice(0, -(w.length + 3)); if (t.startsWith(`${w} = `)) t = t.slice(w.length + 3); }
+    return t;
+  }).filter((t) => t && !vs.includes(t));
+  return { ...out, detail: segs.join(" · ") };
+};
 export const answer = (q, now = Date.now(), data = {}) => {
   const s = String(q || "").trim();
   if (!s || s.length > 200 || s.startsWith("!")) return null;
   if (/^\d{2}-\d{3}\b/.test(s)) return null;
-  return chance(s) || timers(s, now) || moreCalc(s, now) || pattern(s) || balance(s) || devTools(s, now) || toolLink(s) || uuidAnswer(s) || convert(s) || ovenGas(s) || paperSize(s) || tireSize(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || calLocal(s, now) || dateMath(s, now) || calc(s);
+  return ansOnce(chance(s) || timers(s, now) || moreCalc(s, now) || pattern(s) || balance(s) || devTools(s, now) || toolLink(s) || uuidAnswer(s) || convert(s) || ovenGas(s) || paperSize(s) || tireSize(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || calLocal(s, now) || dateMath(s, now) || calc(s));
 };
 
 // ----- People also ask: is a page about the question? -----

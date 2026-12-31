@@ -26,6 +26,9 @@ export const cdLeft = (ms) => {
   const h = Math.floor(r / 3600), m = Math.floor((r % 3600) / 60), s = r % 60, p = (x) => String(x).padStart(2, "0");
   return d ? `${d.toLocaleString("en-US")} ${d === 1 ? "day" : "days"} ${p(h)}:${p(m)}:${p(s)}` : `${h}:${p(m)}:${p(s)}`;
 };
+// Task 349: the countdown's line names only what its head doesn't: the weekday (and the month and day when the head is a
+// name, "Countdown to Christmas"); the year only when the day is more than a year away
+const cdDay = (p, left) => p.d.toLocaleDateString("en-US", { weekday: "long", ...(p.name ? { month: "long", day: "numeric" } : {}), ...(left > 366 * 864e5 ? { year: "numeric" } : {}) });
 export const timers = (q, nowMs = Date.now()) => {
   const s = String(q || "").trim().toLowerCase().replace(/[?!.]+$/, "").replace(/\s+/g, " ");
   let m, sec;
@@ -33,7 +36,7 @@ export const timers = (q, nowMs = Date.now()) => {
   // timer: "timer", "timer 5 minutes", "set a timer for 10 min", "5 minute timer", "countdown 90 seconds"
   if (/^(?:(?:online|set an?|start an?|set|start) )?(?:countdown )?timer(?: online)?$/.test(s)) sec = 300;
   else if ((m = /^(?:(?:set|start)(?: an?)? )?(?:countdown )?(?:timer|countdown)(?: for)? (.+)$/.exec(s)) || (m = /^(?:set (?:an? )?)?(.+?) (?:countdown )?timer$/.exec(s))) sec = tmDur(m[1].replace(/^(\d+)-/, "$1 "));
-  if (sec) return { kind: "timer", t: "timer", sec, label: "Timer", src: tmSay(sec), value: tmClock(sec) };
+  if (sec) return { kind: "timer", t: "timer", sec, label: "Timer", src: "", value: tmClock(sec), say: tmSay(sec) };
   // countdown to a day: "countdown to jan 1", "countdown to christmas", "new year countdown" (local midnight of that day)
   if ((m = /^(?:countdown|count down|time left|how long) (?:to|until|till|til) (.+)$/.exec(s)) || (m = /^(.+?) count ?down$/.exec(s))) {
     const now = new Date(nowMs), p = parseDay(m[1].replace(/^the /, ""), now);
@@ -41,7 +44,7 @@ export const timers = (q, nowMs = Date.now()) => {
     if (!p.y && p.d.getTime() <= nowMs) p.d = p.f ? p.f(now.getFullYear() + 1) : new Date(p.d.getFullYear() + 1, p.d.getMonth(), p.d.getDate());
     const at = new Date(p.d.getFullYear(), p.d.getMonth(), p.d.getDate()).getTime();
     if (at <= nowMs) return null;
-    return { kind: "timer", t: "count", at, label: `Countdown to ${p.name || p.d.toLocaleDateString("en-US", { month: "long", day: "numeric" })}`, src: "", value: cdLeft(at - nowMs), detail: `${longDate(p.d)} · 12:00 AM your time` };
+    return { kind: "timer", t: "count", at, label: `Countdown to ${p.name || p.d.toLocaleDateString("en-US", { month: "long", day: "numeric" })}`, src: "", value: cdLeft(at - nowMs), detail: `${cdDay(p, at - nowMs)} · 12:00 AM your time` };
   }
   // metronome: "metronome", "metronome 120", "metronome 90 bpm", "120 bpm metronome" (20 to 300 beats a minute)
   if ((m = /^(?:online )?metronome(?: online)?(?:(?: at)? (\d{2,3})(?: ?bpm)?)?$/.exec(s)) || (m = /^(\d{2,3}) ?bpm metronome$/.exec(s))) {

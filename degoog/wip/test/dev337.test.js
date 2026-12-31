@@ -47,7 +47,7 @@ test("dev tools: the examples give the right answer", () => {
   expect(v("chmod rwxr-xr-x")).toEqual(["chmod rwxr-xr-x", "755"]);
   expect(v("chmod 4755")[1]).toBe("rwsr-xr-x");
   expect(v("cron 0 5 * * 1")).toEqual(["Cron schedule", "At 05:00 on Monday"]);
-  expect(det("cron 0 5 * * 1")).toBe("Next: Mon, Jan 4, 2027, 5:00 AM (your time) · 0 5 * * 1");
+  expect(det("cron 0 5 * * 1")).toBe("Next: Mon, Jan 4, 2027, 5:00 AM (your time)");
   expect(v("*/15 * * * *")).toEqual(["Cron schedule", "Every 15 minutes"]);
   expect(v("cron 30 9 1 * *")[1]).toBe("At 09:30 on day 1 of the month");
   // subnets (only private / loopback and the like are named; "10.0.0.0/8" used to be read as 1000 ÷ 8 = 0)

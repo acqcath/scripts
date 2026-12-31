@@ -1,0 +1,55 @@
+timer 5 minutes
+5 minute timer
+stopwatch
+countdown to jan 1
+countdown to christmas
+metronome 120
+15% of 80
+20% tip on 85
+30 is what percent of 120
+percent change from 80 to 100
+12 x 350
+sqrt 144
+sqrt(16)+3!
+area of a circle radius 5
+255 in hex
+1994 in roman numerals
+123 in words
+is 97 prime
+factors of 36
+prime factors of 360
+gcd of 12 and 18
+lcm of 4 and 6
+10 choose 3
+average of 4 8 15
+balance h2+o2=h2o
+5 mi in km
+100 f to c
+30 mpg in l/100km
+a dozen
+2 cups flour in grams
+1 gb in mib
+45 days from today
+days until christmas
+days since jul 4 1976
+how old am i if born 1990-05-01
+week number
+zodiac sign march 3
+chinese zodiac 1990
+is 2028 a leap year
+days in february 2028
+jan 1 + 45 days
+march 14
+workdays between jan 1 and mar 1
+ramadan 2027
+md5 hello
+sha256 text
+base64 encode hello
+16px in em
+1rem in px
+cron 0 5 * * 1
+random password 16
+uuid
+time in tokyo
+3pm est to pst
+100 usd to eur
