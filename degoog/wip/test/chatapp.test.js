@@ -135,3 +135,33 @@ c.execute("update model set name='My thinker' where id='qwen4-think'"); c.commit
     expect(rows()["qwen4-think"][0]).toBe("My thinker");
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
+
+// Task 352 (Alex 2026-12-30): no account page: Tailscale Serve's header signs him in (measured on a throwaway Open WebUI v0.14.3
+// with made-up addresses: header = first visit admin on the chat page; second address = "pending"; no header = refused;
+// Serve itself sends Tailscale-User-Login and replaces one a client sends). Static checks on the installer.
+test("task 352: the two trusted-header settings are set, sign-in stays on, the port stays local, never Funnel", () => {
+  const tr = (ps.match(/\n\$chatTrusted = \[ordered\]@\{([^}]*)\}/) || ["", ""])[1];
+  expect(tr).toContain("WEBUI_AUTH_TRUSTED_EMAIL_HEADER = 'Tailscale-User-Login'");
+  expect(tr).toContain("WEBUI_AUTH_TRUSTED_NAME_HEADER = 'Tailscale-User-Name'");
+  expect(val("WEBUI_AUTH")).toBe("true"); // false would open it to anything that reaches the port
+  expect(fn).toMatch(/-p 127\.0\.0\.1:3020:8080 /);
+  expect(ps).not.toMatch(/tailscale(\.exe)? funnel/);
+  expect(ps).not.toMatch(/auths\/signup|WEBUI_ADMIN_|ENABLE_SIGNUP|WEBUI_AUTH = 'false'/);
+});
+
+test("task 352: a container already there is remade when its settings differ (data kept), unless an account exists", () => {
+  expect(fn).toContain("{{.Config.Image}}|{{.Config.Labels}}"); // no double quotes in the template (native calls strip them)
+  expect(fn).toContain(String.raw`ct\.cfg:([0-9a-f]+)`); // the settings the running container was made with
+  expect(fn).toMatch(/\$have -ne \$chatImg -or \(\$haveCfg -ne \$cfg -and \(\$trusted -or \$haveAuth -eq 'password'\)\)/); // a settings change alone reaches the PC, not only a new image pin
+  expect(fn).toMatch(/--label ct\.cfg=\$cfg --label ct\.auth=\$auth /);
+  expect(fn).toMatch(/-v ct-chat-data:\/app\/backend\/data /); // the same volume: data kept
+  expect(fn).not.toMatch(/volume rm/);
+  // an account in the database = the header settings are not added (a second account would appear next to it) and a line says so
+  expect(fn).toMatch(/\$n -gt 0\) \{ \$trusted = \$false \}/);
+  expect(fn).toMatch(/an account already exists/);
+  // the hash of the settings never holds the key
+  const cfg = (ps.match(/\nfunction Get-ChatCfg\(\$vars\) \{[\s\S]*?\n\}\n/) || [""])[0];
+  expect(cfg).not.toBe("");
+  expect(cfg).not.toMatch(/OPENAI_API_KEY|\$kf/);
+  expect(fn).toMatch(/\$want\.GetEnumerator\(\)[^\n]*\) \+ "OPENAI_API_KEY=/);
+});

@@ -5,7 +5,7 @@
 # pinned release, data in its own volume ct-chat-data, on 127.0.0.1:3020 only; tailscale serve puts it on the tailnet only
 # (https :8445). Nothing goes to a hosted AI or phones home: Ollama, update checks, community sharing, model downloads
 # (OFFLINE_MODE: the image's own CPU embedding model serves memory) and telemetry are off. Sign-in stays on and no account
-# is made here: the first visit makes his. The key goes in by a file deleted at once, never on a command line or in this
+# is made here: the first visit makes his (task 352: no password page, Tailscale's header signs him in). The key goes in by a file deleted at once, never on a command line or in this
 # installer's output. A new pin = a new container, his data kept. No Basalt key on this PC (no model) = nothing to set up.
 $chatImg = 'ghcr.io/open-webui/open-webui:v0.14.3'
 $chatEnv = [ordered]@{
@@ -18,24 +18,72 @@ $chatEnv = [ordered]@{
   WEBUI_AUTH = 'true'; OFFLINE_MODE = 'true'; HF_HUB_OFFLINE = '1'; ENABLE_VERSION_UPDATE_CHECK = 'false'; ENABLE_COMMUNITY_SHARING = 'false'; ENABLE_TETHER = 'false'
   ANONYMIZED_TELEMETRY = 'false'; DO_NOT_TRACK = 'true'; SCARF_NO_ANALYTICS = 'true'; ENABLE_OTEL = 'false'
 }
+# Task 352 (Alex 2026-12-30): no account page. Tailscale Serve adds the header Tailscale-User-Login (his tailnet address) and
+# Tailscale-User-Name to each request, replacing any a client sends itself; Open WebUI signs that address in and, the first
+# visit on an empty database, makes it the owner (admin). Anyone else on the tailnet comes in as "pending", never admin.
+# WEBUI_AUTH stays true (false would open it to anything that reaches the port); the port stays on 127.0.0.1, never Funnel.
+# If an account is already there when this runs, nothing about it changes (the header would make a second account next to
+# it): the container is kept without the header settings and a line says so. The container is remade (his data kept)
+# whenever its image or these settings (the label ct.cfg: a hash of them, never the key) differ from what is running.
+$chatTrusted = [ordered]@{ WEBUI_AUTH_TRUSTED_EMAIL_HEADER = 'Tailscale-User-Login'; WEBUI_AUTH_TRUSTED_NAME_HEADER = 'Tailscale-User-Name' }
+$chatCount = @'
+import sqlite3, os
+f = '/app/backend/data/webui.db'
+print('users', sqlite3.connect(f).execute('select count(*) from user').fetchone()[0] if os.path.exists(f) else 0)
+'@
+function Get-ChatUsers($viaRun) {
+  # how many accounts the chat app's database holds ($null = could not tell: then nothing is changed)
+  try {
+    $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($chatCount))
+    $py = "import base64;exec(base64.b64decode('$b64'))"
+    $o = if ($viaRun) { docker run --rm --entrypoint python3 -v ct-chat-data:/app/backend/data $chatImg -c $py 2>&1 | Out-String } else { docker exec ct-chat python3 -c $py 2>&1 | Out-String }
+    if ($o -match 'users (\d+)') { return [int]$Matches[1] }
+  } catch {}
+  return $null
+}
+function Get-ChatCfg($vars) {
+  $t = (@($vars.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) -join "`n") + "`n$chatImg"
+  $h = [Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($t))
+  return ([BitConverter]::ToString($h) -replace '-', '').Substring(0, 24).ToLower()
+}
 function Sync-ChatApp {
   $kf = Join-Path $env:LOCALAPPDATA 'clean-titles\basalt\key.txt'
   if (-not (Test-Path $kf)) { return }
-  $have = (docker inspect -f '{{.Config.Image}}' ct-chat 2>$null | Out-String).Trim()
-  if ($have -ne $chatImg) {
+  # no double quotes inside the template: the native-command call strips them (labels print as map[ct.auth:trusted ct.cfg:abc...])
+  $info = (docker inspect -f '{{.Config.Image}}|{{.Config.Labels}}' ct-chat 2>$null | Out-String).Trim()
+  $have = $info.Split('|')[0]
+  $haveCfg = if ($info -match 'ct\.cfg:([0-9a-f]+)') { $Matches[1] } else { '' }
+  $haveAuth = if ($info -match 'ct\.auth:(trusted|password)') { $Matches[1] } else { '' }
+  $trusted = $true
+  if ($haveAuth -eq 'password') { $trusted = $false }  # an account was there: it stays as it is
+  elseif ($haveAuth -ne 'trusted') {
+    $n = if ($have -eq '') { 0 } else { Get-ChatUsers $false }  # no container: the volume is looked at below, once the image is pulled
+    if ($null -eq $n -or $n -gt 0) { $trusted = $false }
+  }
+  $want = [ordered]@{}; foreach ($e in $chatEnv.GetEnumerator()) { $want[$e.Key] = $e.Value }
+  if ($trusted) { foreach ($e in $chatTrusted.GetEnumerator()) { $want[$e.Key] = $e.Value } }
+  $cfg = Get-ChatCfg $want; $auth = if ($trusted) { 'trusted' } else { 'password' }
+  if ($have -ne $chatImg -or ($haveCfg -ne $cfg -and ($trusted -or $haveAuth -eq 'password'))) {
     $ef = Join-Path $env:TEMP "ct-chat-$PID.env"
     try {
-      $o = docker pull $chatImg 2>&1 | Out-String
-      if ($LASTEXITCODE -ne 0) { throw "pull failed: $o" }
+      if ($have -ne $chatImg) {
+        $o = docker pull $chatImg 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 0) { throw "pull failed: $o" }
+        if ($have -eq '' -and $haveAuth -eq '') {  # no container: look at the volume with the image just pulled
+          $n = Get-ChatUsers $true
+          if ($null -ne $n -and $n -gt 0) { $trusted = $false } elseif ($null -eq $n) { $trusted = $false }
+          if (-not $trusted) { $want = [ordered]@{}; foreach ($e in $chatEnv.GetEnumerator()) { $want[$e.Key] = $e.Value }; $cfg = Get-ChatCfg $want; $auth = 'password' }
+        }
+      }
       docker rm -f ct-chat 2>&1 | Out-Null
-      $lines = @($chatEnv.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) + "OPENAI_API_KEY=$((Get-Content $kf -Raw).Trim())"
+      $lines = @($want.GetEnumerator() | ForEach-Object { "$($_.Key)=$($_.Value)" }) + "OPENAI_API_KEY=$((Get-Content $kf -Raw).Trim())"
       [IO.File]::WriteAllText($ef, ($lines -join "`n") + "`n", (New-Object Text.UTF8Encoding $false))
-      $o = docker run -d --name ct-chat --network ct-net --restart unless-stopped -p 127.0.0.1:3020:8080 --memory 2g --cpus 2 -v ct-chat-data:/app/backend/data --env-file $ef $chatImg 2>&1 | Out-String
+      $o = docker run -d --name ct-chat --network ct-net --restart unless-stopped -p 127.0.0.1:3020:8080 --memory 2g --cpus 2 --label ct.cfg=$cfg --label ct.auth=$auth -v ct-chat-data:/app/backend/data --env-file $ef $chatImg 2>&1 | Out-String
       if ($LASTEXITCODE -ne 0) { throw "run failed: $o" }
-      "chat app: Open WebUI $($chatImg.Split(':')[-1]) set up (first visit makes his account)"
+      "chat app: Open WebUI $($chatImg.Split(':')[-1]) set up (" + $(if ($trusted) { 'the first visit from your Tailscale devices makes your account, no password' } else { 'an account already exists: it still asks for its password, nothing about it changed' }) + ')'
     } catch { $m = "$($_.Exception.Message)".Trim(); "chat app: not set up: $($m.Substring(0, [Math]::Min(200, $m.Length)))" }
     finally { Remove-Item $ef -ErrorAction SilentlyContinue }
-  }
+  } elseif (-not $trusted) { "chat app: an account already exists, so it still asks for its password (the no-password sign-in was not turned on, nothing about the account changed)" }
   try { if (-not ((& tailscale.exe serve status 2>&1 | Out-String) -match ':8445\b')) { & tailscale.exe serve --bg --https=8445 http://127.0.0.1:3020 2>&1 | Out-Null } } catch {}
 }
 # Task 316 (Alex 2026-12-28): the one loaded model offered two ways, picked in the model list: "Qwen" (thinking off, as the AI box
