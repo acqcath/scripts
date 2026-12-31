@@ -3,10 +3,11 @@
 // Each of those engines' executeSearch gets the same context with a `fetch` that also keeps a copy of the answer; after
 // the engine returns, the copy is read here. Any error: the engine behaves exactly as unwrapped.
 
-const MT_ENGINE = /video|youtube|crossref|openalex|pubmed|semantic|arxiv|europe.?pmc|(?:^|[-_ ])core(?:[-_ ]|$)/i;
+const MT_ENGINE = /video|youtube|image|crossref|openalex|pubmed|semantic|arxiv|europe.?pmc|(?:^|[-_ ])core(?:[-_ ]|$)/i;
 const MT_MAX = 4000, MT_BIG = 3_000_000;
 const MTV = new Lru(MT_MAX); // video address key -> { ch, t }
 const MTS = new Lru(MT_MAX); // paper title key -> { j, y, c }
+const MTI = new Lru(MT_MAX); // task 356: picture address (full or thumbnail) -> height / width
 const MTN = {}; // status: engine -> { n: results seen, d: with data, shape? }
 
 const mtEnt = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -58,6 +59,12 @@ const mtJson = (t) => { try { return JSON.parse(t); } catch { return null; } };
 const mtArr = (x) => (Array.isArray(x) ? x : []);
 const mtJsStr = (s) => { try { return JSON.parse(`"${s}"`); } catch { return s; } };
 
+// Task 356: each picture's size from the Images engines' own answers (degoog's result has none): its tile's shape (page/07 picLoad)
+const mtPic = (urls, w, h) => { if (w > 0 && h > 0) for (const u of urls) if (u) MTI.set(u, Math.round((h / w) * 1000) / 1000); };
+const mtBingI = (html) => { for (const [a] of html.matchAll(/<a\b[^>]*\bclass="iusc"[^>]*>/g)) { // m="{murl, turl..}" href="..&expw=1920&exph=1440"
+  const d = mtJson((/\sm="([^"]*)"/.exec(a) || [])[1]?.replace(/&quot;/g, '"').replace(/&amp;/g, "&")), n = (k) => +(new RegExp(`[?&;]${k}=(\\d+)`).exec(a) || [])[1];
+  if (d) mtPic([d.murl, d.turl], n("expw"), n("exph")); } };
+const mtBraveI = (html) => { for (const m of html.matchAll(/thumbnail:\{src:"([^"]+)"[^{}]*?\bheight:(\d+),width:(\d+)/g)) mtPic([mtJsStr(m[1])], +m[3], +m[2]); }; // ~half say null
 // Parsers, by the address that was asked
 const mtBing = (html) => {
   const parts = html.split(/\smmeta=/);
@@ -87,12 +94,13 @@ const mtBrave = (html) => {
     mtVid(u, ch ? mtJsStr(ch[1]) : "", age ? mtJsStr(age[1]) : "");
   });
 };
-const mtDdg = (text) => { for (const x of mtArr(mtJson(text)?.results)) if (x && x.content) mtVid(x.content, x.uploader, x.published); };
+const mtDdg = (text) => { for (const x of mtArr(mtJson(text)?.results)) if (x) { if (x.content) mtVid(x.content, x.uploader, x.published); mtPic([x.image, x.thumbnail], +x.width, +x.height); } }; // v.js, i.js
 const mtStartpage = (html) => {
   const m = /React\.createElement\(UIStartpage\.AppSerp\w*, ?(.+)\),?$/m.exec(html);
   const j = mtJson(m ? m[1] : html);
   for (const b of mtArr(j?.render?.presenter?.regions?.mainline)) for (const x of mtArr(b && b.results)) {
     if (!x || !x.clickUrl) continue;
+    if (x.thumbnailUrl) mtPic([x.rawImageUrl, ...[x.thumbnailUrl, x.clickUrl].map((u) => { try { return new URL(u, "https://www.startpage.com").href; } catch { return ""; } })], +x.width, +x.height);
     mtVid(x.clickUrl, x.channelTitle || x.channel || x.uploader || x.author || "", x.publishDate || x.publishedDate || x.publishedAt || x.date || x.age);
   }
 };
@@ -122,7 +130,8 @@ const mtPubmed = (t) => {
   }
 };
 const MT_PARSERS = [
-  [/(^|\.)bing\.com$/, /\/videos?\//, mtBing], [/(^|\.)brave\.com$/, /videos/, mtBrave], [/(^|\.)duckduckgo\.com$/, /\/v\.js/, mtDdg],
+  [/(^|\.)bing\.com$/, /\/videos?\//, mtBing], [/(^|\.)brave\.com$/, /videos/, mtBrave], [/(^|\.)duckduckgo\.com$/, /\/[vi]\.js/, mtDdg],
+  [/(^|\.)bing\.com$/, /\/images\//, mtBingI], [/(^|\.)brave\.com$/, /images/, mtBraveI],
   [/(^|\.)startpage\.com$/, null, mtStartpage], [/(^|\.)youtube\.com$/, /\/results|\/youtubei\//, mtYoutube],
   [/(^|\.)ebi\.ac\.uk$|(^|\.)europepmc\.org$/, null, mtEuropepmc], [/(^|\.)openalex\.org$/, null, mtOpenalex],
   [/(^|\.)semanticscholar\.org$/, /\/search/, mtSemantic], [/(^|\.)crossref\.org$/, /\/works/, mtCrossref],
@@ -150,15 +159,17 @@ const mtShape = (url, text) => {
   return `${host} ${String(text).length}b ${[...new Set(names)].join(",")}`.slice(0, 220);
 };
 
+const mtAR = (r) => MTI.get(r.imageUrl) || MTI.get(thInner(r.thumbnail)) || 0;
 const mtMeta = (r, type) => {
   if (!r || !r.url) return null;
+  if (type === "images") return mtAR(r) || null;
   if (type === "science") return MTS.get(mtTitleKey(r.title || "")) || null;
   return MTV.get(mtVidKey(r.url)) || null;
 };
 const mtCount = (name, results, sent) => {
-  const science = !/video|youtube/i.test(name);
+  const type = /image/i.test(name) ? "images" : /video|youtube/i.test(name) ? "videos" : "science";
   const o = MTN[name] || (MTN[name] = { n: 0, d: 0 });
-  const d = results.filter((r) => mtMeta(r, science ? "science" : "videos")).length;
+  const d = results.filter((r) => mtMeta(r, type)).length;
   o.n += results.length; o.d += d;
   if (d) delete o.shape; else if (results.length && sent.length) o.shape = mtShape(...sent[sent.length - 1]);
 };
@@ -215,6 +226,7 @@ export const mtHook = () => {
 export const mtApply = (result, type) => {
   for (const r of (result && Array.isArray(result.results) ? result.results : [])) {
     if (!r || !r.url) continue;
+    if (type === "images") { const ar = mtAR(r); if (ar) r.ctAR = ar; continue; }
     const v = MTV.get(mtVidKey(r.url));
     if (v) { if (v.ch) r.ctCh = v.ch; if (v.t) r.ctUp = v.t; }
     if (!r.ctUp && type === "videos" && r.publishedAt) { const t = mtWhen(r.publishedAt); if (t) r.ctUp = t; }

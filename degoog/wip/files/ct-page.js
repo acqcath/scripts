@@ -1,5 +1,5 @@
-// clean-titles v614
-const CT_VER = "v614";
+// clean-titles v615
+const CT_VER = "v615";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6269,16 +6269,6 @@ const kpWith = (e) => { try { const w = globalThis.__ctKPW, n = String(JSON.pars
 // /embed shares kp.ms, which the page's own ask doesn't)
 // v262: the typo answer likewise (server/11 fixWith, inline.js __ctFIXW), so a fast tab (Images) has it in the same pass
 const fixWith = (e) => { try { const w = globalThis.__ctFIXW, n = String(JSON.parse(e.sig).q || "").toLowerCase().replace(/\s+/g, " ").trim(); return w && w.has(n) ? w.get(n) : undefined; } catch { return undefined; } };
-// Images row (task 60): each thumbnail's width / height once loaded (by its address), so the Web tab's row draws its
-// tiles in their true shapes from the start; the browser's cache then serves the row's own <img> at once
-const IMRAT = new Map();
-const imPre = (u) => {
-  if (!u || IMRAT.has(u)) return;
-  IMRAT.set(u, 0); if (IMRAT.size > 200) IMRAT.delete(IMRAT.keys().next().value);
-  const i = new Image(); i.decoding = "async";
-  i.onload = () => { if (i.naturalWidth && i.naturalHeight) IMRAT.set(u, Math.min(2, Math.max(0.5, i.naturalWidth / i.naturalHeight))); };
-  i.src = u;
-};
 const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? (FIXMEM.get(e.sig) ?? fixWith(e)) : route === "kp" ? (kpWith(e) || e.data) : e.data) : undefined; };
 let earlyFor = "";
 const earlyStart = () => {
@@ -6343,7 +6333,6 @@ const earlyStart = () => {
     // a search you opened the Images tab for in the last 12 h (degoog still has that image search cached)
     // ...or when the needs call (one GPU pass, asked now) says pictures serve this search better than an even split
     // of the formats (1 / number of formats). No AI answer: picture searches only, as before.
-    // (imPre / IMRAT: top of this file)
     const imgGo = () => {
       if (early.get("img")?.key === key) return;
       const e = { key, data: undefined };
@@ -6353,8 +6342,8 @@ const earlyStart = () => {
           e.data = j && Array.isArray(j.results) && !j.ctFall ? j : null; // task 44: a stand-in (empty tab) is no box
           // Image AI scores the row's pictures now, in parallel with the web results
           if (e.data && VISON) { visKey(); visAsk(q, [...new Set(e.data.results.slice(0, 40).map((x) => origOf(x.thumbnail || "")).filter(Boolean))]); }
-          // task 60: the row's first pictures load now too, so their tiles are drawn in their true shapes (IMRAT)
-          if (e.data) for (const x of e.data.results.slice(0, 16)) imPre(x && x.thumbnail);
+          // task 60: the row's first pictures load now too, so the browser's cache serves the row's own <img> at once
+          if (e.data) for (const x of e.data.results.slice(0, 16)) if (x && x.thumbnail) new Image().src = x.thumbnail;
         }, () => { e.data = null; });
     };
     // One search of another degoog type (news, forums, science), kept for this page as early[name]
@@ -7896,10 +7885,12 @@ const predFinal = (q) => {
 };
 // Pictures shimmer in place (same tile as the placeholder) until they've loaded and the image AI has answered,
 // then fade in; the first screen's pictures load first instead of waiting for the browser's lazy start
-// v148 ⚑ (Images, Videos: "the item frames when they load, so I know something is coming there"): a picture that
-// hasn't loaded has no height, so its tile was only a title line. Every tile now gets its frame at once: the
-// loading tile's shape (IMPAT), shimmering. When the picture arrives
-// the tile takes its true shape (v269: on screen too; the frame lasts only until the picture loads).
+// v148 ⚑ (Images, Videos: "the item frames when they load, so I know something is coming there"): every tile gets its
+// frame at once, shimmering. Task 356: in its picture's shape when an engine said it (ctAR: server/18, inline.js
+// __ctIMAR), kept after the load (a thumbnail has its picture's shape, task 305), so nothing moves; else the loading
+// tile's shape (IMPAT) until the picture arrives (v269, task 64, Alex: "completely get rid of that square bullshit")
+const IMAR = globalThis.__ctIMAR || (globalThis.__ctIMAR = new Map());
+const picAR = (im) => { const raw = im.getAttribute("src") || ""; return IMAR.get(raw) || IMAR.get(origOf(raw)) || IMAR.get(im.dataset.fallback || ""); };
 const frameAR = (el) => { // the loading tile's own shape at the same place in the grid
   const col = el.closest(".image-column");
   if (!col) return `1 / ${imPat(0, +el.dataset.idx || 0)}`;
@@ -7915,13 +7906,11 @@ const picLoad = (el) => {
   im.decoding = "async";
   if (im.complete && im.naturalWidth) return;
   im.classList.add("ct-ld");
-  const wrap = im.closest(".image-thumb-wrap");
-  if (wrap) { wrap.classList.add("ct-frame"); wrap.style.setProperty("--ct-ar", frameAR(el)); }
+  const wrap = im.closest(".image-thumb-wrap"), ar = picAR(im);
+  if (wrap) { wrap.classList.add("ct-frame"); wrap.style.setProperty("--ct-ar", ar ? `1 / ${ar}` : frameAR(el)); }
   const done = () => {
     im.classList.remove("ct-ld");
-    if (!wrap) return;
-    // v269 (task 64, Alex: "completely get rid of that square bullshit"): every tile takes its picture's true shape
-    // the moment it loads, on screen too; the frame only lasts until then
+    if (!wrap || ar) return;
     wrap.classList.remove("ct-frame"); wrap.style.removeProperty("--ct-ar");
   };
   im.addEventListener("load", done, { once: true });
@@ -8079,8 +8068,6 @@ const scroller = () => {
   wrap.upd = () => requestAnimationFrame(upd);
   return [wrap, row];
 };
-// Images row tile's width / height before its picture arrives (task 60)
-const imFrame = () => "1.400";
 // ⚑ report (Alex, 2026-12-11: "a lot of things popping up in discussions and forums ... lets keep it to 3"): a list box
 // (threads, papers) on Web holds at most 3; worth still decides how many up to it; "More …" opens the full tab.
 // task 265 (Alex: "it just goes on for so long", the same box again): 2, shared by every list box (threads, papers, a
@@ -8398,7 +8385,7 @@ const groups = () => {
     if (t && keep && pics.length >= 2) {
       const s = section("ct-imgs", "Images");
       const [wrap, row] = scroller();
-      const fw = imFrame(), wait = new Set();
+      const wait = new Set();
       // task 60: a tile takes its picture's true width only where that moves nothing in view: right of what the row
       // shows, or the whole row off screen; the rest keep the frame (picture whole inside) until scrolled past
       const fit = () => {
@@ -8408,7 +8395,7 @@ const groups = () => {
       row.addEventListener("scroll", () => { if (wait.size) fit(); }, { passive: true });
       for (const x of pics) {
         const a = mk("a", "ct-im"); a.href = x.url; a.rel = "noopener"; a.dataset.ctV = origOf(x.thumbnail);
-        a.title = String(x.title || ""); const kr = IMRAT.get(x.thumbnail); a.style.setProperty("--ct-w", kr ? kr.toFixed(3) : fw);
+        a.title = String(x.title || ""); const kr = x.ctAR && Math.min(2, Math.max(0.5, 1 / x.ctAR)); a.style.setProperty("--ct-w", kr ? kr.toFixed(3) : "1.400"); // task 60: the frame before its picture arrives
         const i = mk("img"); i.alt = String(x.title || ""); i.decoding = "async"; i.loading = "lazy";
         i.onload = () => {
           i.classList.add("ct-on");

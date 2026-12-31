@@ -150,3 +150,46 @@ test("Images: one loading screen from the first paint until each picture is in",
     }
   } finally { await browser.close(); }
 }, 60000);
+
+// Task 356: with each picture's size from its engine (ctAR on the result, read by inline.js), every tile is drawn in its
+// picture's shape before the picture arrives and keeps it: from the results landing to the last (slow) picture, nothing
+// on the page moves (layout shift 0) at 390 and 1280 px. Fails before 356: tiles had the loading pattern's shapes and took
+// the picture's on arrival (601 -> 512 px and the like on the PC).
+const ARS = [1.5, 0.6, 1.2, 0.75, 1.8, 0.5, 1, 1.33, 0.7, 1.6, 0.9, 1.1];
+const sized = (n) => {
+  const L = document.getElementById("results-list"), g = document.createElement("div");
+  g.className = "image-grid";
+  g.innerHTML = Array.from({ length: n }, (_, c) => '<div class="image-column">' + Array.from({ length: 12 / n }, (_, r) => `<div class="image-card" data-idx="${c + r * n}"><div class="image-thumb-wrap"><img class="image-thumb" src="/sized/${c + r * n}.svg"></div><div class="image-info"><span class="image-title">Red panda ${c} ${r}</span><span class="image-source">site${c}${r}.com</span></div></div>`).join("") + "</div>").join("");
+  globalThis.__ctLS = 0; globalThis.__ctT0 = performance.now();
+  new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput && e.startTime > globalThis.__ctT0) globalThis.__ctLS += e.value; }).observe({ type: "layout-shift", buffered: true });
+  L.replaceChildren(g);
+};
+test("Images: a tile has its picture's shape from the start, nothing moves while slow pictures arrive (task 356)", async () => {
+  const { chromium } = await import(pwDir);
+  const browser = await chromium.launch({ executablePath: chrome, args: ["--no-sandbox"] });
+  try {
+    for (const w of [390, 1280]) {
+      const p = await (await browser.newContext({ viewport: { width: w, height: 800 }, deviceScaleFactor: 1 })).newPage();
+      await p.route("**/*", async (r) => {
+        const u = new URL(r.request().url());
+        if (u.pathname === "/search") return r.fulfill({ status: 200, contentType: "text/html", body: PAGE.replace("__CSS__", () => CSS).replace("<style>", () => `<script>${EARLY}</script><style>`).replace("</body>", () => `<script type="module">const __PLUGIN_ID__="clean-titles";\n${CODE.replace(/<\/script/gi, "<\/script")}\n</script></body>`) });
+        if (u.pathname === "/api/search") return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ results: ARS.map((a, i) => ({ url: `https://site${i}.com/p`, title: `Red panda ${i}`, thumbnail: `/sized/${i}.svg`, ctAR: a })) }) });
+        const m = /^\/sized\/(\d+)\.svg$/.exec(u.pathname);
+        if (m) { await new Promise((ok) => setTimeout(ok, 300 + 150 * +m[1])); return r.fulfill({ status: 200, contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="${Math.round(300 * ARS[+m[1]])}"/>` }); }
+        return r.fulfill({ status: 404, body: "" });
+      });
+      await p.goto("https://degoog.local/search?q=red%20panda&type=images");
+      await p.evaluate(() => fetch("/api/search?q=red%20panda&type=images").then((x) => x.json()));
+      await p.waitForTimeout(200);
+      await p.evaluate(sized, w < 768 ? 2 : 4);
+      if (process.env.CT_SHOTS) { await p.waitForTimeout(150); await p.screenshot({ path: path.join(process.env.CT_SHOTS, `${w}-356-loading.png`) }); }
+      await p.waitForFunction(() => [...document.querySelectorAll(".image-grid img")].every((i) => i.complete && i.naturalWidth), null, { timeout: 10000 });
+      await p.waitForTimeout(300);
+      const ls = await p.evaluate(() => globalThis.__ctLS);
+      if (process.env.CT_SHOTS) await p.screenshot({ path: path.join(process.env.CT_SHOTS, `${w}-356-loaded.png`) });
+      const shapes = await p.evaluate(() => [...document.querySelectorAll(".image-grid .image-thumb-wrap")].map((t) => { const r = t.getBoundingClientRect(); return Math.round((r.height / r.width) * 100) / 100; }));
+      expect({ w, ls }).toEqual({ w, ls: 0 });
+      expect(shapes.sort()).toEqual(ARS.map((a) => Math.round(a * 100) / 100).sort());
+    }
+  } finally { await browser.close(); }
+}, 60000);

@@ -1235,7 +1235,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 #ct-sk0 { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 1; }
 @media (prefers-reduced-motion: reduce) { :is(.ct-skb, .ct-skb-in, .ct-skt, .ct-ai-line, .skeleton-line) { animation: none; } }
 img.ct-ld { opacity: 0 !important; }
-/* A picture tile's frame until its picture arrives (v269: dropped on load, everywhere): the expected shape, picture whole inside */
+/* A picture tile's frame until its picture arrives (v269: dropped on load; task 356: kept when the engine gave the size): its shape, picture whole inside */
 .image-thumb-wrap.ct-frame { position: relative; aspect-ratio: var(--ct-ar, 1); }
 /* v249 (task 55; Alex: "images should not be squares"): pictures are never cropped. v238/v241's cover is undone: the
    picture sits whole inside its frame (v148); the frame keeps its shape while on screen, so nothing moves */

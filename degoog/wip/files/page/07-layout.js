@@ -282,10 +282,12 @@ const predFinal = (q) => {
 };
 // Pictures shimmer in place (same tile as the placeholder) until they've loaded and the image AI has answered,
 // then fade in; the first screen's pictures load first instead of waiting for the browser's lazy start
-// v148 ⚑ (Images, Videos: "the item frames when they load, so I know something is coming there"): a picture that
-// hasn't loaded has no height, so its tile was only a title line. Every tile now gets its frame at once: the
-// loading tile's shape (IMPAT), shimmering. When the picture arrives
-// the tile takes its true shape (v269: on screen too; the frame lasts only until the picture loads).
+// v148 ⚑ (Images, Videos: "the item frames when they load, so I know something is coming there"): every tile gets its
+// frame at once, shimmering. Task 356: in its picture's shape when an engine said it (ctAR: server/18, inline.js
+// __ctIMAR), kept after the load (a thumbnail has its picture's shape, task 305), so nothing moves; else the loading
+// tile's shape (IMPAT) until the picture arrives (v269, task 64, Alex: "completely get rid of that square bullshit")
+const IMAR = globalThis.__ctIMAR || (globalThis.__ctIMAR = new Map());
+const picAR = (im) => { const raw = im.getAttribute("src") || ""; return IMAR.get(raw) || IMAR.get(origOf(raw)) || IMAR.get(im.dataset.fallback || ""); };
 const frameAR = (el) => { // the loading tile's own shape at the same place in the grid
   const col = el.closest(".image-column");
   if (!col) return `1 / ${imPat(0, +el.dataset.idx || 0)}`;
@@ -301,13 +303,11 @@ const picLoad = (el) => {
   im.decoding = "async";
   if (im.complete && im.naturalWidth) return;
   im.classList.add("ct-ld");
-  const wrap = im.closest(".image-thumb-wrap");
-  if (wrap) { wrap.classList.add("ct-frame"); wrap.style.setProperty("--ct-ar", frameAR(el)); }
+  const wrap = im.closest(".image-thumb-wrap"), ar = picAR(im);
+  if (wrap) { wrap.classList.add("ct-frame"); wrap.style.setProperty("--ct-ar", ar ? `1 / ${ar}` : frameAR(el)); }
   const done = () => {
     im.classList.remove("ct-ld");
-    if (!wrap) return;
-    // v269 (task 64, Alex: "completely get rid of that square bullshit"): every tile takes its picture's true shape
-    // the moment it loads, on screen too; the frame only lasts until then
+    if (!wrap || ar) return;
     wrap.classList.remove("ct-frame"); wrap.style.removeProperty("--ct-ar");
   };
   im.addEventListener("load", done, { once: true });

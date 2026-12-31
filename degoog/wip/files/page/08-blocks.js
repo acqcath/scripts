@@ -128,8 +128,6 @@ const scroller = () => {
   wrap.upd = () => requestAnimationFrame(upd);
   return [wrap, row];
 };
-// Images row tile's width / height before its picture arrives (task 60)
-const imFrame = () => "1.400";
 // ⚑ report (Alex, 2026-12-11: "a lot of things popping up in discussions and forums ... lets keep it to 3"): a list box
 // (threads, papers) on Web holds at most 3; worth still decides how many up to it; "More …" opens the full tab.
 // task 265 (Alex: "it just goes on for so long", the same box again): 2, shared by every list box (threads, papers, a
@@ -447,7 +445,7 @@ const groups = () => {
     if (t && keep && pics.length >= 2) {
       const s = section("ct-imgs", "Images");
       const [wrap, row] = scroller();
-      const fw = imFrame(), wait = new Set();
+      const wait = new Set();
       // task 60: a tile takes its picture's true width only where that moves nothing in view: right of what the row
       // shows, or the whole row off screen; the rest keep the frame (picture whole inside) until scrolled past
       const fit = () => {
@@ -457,7 +455,7 @@ const groups = () => {
       row.addEventListener("scroll", () => { if (wait.size) fit(); }, { passive: true });
       for (const x of pics) {
         const a = mk("a", "ct-im"); a.href = x.url; a.rel = "noopener"; a.dataset.ctV = origOf(x.thumbnail);
-        a.title = String(x.title || ""); const kr = IMRAT.get(x.thumbnail); a.style.setProperty("--ct-w", kr ? kr.toFixed(3) : fw);
+        a.title = String(x.title || ""); const kr = x.ctAR && Math.min(2, Math.max(0.5, 1 / x.ctAR)); a.style.setProperty("--ct-w", kr ? kr.toFixed(3) : "1.400"); // task 60: the frame before its picture arrives
         const i = mk("img"); i.alt = String(x.title || ""); i.decoding = "async"; i.loading = "lazy";
         i.onload = () => {
           i.classList.add("ct-on");
