@@ -521,11 +521,12 @@ test("page v90: endless scroll's next page never changes what's already on scree
 // featured answer) takes its line count from one token, 3 lines on phones, and phone descriptions share one size.
 test("descriptions: one line-count token, 3 lines on phones, one phone size", () => {
   const css = fs.readFileSync(new URL("../files/custom.css", import.meta.url), "utf8");
-  expect(css).toMatch(/@media \(max-width: 767px\) and \(pointer: coarse\) \{ html:root \{ --ct-desc-lines: 3; \} \}/);
+  expect(css).toMatch(/@media \(max-width: 767px\) and \(pointer: coarse\) \{ html:root \{ --ct-desc-lines: 3;/); // task 359: with the phone type sizes
   const fixed = [...css.matchAll(/(\.result-snippet|\.ct-fs)[^{}]*\{[^{}]*-webkit-line-clamp:\s*(\d+)/g)].filter((m) => m[2] !== "1"); // 1 = folded copies (ct-sub), one line on purpose
   expect(fixed.map((m) => m[0].slice(0, 80))).toEqual([]);
   const phone = [...css.matchAll(/font-size: var\(--ct-b\)[^;]*; line-height: (var\(--ct-desc-lh-phone\))/g)].map((m) => m[1].trim());
-  expect(phone.length).toBeGreaterThanOrEqual(2); // task 142: the News tab copy was dead (a later rule of its selector set it) and is gone
+  expect(phone.length).toBeGreaterThanOrEqual(1); // task 142/359: dead copies (a later rule of the selector set it) are gone
+  expect(css).toMatch(/\n\.ct-fs \{ line-height: var\(--ct-desc-lh-phone\) !important; \}/); // .ct-fs: size from the body role rule
   expect([...new Set(phone)]).toEqual(["var(--ct-desc-lh-phone)"]);
 });
 

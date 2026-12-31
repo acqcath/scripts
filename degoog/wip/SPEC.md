@@ -65,6 +65,8 @@ No reason = remove it or find the right value; counts follow what is actually wo
   17 pt, Material 14-16 sp; "i think discussions and forums text might be a smidge too small. u tlel me tho": thread titles match result titles, block headings sit above
   them). A fifth size, "value", only for the one answer number of a category card (section 7). The top box keeps its 24 px line grid.
 - Space between the parts (2026-12-31, "make sure theres never gaps anywhere"): every part has its space under it and none above; 20 px under a row of controls (tabs, pills, the typo line), 16 px at phone width; 24 px between blocks, the same as between two results. Set once in custom.css, never measured by a script (test/gaps.test.js: every mix of parts, tab and width, on the drawn page).
+- One set of styles (task 359, "each thing styled once"): in custom.css a selector sets each property once outside a width or
+  state, sizes and palette come from the html:root roles at the top; build.py fails otherwise (cssdead.py lists them).
 - One left edge for header, tabs and results at every width, never centred: the top part does not move between tabs and a browser
   sidebar can't throw it off-centre.
 - Windows ("best behavior for my windows… perform well, look good, no bad text formatting at any point, always consistent and expectable"):
