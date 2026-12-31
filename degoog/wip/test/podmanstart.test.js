@@ -42,7 +42,14 @@ else if (a.startsWith("ps -q")) console.log("c1");
 `);
   const bun = process.execPath;
   let pm, wsl;
-  if (WIN) {
+  if (WIN && bare) {
+    // a real podman.exe: the fake compiled into an executable (a .cmd is not found as podman.exe)
+    pm = path.join(d, "podman.exe");
+    const c = spawnSync(process.execPath, ["build", "--compile", fake, "--outfile", pm], { encoding: "utf8", timeout: 120000 });
+    if (c.status !== 0) throw new Error("compile failed: " + c.stderr);
+    wsl = path.join(d, "wsl.cmd"); fs.writeFileSync(wsl, `@"${bun}" "${fake}" wsl %*
+`);
+  } else if (WIN) {
     pm = path.join(d, "podman.cmd"); fs.writeFileSync(pm, `@"${bun}" "${fake}" %*\r\n`);
     wsl = path.join(d, "wsl.cmd"); fs.writeFileSync(wsl, `@"${bun}" "${fake}" wsl %*\r\n`);
   } else {
@@ -94,8 +101,8 @@ test.skipIf(!have)("healthy podman: nothing is stopped or restarted, the contain
 }, 90000);
 
 // v586: every test named its podman, so none saw that without CT_PODMAN the script's own podman.exe function called itself without end
-// (2026-12-30 20:31: "failed: podman (not answering)" while podman answered, and nothing was started). Windows can't fake an .exe.
-test.skipIf(!have || WIN)("podman.exe found on PATH, as on the PC: the containers start", () => {
+// (2026-12-30 20:31: "failed: podman (not answering)" while podman answered, and nothing was started). Windows compiles the fake into a real .exe.
+test.skipIf(!have)("podman.exe found on PATH, as on the PC: the containers start", () => {
   const { r, log, txt } = run("healthy", true);
   expect(r.error?.code).toBeUndefined();
   expect(log).not.toContain("wsl --shutdown");
