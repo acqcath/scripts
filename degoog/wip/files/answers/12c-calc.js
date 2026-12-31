@@ -176,7 +176,7 @@ const mcGeo = (s) => {
       const a = mcN(hy[1]), b = mcN(hy[3]), u = MC_LEN[hy[2] || hy[4]] || "";
       if (!(a > 0 && b > 0)) return null;
       const v = Math.hypot(a, b);
-      return mcCard("Hypotenuse", `${fmtNum(v, 8)}${u ? ` ${u}` : ""}`, `√(${fmtNum(a)}² + ${fmtNum(b)}²) = ${fmtNum(v, 12)}`, plain(v));
+      return mcCard("Hypotenuse", `${fmtNum(v, 8)}${u ? ` ${u}` : ""}`, `√(${fmtNum(a)}² + ${fmtNum(b)}²)`, plain(v));
     }
     return null;
   }
@@ -198,7 +198,8 @@ const mcGeo = (s) => {
   if (t.replace(re, "").replace(/\s+/g, "").length) return null;
   const u = unit ? ` ${unit}` : "", u2 = unit ? ` ${unit}²` : "", u3 = unit ? ` ${unit}³` : "";
   const pick = (...names) => { for (const nm of names) if (nm in dims) return dims[nm]; return nums.length ? nums.shift() : undefined; };
-  const out = (label, v, how, uu) => mcCard(label, `${fmtNum(v, 8)}${uu}`, `${how} = ${fmtNum(v, 12)}${uu}`, plain(v));
+  // task 351: the line says how it was worked out, not the answer again with more digits (copy keeps them all)
+  const out = (label, v, how, uu) => mcCard(label, `${fmtNum(v, 8)}${uu}`, how, plain(v));
   const F = (x) => fmtNum(x, 12);
   if (sh === "circle" || sh === "sphere" || sh === "cylinder" || sh === "cone") {
     let r = dims.radius;

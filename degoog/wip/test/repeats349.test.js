@@ -99,3 +99,37 @@ test("task 349: the timer's corner says its state, the timer has no line under t
   expect(c.detail).toBe("Friday · 12:00 AM your time");
   expect(p.answer("sqrt 144", now).detail).toBe("sqrt 144");
 });
+// Task 351 (every box drawn at 390 and 1280 px and looked at): a line breaks between its items, never inside one; the line
+// under an answer says how it was worked out, not the answer again at more digits; a lone die has no line under it.
+test("task 351: answer lines break between items, no answer said twice at two roundings", () => {
+  const p = R.page(390), at = Date.parse("2026-12-31T12:00:00");
+  const draw = (a) => { const b = p.ansCard(a); p.win.document.body.append(b); return b; };
+  const nw = (b, sel) => [...b.querySelectorAll(`${sel} .ct-nw`)].map((x) => x.textContent);
+  // a date beside its calendar: "Wednesday, / June 9, 2027", never "June / 9"
+  const d = draw(p.answer("2027-06-09", at));
+  expect(nw(d, ".ct-ans-value")).toEqual(["June 9,"]);
+  expect(d.querySelector(".ct-ans-value").textContent).toBe("Wednesday, June 9, 2027");
+  // a detail's items stay whole: "interest 382,633.47", not "interest / 382,633.47"
+  const m = draw(p.answer("mortgage 300000 at 6.5% 30 years", at));
+  expect(nw(m, ".ct-ans-detail")).toContain("interest 382,633.47");
+  expect(m.querySelector(".ct-ans-detail").textContent).toBe(p.answer("mortgage 300000 at 6.5% 30 years", at).detail);
+  // a year range in a long line is one word: "(2005–2013)"
+  const died = REC.live.find((r) => r.q === "who died today");
+  const pope = draw(liveBox(p, died));
+  for (const x of pope.querySelector(".ct-ans-detail").textContent.match(/\(?\d{4}–\d{4}\)?,?/g) || []) expect(nw(pope, ".ct-ans-detail")).toContain(x);
+  // a power is written as one: 10⁻³⁴, not "10^−34"
+  const h = draw(liveBox(p, REC.live.find((r) => r.q === "planck constant")));
+  expect(h.querySelector(".ct-ans-value sup").textContent).toBe("−34");
+  expect(h.querySelector(".ct-ans-value").textContent).not.toContain("^");
+  // the line under an answer is how it was worked out, not the answer at more digits
+  expect(p.answer("area of a circle radius 5", at).detail).toBe("π × 5²");
+  expect([...R.facts("78.539816")]).toContain("≈78.540");
+  expect([...R.facts("π × 5² = 78.5398163397")]).toContain("≈78.540");
+  expect(JSON.stringify(p.answer("ppi of 27 inch 4k", at))).not.toContain("pixels per inch");
+  // one die: "1d6" in the corner, no "d6" under the number
+  const die = draw(p.answer("roll a die", at));
+  expect(die.querySelector(".ct-ch-d")).toBe(null);
+  // USDA's own name for the food isn't said again in another number ("Bananas, raw" under "Banana, raw")
+  const f = liveBox(p, REC.live.find((r) => r.kind === "food"));
+  expect(f.parts.some((x) => /banana/i.test(x))).toBe(false);
+});

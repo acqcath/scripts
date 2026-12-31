@@ -99,6 +99,8 @@ const foodFmt = (v, unit) => { const x = unit === "kcal" || v >= 100 ? Math.roun
 const foodSay = (k, v) => { const [, word, unit] = FOOD_NUT[k]; return unit === "kcal" ? `${foodFmt(v, unit)} calories` : `${foodFmt(v, unit)} ${unit} ${word}`; };
 // fq: foodQuery; d: the server's reply { f: [entry per food] } (an entry: { d, n, p, w } or { nf }). No exact food, or USDA
 // didn't answer = no card. w = the entry's form (task 347: "raw", "cooked" or "" for a survey food like bread; no w = raw).
+// task 351: USDA's entry name is left out when it is the box's own name in another number ("Bananas, raw" under "Banana, raw")
+const foodSame = (d, label) => [/s\b/g, /es\b/g].some((re) => String(d).toLowerCase().replace(re, "") === String(label).toLowerCase().replace(re, ""));
 const foodForm = (f) => (f.w == null ? "raw" : String(f.w));
 export const foodAnswer = (fq, d) => {
   const fs = d && Array.isArray(d.f) ? d.f : [];
@@ -119,6 +121,6 @@ export const foodAnswer = (fq, d) => {
   // the head names the food as searched ("Chicken breast, raw"); USDA's own entry name comes last in the line, which drops
   // whole items from its end where it doesn't fit (page/09c ct-fit-drop)
   const label = `${foodShort(fq.foods[0])}${foodForm(f) ? `, ${foodForm(f)}` : ""}`;
-  const parts = [p ? `${p.t} (${foodFmt(p.g, "g")} g)` : "per 100 g", p ? `${foodFmt(f.n[num], FOOD_NUT[k][2])} per 100 g` : "", ...others, String(f.d).toLowerCase() === label.toLowerCase() ? "" : f.d].filter(Boolean);
+  const parts = [p ? `${p.t} (${foodFmt(p.g, "g")} g)` : "per 100 g", p ? `${foodFmt(f.n[num], FOOD_NUT[k][2])} per 100 g` : "", ...others, foodSame(f.d, label) ? "" : f.d].filter(Boolean);
   return { kind: "food", label, src, value, parts, copy: `${f.d}: ${value}${p ? ` (${p.t})` : " per 100 g"}` };
 };

@@ -451,7 +451,7 @@ const dvScreen = (s) => {
     const d = +m[1], r = dvRes(m, 2);
     if (!d || !r) return null;
     const ppi = Math.hypot(r[0], r[1]) / d;
-    return dvCard("Pixel density", `${dvFmt(ppi, 0)} PPI`, `${r[0]} × ${r[1]} on a ${d}″ diagonal · ${dvFmt(ppi, 2)} pixels per inch · dot pitch ${dvFmt(25.4 / ppi, 3)} mm`, Math.round(ppi));
+    return dvCard("Pixel density", `${dvFmt(ppi, 0)} PPI`, `${r[0]} × ${r[1]} on a ${d}″ diagonal · dot pitch ${dvFmt(25.4 / ppi, 3)} mm`, Math.round(ppi));
   }
   return null;
 };

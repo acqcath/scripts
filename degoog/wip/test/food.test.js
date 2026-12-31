@@ -60,7 +60,7 @@ test("the three searches: the right numbers from USDA, with USDA named", async (
   try {
     S._foodReset();
     const asked = usda();
-    expect(await box("calories in a banana")).toMatchObject({ kind: "food", label: "Banana, raw", src: "USDA FoodData Central", value: "105 calories", parts: ["1 medium (118 g)", "89 per 100 g", "protein 1.3 g", "carbs 26.9 g", "fat 0.4 g", "Bananas, raw"] });
+    expect(await box("calories in a banana")).toMatchObject({ kind: "food", label: "Banana, raw", src: "USDA FoodData Central", value: "105 calories", parts: ["1 medium (118 g)", "89 per 100 g", "protein 1.3 g", "carbs 26.9 g", "fat 0.4 g"] });
     expect(await box("protein in chicken breast")).toMatchObject({ label: "Chicken breast, raw", value: "22.5 g protein", parts: ["per 100 g", "120 calories", "Chicken, breast, skinless, boneless, meat only, raw"] });
     expect(await box("banana vs apple calories")).toMatchObject({ label: "Banana vs apple, raw", value: "Banana 89 · Apple 52 calories", parts: ["per 100 g", "Bananas, raw", "Apples, raw, with skin"] });
     // the food words only go out; a food asked again is not asked of USDA again
