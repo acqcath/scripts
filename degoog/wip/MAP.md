@@ -944,7 +944,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `_thFetch` :128
   - `_thReset` :130
 
-## server/18-meta.js (293 lines)
+## server/18-meta.js (294 lines)
   - `mtText` :14
   - `mtVidKey` :19
   - `mtTitleKey` :24
@@ -957,35 +957,35 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `mtPic` :63
   - `mtBingI` :64
   - `mtBraveI` :67
-  - `mtBing` :69
-  - `mtBrave` :88
-  - `mtDdg` :97
-  - `mtStartpage` :98
-  - `mtYoutube` :107
-  - `mtEuropepmc` :116
-  - `mtOpenalex` :117
-  - `mtSemantic` :118
-  - `mtCrossref` :122
-  - `mtCore` :123
-  - `mtTag` :124
-  - `mtArxiv` :125
-  - `mtPubmed` :126
-  - `mtParse` :140
-  - `mtShape` :151
-  - `mtAR` :162
-  - `mtMeta` :163
-  - `mtCount` :169
-  - `MT_SPWEB` :179
-  - `mtGsp` :180
-  - `mtWrap` :188
-  - `mtHook` :218
-  - `mtApply` :226
-  - `mtStatus` :237
-  - `mtType` :240
-  - `mtVideoSite` :244
-  - `mtIsVideo` :250
-  - `mtVideosOnly` :251
-  - `mtFill` :269
+  - `mtBing` :70
+  - `mtBrave` :89
+  - `mtDdg` :98
+  - `mtStartpage` :99
+  - `mtYoutube` :108
+  - `mtEuropepmc` :117
+  - `mtOpenalex` :118
+  - `mtSemantic` :119
+  - `mtCrossref` :123
+  - `mtCore` :124
+  - `mtTag` :125
+  - `mtArxiv` :126
+  - `mtPubmed` :127
+  - `mtParse` :141
+  - `mtShape` :152
+  - `mtAR` :163
+  - `mtMeta` :164
+  - `mtCount` :170
+  - `MT_SPWEB` :180
+  - `mtGsp` :181
+  - `mtWrap` :189
+  - `mtHook` :219
+  - `mtApply` :227
+  - `mtStatus` :238
+  - `mtType` :241
+  - `mtVideoSite` :245
+  - `mtIsVideo` :251
+  - `mtVideosOnly` :252
+  - `mtFill` :270
 
 ## server/19-same.js (51 lines)
 - **Sameness (task 69, Alex 2026-12-10): same input -> same page, by function, never a frozen page** :2

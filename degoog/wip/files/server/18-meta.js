@@ -64,7 +64,8 @@ const mtPic = (urls, w, h) => { if (w > 0 && h > 0) for (const u of urls) if (u)
 const mtBingI = (html) => { for (const [a] of html.matchAll(/<a\b[^>]*\bclass="iusc"[^>]*>/g)) { // m="{murl, turl..}" href="..&expw=1920&exph=1440"
   const d = mtJson((/\sm="([^"]*)"/.exec(a) || [])[1]?.replace(/&quot;/g, '"').replace(/&amp;/g, "&")), n = (k) => +(new RegExp(`[?&;]${k}=(\\d+)`).exec(a) || [])[1];
   if (d) mtPic([d.murl, d.turl], n("expw"), n("exph")); } };
-const mtBraveI = (html) => { for (const m of html.matchAll(/thumbnail:\{src:"([^"]+)"[^{}]*?\bheight:(\d+),width:(\d+)/g)) mtPic([mtJsStr(m[1])], +m[3], +m[2]); }; // ~half say null
+const mtBraveI = (html) => { for (const m of html.matchAll(/thumbnail:\{src:"([^"]+)"([^{}]*)\}(?:,properties:\{[^{}]*?\bheight:(\d+),width:(\d+))?/g)) { // the thumbnail's own size is null for a few: the original's (same shape) is next to it
+  const t = /\bheight:(\d+),width:(\d+)/.exec(m[2]); mtPic([mtJsStr(m[1])], +(t ? t[2] : m[4]), +(t ? t[1] : m[3])); } };
 // Parsers, by the address that was asked
 const mtBing = (html) => {
   const parts = html.split(/\smmeta=/);
