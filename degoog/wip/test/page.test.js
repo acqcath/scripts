@@ -1296,11 +1296,11 @@ test("timers card: timer counts down and ends, stopwatch runs and resets, countd
   const card = (d) => d.querySelector("#at-a-glance > .ct-ans[data-kind=timer]");
   const { document } = await run("timer 2 seconds", { res, engines: 5 });
   await until(() => card(document));
-  const t = card(document), val = () => t.querySelector(".ct-ch-v").textContent, line = () => t.querySelector(".ct-ch-d").textContent;
+  const t = card(document), val = () => t.querySelector(".ct-ch-v").textContent, line = () => t.querySelector(".ct-wx-src").textContent; // task 349: the state is in the corner
   expect(document.querySelector("#at-a-glance .ct-ai")).toBe(null);
   expect(t.querySelector(".ct-ans-l").textContent).toBe("Timer");
-  expect(t.querySelector(".ct-wx-src").textContent).toBe("2 seconds");
-  expect([val(), line(), t.querySelector(".ct-tm-go").textContent]).toEqual(["0:02", "2 seconds", "Start"]);
+  expect(t.querySelector(".ct-ch-d")).toBe(null); // no line under the clock
+  expect([val(), line(), t.querySelector(".ct-tm-go").textContent]).toEqual(["0:02", "", "Start"]);
   const kids = t.children.length;
   t.querySelector(".ct-tm-go").click();
   expect(t.querySelector(".ct-tm-go").textContent).toBe("Pause");
@@ -1308,7 +1308,7 @@ test("timers card: timer counts down and ends, stopwatch runs and resets, countd
   await until(() => line() === "Time's up", 4000);
   expect([val(), line(), t.querySelector(".ct-tm-go").textContent]).toEqual(["0:00", "Time's up", "Start"]);
   t.querySelector(".ct-tm-re").click();
-  expect([val(), line()]).toEqual(["0:02", "2 seconds"]);
+  expect([val(), line()]).toEqual(["0:02", ""]);
   expect(t.children.length).toBe(kids);
   const w = await run("stopwatch", { res, engines: 5 });
   await until(() => card(w.document));
@@ -1333,7 +1333,7 @@ test("timers card: timer counts down and ends, stopwatch runs and resets, countd
   expect(first).toMatch(/^(?:\d[\d,]* days? )?\d{1,2}:\d{2}:\d{2}$/);
   await until(() => cd.querySelector(".ct-ch-v").textContent !== first, 2500);
   expect(cd.querySelector(".ct-ch-v").textContent).not.toBe(first);
-  expect(cd.querySelector(".ct-ch-d").textContent).toContain("January 1");
+  expect(cd.querySelector(".ct-ch-d").textContent).toMatch(/^[A-Z][a-z]+day · 12:00 AM your time$/); // task 349: the head already says January 1
   const m = await run("metronome 120", { res, engines: 5 });
   await until(() => card(m.document));
   const mt = card(m.document);
@@ -1374,7 +1374,7 @@ test("stocks: our card (value size, change, chart with previous close, range chi
   expect(c.querySelector(".ct-stk-pl").textContent).toBe("Prev close 229.84");
   expect([...c.querySelectorAll(".ct-stk-chip")].map((b) => b.textContent)).toEqual(["1D", "5D", "1M", "6M", "1Y", "5Y"]);
   expect(c.querySelector(".ct-stk-chip[aria-pressed=true]").textContent).toBe("1D");
-  expect([...c.querySelectorAll(".ct-stk-k")].map((k) => k.textContent)).toEqual(["Open", "High", "Low", "Prev close", "Volume", "52-wk range"]);
+  expect([...c.querySelectorAll(".ct-stk-k")].map((k) => k.textContent)).toEqual(["Open", "High", "Low", "Volume", "52-wk range"]); // task 349: on 1D the chart says Prev close
   // A range chip: asked once with the same words, chart redrawn in place (no previous-close line), change over the range
   c.querySelector(".ct-stk-chip[data-r='1mo']").click();
   await new Promise((r) => setTimeout(r, 20));

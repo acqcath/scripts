@@ -151,7 +151,7 @@ const meanHold = (key, list) => {
   // no results and nothing loading (an error, "no results"): no room kept
   if (!list.querySelector(".skeleton-results, .skeleton-image-grid")) { if (document.querySelector(".ct-mean-hold")) meanDraw(null); return; }
   const q = curQ().toLowerCase();
-  const likely = SKP && SKP.q === q && SKP.ty === curType() && SKP.pm === 1;
+  const likely = SKC && SKC.key === key ? SKC.h > 0 : SKP && SKP.q === q && SKP.ty === curType() && SKP.pm === 1; // a copy was up: as it was
   if (meanHoldKey === key) return;
   meanHoldKey = key;
   if (!likely) { meanDraw(null); return; }

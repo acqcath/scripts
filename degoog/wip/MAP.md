@@ -1295,38 +1295,42 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `globalThis.__ctLog` :732
   - `globalThis.__ctRecBugs` :733
 
-## page/07-layout.js (420 lines)
+## page/07-layout.js (439 lines)
   - `topGap` :5
   - `gapSoon` :102
   - `gapSkip` :111
 - **Loading skeletons in the shape of what comes** :126
-  - `skelGet` :133
-  - `skelPut` :134
-  - `skelKey` :135
-  - `restRect` :141
-  - `textTop` :147
-  - `skelBlock` :151
-  - `skelShape` :153
-  - `skelLearn` :182
-  - `skelDefRows` :213
-  - `sk0Key` :223
-  - `sk0Drop` :224
-  - `sk0Rec` :227
-  - `sk0Put` :228
-  - `skelHeld` :252
-  - `skel` :260
-- **Right expectations before anything loads (task 76)** :328
-  - `predGet` :334
-  - `predK` :335
-  - `predNote` :337
-  - `predTop` :338
-  - `predFinal` :347
-  - `frameAR` :373
-  - `picLoad` :378
-  - `thumbLoad` :400
-  - `noUsage` :412
+  - `imPat` :135
+  - `skelGet` :137
+  - `skelPut` :138
+  - `skelKey` :139
+  - `restRect` :145
+  - `textTop` :151
+  - `skelBlock` :155
+  - `skelShape` :157
+  - `skelLearn` :186
+  - `skelDefRows` :211
+  - `sk0All` :225
+  - `pillH` :226
+  - `sk0Learn` :228
+  - `sk0Key` :243
+  - `sk0Drop` :244
+  - `sk0Rec` :247
+  - `sk0Put` :248
+  - `skelHeld` :270
+  - `skel` :278
+- **Right expectations before anything loads (task 76)** :345
+  - `predGet` :351
+  - `predK` :352
+  - `predNote` :354
+  - `predTop` :355
+  - `predFinal` :364
+  - `frameAR` :390
+  - `picLoad` :397
+  - `thumbLoad` :419
+  - `noUsage` :431
 
-## page/08-blocks.js (519 lines)
+## page/08-blocks.js (518 lines)
 - **Sitelinks, Discussions and forums, Videos, Top stories** :3
   - `slSearch` :5
   - `ytId` :21
@@ -1343,22 +1347,22 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `favImg` :103
   - `moreBtn` :110
   - `scroller` :119
-  - `imFrame` :133
-  - `section` :142
-  - `forumRow` :145
-  - `siteName` :164
-  - `videoCard` :165
-  - `storyCard` :190
-  - `vidBoxStack` :202
-  - `used` :229
-  - `shown` :230
-  - `fmtNow` :234
-  - `isBox` :235
-  - `placeAt` :236
-  - `rkBox` :255
-  - `rkSlots` :256
-  - `rkReport` :266
-  - `groups` :279
+  - `imFrame` :132
+  - `section` :141
+  - `forumRow` :144
+  - `siteName` :163
+  - `videoCard` :164
+  - `storyCard` :189
+  - `vidBoxStack` :201
+  - `used` :228
+  - `shown` :229
+  - `fmtNow` :233
+  - `isBox` :234
+  - `placeAt` :235
+  - `rkBox` :254
+  - `rkSlots` :255
+  - `rkReport` :265
+  - `groups` :278
 
 ## page/09a-ai-spot.js (47 lines)
 - **Answer card, local answers (core answers.js: math, units, cooking, tip/percent, dates, patterns)** :2
@@ -1376,19 +1380,19 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `fitLine` :73
   - `calBody` :85
 
-## page/09d-convert.js (145 lines)
+## page/09d-convert.js (149 lines)
 - **Converter card (Round 5 5.1.4/5/7, task 85; SPEC.md Category cards: value size, flat card, one piece = the converter)** :2
   - `cvOpts` :8
   - `cvPick` :9
   - `cvBody` :17
-  - `fxBody` :38
-  - `fxDraw` :47
-  - `fxLoad` :59
-  - `fxHold` :81
-  - `fxLet` :96
-  - `cvRedo` :108
-  - `cvSet` :113
-  - `cvEdit` :125
+  - `fxBody` :42
+  - `fxDraw` :51
+  - `fxLoad` :63
+  - `fxHold` :85
+  - `fxLet` :100
+  - `cvRedo` :112
+  - `cvSet` :117
+  - `cvEdit` :129
 
 ## page/09e-dict.js (61 lines)
 - **Dictionary card (Round 5 5.1.9, task 85; SPEC.md Category cards 9: only when the search asks about the word)** :2
@@ -1485,7 +1489,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **task 221 (SPEC.md The card, Alex 2026-12-24 "go"): one look for every facts box, its facts always showing** :3
   - `factCard` :8
 
-## page/09r-timers.js (118 lines)
+## page/09r-timers.js (120 lines)
   - `tmCtx` :8
   - `tmBeep` :14
   - `tmHm` :22
@@ -1493,10 +1497,10 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `tmBtn` :24
   - `tmSet` :27
   - `tmDraw` :29
-  - `tmTick` :50
-  - `tmEvery` :68
-  - `tmBody` :69
-  - `tmOf` :91
+  - `tmTick` :51
+  - `tmEvery` :69
+  - `tmBody` :70
+  - `tmOf` :93
 
 ## page/10-panels.js (428 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
@@ -1685,23 +1689,23 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `gcd` :124
   - `balance` :125
 
-## answers/02-units.js (321 lines)
+## answers/02-units.js (322 lines)
   - `longest` :5
   - `unit` :6
-  - `ukey` :15
-  - `toK` :185
-  - `fromK` :186
-  - `unitShow` :189
-  - `cap1` :198
-  - `cvRule` :203
-  - `withU` :209
-  - `unitVal` :210
-  - `cvUnits` :212
-  - `convert` :218
-  - `gasMark` :267
-  - `ovenGas` :268
-  - `paperSize` :289
-  - `tireSize` :310
+  - `ukey` :16
+  - `toK` :186
+  - `fromK` :187
+  - `unitShow` :190
+  - `cap1` :199
+  - `cvRule` :204
+  - `withU` :210
+  - `unitVal` :211
+  - `cvUnits` :213
+  - `convert` :219
+  - `gasMark` :268
+  - `ovenGas` :269
+  - `paperSize` :290
+  - `tireSize` :311
 
 ## answers/03-dates.js (130 lines)
   - `percent` :3
@@ -1814,7 +1818,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `factKind` :336
   - `factRows` :343
 
-## answers/09-meaning.js (154 lines)
+## answers/09-meaning.js (171 lines)
   - `meanFold` :9
   - `meanWords` :10
   - `prim` :13
@@ -1827,9 +1831,10 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `meaningRow` :103
   - `visualQ` :119
   - `deeplUrl` :124
-  - `answer` :134
-  - `qaStem` :146
-  - `qaAbout` :147
+  - `ansOnce` :137
+  - `answer` :151
+  - `qaStem` :163
+  - `qaAbout` :164
 
 ## answers/10-expect.js (28 lines)
 - **Right expectations before anything loads (task 76)** :2
@@ -1998,12 +2003,13 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ufAnswer` :167
   - `cardUseful` :200
 
-## answers/14-timers.js (54 lines)
+## answers/14-timers.js (57 lines)
   - `tmDur` :9
   - `tmClock` :17
   - `tmSay` :22
   - `cdLeft` :24
-  - `timers` :29
+  - `cdDay` :31
+  - `timers` :32
 
 ## ctcheck.js (305 lines)
   - `row` :8

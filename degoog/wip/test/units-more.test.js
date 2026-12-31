@@ -71,7 +71,7 @@ test("units: ordinary searches get no new box", () => {
 const fx = { date: "2026-12-30", rates: { USD: 1.06, GBP: 0.84 }, o: { date: "2026-12-30", rates: { USD: 1, AED: 3.6725, VND: 26000, SAR: 3.75, NGN: 1500, GBP: 0.8, EUR: 0.9 } } };
 test("currency: codes the ECB lacks come from ExchangeRate-API's rates, the ECB stays first", () => {
   expect(A.answer("500 aed to usd", now, { fx })).toMatchObject({ label: "Currency · ExchangeRate-API rate of Dec 30", value: "$136.15", detail: "500.00 AED · 1 AED = 0.27229 USD" });
-  expect(A.answer("500 aed to usd", now, { fx }).cv).toMatchObject({ head: "UAE dirham to US dollar", lead: "UAE dirhams", src: "ExchangeRate-API · Dec 30", from: "aed", to: "usd" });
+  expect(A.answer("500 aed to usd", now, { fx }).cv).toMatchObject({ head: "Currency", lead: "UAE dirhams", src: "ExchangeRate-API · Dec 30", from: "aed", to: "usd" });
   expect(v("1000 vnd in sar", { fx })).toBe("0.14 SAR");
   expect(v("100 ngn to gbp", { fx })).toBe("£0.05");
   expect(v("1 vnd to usd", { fx })).toBe("$0.0000385");
