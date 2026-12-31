@@ -13,7 +13,7 @@ def main_ver():
         if not subprocess.run(['git', 'fetch', '-q', *(['--depth=1'] if cut else []), 'origin', '+main:refs/remotes/origin/main']).returncode: break
         time.sleep(3)
     else: raise SystemExit('patch_installer: git fetch failed 4 times')
-    s = subprocess.run(['git', 'show', 'origin/main:degoog/install.ps1'], check=True, capture_output=True, text=True).stdout
+    s = subprocess.run(['git', 'show', 'origin/main:degoog/install.ps1'], check=True, capture_output=True, text=True, encoding='utf-8').stdout
     return int(re.search(r'^// clean-titles v(\d+)', s, re.M).group(1))
 if os.environ.get('CT_NO_GUARD') != '1' and re.fullmatch(r'v\d+', ver):
     mv = main_ver()

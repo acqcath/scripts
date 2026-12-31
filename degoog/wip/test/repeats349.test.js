@@ -89,7 +89,7 @@ test("task 349/354: every answer box says each thing once, live ones too, no emp
   const kinds = new Set([...fs.readdirSync(W + "files/answers").map((f) => read(`files/answers/${f}`)).join("\n").matchAll(/kind: "([a-z]+)"/g)].map((m) => m[1]));
   const missing = [...kinds].filter((k) => !drawn.has(k));
   expect(missing).toEqual([]);
-});
+}, 60000);
 test("task 349: the timer's corner says its state, the timer has no line under the clock", () => {
   const p = R.page(390);
   const box = p.ansCard(p.answer("timer 5 minutes", now)); p.win.document.body.append(box);

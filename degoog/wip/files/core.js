@@ -936,4 +936,3 @@ export const aiSize = (q) => {
   if (AI_SHORT.test(s)) return { k: "short", lines: 2 };
   return { k: "medium", lines: 5 };
 };
-export const prodShow = () => false; // task 348: stand-in, build.py (locked for tasks) still exports it
