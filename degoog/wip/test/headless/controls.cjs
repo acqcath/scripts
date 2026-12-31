@@ -127,7 +127,7 @@ const PROBE = () => {
   };
   const marked = (e) => e.classList.contains("active") || e.classList.contains("ct-mean-cur") || e.getAttribute("aria-current") === "true" || e.getAttribute("aria-selected") === "true";
   window.__ct = {
-    vis, kind,
+    vis, kind, SEL,
     find() {
       const root = document.getElementById("results-page"), out = [], seen = new Map();
       const all = [...root.querySelectorAll("*")].filter((e) => press(e) && vis(e));
@@ -181,13 +181,17 @@ const ARM = (i) => {
   A.choice = !!el.parentElement && [...el.parentElement.children].some((c) => c !== el && ct.vis(c) && ct.kind(c) === ct.kind(el));
   A.titles = [...document.querySelectorAll("#results-list .result-title, #results-list .image-title, #results-list .video-title")].filter((x) => ct.vis(x)).map((x) => x.textContent.trim()).join("\n");
   A.row = (document.querySelector("#results-main > .ct-mean .ct-mean-cur") || {}).textContent || "";
-  addEventListener("click", () => { A.tap = A.tap || performance.now(); }, { capture: true, once: true });
+  // the press is down at pointerdown (focus lands then) and done at click (its handlers run then); a frame can fall in
+  // between on a slow machine (a phone tap: touchstart, touchend, then click), so "before" ends at down, "next" starts at click
+  addEventListener("click", () => { A.clk = A.clk || performance.now(); A.tap = A.tap || A.clk; }, { capture: true, once: true });
   addEventListener("pointerdown", () => { A.tap = A.tap || performance.now(); }, { capture: true, once: true });
   // a press that leaves (a link to another site, a new tab) is stopped after every handler had its turn
   addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("a[href]"); if (a && !e.defaultPrevented) { const u = new URL(a.href, location.href); if (u.origin !== location.origin || u.pathname !== location.pathname || a.target === "_blank") { e.preventDefault(); A.leaves = u.href; } } });
   requestAnimationFrame(fr);
   const r = el.getBoundingClientRect();
-  for (const [fx, fy] of [[0.5, 0.5], [0.15, 0.5], [0.85, 0.5], [0.5, 0.2], [0.5, 0.8]]) { const x = r.left + r.width * fx, y = r.top + r.height * fy, h = document.elementFromPoint(x, y); if (h && el.contains(h)) return { x, y, hit: true }; }
+  // a spot where this control is the nearest one (a box holding a field is pressed on the box, not on its field)
+  const pts = [[0.5, 0.5], [0.15, 0.5], [0.85, 0.5], [0.5, 0.2], [0.5, 0.8], [0.05, 0.05], [0.95, 0.05], [0.05, 0.95], [0.95, 0.95], [0.3, 0.1], [0.7, 0.9]];
+  for (const own of [true, false]) for (const [fx, fy] of pts) { const x = r.left + r.width * fx, y = r.top + r.height * fy, h = document.elementFromPoint(x, y); if (h && el.contains(h) && (!own || h.closest(ct.SEL) === el || !el.matches(ct.SEL) && !h.closest(ct.SEL))) return { x, y, hit: true }; }
   return { hit: false };
 };
 
@@ -224,6 +228,8 @@ async function main(chromium, outdir) {
       return r.fulfill({ status: 404, body: "" });
     });
     const p = st.p = await c.newPage();
+    // CT_CTRL_CPU=4: a slower machine (GitHub's), as Chrome's own CPU slow-down
+    if (Number(process.env.CT_CTRL_CPU) > 1) await (await c.newCDPSession(p)).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.CT_CTRL_CPU) });
     p.on("pageerror", (e) => st.errors.push(String(e).slice(0, 200)));
     await p.addInitScript(PROBE);
     if (process.env.CT_CTRL_DEBUG) await p.addInitScript(() => { window.__dbg = 1; });
@@ -274,7 +280,7 @@ async function main(chromium, outdir) {
     }
     await p.waitForTimeout(250);
     let R = null;
-    try { R = await p.evaluate(() => { const A = window.__A; A.stop = true; return { choice: A.choice, fr: A.fr, tap: A.tap, base: A.base, titles: A.titles, row: A.row, leaves: A.leaves || "", active: document.activeElement ? document.activeElement.tagName + "." + document.activeElement.className : "", field: !!(document.activeElement && document.activeElement.matches("input:not([type=button]):not([type=submit]),textarea,select,[contenteditable=true]")), href: location.href }; }); } catch {}
+    try { R = await p.evaluate(() => { const A = window.__A; A.stop = true; return { choice: A.choice, fr: A.fr, tap: A.tap, clk: A.clk || A.tap, base: A.base, titles: A.titles, row: A.row, leaves: A.leaves || "", active: document.activeElement ? document.activeElement.tagName + "." + document.activeElement.className : "", field: !!(document.activeElement && document.activeElement.matches("input:not([type=button]):not([type=submit]),textarea,select,[contenteditable=true]")), href: location.href }; }); } catch {}
     const fails = [];
     let what;
     if (!R || st.loads > loads0) what = "reload";
@@ -287,14 +293,17 @@ async function main(chromium, outdir) {
     if (R && what === "nothing") {
       // sorted by what it does: a long press on the same spot (copy a fact); judged on that press
       const t0 = await p.evaluate(() => window.__A.el.textContent);
-      await p.mouse.move(pt.x, pt.y); await p.mouse.down(); await p.waitForTimeout(700);
+      await p.mouse.move(pt.x, pt.y); await p.mouse.down();
+      // held until it answers (the page's own long-press wait is 550 ms; a slow machine runs its timer later), at most 2 s
+      await p.waitForFunction((t0) => !window.__A.el.isConnected || window.__A.el.textContent !== t0, t0, { timeout: 2000 }).catch(() => {});
       const t1 = await p.evaluate(() => (window.__A.el.isConnected ? window.__A.el.textContent : null));
       await p.mouse.up();
       if (t1 !== null && t1 !== t0) what = "longpress"; // it changed in place (Copied): rule 1 on the long press
     }
     if (R && what === "longpress") { /* rules 1 and 2 on the long press: it shows "Copied" in place, nothing else moves */ }
     else if (R && what !== "reload") {
-      const after = R.fr.filter((f) => f.t > R.tap);
+      const after = R.fr.filter((f) => f.t > R.clk);
+      if (process.env.CT_CTRL_DEBUG) { const mid = R.fr.filter((f) => f.t > R.tap && f.t <= R.clk).length; if (mid) console.log(`between down and click: ${mid} frames (${Math.round(R.clk - R.tap)} ms) ${x.width} ${x.tab} ${x.k}`); }
       const before = R.fr.filter((f) => f.t <= R.tap).at(-1) || R.fr[0];
       const f1 = after[0];
       // 1: the next frame shows the press (the control looks different, or something opened, or the field has the caret)
