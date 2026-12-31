@@ -147,3 +147,12 @@ test("task 351: answer lines break between items, no answer said twice at two ro
   const f = liveBox(p, REC.live.find((r) => r.kind === "food"));
   expect(f.parts.some((x) => /banana/i.test(x))).toBe(false);
 });
+test("task 359.1: the page's clock is fixed, so a countdown at 4:12:22 left does not fail the repeats check",()=>{
+  const { setSystemTime } = require("bun:test");
+  try {
+    setSystemTime(new Date(2026, 11, 31, 19, 47, 38)); // 4:12:22 to midnight
+    const p = R.page(390), a = p.answer("countdown to jan 1", now), b = p.ansCard(a); p.win.document.body.append(b);
+    expect(b.querySelector(".ct-ch-v").textContent).toBe("38 days 14:00:00"); // from the fixed clock, not the real one
+    expect(R.repeats(b)).toEqual([]);
+  } finally { setSystemTime(); }
+});
