@@ -932,7 +932,8 @@ export const meanDrop = async (q, rs, vP, msP, near = meanNear) => {
     const target = p.pill === "def" ? meanDef(v.alts, ms) : p.pill;
     if (target === -1 && p.pill === "def") return;
     const texts = rs.map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400));
-    const at = await near(v, texts, ms, SIDE_WAIT_MS).catch(() => null);
+    // task 344.7: on a pill's own search a result not clearly about another meaning stays (its page keeps what it had)
+    const at = await near(v, texts, ms, SIDE_WAIT_MS, typeof p.pill === "number" && p.pill >= 0 ? p.pill : -1).catch(() => null);
     if (!at) return null;
     const gone = rs.filter((r, i) => typeof at[i] === "number" && at[i] !== target);
     if (gone.length === rs.length) return null; // never an empty page

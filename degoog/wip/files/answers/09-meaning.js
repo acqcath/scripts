@@ -56,7 +56,10 @@ export const meaningSwitch = (q, alts, texts, ms) => {
     chips.push({ text: t, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i], prim: prim(a), ...(a.of ? { of: a.of } : {}), ...(scored ? { sc: sc[i] } : {}) });
   });
   if (scored) chips.sort((x, y) => y.sc - x.sc);
-  return chips.length >= 2 ? chips : null;
+  // task 344.7: a pill only for a meaning with at least one result clearly about it (share > 0, server/08 meanSort); the
+  // row keeps two so a name with Other results still has its Other pill
+  const held = scored ? chips.filter((c, i) => c.sc > 0 || i < 2) : chips;
+  return held.length >= 2 ? held : null;
 };
 // ⚑ 1797665350225 / task 158: which pill each result belongs to is server/08 meanNear (vectors with measured margins);
 // server/11 meanDrop filters every pill's search by it. The page's part is the Other pill (meanOther below).

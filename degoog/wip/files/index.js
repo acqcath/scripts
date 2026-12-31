@@ -2644,7 +2644,8 @@ var meaningSwitch = (q, alts, texts, ms) => {
   });
   if (scored)
     chips.sort((x, y) => y.sc - x.sc);
-  return chips.length >= 2 ? chips : null;
+  const held = scored ? chips.filter((c, i) => c.sc > 0 || i < 2) : chips;
+  return held.length >= 2 ? held : null;
 };
 var sameMeaning = (q, prev) => {
   const a = meanWords(q), b = meanWords(prev);
@@ -5907,12 +5908,19 @@ const kpRun = async (name, key) => {
     // in Wikidata's order. No count: the request's page (50, the API's max) is the only bound.
     const nf = (t) => txtWords(t).map((w) => w.replace(/(?<=\p{L}{3}[^s])s$/u, "")).join(" ");
     const want = nf(name);
-    const cand = (s && Array.isArray(s.search) ? s.search : []).filter((x) => x && x.id && x.label && x.description && !/disambiguation|wikimedia|family name|given name|surname|scholarly article|list of/i.test(x.description) && (nf(x.label) === want || nf(x.match && x.match.text) === want));
+    const okD = (x) => x && x.id && x.label && x.description && !/disambiguation|wikimedia|family name|given name|surname|scholarly article|list of/i.test(x.description);
+    const cand = (s && Array.isArray(s.search) ? s.search : []).filter((x) => okD(x) && (nf(x.label) === want || nf(x.match && x.match.text) === want));
+    // task 344.7: things whose name starts with the search ("Delta Air Lines" for "delta"), from the same answer and the
+    // same sitelinks ask (no added wait): server/08 meanSort adds one as a meaning when several results from different
+    // sites are clearly about it
+    const pre = (s && Array.isArray(s.search) ? s.search : []).filter((x) => okD(x) && !cand.includes(x) && nf(x.label).startsWith(`${want} `)).slice(0, Math.max(0, 50 - cand.length));
     const [sl, e] = await Promise.all([
-      cand.length >= 2 ? wdGet({ action: "wbgetentities", ids: cand.map((x) => x.id).join("|"), props: "sitelinks", sitefilter: "enwiki" }) : null,
+      cand.length >= 2 ? wdGet({ action: "wbgetentities", ids: [...cand, ...pre].map((x) => x.id).join("|"), props: "sitelinks", sitefilter: "enwiki" }) : null,
       h && h.id ? wdGet({ action: "wbgetentities", ids: [...new Set([h.id, ...cand.slice(0, KP_MORE + 1).map((x) => x.id)])].join("|"), props: "claims|sitelinks", sitefilter: "enwiki" }) : null,
     ]);
-    const alts = cand.filter((x) => sl && sl.entities && sl.entities[x.id] && sl.entities[x.id].sitelinks && sl.entities[x.id].sitelinks.enwiki).map((x) => ({ id: x.id, label: String(x.label).slice(0, 80), desc: String(x.description).slice(0, 120), wiki: String(sl.entities[x.id].sitelinks.enwiki.title || "").slice(0, 120) }));
+    const wk = (x) => sl && sl.entities && sl.entities[x.id] && sl.entities[x.id].sitelinks && sl.entities[x.id].sitelinks.enwiki;
+    const alt = (x) => ({ id: x.id, label: String(x.label).slice(0, 80), desc: String(x.description).slice(0, 120), wiki: String(wk(x).title || "").slice(0, 120) });
+    const alts = cand.filter(wk).map(alt), longer = pre.filter(wk).slice(0, 12).map((x) => ({ ...alt(x), add: 1 }));
     const ent = e && e.entities && e.entities[h.id];
     if (!s) why("kp", wdGet.last); else if (!h) why("kp", "no Wikidata item"); else if (!ent) why("kp", wdGet.last || "item not returned");
     if (ent) v = await kpCard(h, ent);
@@ -5924,7 +5932,7 @@ const kpRun = async (name, key) => {
       const cards = {}; more.forEach((a, i) => { if (got[i] && got[i].title) cards[a.id] = got[i]; });
       if (Object.keys(cards).length) v = { ...(v || {}), cards };
     }
-    if (alts.length >= 2) v = { ...(v || {}), alts: islandOf(alts, e && e.entities) };
+    if (alts.length >= 2) v = { ...(v || {}), alts: islandOf(alts, e && e.entities), ...(longer.length ? { more: longer } : {}) };
   } catch (e) { v = why("kp", `error: ${String(e && e.message || e).slice(0, 80)}`); }
   memoPut(_kp, key, v, TTL);
   return v;
@@ -8915,73 +8923,126 @@ export const MEAN_KIND = ["a company or product brand", "a website, app or softw
 export const MEAN_OTHER = 0.12, MEAN_RANK = 0.04, MEAN_SHARE = 0.05, MEAN_DEF = 0.02;
 // what a meaning's vector is made of: "label: description" + the start of its Wikipedia extract when its card is in hand
 export const meanTexts = (kp, alts) => alts.map((a) => { const c = (kp.cards && kp.cards[a.id]) || (kp.qid === a.id && kp.title ? kp : null); return `${a.label}: ${a.desc}${c && c.extract ? `. ${String(c.extract).slice(0, 300)}` : ""}`.slice(0, 400); });
-// one result's place: `row` = its cosine to each of the n meanings, then to each kind; `sh` = each meaning's share (or
-// null); `def` = the default meaning's index (or -1). Returns the meaning's index, or -1 = Other.
-export const meanPlace = (row, n, sh, def = -1) => {
-  const m = row.slice(0, n), k = row.slice(n);
+// Task 344.7 (Alex: "more extreme in categorization ... but that doesnt mean cut out too many results"): a result goes to a
+// meaning only when it is CLEARLY about it, measured on 575 hand-labelled results of 24 public names (12 tuned on, 12
+// held out; test/means-labels2.json). Clearly = its meaning leads the next one that isn't a near-twin of it (two
+// meanings' own vectors closer than MEAN_SIB: "genus of reptiles" / "family of snakes") by MEAN_SURE, after today's
+// Wikidata-order and share terms, and it is no more than MEAN_KINDB under the closest kind. Unsure: the meaning a pill's
+// own search asks for (`keep`: its page keeps what it had), else the default when the result is as near the default as
+// to its best guess (a page about the name as a whole, MEAN_DEF), else Other. Never the nearest guess.
+export const MEAN_SURE = 0.09, MEAN_KINDB = 0.2, MEAN_SIB = 0.78;
+// a meaning Wikidata doesn't list under the exact name (server/03 kpRun `more`: "Delta Air Lines" for "delta") is added
+// when MEAN_VOTES unsure results from MEAN_SITES sites or more each lead every listed meaning and every other such thing by MEAN_NEW
+export const MEAN_NEW = 0.04, MEAN_VOTES = 3, MEAN_SITES = 2;
+const MEAN_K = MEAN_KIND.length;
+// one result's place: `row` = its cosine to each of the n meanings, then to each kind (then to each `more` thing);
+// `sh` = each meaning's share (or null); `def` = the default meaning's index (or -1); `aa` = the meanings' cosines to
+// each other (or null); `keep` = the meaning a pill's search asks for (or -1). Returns the meaning's index, or -1 = Other.
+export const meanPlace = (row, n, sh, def = -1, aa = null, keep = -1) => {
+  const m = row.slice(0, n), k = row.slice(n, n + MEAN_K);
   if (!m.length) return -1;
-  if (k.length && Math.max(...k) - Math.max(...m) > MEAN_OTHER) return -1;
-  let b = 0, bs = -Infinity;
-  m.forEach((x, j) => { const s = x - MEAN_RANK * Math.log(1 + j) + MEAN_SHARE * ((sh && sh[j]) || 0); if (s > bs) { bs = s; b = j; } });
-  return def >= 0 && def < n && b !== def && m[b] - m[def] < MEAN_DEF ? def : b;
+  const s = m.map((x, j) => x - MEAN_RANK * Math.log(1 + j) + MEAN_SHARE * ((sh && sh[j]) || 0));
+  const o = s.map((_, j) => j).sort((a, b) => s[b] - s[a] || a - b), b = o[0];
+  const nx = o.slice(1).find((j) => !(aa && aa[b] && aa[b][j] >= MEAN_SIB));
+  if (s[b] - (nx === undefined ? -1 : s[nx]) >= MEAN_SURE && (!k.length || m[b] - Math.max(...k) >= -MEAN_KINDB)) return b;
+  if (k.length && Math.max(...k) - Math.max(...m) > MEAN_OTHER) return -1; // clearly none of them
+  if (keep >= 0 && keep < n) return keep;
+  return def >= 0 && def < n && m[b] - m[def] < MEAN_DEF ? def : -1;
 };
-// each meaning's share of the top results: their places without shares (Other counts for no meaning), plus one prior
-// count for Wikipedia's primary topic (answers.js prim), so it wins only ties and thin evidence
-export const meanShares = (rows, alts) => {
-  const n = alts.length, c = alts.map(() => 0);
-  for (const r of rows) { const p = meanPlace(r, n, null); if (p >= 0) c[p]++; }
-  const pri = alts.map((a) => (prim(a) ? 1 : 0)), tot = c.reduce((x, y) => x + y, 0) + pri.reduce((x, y) => x + y, 0);
-  return alts.map((a, i) => (tot ? (c[i] + pri[i]) / tot : 0));
+// the `more` thing an unsure result is clearly about, or -1
+const meanNewOf = (row, n) => {
+  const c = row.slice(n + MEAN_K);
+  if (!c.length) return -1;
+  const o = c.map((_, j) => j).sort((a, b) => c[b] - c[a] || a - b), b = o[0];
+  return c[b] - Math.max(...row.slice(0, n)) >= MEAN_NEW && (o.length < 2 || c[b] - c[o[1]] >= MEAN_NEW) ? b : -1;
 };
+// the meanings of a pool of results: `add` = the `more` things added (indexes), `al` = the meanings with them, `cnt` =
+// results clearly about each, `oth` = the rest (`far`: those a kind beats every meaning by MEAN_OTHER), `sh` = shares: the clear counts plus one prior count for Wikipedia's primary
+// topic when it holds one (or when none holds any), so it wins only ties and thin evidence. A meaning with no clear
+// result has share 0: no pill (answers.js meaningSwitch).
+export const meanSort = (rows, alts, more = [], aa = null, hosts = []) => {
+  const n = alts.length, first = rows.map((r) => meanPlace(r, n, null, -1, aa)), votes = new Map();
+  rows.forEach((r, i) => { const c = first[i] < 0 ? meanNewOf(r, n) : -1; if (c >= 0 && more[c]) votes.set(c, [...(votes.get(c) || []), hosts[i] || `#${i}`]); });
+  const add = [...votes].filter(([, h]) => h.length >= MEAN_VOTES && new Set(h).size >= MEAN_SITES).map(([c]) => c).sort((a, b) => a - b);
+  const al = [...alts, ...add.map((c) => more[c])], cnt = al.map(() => 0);
+  let oth = 0, far = 0;
+  rows.forEach((r, i) => {
+    const j = first[i] >= 0 ? first[i] : n + add.indexOf(meanNewOf(r, n));
+    if (j >= 0 && j >= (first[i] >= 0 ? 0 : n)) { cnt[j]++; return; }
+    oth++; if (Math.max(...r.slice(n, n + MEAN_K)) - Math.max(...r.slice(0, n)) > MEAN_OTHER) far++;
+  });
+  const held = cnt.some((x) => x > 0), pri = al.map((a, i) => (!a.add && prim(a) && (cnt[i] > 0 || !held) ? 1 : 0));
+  const tot = cnt.reduce((x, y) => x + y, 0) + pri.reduce((x, y) => x + y, 0);
+  return { add, al, cnt, oth, far, pri, sh: al.map((a, i) => (tot ? (cnt[i] + pri[i]) / tot : 0)) };
+};
+// a result's place once added things are among the name's meanings (`add` set, after the listed ones): the listed
+// meanings decide as in meanPlace, an added one takes only the unsure results clearly about it (as when it was added)
+export const meanAt = (row, alts, sh, def = -1, aa = null, keep = -1) => {
+  const n = alts.length, base = [], ad = [];
+  alts.forEach((a, i) => (a && a.add ? ad : base).push(i));
+  if (!ad.length) return meanPlace(row, n, sh, def, aa, keep);
+  const r2 = [...base.map((i) => row[i]), ...row.slice(n, n + MEAN_K), ...ad.map((i) => row[i])];
+  const p = meanPlace(r2, base.length, base.map((i) => (sh && sh[i]) || 0), -1, aa && base.map((i) => base.map((j) => aa[i][j])));
+  if (p >= 0) return base[p];
+  const c = meanNewOf(r2, base.length);
+  if (c >= 0) return ad[c];
+  if (Math.max(...row.slice(n, n + MEAN_K)) - Math.max(...base.map((i) => row[i])) > MEAN_OTHER) return -1;
+  if (keep >= 0 && keep < n) return keep;
+  return def >= 0 && def < n && !alts[def].add && Math.max(...base.map((i) => row[i])) - row[def] < MEAN_DEF ? def : -1;
+};
+// each meaning's share of the top results (meanSort without added things)
+export const meanShares = (rows, alts, aa = null) => meanSort(rows, alts, [], aa).sh;
 // the default pill: highest share, ties = Wikipedia's primary topic, then Wikidata's order (answers.js meaningRow)
 export const meanDef = (alts, ms) => {
   if (!ms || ms.other || !alts.every((a) => typeof ms[a.id] === "number")) return -1;
   return alts.map((a, i) => i).sort((i, j) => ms[alts[j].id] - ms[alts[i].id] || prim(alts[j]) - prim(alts[i]) || i - j)[0];
 };
-// cosine rows of `texts` against the name's meanings + kinds (one /embed call; meanings and kinds come from memory
-// after the first search for the name); null when /embed is down or slower than `ms`
-const meanRows = async (kp, alts, texts, ms) => {
-  const name = alts[0].label || "", ref = [...meanTexts(kp, alts), ...MEAN_KIND.map((k) => `${name}: ${k}`)];
+// cosine rows of `texts` against the name's meanings + kinds (+ `more`) (one /embed call; the references come from
+// memory after the first search for the name), `aa` = the meanings' cosines to each other; null when /embed is down or
+// slower than `ms`
+const meanRows = async (kp, alts, texts, ms, more = []) => {
+  const name = alts[0].label || "", ref = [...meanTexts(kp, alts), ...MEAN_KIND.map((k) => `${name}: ${k}`), ...meanTexts(kp, more)];
   const e = await embFor([...ref, ...texts], ms, MEAN_TASK);
   if (!e || e.slice(0, ref.length).some((x) => !x)) return null;
-  const rv = e.slice(0, ref.length).map(f16);
-  return e.slice(ref.length).map((x) => { if (!x) return null; const d = f16(x); return rv.map((r) => dot(d, r)); });
+  const rv = e.slice(0, ref.length).map(f16), out = e.slice(ref.length).map((x) => { if (!x) return null; const d = f16(x); return rv.map((r) => dot(d, r)); });
+  out.aa = alts.map((_, i) => alts.map((_, j) => dot(rv[i], rv[j])));
+  return out;
 };
+const meanHost = (u) => { try { return new URL(String(u)).hostname.replace(/^(www|m|en|en\.m)\./, ""); } catch { return ""; } };
 // {id: share} of the results given (server/11 meanFor: the name's Web, Images and Videos results, task 218); null when
-// /embed is down or too few results (the page then uses word coverage)
+// /embed is down or too few results (the page then uses word coverage). A `more` thing the results are clearly about
+// joins the name's meanings from here on (kp.alts, kept with the name's lookup), so every tab and pill sees it.
 export const meanScores = async (kp, rs) => {
   const alts = kp && Array.isArray(kp.alts) ? kp.alts : null;
   if (!alts || alts.length < 2) return null;
-  const docs = (rs || []).slice(0, 60).map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400)).filter((t) => t.length > 2);
-  if (docs.length < 2) return null;
-  const al = alts.slice(0, 64 - MEAN_KIND.length);
-  const rows = await meanRows(kp, al, docs, 1500);
+  const got = (rs || []).slice(0, 60).map((r) => [`${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400), meanHost(r && r.url)]).filter(([t]) => t.length > 2);
+  if (got.length < 2) return null;
+  const al = alts.slice(0, 64 - MEAN_K), more = (Array.isArray(kp.more) ? kp.more : []).filter((m) => !alts.some((a) => a.id === m.id)).slice(0, Math.max(0, 64 - MEAN_K - al.length));
+  const rows = await meanRows(kp, al, got.map(([t]) => t), 1500, more);
   if (!rows || rows.some((x) => !x)) return null;
-  return meanOtherLead(rows, al, meanShares(rows, al));
+  const S = meanSort(rows, al, more, rows.aa, got.map(([, h]) => h));
+  if (S.add.length) kp.alts = [...alts, ...S.add.map((c) => more[c])];
+  return meanOtherLead(rows, S.al, S.sh, S);
 };
 // ⚑ report 2026-12-11 (a name whose results were nearly all about a thing Wikidata doesn't list: the listed film held 2 of
 // 10, the rest fit no meaning, yet as the only counted meaning it got share 1.0, so its card showed, the plain search kept
 // only its results and Images asked the engines for "<name> film"). When results of no listed meaning (Other) outnumber
 // the top meaning's (prior included), the shares count them too and `other: share` is set: no default meaning (meanDef
 // -1: the plain search drops nothing), no qualifier on Images (server/11 meanQual), no card (meanLead stays under 0.3).
-// Otherwise the shares are exactly meanShares' (the tuned numbers in test/means.test.js are untouched).
-export const meanOtherLead = (rows, alts, sh) => {
-  const n = alts.length, c = alts.map(() => 0);
-  let o = 0;
-  for (const r of rows) { const p = meanPlace(r, n, null); if (p >= 0) c[p]++; else o++; }
-  const pri = alts.map((a) => (prim(a) ? 1 : 0)), top = Math.max(0, ...c.map((x, i) => x + pri[i]));
-  if (!(o > top)) return Object.fromEntries(alts.map((a, i) => [a.id, sh[i]]));
-  const tot = c.reduce((x, y) => x + y, 0) + pri.reduce((x, y) => x + y, 0) + o;
-  return { ...Object.fromEntries(alts.map((a, i) => [a.id, (c[i] + pri[i]) / tot])), other: o / tot };
+export const meanOtherLead = (rows, alts, sh, S = meanSort(rows, alts)) => {
+  const { cnt, pri, far: oth } = S, top = Math.max(0, ...cnt.map((x, i) => x + pri[i])); // only results clearly of no listed meaning
+  if (!(oth > top)) return Object.fromEntries(alts.map((a, i) => [a.id, sh[i]]));
+  const tot = cnt.reduce((x, y) => x + y, 0) + pri.reduce((x, y) => x + y, 0) + oth;
+  return { ...Object.fromEntries(alts.map((a, i) => [a.id, (cnt[i] + pri[i]) / tot])), other: oth / tot };
 };
 // ⚑ 1797665350225 / task 158: each text's place (meaning index, -1 = Other, null = no vector) given the shares `ms`
-// ({id: share}); null when /embed is down or slower than `wait`
-export const meanNear = async (kp, texts, ms, wait = 1500) => {
-  const alts = kp && Array.isArray(kp.alts) ? kp.alts.slice(0, 64 - MEAN_KIND.length) : null;
+// ({id: share}); `keep` = the meaning a pill's search asks for; null when /embed is down or slower than `wait`
+export const meanNear = async (kp, texts, ms, wait = 1500, keep = -1) => {
+  const alts = kp && Array.isArray(kp.alts) ? kp.alts.slice(0, 64 - MEAN_K) : null;
   if (!alts || alts.length < 2 || !texts.length) return null;
   const sh = alts.map((a) => (ms && typeof ms[a.id] === "number" ? ms[a.id] : 0)), def = meanDef(alts, ms);
   const rows = await meanRows(kp, alts, texts, wait);
-  return rows ? rows.map((r) => (r ? meanPlace(r, alts.length, sh, def) : null)) : null;
+  return rows ? rows.map((r) => (r ? meanAt(r, alts, sh, def, rows.aa, keep) : null)) : null;
 };
 const bodyOf = async (req) => { try { const b = await req.json(); return b && typeof b === "object" ? b : {}; } catch { return {}; } };
 // audit U5 (SB30, SB38; task 129): this server's own address, and ONE length rule for a route's search ("q"): trimmed,
@@ -12188,7 +12249,8 @@ export const meanDrop = async (q, rs, vP, msP, near = meanNear) => {
     const target = p.pill === "def" ? meanDef(v.alts, ms) : p.pill;
     if (target === -1 && p.pill === "def") return;
     const texts = rs.map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400));
-    const at = await near(v, texts, ms, SIDE_WAIT_MS).catch(() => null);
+    // task 344.7: on a pill's own search a result not clearly about another meaning stays (its page keeps what it had)
+    const at = await near(v, texts, ms, SIDE_WAIT_MS, typeof p.pill === "number" && p.pill >= 0 ? p.pill : -1).catch(() => null);
     if (!at) return null;
     const gone = rs.filter((r, i) => typeof at[i] === "number" && at[i] !== target);
     if (gone.length === rs.length) return null; // never an empty page
