@@ -58,14 +58,16 @@ const bBody = (messages, maxTokens, stream) => JSON.stringify({ model: BMODEL, m
 // whole answer (cards, facts, the background) -> text or null; meta gets gen/toks
 export const visChat = async (messages, maxTokens = 300, ms = 60000, meta = null) => {
   if ((await basState()) === "game") return null;
+  const end = Date.now() + ms;
+  if (!(await lineTake(2, Date.now(), AbortSignal.timeout(ms)))) return null; // task r20261231: a background ask, behind the box
   try {
     const t0 = Date.now();
-    const r = await fetch(BAS + "/v1/chat/completions", { method: "POST", headers: bHead(), body: bBody(messages, maxTokens, false), signal: AbortSignal.timeout(ms) });
+    const r = await fetch(BAS + "/v1/chat/completions", { method: "POST", headers: bHead(), body: bBody(messages, maxTokens, false), signal: AbortSignal.timeout(Math.max(1000, end - Date.now())) });
     if (!r.ok) return null;
     const j = await r.json(), t = String(j?.choices?.[0]?.message?.content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
     if (meta) { meta.gen = Date.now() - t0; if (j.usage) meta.toks = j.usage.completion_tokens; }
     return t || null;
-  } catch { return null; }
+  } catch { return null; } finally { lineGive(); }
 };
 // the box waits for a loading model (after Basalt starts, or after its idle unload) -> true once it can answer
 export const visChatReady = async (ms = 22000) => {
@@ -81,6 +83,33 @@ export const visChatReady = async (ms = 22000) => {
 // Asks running now, so a box ask (pri 0) can stop background ones (pri 2) and an older search's box answer (v323's rule,
 // kept): they end with why "Preempted" and ask again later. Basalt runs two at a time; a third would queue.
 const RUN = new Set();
+// Task r20261231 (PC 2026-12-31: box {n 672, fail 561}, rw "http 503" 408): our own waiting line in front of Basalt. At most
+// LINE_MAX of our asks are at Basalt at once (its max-running is 2; Alex's chat app shares it); the box (pri 0) is first in
+// line, oldest search first; background asks (pri > 0: probes, cards, other tabs' answers) start only when nothing else of
+// ours runs or waits. A 503 (Basalt busy, loading or out of RAM) gives the place back and waits its turn (Retry-After, else
+// 1-4 s), then asks again: it never uses up a try, so a busy AI never ends a box with "Couldn't write an answer yet". The box
+// waits up to LINE_BUSY_MS for that; a background ask gives up at once (it is asked again later).
+export const LINE_MAX = 2, LINE_BUSY_MS = 45000;
+const LINE = { run: 0, q: [], busy: 0 };
+const linePump = () => {
+  LINE.q.sort((a, b) => a.pri - b.pri || a.t - b.t);
+  while (LINE.q.length && LINE.run < LINE_MAX) {
+    const w = LINE.q[0];
+    if (w.pri > 0 && LINE.run > 0) break;
+    LINE.q.shift(); LINE.run++; w.go(true);
+  }
+};
+// -> true once it is this ask's turn (then lineGive() once), false when signal aborted it while it waited
+const lineTake = (pri, t, signal) => new Promise((res) => {
+  if (signal && signal.aborted) return res(false);
+  const w = { pri, t, go: res };
+  LINE.q.push(w);
+  if (signal) signal.addEventListener("abort", () => { const i = LINE.q.indexOf(w); if (i >= 0) { LINE.q.splice(i, 1); res(false); } }, { once: true });
+  linePump();
+});
+const lineGive = () => { LINE.run = Math.max(0, LINE.run - 1); linePump(); };
+export const lineStatus = () => ({ run: LINE.run, wait: LINE.q.length, busy: LINE.busy });
+export const _lineReset = () => { LINE.run = 0; LINE.q = []; LINE.busy = 0; }; // tests
 // task 315: a new search's ranking stops the asks `ok(ask)` picks (they end with why "Preempted", like a newer answer's would do)
 export const visYield = (ok) => { let n = 0; for (const o of RUN) if (!o.pre && ok(o)) { o.pre = true; o.ac.abort(); n++; } return n; };
 // streamed (the top box): onText(piece) as the model writes. firstMs = no first words by then (30 s when the model has
@@ -92,13 +121,26 @@ export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firs
   const ac = new AbortController(), me = { pri, t: since == null ? Date.now() : since, ac, pre: false, job };
   if (pri === 0) for (const o of RUN) if (o.pri > 0 || (o.pri === 0 && o.t < me.t)) { o.pre = true; o.ac.abort(); }
   RUN.add(me);
-  const t0 = Date.now();
-  let t = setTimeout(() => ac.abort(), st === "ok" ? firstMs : Math.max(firstMs, 30000)), got = false, first = null, toks = 0, fin = "";
+  let t0 = Date.now(), t = null, got = false, first = null, toks = 0, fin = "", held = false, busy = 0, r = null;
   // cut: the answer stopped at the token cap, so its last sentence is a half one
-  const ok = () => ({ ok: true, meta: { model: BMODEL, first, gen: Date.now() - t0, toks, ...(fin === "length" ? { cut: 1 } : {}) } });
+  const ok = () => ({ ok: true, meta: { model: BMODEL, first, gen: Date.now() - t0, toks, ...(fin === "length" ? { cut: 1 } : {}), ...(busy ? { busy } : {}) } });
+  const busyEnd = Date.now() + (pri === 0 ? LINE_BUSY_MS : 0);
   try {
-    const r = await fetch(BAS + "/v1/chat/completions", { method: "POST", headers: bHead(), body: bBody(messages, maxTokens, true), signal: ac.signal });
-    if (r.status === 503) { BSTATE.t = 0; if ((await basState()) === "game") return { ok: false, why: "game", got }; }
+    for (;;) {
+      if (!(await lineTake(pri, me.t, ac.signal))) throw Object.assign(new Error("aborted"), { name: "AbortError" });
+      held = true; t0 = Date.now();
+      t = setTimeout(() => ac.abort(), st === "ok" ? firstMs : Math.max(firstMs, 30000)); // first words: counted from our turn
+      r = await fetch(BAS + "/v1/chat/completions", { method: "POST", headers: bHead(), body: bBody(messages, maxTokens, true), signal: ac.signal });
+      if (r.status !== 503 && r.status !== 429) break;
+      BSTATE.t = 0; if ((await basState()) === "game") return { ok: false, why: "game", got };
+      try { await r.body?.cancel(); } catch {}
+      clearTimeout(t); held = false; lineGive();
+      const ra = Number(r.headers.get("retry-after")) * 1000, wait = Math.min(4000, ra > 0 ? ra : 1000 * 2 ** Math.min(busy, 2));
+      busy++; LINE.busy++;
+      if (Date.now() + wait > busyEnd) return { ok: false, why: `http ${r.status}`, got, busy };
+      await new Promise((res) => { const w = setTimeout(res, wait); ac.signal.addEventListener("abort", () => { clearTimeout(w); res(); }, { once: true }); });
+      if (ac.signal.aborted) throw Object.assign(new Error("aborted"), { name: "AbortError" });
+    }
     if (!r.ok || !r.body) return { ok: false, why: `http ${r.status}`, got };
     const rd = r.body.getReader(), dec = new TextDecoder();
     let buf = "";
@@ -124,7 +166,7 @@ export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firs
     if (me.pre) return { ok: false, why: "Preempted", got };
     if (!(e && (e.name === "AbortError" || e.name === "TimeoutError"))) BSTATE.t = 0;
     return { ok: false, why: (e && e.name) || "error", got };
-  } finally { clearTimeout(t); RUN.delete(me); try { ac.abort(); } catch {} }
+  } finally { clearTimeout(t); RUN.delete(me); if (held) lineGive(); try { ac.abort(); } catch {} }
 };
 // Meaning vectors (ct-vision /embed, Qwen3-Embedding-0.6B): one batched call for the texts not seen yet, kept in
 // memory by text (an LRU of the last 2,000). Returns base64 fp16 unit vectors in the order asked (null where none),

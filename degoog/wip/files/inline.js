@@ -270,13 +270,17 @@ try {
 try {
   const xf = "/app/src/server/search/index.ts";
   let s = fs.readFileSync(xf, "utf8");
-  if (s.includes("__ctSSE")) console.log("engine hedge: in place");
+  // task r20261231: the hedge also gets the engine's id (a refusing engine rests, server/19); an older patch is upgraded
+  const oldH = "return h ? h(run, getEngineTimeout(a[0]).catch(() => null)) : run(false);", newH = "return h ? h(run, getEngineTimeout(a[0]).catch(() => null), 0.6, String(a[0] || '')) : run(false);";
+  if (s.includes("__ctSSE") && s.includes(oldH)) { s = s.replace(oldH, newH); fs.writeFileSync(xf, s); console.log("engine hedge: engine id added"); }
+  else if (s.includes("__ctSSE")) console.log("engine hedge: in place");
   else {
     const call = /rawActiveEngines\.map\(\(\{ id, input \}\) =>(\s*)searchSingleEngine\(/g, def = "export const search = async (";
     const keep = /\n(\s*)await _keepRun\(key, \{ \.\.\.run, \.\.\.\(await boxScore\(engineContext\)\) \}\);/g;
     if ((s.match(call) || []).length === 1 && s.split(def).length === 2 && (s.match(keep) || []).length === 1 && s.includes("getEngineTimeout")) {
       s = s.replace(call, (m, ws) => `rawActiveEngines.map(({ id, input }) =>${ws}__ctSSE(`)
-        .replace(def, () => `const __ctSSE = (...a: any[]): ReturnType<typeof searchSingleEngine> => { const h = (globalThis as any).__ctHedge; const run = (fresh: boolean) => (searchSingleEngine as any)(...a.slice(0, 10), ...a.slice(10, 11).map((o: any) => (fresh ? { ...(o || {}), forceFresh: true } : o))); return h ? h(run, getEngineTimeout(a[0]).catch(() => null)) : run(false); };\n${def}`)
+        .replace(def, () => `const __ctSSE = (...a: any[]): ReturnType<typeof searchSingleEngine> => { const h = (globalThis as any).__ctHedge; const run = (fresh: boolean) => (searchSingleEngine as any)(...a.slice(0, 10), ...a.slice(10, 11).map((o: any) => (fresh ? { ...(o || {}), forceFresh: true } : o))); return h ? h(run, getEngineTimeout(a[0]).catch(() => null), 0.6, String(a[0] || '')) : run(false); };
+${def}`)
         .replace(keep, (m, ws) => `\n${ws}if (!/^(timeout|network|parse_error)$/.test(String(run.timing.status))) await _keepRun(key, { ...run, ...(await boxScore(engineContext)) }); else await boxScore(engineContext);`);
       fs.writeFileSync(xf, s); console.log("engine hedge: patched");
     } else console.log("engine hedge: degoog's search changed, not patched");
