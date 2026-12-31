@@ -73,6 +73,8 @@ html:root {
 .result-thumbnail-wrap img.ct-hd { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: ctXfade var(--ct-dur) var(--ct-ease) both; }
 @keyframes ctXfade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ct-in, .result-stream-in, .result-thumbnail-wrap img.ct-hd { animation: none !important; } }
+/* a link in a line of text takes its whole line's height for a tap; inline padding moves no line (task 357) */
+:is(#ct-fix, .ct-dict-syn) a { padding-block: calc(.5lh - .5em); }
 #ct-fix a, #ct-fix a :is(b, i) { color: var(--text-link) !important; font-weight: 400; }
 #ct-fix a b { font-weight: 600; }
 #ct-fix .ct-fix-alt { font-size: var(--ct-m); color: var(--text-cite); }
@@ -1053,6 +1055,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-ans-label.ct-cv-head { height: 24px; overflow: hidden; } /* the hover copy mark must not grow the row */
 .ct-cv-lead { display: flex; align-items: center; gap: 6px; height: 28px; margin-top: 6px; font-size: 16px; line-height: 24px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; }
 .ct-cv-n { flex: none; min-width: 2ch; max-width: 12ch; height: 26px; padding: 0 2px; border: 0; border-bottom: 1px dashed var(--text-secondary); border-radius: 0; background: transparent; color: var(--text-primary); font: inherit; font-variant-numeric: tabular-nums; outline: none; field-sizing: content; }
+.ct-cv-nl { flex: none; display: flex; align-self: stretch; align-items: center; padding-right: 6px; margin-right: -6px; cursor: text; } /* the 6 px gap after the amount is its tap area too (task 357) */
 .ct-cv-n:focus { border-bottom: 1px solid var(--text-link); }
 .ct-cv-n.ct-cv-bad { border-bottom-color: var(--ct-bad); }
 .ct-cv-pick { position: relative; display: inline-flex; align-items: center; min-width: 0; cursor: pointer; }

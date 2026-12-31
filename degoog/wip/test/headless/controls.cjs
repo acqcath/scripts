@@ -148,6 +148,9 @@ const page = () => `<!doctype html><html><head><meta charset="utf-8"><meta name=
 
 // ---- in the page: find the controls, and record every frame
 const PROBE = () => {
+  // what our page code made (mk -> createElement), apart from the stub's own degoog markup, which has no degoog CSS here
+  const OURS = new WeakSet(), ce = Document.prototype.createElement;
+  Document.prototype.createElement = function (...a) { const e = ce.apply(this, a); OURS.add(e); return e; };
   const vis = (e) => { if (!e || !e.getClientRects().length) return false; const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && Number(s.opacity) > 0.05 && !e.closest("[aria-hidden=true],[hidden]"); };
   const STATE = /^(active|ct-mean-cur|ct-copied|ct-on|ct-open|open|is-active|selected|ct-cur)$/;
   const SEL = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=tab],[role=switch],[tabindex]:not([tabindex="-1"]),[onclick],[contenteditable=true]';
@@ -174,6 +177,18 @@ const PROBE = () => {
         if (seen.has(k)) out[seen.get(k)] = { k, el: e }; else { seen.set(k, out.length); out.push({ k, el: e }); }
       }
       window.__cands = out.map((x) => x.el);
+      // task 357 (small tap targets, the most repeated report kind after blank space): how far a finger can miss and still
+      // press it: from its middle, the run of points across and down that land on it (WCAG 2.5.8: 24 px; a link in a line of text: its line)
+      // (Tools is as tall as degoog's tab row, which the stub leaves unstyled: not measurable here)
+      if (window.__ctSize) return out.filter((x) => OURS.has(x.el) && x.el.id !== "ct-tools").map((x, i) => {
+        const e = x.el; e.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" }); const r = e.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+        const on = (px, py) => { const h = document.elementFromPoint(px, py), l = h && h.closest("label"); return !!h && (e === h || e.contains(h) || (!!l && l.control === e)); };
+        const run = (dx, dy) => { let n = 0; for (let d = 1; d <= 30 && on(cx + dx * d, cy + dy * d); d++) n++; return n; };
+        const t = e.parentElement, inText = e.tagName === "A" && t && [...t.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim());
+        // a link in a line of text takes its whole line (it can't be taller without spreading the lines)
+        const need = inText ? Math.min(24, Math.floor(parseFloat(getComputedStyle(t).lineHeight) || 24)) : 24;
+        return { i, need, k: x.k, text: (e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 24), w: on(cx, cy) ? run(-1, 0) + run(1, 0) + 1 : 0, h: on(cx, cy) ? run(0, -1) + run(0, 1) + 1 : 0, inText };
+      });
       return out.map((x, i) => ({ i, k: x.k, text: (x.el.textContent || x.el.value || x.el.getAttribute("aria-label") || x.el.title || "").trim().replace(/\s+/g, " ").slice(0, 32) }));
     },
   };
@@ -281,6 +296,19 @@ async function main(chromium, outdir) {
   // list each page's controls (one page per case/tab/width), then a press job per control kind not yet pressed there
   const presses = [], seenK = new Set();
   const runPool = async (items, fn) => { let n = 0; await Promise.all(Array.from({ length: PAR }, async () => { while (n < items.length) { const it = items[n++]; try { await fn(it); } catch (e) { results.push({ ...it, err: String(e).split("\n")[0].slice(0, 160) }); } } })); };
+  // CT_CTRL_SIZE=1: only list every control's tap size on each page, no presses
+  if (process.env.CT_CTRL_SIZE) {
+    const small = new Map();
+    await runPool(jobs, async (j) => {
+      const { c, p } = await open(j.width, j.q, j.tab);
+      const list = await p.evaluate(() => { window.__ctSize = 1; return window.__ct.find(); });
+      await c.close();
+      for (const x of list) if (Math.min(x.w, x.h) < x.need) small.set(`${j.width} ${x.k}`, `${j.width} ${j.tab} ${x.k} "${x.text}" ${x.w}x${x.h}`);
+    });
+    for (const l of [...small.values()].sort()) console.log(`SMALL ${l}`);
+    console.log(`controls: ${small.size} kinds too small to tap on ${jobs.length} pages`);
+    process.exit(small.size ? 1 : 0);
+  }
   await runPool(jobs, async (j) => {
     const { c, p } = await open(j.width, j.q, j.tab);
     const list = await p.evaluate(() => window.__ct.find());

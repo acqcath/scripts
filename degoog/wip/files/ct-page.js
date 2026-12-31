@@ -1,5 +1,5 @@
-// clean-titles v616
-const CT_VER = "v616";
+// clean-titles v617
+const CT_VER = "v617";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -8652,7 +8652,9 @@ const cvBody = (box, label, a) => {
   const lead = mk("div", "ct-cv-lead"), n = mk("input", "ct-cv-n");
   n.type = "text"; n.value = c.n; n.inputMode = c.set === "tz" ? "text" : "decimal"; n.autocomplete = "off"; n.spellcheck = false;
   n.setAttribute("aria-label", c.set === "tz" ? "Time" : "Amount"); n.size = Math.max(2, c.n.length);
-  lead.append(n, cvPick("ct-cv-from", cvOpts(a), c.from, "Convert from", c.lead), mk("span", "ct-cv-eq", "="));
+  // task 357: a one-digit amount is a 20 px field; the gap after it takes the tap too (a label focuses its field), so a finger hits it
+  const nl = mk("label", "ct-cv-nl"); nl.append(n);
+  lead.append(nl, cvPick("ct-cv-from", cvOpts(a), c.from, "Convert from", c.lead), mk("span", "ct-cv-eq", "="));
   const val = mk("div", "ct-cv-val");
   const sw = mk("button", "ct-cv-swap", "⇅"); sw.type = "button"; sw.setAttribute("aria-label", "Swap");
   val.append(cvPick("ct-cv-to", cvOpts(a), c.to, "Convert to", a.value), sw);
