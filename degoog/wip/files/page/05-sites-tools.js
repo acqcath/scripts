@@ -302,10 +302,9 @@ const advParse = (q) => {
 // looking selected. Brought into view once per drawn tab, so it never fights a swipe; only the strip moves.
 const tabSee = () => {
   const row = document.getElementById("results-tabs"), a = row && row.querySelector(".results-tab.active");
-  if (!a || a.__ctSeen || !row.clientWidth) return;
-  a.__ctSeen = true;
-  const r = row.getBoundingClientRect(), t = a.getBoundingClientRect();
-  if (t.left < r.left || t.right > r.right) row.scrollLeft += t.left - r.left - (r.width - t.width) / 2;
+  if (!a || a.__ctSeen) return;
+  a.__ctSeen = true; // task 358: measured in the next frame, before its paint (here it forced a whole-page layout mid-pass)
+  requestAnimationFrame(() => { const r = row.getBoundingClientRect(), t = a.getBoundingClientRect(); if (!r.width) a.__ctSeen = false; else if (t.left < r.left || t.right > r.right) row.scrollLeft += t.left - r.left - (r.width - t.width) / 2; });
 };
 const tools = () => {
   const tabs = document.getElementById("results-tabs");
