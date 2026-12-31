@@ -7,7 +7,7 @@ Goal (Alex, 2026-12-25): "i wanna elminate all ossoible forsm in any wya imagine
 2. DONE: rounds 1-2 of remove.ps1 (apps he picked, old containers, dead entries). Ollama was kept: port 11435 answers or a setting names it, so degoog may use it (code asks 11435 first, then ct-vision). Round 3 prints which is true.
 3. Waiting for round 3's output (`irm .../cleanup/remove.ps1 | iex`): new degoog backup and then the 4 old copies (36 GB), google updater, small bits; prints backup.ps1, the OBS startup script, big folders.
    The weekly degoog backup made nothing since 2026-11-22 (it still runs; likely it calls docker, gone since the podman move): fix backup.ps1 from the output.
-   After the shared-model decision (dg chat, task 254 then t7): remove the losing model files, then shrink podman's disk file (105 GB, never shrinks by itself).
+   After the shared-model decision (dg chat, task 254 then t7): remove the losing model files, then shrink podman's disk file (105 GB, never shrinks by itself): `cleanup/shrink-disk.ps1` in an admin terminal (task 353; dry run 2026-12-31: 121.9 GiB file, 39.9 used, ~82 to gain).
 4. OBS: Alex wants it to start by itself when his phone streams through VDO.Ninja and quit when that stops (camera for Discord and Zoom, later others), instead of always running. Build from the startup script in round 3's output.
 5. Then: Zen extensions and settings, the Mac, old Claude pages.
 6. When all is done, delete this folder (and its /areas/cleanup.md in memory).
