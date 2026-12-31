@@ -764,6 +764,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-ans.ct-copied .ct-ans-l { opacity: 0; }
 .ct-ans.ct-copied .ct-ans-copied { opacity: 1; }
 .ct-ans-value { margin-top: 2px; font-size: 24px; line-height: 32px; color: var(--text-primary); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ct-nw { white-space: nowrap; } /* task 351: an item of an answer line breaks between items, never inside (ansLine) */
 .ct-ans-sw { display: inline-block; width: 22px; height: 22px; margin-right: 10px; vertical-align: -3px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
 .ct-ans-title { display: block; margin-top: 2px; font-size: 18px; line-height: 24px; color: var(--text-link); text-decoration: none; text-wrap-style: pretty; overflow-wrap: anywhere; }
 .ct-ans-title:visited { color: var(--text-link-visited); }

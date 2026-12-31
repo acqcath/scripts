@@ -2809,6 +2809,7 @@ var foodSay = (k, v) => {
   const [, word, unit] = FOOD_NUT[k];
   return unit === "kcal" ? `${foodFmt(v, unit)} calories` : `${foodFmt(v, unit)} ${unit} ${word}`;
 };
+var foodSame = (d, label) => [/s\b/g, /es\b/g].some((re) => String(d).toLowerCase().replace(re, "") === String(label).toLowerCase().replace(re, ""));
 var foodForm = (f) => f.w == null ? "raw" : String(f.w);
 var foodAnswer = (fq, d) => {
   const fs = d && Array.isArray(d.f) ? d.f : [];
@@ -2828,7 +2829,7 @@ var foodAnswer = (fq, d) => {
   const others = (fq.n === "all" ? ["protein", "carbs", "fat", "fiber", "sugar"] : k === "cal" ? ["protein", "carbs", "fat"] : ["cal"]).filter((x) => typeof f.n[FOOD_NUT[x][0]] === "number").map((x) => x === "cal" ? foodSay(x, per(f.n[FOOD_NUT[x][0]])) : `${FOOD_NUT[x][1]} ${foodFmt(per(f.n[FOOD_NUT[x][0]]), FOOD_NUT[x][2])} ${FOOD_NUT[x][2]}`);
   const value = foodSay(k, per(f.n[num]));
   const label = `${foodShort(fq.foods[0])}${foodForm(f) ? `, ${foodForm(f)}` : ""}`;
-  const parts = [p ? `${p.t} (${foodFmt(p.g, "g")} g)` : "per 100 g", p ? `${foodFmt(f.n[num], FOOD_NUT[k][2])} per 100 g` : "", ...others, String(f.d).toLowerCase() === label.toLowerCase() ? "" : f.d].filter(Boolean);
+  const parts = [p ? `${p.t} (${foodFmt(p.g, "g")} g)` : "per 100 g", p ? `${foodFmt(f.n[num], FOOD_NUT[k][2])} per 100 g` : "", ...others, foodSame(f.d, label) ? "" : f.d].filter(Boolean);
   return { kind: "food", label, src, value, parts, copy: `${f.d}: ${value}${p ? ` (${p.t})` : " per 100 g"}` };
 };
 var chance = (q) => {
@@ -3569,7 +3570,7 @@ var mcGeo = (s) => {
       if (!(a > 0 && b > 0))
         return null;
       const v = Math.hypot(a, b);
-      return mcCard("Hypotenuse", `${fmtNum(v, 8)}${u ? ` ${u}` : ""}`, `\u221A(${fmtNum(a)}\xB2 + ${fmtNum(b)}\xB2) = ${fmtNum(v, 12)}`, plain(v));
+      return mcCard("Hypotenuse", `${fmtNum(v, 8)}${u ? ` ${u}` : ""}`, `\u221A(${fmtNum(a)}\xB2 + ${fmtNum(b)}\xB2)`, plain(v));
     }
     return null;
   }
@@ -3607,7 +3608,7 @@ var mcGeo = (s) => {
         return dims[nm];
     return nums.length ? nums.shift() : undefined;
   };
-  const out = (label, v, how, uu) => mcCard(label, `${fmtNum(v, 8)}${uu}`, `${how} = ${fmtNum(v, 12)}${uu}`, plain(v));
+  const out = (label, v, how, uu) => mcCard(label, `${fmtNum(v, 8)}${uu}`, how, plain(v));
   const F = (x) => fmtNum(x, 12);
   if (sh === "circle" || sh === "sphere" || sh === "cylinder" || sh === "cone") {
     let r = dims.radius;
@@ -4598,7 +4599,7 @@ var dvScreen = (s) => {
     if (!d || !r)
       return null;
     const ppi = Math.hypot(r[0], r[1]) / d;
-    return dvCard("Pixel density", `${dvFmt(ppi, 0)} PPI`, `${r[0]} \xD7 ${r[1]} on a ${d}\u2033 diagonal \xB7 ${dvFmt(ppi, 2)} pixels per inch \xB7 dot pitch ${dvFmt(25.4 / ppi, 3)} mm`, Math.round(ppi));
+    return dvCard("Pixel density", `${dvFmt(ppi, 0)} PPI`, `${r[0]} \xD7 ${r[1]} on a ${d}\u2033 diagonal \xB7 dot pitch ${dvFmt(25.4 / ppi, 3)} mm`, Math.round(ppi));
   }
   return null;
 };

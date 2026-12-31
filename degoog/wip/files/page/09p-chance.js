@@ -9,7 +9,7 @@ const chRnd = (n) => { // uniform 0..n-1 (rejection sampling: no modulo bias)
 };
 const chRoll = (a) => {
   if (a.t === "coin") a.r = { v: chRnd(2) ? "Tails" : "Heads", d: "" };
-  else if (a.t === "dice") { const f = Array.from({ length: a.n }, () => 1 + chRnd(a.sides)); a.r = { v: String(f.reduce((x, y) => x + y, 0)), d: a.n > 1 ? f.join(" + ") : `d${a.sides}` }; }
+  else if (a.t === "dice") { const f = Array.from({ length: a.n }, () => 1 + chRnd(a.sides)); a.r = { v: String(f.reduce((x, y) => x + y, 0)), d: a.n > 1 ? f.join(" + ") : "" }; }
   else a.r = { v: String(a.lo + chRnd(a.hi - a.lo + 1)), d: "" };
 };
 const chBody = (box, label, a) => {
@@ -23,7 +23,7 @@ const chBody = (box, label, a) => {
   const b = mk("button", "ct-ch-again", a.t === "coin" ? "Flip again" : a.t === "dice" ? "Roll again" : "Again"); b.type = "button";
   row.append(v, b);
   box.append(row);
-  if (a.t === "dice") box.append(mk("div", "ct-ch-d", a.r.d));
+  if (a.t === "dice" && a.n > 1) box.append(mk("div", "ct-ch-d", a.r.d)); // task 351: one die: the corner says "1d6", nothing under it
 };
 onClick(".ct-ch-again", (e, b) => {
   const box = b.closest(".ct-ans[data-kind=chance]");

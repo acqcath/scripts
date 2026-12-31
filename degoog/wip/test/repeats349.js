@@ -25,15 +25,17 @@ module.exports = { page };
 // held against the box's other pieces (today's high at the top and in the Today row: a repeat)
 // (task 354: a list's rows are cells too: recipes side by side, a word's senses)
 const CELL = ".ct-wx-hr, .ct-wx-day, .ct-rcp > *, .ct-dict-ol > li";
+// inline text: a plain tag with no class, or one item of a line kept whole (task 351: .ct-nw, ansLine)
+const inl = (n) => n.nodeType === 1 && ((/^(B|I|EM|STRONG|SUP|SUB|SPAN)$/.test(n.tagName) && !n.children.length && !n.className) || n.className === "ct-nw");
 const pieces = (box, cells) => {
   const out = [];
   const walk = (el) => {
     if (el.matches && el.matches("button, select, option, .ct-cal, .ct-ans-copied, [hidden], .ct-cal-h")) return;
     let own = "";
-    for (const n of el.childNodes) if (n.nodeType === 3) own += n.data; else if (n.nodeType === 1 && /^(B|I|EM|STRONG|SUP|SUB|SPAN)$/.test(n.tagName) && !n.children.length && !n.className) own += n.textContent;
+    for (const n of el.childNodes) if (n.nodeType === 3) own += n.data; else if (inl(n)) own += n.textContent;
     own = own.trim();
     if (own) for (const p of own.split(/ · |\n/)) if (p.trim()) { out.push(p.trim()); if (cells) cells.push(!!el.closest(CELL)); }
-    for (const c of el.children) if (!(/^(B|I|EM|STRONG|SUP|SUB|SPAN)$/.test(c.tagName) && !c.children.length && !c.className)) walk(c);
+    for (const c of el.children) if (!inl(c)) walk(c);
   };
   walk(box);
   return out;
@@ -56,8 +58,14 @@ const facts = (piece) => {
     const u = UNITS[m[2]];
     if (u) f.add(`${+m[1]} ${u}`);
     else if (m[1].replace(".", "").length >= 2) f.add(String(+m[1]));
+    // task 351: one number at two roundings is one fact ("78.539816" and "= 78.5398163397")
+    if (/\./.test(m[1]) && m[1].replace(/^0*|\./g, "").length >= 6) f.add(`≈${(+m[1]).toPrecision(5)}`);
   }
-  for (const w of s.match(/[a-z][a-z0-9₀-₉'-]{3,}|[a-z]*\d+[a-z]+[a-z0-9]*|0x[0-9a-f]+|[ivxlcdm]{4,}/g) || []) if (!STOP.has(w) && !/^\d+(st|nd|rd|th)$/.test(w)) f.add(w);
+  // task 351: a name in another number is one fact ("Bananas, raw" under "Banana, raw"), unless it is a count ("360 payments")
+  for (const x of s.matchAll(/[a-z][a-z0-9₀-₉'-]{3,}|[a-z]*\d+[a-z]+[a-z0-9]*|0x[0-9a-f]+|[ivxlcdm]{4,}/g)) {
+    const w = x[0];
+    if (!STOP.has(w) && !/^\d+(st|nd|rd|th)$/.test(w)) f.add(w.length > 4 && /[^s']s$/.test(w) && !/\d\s*$/.test(s.slice(0, x.index)) ? w.slice(0, -1) : w);
+  }
   return f;
 };
 // The facts said in more than one piece of the box: [fact, [pieces]]

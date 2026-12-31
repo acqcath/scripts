@@ -39,10 +39,10 @@ const ansCard = (a) => {
   else if (a.kind !== "sports") {
     const v = mk("div", "ct-ans-value");
     if (a.swatch) { const sw = mk("span", "ct-ans-sw"); sw.style.background = a.swatch; v.append(sw); }
-    v.append(a.value);
+    if (typeof a.value === "string") ansLine(v, a.value, 14); else v.append(a.value);
     box.append(v);
   }
-  if (a.detail && !a.cv && a.kind !== "sports" && a.kind !== "nosnip" && a.kind !== "timer") box.append(mk("div", "ct-ans-detail", a.detail));
+  if (a.detail && !a.cv && a.kind !== "sports" && a.kind !== "nosnip" && a.kind !== "timer") box.append(ansLine(mk("div", "ct-ans-detail"), a.detail, 30));
   if (a.cal && a.kind === "date") calBody(box, a.cal);
   // task 332: the food card's facts line (portion, per 100 g, the other nutrients, USDA's entry), whole items only;
   // task 337: the developer tools' facts the same way (a subnet's mask, hosts and kind never cut mid-word on a phone)
@@ -67,6 +67,21 @@ const ansCard = (a) => {
     if (a.prof) box.append(people, facts); else box.append(facts, people);
   }
   return box;
+};
+// Task 351 (pictures of every box at 390 px): a line of text breaks between its items, never inside one. "Wednesday, June
+// 9, 2027" broke at "June / 9" beside the date's calendar, "interest / 382,633.47" and "(2005– / 2013)" in a detail line.
+// An item (cut after ", " " – " in a value, after " · " in a detail) up to `max` letters keeps its words on one line
+// (a longer one wraps at its words, so nothing runs out of the box); a year range "1977–1982" is one word too.
+// "× 10^−34" is written as a power (10⁻³⁴ drawn small and high), as on paper. The text itself is unchanged.
+const ansLine = (el, s, max) => {
+  const sup = (to, t) => { const ps = t.split(/10\^([−-]?\d+)/); ps.forEach((x, i) => { if (i % 2) to.append("10", mk("sup", "", x)); else if (x) to.append(x); }); };
+  const items = s.split(max > 20 ? /(?<= ·) (?=\S)/ : /(?<=,|–) (?=\S)|(?<=\S) (?=– )/);
+  items.forEach((x, i) => {
+    if (i) el.append(" ");
+    if (x.length <= max && /\s/.test(x)) { const n = mk("span", "ct-nw"); sup(n, x); el.append(n); return; }
+    for (const [j, w] of x.split(/(\(?\d{3,4}–\d{2,4}\)?[,;.]?)/).entries()) { if (j % 2) el.append(mk("span", "ct-nw", w)); else if (w) sup(el, w); }
+  });
+  return el;
 };
 // One line, items never cut (re-measured when the width changes): people that don't fit fold into "+N"; mixed
 // facts (units, hours, rating, prereq) that don't fit are dropped whole from the end, never a bare "+N"

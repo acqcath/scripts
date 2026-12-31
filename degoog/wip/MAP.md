@@ -1379,10 +1379,11 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiBox` :32
   - `aiPass` :38
 
-## page/09c-card.js (114 lines)
+## page/09c-card.js (129 lines)
   - `ansCard` :2
-  - `fitLine` :73
-  - `calBody` :88
+  - `ansLine` :76
+  - `fitLine` :88
+  - `calBody` :103
 
 ## page/09d-convert.js (149 lines)
 - **Converter card (Round 5 5.1.4/5/7, task 85; SPEC.md Category cards: value size, flat card, one piece = the converter)** :2
@@ -1843,7 +1844,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `predClass` :10
   - `predPick` :20
 
-## answers/11-live.js (125 lines)
+## answers/11-live.js (127 lines)
   - `dictQuery` :28
   - `recipesAnswer` :41
   - `dictAnswer` :51
@@ -1851,8 +1852,9 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `foodShort` :97
   - `foodFmt` :98
   - `foodSay` :99
-  - `foodForm` :102
-  - `foodAnswer` :103
+  - `foodSame` :103
+  - `foodForm` :104
+  - `foodAnswer` :105
 
 ## answers/12-chance.js (21 lines)
   - `chance` :5
@@ -1889,7 +1891,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `c5ymd` :295
   - `calAnswer` :297
 
-## answers/12c-calc.js (404 lines)
+## answers/12c-calc.js (405 lines)
   - `mcN` :10
   - `mcCard` :11
   - `mcInt` :12
@@ -1912,20 +1914,20 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `mcStats` :140
   - `mcMathConst` :159
   - `mcGeo` :171
-  - `mcAmt` :260
-  - `mcMoney` :261
-  - `mcLoan` :262
-  - `mcBmiCat` :289
-  - `mcBmi` :290
-  - `mcClock` :305
-  - `mcMS` :310
-  - `mcPace` :311
-  - `mcDue` :324
-  - `moreCalc` :337
-  - `cstQuery` :370
-  - `mcNist` :377
-  - `mcUnit` :385
-  - `cstAnswer` :397
+  - `mcAmt` :261
+  - `mcMoney` :262
+  - `mcLoan` :263
+  - `mcBmiCat` :290
+  - `mcBmi` :291
+  - `mcClock` :306
+  - `mcMS` :311
+  - `mcPace` :312
+  - `mcDue` :325
+  - `moreCalc` :338
+  - `cstQuery` :371
+  - `mcNist` :378
+  - `mcUnit` :386
+  - `cstAnswer` :398
 
 ## answers/12d-dev.js (535 lines)
   - `dvCard` :8
@@ -2055,7 +2057,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 
 ## demo.js (217 lines)
 
-## custom.css (1505 lines)
+## custom.css (1506 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :23
 - Lines a description may use (every tab, results and answer blocks) :24
@@ -2132,86 +2134,86 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - Phone (touch) :724
 - ===== Answer card (local answers) :753
 - v226 (task 18; Alex v187 :756
-- Featured snippet :770
-- v150 :772
-- v161 ⚑ snippet card :777
-- v404 :786
-- v188 top-box formats (design canvas "degoog snippet formats") :790
-- v191 ⚑ (393 px iPhone :796
-- Round 2 rule 5 (task 41) :809
-- Task 354 (Alex :823
-- Task 324 :826
-- ===== AI spot :840
-- .ct-ai-line shimmers like every other placeholder (Loading placeholders block below) :847
-- CMU card details :850
-- ===== Sports card (Round 5 5 :857
-- Task 69 iv :895
-- ===== Dictionary card (Round 5 5 :906
-- Round 5 "Top recipes" (task 85) :931
-- ===== Weather card (Round 5 5 :950
-- ===== Chance card (task 148; Alex 2026-12-19) :985
-- Task 333 (Alex 2026-12-29 :993
-- ===== Stock card (Round 5 5 :1012
-- ===== Converter card (Round 5 5 :1062
-- Knowledge panel (spec 3) :1091
-- Glance card (v104) :1098
-- Same-shape results (spec 8) :1119
-- "Only reddit :1121
-- "Open archived copy" :1124
-- Images row (spec 12) :1128
-- v-next (task 60 ⚑ "images tab seems a bit small no?" :1130
-- Quick view :1140
-- Meaning switcher (v105) :1153
-- the glance card's meanings (v135) :1159
-- Site icons are back (user, 2026-11-23) :1165
-- Menu lines are tap targets :1168
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :1171
-- Line breaks, the middle ground (v146 ⚑) :1184
-- Phones :1195
-- Image/video preview :1201
-- Preview (v108, every tab with one, phone and PC) :1205
-- PC :1210
-- Image AI :1214
-- v132 :1216
-- CJK opening bracket first in a title or snippet :1221
-- Loading placeholders in the shape of what comes (script :1225
-- v258 (task 50, ⚑ 1796781129661 :1228
-- v237 ⚑ "loading screens not unified across all tabs" :1236
-- Task 157 :1244
-- A picture tile's frame until its picture arrives (v269 :1251
-- v249 (task 55; Alex :1253
-- "Fixed" note (page/06 fixedNote) :1261
-- The tab row and the Tools fields under it always sit above the results for taps :1272
-- v161 :1275
-- v187 ⚑ (the user :1280
-- Settings page (v206, NEXT task 12) :1286
-- ===== v210 (NEXT task 13, Alex 2026-12-07 :1291
-- Top box :1294
-- task 85 :1302
-- Facts :1312
-- Meaning chips :1321
-- Box headings ("More from <site>", Discussions, Videos :1328
-- v249 (task 55, Google-style left; re-landed v261, task 61) :1334
-- v212 (SPEC :1342
-- v222 :1347
-- ===== v229 (SPEC :1354
-- headings :1363
-- titles :1365
-- the name line :1368
-- body :1371
-- meta :1375
-- ===== The AI answer box (v282, NEXT task 42; SPEC :1378
-- a card that is not the AI answer never shows an AI box (task 220 :1385
-- task 309 :1397
-- task 306 :1433
-- v282 (task 42, SPEC :1439
-- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1442
-- Task 139 (e) ⚑ "AI request failed" on a site :1457
-- (task 139 a) the quiet Show more has no fill :1461
-- task 179 :1464
-- task 175 :1470
-- ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1479
-- task 221 (SPEC :1495
+- Featured snippet :771
+- v150 :773
+- v161 ⚑ snippet card :778
+- v404 :787
+- v188 top-box formats (design canvas "degoog snippet formats") :791
+- v191 ⚑ (393 px iPhone :797
+- Round 2 rule 5 (task 41) :810
+- Task 354 (Alex :824
+- Task 324 :827
+- ===== AI spot :841
+- .ct-ai-line shimmers like every other placeholder (Loading placeholders block below) :848
+- CMU card details :851
+- ===== Sports card (Round 5 5 :858
+- Task 69 iv :896
+- ===== Dictionary card (Round 5 5 :907
+- Round 5 "Top recipes" (task 85) :932
+- ===== Weather card (Round 5 5 :951
+- ===== Chance card (task 148; Alex 2026-12-19) :986
+- Task 333 (Alex 2026-12-29 :994
+- ===== Stock card (Round 5 5 :1013
+- ===== Converter card (Round 5 5 :1063
+- Knowledge panel (spec 3) :1092
+- Glance card (v104) :1099
+- Same-shape results (spec 8) :1120
+- "Only reddit :1122
+- "Open archived copy" :1125
+- Images row (spec 12) :1129
+- v-next (task 60 ⚑ "images tab seems a bit small no?" :1131
+- Quick view :1141
+- Meaning switcher (v105) :1154
+- the glance card's meanings (v135) :1160
+- Site icons are back (user, 2026-11-23) :1166
+- Menu lines are tap targets :1169
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :1172
+- Line breaks, the middle ground (v146 ⚑) :1185
+- Phones :1196
+- Image/video preview :1202
+- Preview (v108, every tab with one, phone and PC) :1206
+- PC :1211
+- Image AI :1215
+- v132 :1217
+- CJK opening bracket first in a title or snippet :1222
+- Loading placeholders in the shape of what comes (script :1226
+- v258 (task 50, ⚑ 1796781129661 :1229
+- v237 ⚑ "loading screens not unified across all tabs" :1237
+- Task 157 :1245
+- A picture tile's frame until its picture arrives (v269 :1252
+- v249 (task 55; Alex :1254
+- "Fixed" note (page/06 fixedNote) :1262
+- The tab row and the Tools fields under it always sit above the results for taps :1273
+- v161 :1276
+- v187 ⚑ (the user :1281
+- Settings page (v206, NEXT task 12) :1287
+- ===== v210 (NEXT task 13, Alex 2026-12-07 :1292
+- Top box :1295
+- task 85 :1303
+- Facts :1313
+- Meaning chips :1322
+- Box headings ("More from <site>", Discussions, Videos :1329
+- v249 (task 55, Google-style left; re-landed v261, task 61) :1335
+- v212 (SPEC :1343
+- v222 :1348
+- ===== v229 (SPEC :1355
+- headings :1364
+- titles :1366
+- the name line :1369
+- body :1372
+- meta :1376
+- ===== The AI answer box (v282, NEXT task 42; SPEC :1379
+- a card that is not the AI answer never shows an AI box (task 220 :1386
+- task 309 :1398
+- task 306 :1434
+- v282 (task 42, SPEC :1440
+- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1443
+- Task 139 (e) ⚑ "AI request failed" on a site :1458
+- (task 139 a) the quiet Show more has no fill :1462
+- task 179 :1465
+- task 175 :1471
+- ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1480
+- task 221 (SPEC :1496
 
 ## vision/app.py (177 lines)
   - `load` :20
