@@ -6,6 +6,7 @@ import fs from "node:fs";
 import * as A from "../files/answers.js";
 import * as S from "../files/index.js";
 const U = JSON.parse(fs.readFileSync(new URL("./food-usda.json", import.meta.url), "utf8"));
+const U2 = JSON.parse(fs.readFileSync(new URL("./food-347.json", import.meta.url), "utf8")); // task 347: survey foods
 
 test("food searches: what is in a food; ordinary searches ask nothing", () => {
   expect(A.foodQuery("calories in a banana")).toEqual({ n: "cal", foods: ["banana"], one: true });
@@ -41,8 +42,10 @@ const usda = (mode = "ok") => {
     asked.push(url.pathname + url.search.replace(/api_key=[^&]+/, ""));
     if (mode === "down") throw new Error("down");
     if (mode === "429") return new Response("", { status: 429 });
-    const q = url.searchParams.get("query"), id = /\/food\/(\d+)$/.exec(url.pathname);
-    const j = q ? U.search[mode === "apple" ? "apple raw" : q] : id ? U.food[id[1]] : null;
+    const q = url.searchParams.get("query"), id = /\/food\/(\d+)$/.exec(url.pathname), fn = url.searchParams.get("dataType") === "Survey (FNDDS)";
+    // USDA refused bread's 50 survey rows (HTTP 400, 2026-12-31); its 25 are recorded
+    if (fn && q === "bread" && url.searchParams.get("pageSize") === "50") return new Response("<html>400 Bad Request</html>", { status: 400 });
+    const j = fn ? U2.search[`fndds:${q}`] : q ? U.search[mode === "apple" ? "apple raw" : q] || U2.search[`sr:${q}`] : id ? U.food[id[1]] : null;
     return j ? new Response(JSON.stringify(j), { status: 200, headers: { "content-type": "application/json" } }) : new Response("", { status: 404 });
   };
   return asked;
@@ -81,5 +84,46 @@ test("source down, refused or no exact food = no box", async () => {
     S._foodReset(); usda("apple"); // USDA answers, but has no exact "rose": the "Rose-apples" row is another food
     expect(await box("calories in a rose")).toBe(null);
     expect(A.foodAnswer(A.foodQuery("calories in a banana"), { f: null })).toBe(null);
+  } finally { globalThis.fetch = real; }
+});
+
+// Task 347: everyday foods USDA keeps only by kind or as eaten get the survey food that is the food itself, named
+test("everyday foods: USDA's survey entry for the food itself, named in the card", async () => {
+  const real = globalThis.fetch;
+  try {
+    S._foodReset();
+    const asked = usda();
+    expect(await box("calories in rice")).toMatchObject({ label: "Rice, cooked", value: "129 calories", parts: ["per 100 g", "protein 2.7 g", "carbs 28 g", "fat 0.3 g", "Rice, white, cooked"] });
+    expect(await box("calories in milk")).toMatchObject({ label: "Milk", parts: expect.arrayContaining(["Milk, average of kinds"]) });
+    expect(await box("calories in a tomato")).toMatchObject({ label: "Tomato, raw", parts: ["1 whole (125 g)", "20 per 100 g", "protein 1 g", "carbs 5.1 g", "fat 0.4 g", "Tomatoes, raw, average of kinds"], value: "25 calories" });
+    expect(await box("calories in bell pepper")).toMatchObject({ label: "Bell pepper, raw", parts: expect.arrayContaining(["Peppers, raw, average of kinds"]) });
+    // SR Legacy first, then the survey foods; the food words only
+    expect(asked.filter((x) => /query=rice&/.test(x)).length).toBe(1);
+    expect(asked.every((x) => /query=(?:rice|milk|tomato|bell(?:\+|%20)pepper)(?:(?:\+|%20)raw)?&/.test(x))).toBe(true);
+    // no plain entry in USDA's 25 rows (its own "Bread, NS as to major flour" is further down) = no card, never "Bread, white"
+    expect(await box("calories in bread")).toBe(null);
+    // a kind, a dish or a cooked form named after the food is never the food itself
+    const rows = U2.search["fndds:rice"].foods;
+    expect(S.foodPickSurvey("rice", rows).description).toBe("Rice, cooked, NFS");
+    expect(S.foodPickSurvey("fried rice", rows)).toBe(null);
+    expect(S.foodPickSurvey("pepper", U2.search["fndds:bell pepper"].foods).description).toBe("Peppers, raw, NFS");
+    expect(S.foodPickSurvey("banana pepper", U2.search["fndds:bell pepper"].foods)).toBe(null);
+  } finally { globalThis.fetch = real; }
+});
+
+test("the weekly answer-box check uses at most 3 of USDA's asks a day", async () => {
+  const real = globalThis.fetch;
+  try {
+    S._foodReset();
+    const asked = usda();
+    // banana: its search + its portion; apple: its search = 3 asks; then the check may not ask: not judged ("x")
+    expect(await S.cxLive("food", { q: "calories in a banana", want: true })).toBe("s");
+    expect(await S.cxLive("food", { q: "apple calories", want: true })).toBe("s");
+    expect(await S.cxLive("food", { q: "protein in chicken breast", want: true })).toBe("x");
+    expect(asked.length).toBe(3);
+    // a food it saw before costs nothing; a person's search still asks
+    expect(await S.cxLive("food", { q: "banana calories", want: true })).toBe("s");
+    expect(await box("protein in chicken breast")).toMatchObject({ value: "22.5 g protein" });
+    expect(asked.length).toBe(4);
   } finally { globalThis.fetch = real; }
 });

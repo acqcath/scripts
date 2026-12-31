@@ -177,12 +177,14 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `srcCard` :561
   - `srcFor` :571
 
-## server/05-cal.js (93 lines)
-  - `calGet` :8
-  - `calToday` :19
-  - `calIsoOf` :25
-  - `calFor` :27
-  - `_calReset` :92
+## server/05-cal.js (130 lines)
+  - `calSparql` :12
+  - `calRows` :13
+  - `calGet` :15
+  - `calToday` :26
+  - `calIsoOf` :32
+  - `calFor` :34
+  - `_calReset` :129
 
 ## server/05-cst.js (33 lines)
   - `cstParse` :11
@@ -207,17 +209,22 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `fltPick` :15
   - `fltFor` :26
 
-## server/05-food.js (92 lines)
-  - `fdcSing` :11
-  - `fdcWords` :12
-  - `foodPick` :18
-  - `foodName` :39
-  - `foodNutr` :41
-  - `foodPortion` :50
-  - `fdcOk` :56
-  - `fdcGet` :60
-  - `foodFor` :70
-  - `_foodReset` :91
+## server/05-food.js (140 lines)
+  - `fdcSing` :15
+  - `fdcWords` :16
+  - `foodPick` :22
+  - `fdcSegs` :44
+  - `fdcClean` :47
+  - `foodSurveyName` :48
+  - `foodPickSurvey` :55
+  - `fdcMeasures` :72
+  - `foodName` :74
+  - `foodNutr` :76
+  - `foodPortion` :86
+  - `fdcOk` :92
+  - `fdcGet` :97
+  - `foodFor` :108
+  - `_foodReset` :139
 
 ## server/05-pkg.js (57 lines)
   - `pkgRepo` :7
@@ -1018,7 +1025,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `smCard` :11
   - `smLook` :49
 
-## server/21d-exam.js (521 lines)
+## server/21d-exam.js (523 lines)
   - `cxParse` :383
   - `_cxSet` :395
   - `cxSnap` :396
@@ -1028,15 +1035,15 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `cxOff` :401
   - `cxSend` :406
   - `cxCode` :409
-  - `cxWants` :434
-  - `cxLive` :435
-  - `cxOne` :442
-  - `cxDue` :455
-  - `cxRun` :456
-  - `cxProg` :483
-  - `cxStatus` :484
-  - `cxEntry` :508
-  - `cxPost` :512
+  - `cxWants` :435
+  - `cxLive` :436
+  - `cxOne` :444
+  - `cxDue` :457
+  - `cxRun` :458
+  - `cxProg` :485
+  - `cxStatus` :486
+  - `cxEntry` :510
+  - `cxPost` :514
 
 ## server/21d-means.js (100 lines)
   - `mnNew` :17
@@ -1905,7 +1912,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `predClass` :10
   - `predPick` :20
 
-## answers/11-live.js (221 lines)
+## answers/11-live.js (224 lines)
   - `dictQuery` :28
   - `pkgQuery` :52
   - `pkgAgo` :66
@@ -1921,12 +1928,13 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `foodShort` :196
   - `foodFmt` :197
   - `foodSay` :198
-  - `foodAnswer` :201
+  - `foodForm` :201
+  - `foodAnswer` :202
 
 ## answers/12-chance.js (21 lines)
   - `chance` :5
 
-## answers/12b-cal.js (350 lines)
+## answers/12b-cal.js (352 lines)
   - `calMon` :11
   - `calIso` :12
   - `calLong` :13
