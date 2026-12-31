@@ -21,7 +21,7 @@ No reason = remove it or find the right value; counts follow what is actually wo
 ### Consistency
 1. One rule per kind of thing: true on one tab, device or browser = true on all ("btw the thing about conssitne tbehavior no matter what i do on the page isnt just to snippets. its tl literally everything.").
 2. Predictable: the same kind of thing always looks the same, sits in the same place, does the same thing when tapped.
-3. Earns its place: anything shown must be worth more than what it pushes aside, or it goes.
+3. Earns its place: anything shown must be worth more than what it pushes aside, or it goes. A box is built from what it must show, never by filling a frame: its look is the type, colours and places; a title, a corner note or a line is there only when that box needs it ("can we also et rid of the cause ... make sure all the snippets are optimal in this way", 2026-12-30, after the timer said "5 minutes" three times). A task adding one says what it shows and why each piece is there.
 4. Reversible over destructive: set aside with a way back, unless Alex said a thing should never appear.
 5. Quiet: no filler, no labels stating the obvious, no surprises, nothing that needs Alex.
 6. Specific beats general: the rule made for the exact case wins; write the decision down so the clash never recurs.
@@ -361,19 +361,20 @@ Per category:
 15. Coin, dice, random number: exact wording only; result drawn once with crypto random and kept; "again" changes only the text.
 16. Food calories and nutrients (task 332, Alex 2026-12-29, "first seven groups"): looked up live at USDA FoodData Central when
     searched (no fact tables in the code), USDA named in the card's head; only exact generic foods; source down = no box. The
-    existing answer card look (value + one detail line), no new style. A comparison ("banana vs apple calories") is per 100 g.
+    answer card
+    look (type, colours, places; only the pieces this box needs), no new style. A comparison ("banana vs apple calories") is per 100 g.
 17. Timer, stopwatch, countdown, metronome (task 333, Alex 2026-12-29, "first seven groups"): on-page tools, computed locally,
-    nothing sent anywhere; the existing answer card look (the coin card's value row with its pills, one line under it); the
+    nothing sent anywhere; the answer card look (the coin card's value row with its pills; only the pieces this box needs); the
     timer sounds at the end, the metronome clicks (Web Audio); exact wording only. No guitar tuner (not wanted).
 18. More date answers (task 335, Alex 2026-12-29, "first seven groups"): week number, workdays between, leap year, days in a
     month, a date + N days, star sign, Chinese zodiac, other calendars' dates and days (Ramadan, Lunar New Year, Diwali...)
     computed locally; sunrise/sunset (Open-Meteo), moon phases and solar eclipses (U.S. Naval Observatory), a country's public
     holidays (Nager.Date) and on this day (Wikipedia) looked up live when searched, the source named; source down = no box. No
-    fact tables in the code; the existing answer card look.
+    fact tables in the code; the answer card look, only the pieces each box needs.
 19. Facts: countries, codes, elements, molar mass, planets (task 334, Alex 2026-12-29, "first seven groups"): each fact looked up
     live when searched at a named source shown in the card's head (Wikidata's current claim only; PubChem for molar mass; NASA
     for moon counts); no fact tables in the code; source down = no box. Balancing an equation is math, done locally. The
-    existing answer card look (value + one detail line), no new style.
+    answer card look (only the pieces each fact needs), no new style.
 
 ## 8. Dictionary-like things
 "how about definitions  or anything related never appear anywhere unless i explicitly say definition or some equivalent thing or related thing"
