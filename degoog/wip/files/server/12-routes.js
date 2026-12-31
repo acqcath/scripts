@@ -18,6 +18,8 @@ export const relayPathOk = (path) => {
   if (!/^\/api\/plugin\/[\w.-]+\/[\w./-]*$/.test(p) || p.split("/").some((x) => x === "." || x === "..")) return false;
   try { return new URL(p, "http://127.0.0.1").pathname === p; } catch { return false; }
 };
+// degoog's GETs the page makes before its first search (no query string); the early script answers them from /boot
+const BOOT_PATHS = ["/api/engines", "/api/search-tabs", "/api/settings/tab-order", "/api/settings/languages", "/api/settings/appearance", "/api/search-bar/actions", "/api/settings/streaming", "/api/commands"];
 export const routes = [
   {
     // ⚑ Save: {q, type, cats, note, ctx, top: [{title, url, snippet}]} is kept until you send -> {n: how many wait}
@@ -241,6 +243,18 @@ export const routes = [
       } catch (e) {
         return new Response(JSON.stringify({ status: 502, type: "text/plain", text: String(e) }), { headers: { "Content-Type": "application/json" } });
       }
+    },
+  },
+  {
+    // Task 360: one request at page start (the early script, inline.js) instead of eight: degoog's own start-up asks
+    // (engines, tabs, tab order, languages, theme, search-bar actions, streaming, commands), read here inside degoog.
+    // Each answer is used once; a missing one is asked the usual way.
+    method: "get",
+    path: "/boot",
+    async handler() {
+      const d = {};
+      await Promise.all(BOOT_PATHS.map(async (p) => { try { const r = await fetch(selfUrl(p), { signal: AbortSignal.timeout(3000) }); if (r.ok) d[p] = await r.json(); } catch {} }));
+      return jsonOut({ d });
     },
   },
   {

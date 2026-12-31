@@ -837,7 +837,8 @@ test("early listener (v137): degoog's stream asks go to the hooked /api/search, 
   const code = eval("`" + s.slice(a, b) + "`");
   const calls = [];
   const g = { location: { href: "http://x.test/search?q=hello", origin: "http://x.test" }, window: {} };
-  g.window.fetch = async (u) => { calls.push(String(u)); return new Response(JSON.stringify({ results: [{ url: "https://a.com/x", title: "Hello", ctRel: 0.9 }], ctAi: 1, engineTimings: [{ name: "bing", time: 5, resultCount: 1 }], totalTime: 5, relatedSearches: [] })); };
+  g.window.fetch = async (u) => { if (String(u) !== "/api/command") calls.push(String(u)); // task 360: the start-up /boot call is test/requests360.test.js's
+  return new Response(JSON.stringify({ results: [{ url: "https://a.com/x", title: "Hello", ctRel: 0.9 }], ctAi: 1, engineTimings: [{ name: "bing", time: 5, resultCount: 1 }], totalTime: 5, relatedSearches: [] })); };
   const A = new Map();
   new Function("location", "window", "globalThis", code)(g.location, g.window, { __ctAIW: A, __ctPUBW: new Map() });
   const t = await (await g.window.fetch("http://x.test/api/search/stream?q=hello&type=engine%3Aforums", { headers: {} })).text();
