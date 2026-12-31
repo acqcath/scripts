@@ -109,3 +109,15 @@ test.skipIf(!have)("podman.exe found on PATH, as on the PC: the containers start
   expect(log).toContain("start c1");
   expect(txt).toMatch(/started; start tries stopped: 0; failed: \s*$/);
 }, 90000);
+
+// Task 344.6.1: check.sh lets only the private-rec/ tests skip; a test that skips on Windows by design made every release check on the PC fail.
+test("no test file skips a test on Windows by design (check.sh counts skips on the PC)", () => {
+  const dir = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
+  const bad = [];
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".test.js") && n !== "podmanstart.test.js")) {
+    if (/skipIf\([^\n]*\bWIN\b/.test(fs.readFileSync(path.join(dir, f), "utf8"))) bad.push(f);
+  }
+  const own = fs.readFileSync(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"), "utf8");
+  if (/test\.skipIf\([^\n]*\|\| WIN\)/.test(own)) bad.push("podmanstart.test.js");
+  expect(bad).toEqual([]);
+});
