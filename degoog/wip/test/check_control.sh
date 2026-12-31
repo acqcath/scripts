@@ -32,7 +32,7 @@ if [ "$1" = page ]; then
     if grep -qE ":: (.*; )?$r " "$T/l$r" && grep -q "failed" "$T/l$r" && ! grep -q " 0 failed" "$T/l$r"; then echo "control: page rule $r ($what) caught"; else echo "control: page rule $r ($what) NOT caught"; tail -5 "$T/l$r"; ok=0; fi; }
   brk 1 "a tapped tab is not marked at once" python "web|news" 'if (!was && tab.style.display !== "none") for (const t of tab.parentElement.querySelectorAll(".results-tab")) t.classList.toggle("active", t === tab);' ''
   brk 2 "the tabs and pills move down while loading" python web 'sk.className = /images/.test(type || "") ? "skeleton-image-grid" : "skeleton-results";' 'sk.className = "skeleton-results"; document.getElementById("results-tabs").style.paddingTop = "4px";'
-  brk 3 "the old results stay while loading" python "web|news" 'const loadingNow = (type, sg, ms = 2500) => {' 'const loadingNow = (type, sg, ms = 2500) => { return;'
+  brk 3 "the old results stay while loading" python "web|news" 'const loadingNow = (type, sg, ms = 2500, q) => {' 'const loadingNow = (type, sg, ms = 2500, q) => { return;'
   brk 4 "back asks the server again" python "web|news" 'if (c && performance.now() - backAt < 3000)' 'if (0)'
   brk 5 "pills switch in place on PC only" python web 'const goSearch = (to, e) => {' 'const goSearch = (to, e) => { if (innerWidth < 600) return false;'
   rm -rf "$T"

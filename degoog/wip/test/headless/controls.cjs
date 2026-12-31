@@ -241,9 +241,11 @@ const ARM = (i) => {
   addEventListener("click", (e) => { const a = e.target.closest && e.target.closest("a[href]"); if (a && !e.defaultPrevented) { const u = new URL(a.href, location.href); if (u.origin !== location.origin || u.pathname !== location.pathname || a.target === "_blank") { e.preventDefault(); A.leaves = u.href; } } });
   requestAnimationFrame(fr);
   const r = el.getBoundingClientRect();
-  // a spot where this control is the nearest one (a box holding a field is pressed on the box, not on its field)
+  // a spot where this control is the nearest one (a box holding a field is pressed on the box, not on its field; a press
+  // on a field's label is a press on the field, task 358)
+  const near = (h) => { const l = h.closest("label"); return (l && l.control) || h.closest(ct.SEL); };
   const pts = [[0.5, 0.5], [0.15, 0.5], [0.85, 0.5], [0.5, 0.2], [0.5, 0.8], [0.05, 0.05], [0.95, 0.05], [0.05, 0.95], [0.95, 0.95], [0.3, 0.1], [0.7, 0.9]];
-  for (const own of [true, false]) for (const [fx, fy] of pts) { const x = r.left + r.width * fx, y = r.top + r.height * fy, h = document.elementFromPoint(x, y); if (h && el.contains(h) && (!own || h.closest(ct.SEL) === el || !el.matches(ct.SEL) && !h.closest(ct.SEL))) return { x, y, hit: true }; }
+  for (const own of [true, false]) for (const [fx, fy] of pts) { const x = r.left + r.width * fx, y = r.top + r.height * fy, h = document.elementFromPoint(x, y); if (h && el.contains(h) && (!own || near(h) === el || !el.matches(ct.SEL) && !near(h))) return { x, y, hit: true }; }
   return { hit: false };
 };
 
@@ -309,12 +311,15 @@ async function main(chromium, outdir) {
     console.log(`controls: ${small.size} kinds too small to tap on ${jobs.length} pages`);
     process.exit(small.size ? 1 : 0);
   }
+  // listed side by side, then each kind taken from the first page in the jobs' order (task 358: not from whichever page
+  // finished listing first, so the same example of a kind is pressed on every run and machine)
+  const lists = new Map();
   await runPool(jobs, async (j) => {
     const { c, p } = await open(j.width, j.q, j.tab);
-    const list = await p.evaluate(() => window.__ct.find());
+    lists.set(j, await p.evaluate(() => window.__ct.find()));
     await c.close();
-    for (const x of list) { const key = `${j.width}|${j.tab}|${x.k}`; if (seenK.has(key)) continue; seenK.add(key); presses.push({ ...j, ...x }); }
   });
+  for (const j of jobs) for (const x of lists.get(j) || []) { const key = `${j.width}|${j.tab}|${x.k}`; if (seenK.has(key)) continue; seenK.add(key); presses.push({ ...j, ...x }); }
   console.log(`controls: ${presses.length} presses (${new Set(presses.map((x) => x.k)).size} kinds) on ${jobs.length} pages, listed in ${Math.round((Date.now() - t00) / 1000)} s`);
   const press = async (x) => {
     const { c, p, st } = await open(x.width, x.q, x.tab);

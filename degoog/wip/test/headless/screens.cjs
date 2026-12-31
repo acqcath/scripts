@@ -4,7 +4,7 @@
 // network; every frame's screen = what the results area shows (loading shapes / the old results / the new ones / no
 // results / the error) + the boxes above it (kind and height) + the pill row. Screens = the different ones in a row after
 // the tap, until done (the one already up before the tap is not counted). Prints one JSON line per width:
-// { width, <step>: screens }. Steps: address bar, search box, tab, pill, back (in hand: 1), reload, two fast taps,
+// { width, <step>: screens }. Steps: address bar, search box, each tab (news, web, forums), pill, back (in hand: 1), reload, two fast taps,
 // no results, error. Run: bun test/headless/screens.cjs (CT_PW, CT_CHROME). Test: test/screens358.test.js.
 const fs = require("fs"), path = require("path");
 const { chromium } = require(process.env.CT_PW || "playwright");
@@ -122,7 +122,7 @@ const count = (fr, t0, load) => {
     };
     await step("address bar", () => p.goto("http://ct.test/search?q=python"), "python", undefined, true);
     await step("search box", async () => { await p.fill("#results-search-input", "best tents"); await p.press("#results-search-input", "Enter"); }, "best tents");
-    await step("tab", () => p.click('.results-tab[data-type="news"]'), "best tents");
+    await step("tab news", () => p.click('.results-tab[data-type="news"]'), "best tents");
     await step("back", () => p.goBack(), "best tents"); // web: in hand
     await step("two fast taps", async () => { await p.click('.results-tab[data-type="forums"]'); await p.waitForTimeout(120); await p.click('.results-tab[data-type="news"]'); }, "best tents");
     await step("reload", () => p.reload(), "best tents", undefined, true);
@@ -131,6 +131,10 @@ const count = (fr, t0, load) => {
     await step("pill", () => p.click("#results-main > .ct-mean a.ct-mean-a"), "python genus of reptiles");
     await step("no results", async () => { await p.fill("#results-search-input", "zznothing here"); await p.press("#results-search-input", "Enter"); }, "zznothing here", "#results-list .no-results");
     await step("error", async () => { await p.fill("#results-search-input", "zzbroken page"); await p.press("#results-search-input", "Enter"); }, "zzbroken page", "#results-list .no-results");
+    // each tab, not asked yet: Web and Forums from a search opened on News
+    await p.goto("http://ct.test/search?q=camp%20stoves&type=news"); await done("camp stoves");
+    await step("tab web", () => p.click('.results-tab[data-type="web"]'), "camp stoves");
+    await step("tab forums", () => p.click('.results-tab[data-type="forums"]'), "camp stoves");
     out.push(o);
     await c.close();
   }
