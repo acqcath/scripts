@@ -716,3 +716,4 @@
 {"t":1798753880982,"k":"start","id":"358","h":"7b7edc2f74","m":"opus"}
 {"t":1798754030947,"k":"end","id":"361.1","h":"3ca06414c1","cost":0.4934,"turns":33,"refused":[],"did":"The cause was that ct-vision kept about 1.5 GB of freed load-time memory inside the 4 GB podman VM, filling its swap, so the ct-vision container now returns that memory after each model load and runs under a 2.5 GB cap (it was 6 GB, above the VM's own size).","more":["A stray file named `NUL` is left in the worktree root by `podman machine ssh`, and I couldn't delete it.","Open WebUI's `uvicorn` and the VM's `ct-chat` have no memory headroom left in the 4 GB VM; raise `.wslconfig` `memory` if the VM still swaps after ct-vision shrinks."],"say":[],"out":"done","v":"v620","pr":1418,"worked":true,"auto":1,"fu":"361","min":11.3,"est":90}
 {"t":1798754034814,"k":"start","id":"360","h":"4d18870b4e","m":"opus"}
+{"t":1798754485772,"k":"pc","id":"pc","busy":false,"ver":"v620"}
