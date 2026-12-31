@@ -80,7 +80,7 @@ window.fetch = async (input, init) => {
     return r;
   }
   if (!path && media && init !== BG) return fetchB(input, init).then((r) => { if (r.ok) r.clone().json().then(mediaEarly, () => {}); return r; });
-  if (!path) return init === BG ? _fetch0(input, init) : fetchB(input, init);
+  if (!path) return fetchB(input, init); // a background ask for this search too: back/forward reuses it (task 344.6)
   try { return await _fetch0(input, init); }
   catch (e) {
     const o = init || {}, method = String(o.method || (input && input.method) || "GET").toUpperCase();
@@ -219,18 +219,28 @@ const goSearch = (to, e) => {
   const st = { degoog: true, query: q, type: u.searchParams.get("type") || "web", page: 1 };
   if (e) e.preventDefault();
   try { history.pushState(st, "", u.pathname + u.search); const pe = new PopStateEvent("popstate", { state: st }); if (pe.state !== st) Object.defineProperty(pe, "state", { value: st }); dispatchEvent(pe); } catch { return false; }
-  // degoog draws its placeholder after its own short waits: until then the old search's results and box would show
-  // under the new address. The same placeholder now (page/07 skel shapes it before the paint); degoog's replaces it.
-  const list = document.getElementById("results-list");
-  if (list && !list.querySelector(".skeleton-results, .skeleton-image-grid")) {
-    const g = document.getElementById("at-a-glance");
-    if (g) g.replaceChildren();
-    const sk = document.createElement("div");
-    sk.className = "skeleton-results";
-    list.replaceChildren(sk);
-  }
+  loadingNow(st.type);
   return true;
 };
+// Task 344.6 (test/headless/controls.cjs presses every control): ONE "loading" for every press that starts a search
+// (goSearch above, a tab, degoog's own search bar). degoog draws its placeholder after its own short waits: until then
+// the old search's results and box would show under the new address. The same placeholder now, in the shape the tab
+// draws (page/07 skel shapes it before the paint); degoog's replaces it. sg = SG at the press: a start degoog never takes
+// (SG still the same after ms) puts back what was there, so a press degoog ignores never leaves only grey shapes.
+const loadingNow = (type, sg, ms = 2500) => {
+  const list = document.getElementById("results-list");
+  if (!list || list.querySelector(".skeleton-results, .skeleton-image-grid")) return;
+  const g = document.getElementById("at-a-glance"), was = [...list.childNodes], gw = g ? [...g.childNodes] : [];
+  if (g) g.replaceChildren();
+  const sk = document.createElement("div");
+  sk.className = /images/.test(type || "") ? "skeleton-image-grid" : "skeleton-results";
+  list.replaceChildren(sk);
+  if (sg !== undefined) setTimeout(() => { if (SG === sg && list.firstChild === sk && sk.isConnected) { list.replaceChildren(...was); if (g) g.replaceChildren(...gw); } }, ms);
+};
+// degoog's own search bar (its button, Enter): the same loading in the next frame
+const barGo = () => { const i = document.getElementById("results-search-input"); if (i && i.value.trim()) loadingNow(curType(), SG); };
+document.addEventListener("click", (e) => { if (e.target && e.target.closest && e.target.closest("#results-search-btn")) barGo(); }, true);
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.target && e.target.id === "results-search-input") barGo(); }, true);
 // Back/forward to a search this page has just shown: its results come from memory, not another request (task 344.5:
 // "going back to something just opened is instant"). Only a real (browser) back/forward, never our own switch above.
 const BACKC = new Map();
@@ -264,8 +274,6 @@ document.addEventListener("click", (e) => {
   const t = e.target && e.target.closest ? e.target : null;
   if (t) for (const [sel, fn] of CLICKS) { const el = t.closest(sel); if (el) fn(e, el); }
 });
-// Our own links to another search (the Only line, a dictionary word): in place too; a new tab still opens as a link
-onClick("a.ct-only, a.ct-dict-sl", (e, a) => { goSearch(a.href, e); });
 const resultUrl = (el) => (el && (el.dataset.resultUrl || el.querySelector?.("a.result-title")?.href)) || "";
 const shaped = (q = curQ()) => SHOW.plain !== false && !!(CT.shapeOf(q) || CT.filterSite(q) || /(?:^|\s)site:\S/i.test(q));
 

@@ -136,6 +136,7 @@ The rule put to him, and his answers:
 - "can we make sure absolutely everything is unfieid via tests"
 
 How: pills, tabs, the Only line, dictionary words, the "Search <site>" box and the Tools fields all switch in place through degoog's own search start (page/01 goSearch); open in a new tab still works. The top box belongs to the area below the pills. Real page changes kept: an archived copy (another site) and "Search instead" (its address carries ct_keep, which degoog's own start drops).
+Task 344.6 ("can we make sure absolutely everything is unfieid via tests"): one headless check (test/headless/controls.cjs, in check.sh) finds every control by itself and holds each to the rule above; a tab and degoog's own search bar show the same loading at once too.
 
 ## 5. The top box
 "keep rethinking the snippet seriously. it needs to be better and right now theyre not all answering what i actually need from them"; "speed and reliability and best results, accurate, well sourced, relevant, something i actually want to know".
