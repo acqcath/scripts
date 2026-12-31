@@ -206,7 +206,17 @@ export const glanceTwo = (facts) => Array.isArray(facts) && facts.length > GLANC
 export const glanceClean = (g) => {
   if (!g || !Array.isArray(g.facts)) return g;
   const line = ` ${glWords(`${g.name || ""} ${g.what || ""}`)} `;
-  const facts = g.facts.filter((f) => { const v = glWords(f && f.v); return !(v.length >= 3 && /\p{L}/u.test(v) && line.includes(` ${v} `)); }).slice(0, GLANCE_ROWS * 2);
+  const said = (t) => { const v = glWords(t); return v.length >= 3 && /\p{L}/u.test(v) && line.includes(` ${v} `); };
+  // v612 (Alex, 2026-12-31, "American singer-songwriter (born 1989)" over Born "Dec 13, 1989" and Known for "singer-songwriter,
+  // singer"): a list keeps only what the name line doesn't say, and the years in brackets go when the rows give them
+  const facts = g.facts.map((f) => {
+    const xs = String((f && f.v) || "").split(", ");
+    if (xs.length < 2 || !xs.some(said)) return f;
+    const left = xs.filter((x) => !said(x));
+    return left.length ? { ...f, v: left.join(", ") } : null;
+  }).filter((f) => f && !said(f.v)).slice(0, GLANCE_ROWS * 2);
+  const yrs = /\s*\((?:(?:born|b\.|died|d\.)\s*)?(\d{3,4})(?:\s*[–-]\s*(\d{3,4}))?\)$/i.exec(g.what || "");
+  if (yrs && [yrs[1], yrs[2]].filter(Boolean).every((y) => facts.some((f) => /^(?:Born|Died)$/.test(f.k) && String(f.v).includes(y)))) return { ...g, what: g.what.slice(0, yrs.index), facts };
   return facts.length === g.facts.length && facts.every((f, i) => f === g.facts[i]) ? g : { ...g, facts };
 };
 // task 165 (SPEC.md When it shows, Alex: "if the snippets are terrible then it should be ai ... proactive stuff to make
