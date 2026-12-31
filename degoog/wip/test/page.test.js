@@ -228,6 +228,18 @@ test("page: task 344.5: a tapped pill switches in place: the row stays, the tapp
   expect(document.querySelectorAll(".ct-mean").length).toBe(0);
   expect(a.errors).toEqual([]);
 });
+// Task 355: the every-control check (test/headless/controls.cjs) holds degoog's picture and video preview to the loading rule
+// too: its stand-in panel is built from degoog's own template (test/fixtures/media-preview.html), which has every id this page
+// script and the stand-in rely on, and the check opens the panel from a card
+test("page: task 355: the controls check has degoog's preview panel to press", () => {
+  const tpl = fs.readFileSync(new URL("./fixtures/media-preview.html", import.meta.url), "utf8");
+  for (const id of ["media-preview-img", "media-preview-info", "media-preview-more", "media-preview-close", "media-preview-prev", "media-preview-next"]) expect(tpl).toContain(`id="${id}"`);
+  const chk = fs.readFileSync(new URL("./headless/controls.cjs", import.meta.url), "utf8");
+  expect(chk).toContain("test/fixtures/media-preview.html");
+  expect(chk).toContain('<div id="media-preview-panel"></div>');
+  expect(chk).toContain("pvOpen(i, sel)");
+  expect(chk).toContain(".image-card,.video-card{cursor:pointer}");
+});
 // Task 344.6 (test/headless/controls.cjs presses every control): a tab, degoog's own search bar and every link of ours to
 // another search (here the corrected words) show the same loading in the same task as the press, never the old results
 test("page: task 344.6: a tab, the search bar and the corrected words all load the area below at once, in place", async () => {
