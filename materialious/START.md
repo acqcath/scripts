@@ -17,6 +17,7 @@ Lighter than degoog on purpose: no runner, no task chats, no release check. A ch
 His PC runs 1.19.21 (seen 2026-12-27; it was already there, what updated it is not known) + clean layer. Newest on main: long channel names no longer push a video card's menu button off the edge. The card fix is seen working on his PC (20 cards). On trial: that the floating button is gone in his Zen; the speed slider in the player bar.
 
 ## Tasks (best first)
+0. PLAN.md (2026-12-31): make everything the best it can be. This comes before 1 to 5; its steps, Done and For Alex are the state.
 1. Watch page: LIVE since 2026-12-29 and kept by him the same day ("yup seems good"). Going back = revert that merge. Not built: a Transcript tab (the app's own transcript button works). Not tried: a real playlist and a video with chapters (only a copied playlist box).
    - NEW DESIGN LIVE 2026-12-30, on trial. Seen on the PC (1280 wide, dQw4w9WgXcQ): bar, quality list and switching (1440, 1080, Auto), captions 20 px, About, 61 transcript lines, likes, views, replies. Not seen: his Zen, his phone, a wide film's quality names, a playlist, chapters.
    - UP AGAIN 2026-12-30 8:45 PM ET, label fix installed and seen (quality says Auto, speed 1x). What happened: about 7 PM Windows ran out of UDP ports and could not resolve names any more (what uses them up = degoog task 346); he restarted at 8:28 PM; the start script of v586 called itself without end and started nothing (fixed in v594).
