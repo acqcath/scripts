@@ -4,7 +4,7 @@
 // Run: node test/headless/run.cjs <outdir>   (CT_CHROME=/usr/bin/google-chrome CT_PW=<path to playwright-core> in the sandbox)
 // Without the private rec/ (Claude's sandbox): a stub page with degoog's element ids and 30 made-up results per
 // search, header and tabs drawn (no degoog base CSS, so layout shift there is indicative; pass ms are real).
-// Each row also lists the 5 slowest page passes on that search (ms, all observer runs added up) and the run count;
+// Each row also lists the 5 slowest page passes on that search (ms, all observer runs added up), the run count and all passes' ms;
 // then endless scroll's page 2 goes in: its 3 slowest passes (page2), what above it went away (lost, must be 0) and
 // how many px before the end of the list the next page starts loading (ahead).
 const fs = require("fs"), zlib = require("zlib"), path = require("path");
@@ -432,7 +432,7 @@ else (async () => {
       if (r.shifts.length) console.log(width, q, "\n  " + r.shifts.slice(0, 6).join("\n  "));
       delete r.shifts;
       const pm = await p.evaluate(() => (globalThis.__ctPass ? globalThis.__ctPass() : null));
-      if (pm) { r.runs = pm.batches; r.slow = Object.entries(pm.ms).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", "); }
+      if (pm) { r.runs = pm.batches; r.ms = Object.values(pm.ms).reduce((a, b) => a + b, 0).toFixed(1); r.slow = Object.entries(pm.ms).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(", "); }
       const file = path.join(out, `${width}-${q.replace(/\W+/g, "_")}.png`);
       await p.screenshot({ path: file, fullPage: false });
       // v142 ⚑ (phone: results ~4000 px under the tabs): a box above the results that doesn't move with them (fixed

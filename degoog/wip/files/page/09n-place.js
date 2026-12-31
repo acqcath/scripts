@@ -1,5 +1,7 @@
 // ----- page/09n-place.js: where the card goes (ansPass), the slot deadline, tap to copy -----
-const fitRO = typeof ResizeObserver === "function" ? new ResizeObserver((es) => es.forEach((e) => { e.target.querySelectorAll(".ct-fit").forEach(fitLine); e.target.querySelectorAll(".ct-snip").forEach(snipFit); })) : null;
+// task 358: a card's rows are fitted after the browser lays it out, before paint (fitting in the pass forced a layout mid-pass)
+const fitAll = (el) => { el.querySelectorAll(".ct-fit").forEach(fitLine); el.querySelectorAll(".ct-snip").forEach(snipFit); };
+const fitRO = typeof ResizeObserver === "function" ? new ResizeObserver((es) => es.forEach((e) => fitAll(e.target))) : null, fitOn = (el) => (fitRO ? fitRO.observe(el) : fitAll(el));
 // Where a card goes on the one scale (answer card, info panel): before the first shown result worth less, or null =
 // on top (also without the AI, or before the results are on the page)
 // A result's whole group: the result plus what hangs under it (its "N more from…" fold rows and the folded or hidden
@@ -82,9 +84,7 @@ const ansPass = () => {
   // AI summary's spot (above), so the AI summary is on top only when there is no answer or snippet.
   g.style.display = ""; g.prepend(card);
   seen(card);
-  card.querySelectorAll(".ct-fit").forEach(fitLine);
-  card.querySelectorAll(".ct-snip").forEach(snipFit);
-  if (fitRO) fitRO.observe(card);
+  fitOn(card);
   // v282 (task 42): no card = the AI answer at once, streamed (no glance facts first: model-filled cards were 1 in the
   // v278 sample, and waiting for them was most of the box's 3.7 s)
   // task 220: a facts box never turns into the AI answer (its follow-up field asks under the facts)
