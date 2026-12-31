@@ -42,7 +42,14 @@ else if (a.startsWith("ps -q")) console.log("c1");
 `);
   const bun = process.execPath;
   let pm, wsl;
-  if (WIN) {
+  if (WIN && bare) {
+    // a real podman.exe: the fake compiled into an executable (a .cmd is not found as podman.exe)
+    pm = path.join(d, "podman.exe");
+    const c = spawnSync(process.execPath, ["build", "--compile", fake, "--outfile", pm], { encoding: "utf8", timeout: 120000 });
+    if (c.status !== 0) throw new Error("compile failed: " + c.stderr);
+    wsl = path.join(d, "wsl.cmd"); fs.writeFileSync(wsl, `@"${bun}" "${fake}" wsl %*
+`);
+  } else if (WIN) {
     pm = path.join(d, "podman.cmd"); fs.writeFileSync(pm, `@"${bun}" "${fake}" %*\r\n`);
     wsl = path.join(d, "wsl.cmd"); fs.writeFileSync(wsl, `@"${bun}" "${fake}" wsl %*\r\n`);
   } else {
@@ -94,11 +101,23 @@ test.skipIf(!have)("healthy podman: nothing is stopped or restarted, the contain
 }, 90000);
 
 // v586: every test named its podman, so none saw that without CT_PODMAN the script's own podman.exe function called itself without end
-// (2026-12-30 20:31: "failed: podman (not answering)" while podman answered, and nothing was started). Windows can't fake an .exe.
-test.skipIf(!have || WIN)("podman.exe found on PATH, as on the PC: the containers start", () => {
+// (2026-12-30 20:31: "failed: podman (not answering)" while podman answered, and nothing was started). Windows compiles the fake into a real .exe.
+test.skipIf(!have)("podman.exe found on PATH, as on the PC: the containers start", () => {
   const { r, log, txt } = run("healthy", true);
   expect(r.error?.code).toBeUndefined();
   expect(log).not.toContain("wsl --shutdown");
   expect(log).toContain("start c1");
   expect(txt).toMatch(/started; start tries stopped: 0; failed: \s*$/);
 }, 90000);
+
+// Task 344.6.1: check.sh lets only the private-rec/ tests skip; a test that skips on Windows by design made every release check on the PC fail.
+test("no test file skips a test on Windows by design (check.sh counts skips on the PC)", () => {
+  const dir = path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"));
+  const bad = [];
+  for (const f of fs.readdirSync(dir).filter((n) => n.endsWith(".test.js") && n !== "podmanstart.test.js")) {
+    if (/skipIf\([^\n]*\bWIN\b/.test(fs.readFileSync(path.join(dir, f), "utf8"))) bad.push(f);
+  }
+  const own = fs.readFileSync(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1"), "utf8");
+  if (/test\.skipIf\([^\n]*\|\| WIN\)/.test(own)) bad.push("podmanstart.test.js");
+  expect(bad).toEqual([]);
+});
