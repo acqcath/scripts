@@ -75,6 +75,10 @@ export const lint = (t) => !t.kind ? 'its title must start with "fix: ", "add: "
   : t.kind === "run" && t.min > TRY_OVER && !/CT_TRY/.test(script(t)) ? `it runs over ${TRY_OVER} min and never reads CT_TRY: it needs a quick try (every kind of step for real but tiny: first 1 MB of each download, each program's --version, no stopping, no settings, no graphics card) that exits 0 when CT_TRY=1`
   : t.when && !SIGNAL.test(t.when) ? `its wait "${t.when}" can't be checked`
   : t.when && !/^\d{4}-\d\d-\d\d$/.test(t.by || "") ? "it waits without an end date (by)" : "";
+// an "add: " task on what the page shows must say what the box shows and why each piece is there (task 345.5: boxes built by filling a template)
+export const pageLint = (t) => t.kind !== "add" || !/\b(answers?|cards?|page)\b/i.test(t.area || "") ? ""
+  : /^done when:.*\bshows?\b.*\b(because|why)\b/im.test(t.text) ? ""
+  : 'its area shows something on the page, so its "Done when:" line must say what the box shows and why each piece is there ("shows X and Y; X because ..., Y because ...")';
 // a script that switches MSYS path conversion off hands curl (a Windows program) its /c/... paths as they are, which it can't
 // write to: every download of 259 failed after 23 min of waiting (2026-12-26). Its -o must come from cygpath -m/-w.
 export const winPaths = (s) => {
@@ -307,7 +311,7 @@ ask = only with done=false, and only when it is Alex's own taste, privacy or goa
 no code words; options = 2-4, the one you recommend first. A choice that numbers, tests or the text below can settle is yours: settle it.
 A bug in how the page looks is yours to fix. Any other change of look (also a control that moves, grows or changes place to fix a bug) is Alex's: unless the text
 below says he has seen it, stop before the look changes, done=false, and put it in ask, naming what it is now and what it would be.
-${t.system ? "This is a system task: you may edit the locked files (degoog/runner.js, the autoupdate and setup scripts, build.py, gen.list, check.sh, the runner test, .github, CLAUDE.md). Do not stop to ask for that.\n" : ""}
+${t.kind === "find" || t.kind === "run" || t.kind === "talk" ? "" : "If the change alters what the page shows: copy a look's style, never its empty places; for every piece shown ask would he understand or use this worse without it? No = leave it out. Before done, draw it on phone and PC, look at the picture, and judge each piece by that.\n"}${t.system ? "This is a system task: you may edit the locked files (degoog/runner.js, the autoupdate and setup scripts, build.py, gen.list, check.sh, the runner test, .github, CLAUDE.md). Do not stop to ask for that.\n" : ""}
 Task ${t.id}: ${t.title}
 ${t.text}`;
 
@@ -1005,7 +1009,7 @@ const main = async ([cmd, ...a]) => {
   if (cmd === "add") { // a file named <id>.md (or several); finished tasks leave the queue here, their lines stay in the log
     const replace = a.includes("--replace"); a = a.filter((x) => x !== "--replace");
     const wip = path.join(import.meta.dir, "wip"), have = [read(path.join(wip, "FEATURES.md")), read(path.join(wip, "CUTS.md"))];
-    const bad = a.map((f) => { const t = parseTask(path.basename(f, ".md"), read(f)), l = lint(t); return [f, l || (have[0] ? fitRefusal(t, ...have) : "")]; }).filter((x) => x[1]); if (bad.length) throw new Error(bad.map((x) => `${x[0]}: ${x[1]}`).join("\n"));
+    const bad = a.map((f) => { const t = parseTask(path.basename(f, ".md"), read(f)), l = lint(t) || pageLint(t); return [f, l || (have[0] ? fitRefusal(t, ...have) : "")]; }).filter((x) => x[1]); if (bad.length) throw new Error(bad.map((x) => `${x[0]}: ${x[1]}`).join("\n"));
     const s = q.pull(), known = new Set([...s.tasks.map((t) => t.id), ...s.log.map((r) => r.id), ...a.map((f) => path.basename(f, ".md"))]);
     for (const f of a) for (const x of parseTask("x", read(f)).after) if (!known.has(x)) throw new Error(`${f}: comes after "${x}", which no task ever was`);
     q.push(`tasks: ${a.map((f) => path.basename(f, ".md")).join(" ")}`, (d) => { fs.mkdirSync(path.join(d, "tasks"), { recursive: true }); for (const t of s.tasks) if (stateOf(t, s.log).st === "done") fs.rmSync(path.join(d, "tasks", `${t.id}.md`), { force: true }); for (const f of a) { // inside the push: holds when the other chat pushed in between
