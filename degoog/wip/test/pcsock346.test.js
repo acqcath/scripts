@@ -40,7 +40,7 @@ test("task 346: the watcher writes one sockets line, with the top 3, only when t
   expect(watcher).not.toMatch(/Start-Sleep[^\n]*Sock-Top|Register-ObjectEvent[^\n]*Sock-Top/);
   // a high count: our own PowerShell's PID holds 3500 sockets, so its name resolves; the other two come after it
   const high = run(netstat(3500, "PIDHERE"), 3000);
-  expect(high).toMatch(/^\[many sockets: 3503 in use \(TCP 3, UDP 3500; over 3000\); top: powershell \(pid \d+\) 3500, \? \(pid 7000002\) 2, \? \(pid 7000001\) 1\]$/);
+  expect(high).toMatch(/^\[many sockets: 3503 in use \(TCP 3, UDP 3500; over 3000\); top: (?:powershell|pwsh) \(pid \d+\) 3500, \? \(pid 7000002\) 2, \? \(pid 7000001\) 1\]$/);
   expect(high.split("\n").length).toBe(1); // one line
   // a normal count (about 450 on this PC): nothing is written
   expect(run(netstat(450, "4242"), 3000)).toBe("[]");
