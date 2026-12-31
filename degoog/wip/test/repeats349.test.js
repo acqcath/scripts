@@ -1,0 +1,72 @@
+// Task 349 (Alex: "bro shit is so repetitive in this thing. why so much of the same info"): every answer box says each
+// thing once. Draws every kind of box the way the page does (the built ct-page.js's ansCard), from the card exam's
+// searches, FEATURES.md's examples and test/repeats349.list.txt, at phone and PC width, and fails when a number, date or
+// word stands in two places of one box in any form (5:00 = 5 minutes, Sat = Saturday) or a line is left empty.
+// A needed repeat is listed in ALLOW with its reason. Kinds come from the code: a kind no search draws must be in LIVE.
+import { test, expect } from "bun:test";
+import fs from "node:fs";
+const R = require("./repeats349.js");
+const W = new URL("..", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
+const read = (p) => fs.readFileSync(W + p, "utf8");
+const now = Date.parse("2026-11-23T10:00:00"); // a Monday
+const fx = { date: "2026-11-20", rates: { USD: 1.08, GBP: 0.85, JPY: 160 } };
+// [search (regex), fact, why the repeat is needed]
+const ALLOW = [
+  [/prime$/, "prime", "the head asks the question; the line names the next prime, another fact"],
+  [/l\/100 ?km/, "100", "the unit's own name (L/100 km)"],
+  [/^random number/, "*", "the range and a number drawn from it can meet by chance"],
+  [/^html entities/, "26", "the same code written the ways a page takes it (&#38; hex &#x26; U+0026)"],
+  [/^rot13/, "13", "the line says what the 13 of the name means"],
+  [/^ascii/, "65", "HTML &#65; is the form typed in a page"],
+  [/^lorem/, "*", "the text starts with its own name"],
+  [/^unix timestamp/, "*", "the ISO form is the one a program takes, copied as is"],
+  [/^chmod/, "*", "read / write / execute said for each group"],
+  [/\d+\.\d+\.\d+\.\d+/, "*", "an address's parts (10.0.0.0 – 10.255.255.255)"],
+  [/rgb|hsl|#[0-9a-f]{3}|random colou?r/i, "*", "a color's channels in each notation share numbers by chance"],
+];
+const LIVE = { wx: 1, stk: "chart and facts need a market feed", sports: "ESPN", recipes: "recipe pages", food: "USDA", pkg: "a registry", flt: "a flight feed", dict: "Wiktionary", cmu: "cmucourses", cal: "Open-Meteo / USNO / Nager / Wikipedia", fact: "Wikidata", version: "endoflife.date", const: "NIST file on the server", currency: 1, tz: 1 };
+const searches = () => {
+  const qs = new Set(read("test/repeats349.list.txt").split("\n").map((x) => x.trim()).filter(Boolean));
+  const ex = /CX_TEXT = `([\s\S]*?)`/.exec(read("files/server/21d-exam.js"))[1];
+  for (const l of ex.split("\n")) if (l && l[0] !== "#" && l[0] !== "-") qs.add(l.split("|")[0]);
+  for (const x of read("FEATURES.md").matchAll(/["`]([^"`\n]{2,60})["`]/g)) qs.add(x[1]);
+  return [...qs];
+};
+const wxData = () => ({
+  place: "Pittsburgh, PA", at: now,
+  now: { t: "2026-11-23T10:00", c: 5, feels: -5, code: 3, day: 1 },
+  hours: Array.from({ length: 24 }, (_, i) => ({ t: `2026-11-${i < 14 ? 23 : 24}T${String((11 + i) % 24).padStart(2, "0")}:00`, c: 4 + (i % 5), code: 3, p: 0, day: 1 })),
+  days: Array.from({ length: 7 }, (_, i) => ({ d: `2026-11-${23 + i}`, hi: 7 + i, lo: -2 + i, code: 3, p: 0 })),
+});
+const bad = [], drawn = new Set();
+const check = (p, q, a) => {
+  const box = p.ansCard(a); p.win.document.body.append(box);
+  drawn.add(a.kind);
+  for (const [f, where] of R.repeats(box)) if (!ALLOW.some(([re, fa]) => re.test(q) && (fa === "*" || fa === f))) bad.push(`${a.kind} "${q}": "${f}" in ${where.map((x) => `"${x}"`).join(" and ")}`);
+  for (const el of box.querySelectorAll(".ct-ans-detail, .ct-ch-d, .ct-cv-rule")) if (!el.textContent.trim()) bad.push(`${a.kind} "${q}": an empty line (${el.className})`);
+  box.remove();
+};
+test("task 349: every answer box says each thing once, no empty line (phone and PC)", () => {
+  for (const w of [390, 1280]) {
+    const p = R.page(w);
+    for (const q of searches()) {
+      let a; try { a = p.answer(q, now, { fx }); } catch { a = null; }
+      if (a && !/github/i.test(a.label || "")) check(p, q, a);
+    }
+    check(p, "weather pittsburgh", p.wx(wxData()));
+  }
+  expect(bad).toEqual([]);
+  // kinds from the code: each is drawn here, or needs live data (LIVE, with its source)
+  const kinds = new Set([...fs.readdirSync(W + "files/answers").map((f) => read(`files/answers/${f}`)).join("\n").matchAll(/kind: "([a-z]+)"/g)].map((m) => m[1]));
+  const missing = [...kinds].filter((k) => !drawn.has(k) && !LIVE[k]);
+  expect(missing).toEqual([]);
+});
+test("task 349: the timer's corner says its state, the timer has no line under the clock", () => {
+  const p = R.page(390);
+  const box = p.ansCard(p.answer("timer 5 minutes", now)); p.win.document.body.append(box);
+  expect(R.pieces(box)).toEqual(["Timer", "5:00"]);
+  expect(box.querySelector(".ct-ch-d")).toBe(null);
+  const c = p.answer("countdown to jan 1", now);
+  expect(c.detail).toBe("Friday · 12:00 AM your time");
+  expect(p.answer("sqrt 144", now).detail).toBe("sqrt 144");
+});

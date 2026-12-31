@@ -128,7 +128,7 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Gap: none
 
 ### 11c. Timer, stopwatch, countdown and metronome card (task 333)
-- Does: "timer 5 minutes", "stopwatch", "countdown to jan 1", "metronome 120" give a flat card at the top in the chance card's look: the time or tempo in value size, its pill buttons (Start/Pause/Resume, Reset; metronome slower/faster) at the right, one line under it; the timer beeps at the end and the metronome clicks each beat (Web Audio, started by the Start tap); the countdown ticks to that day's local midnight. No AI, nothing sent anywhere.
+- Does: "timer 5 minutes", "stopwatch", "countdown to jan 1", "metronome 120" give a flat card at the top in the chance card's look: the time or tempo in value size, its pill buttons (Start/Pause/Resume, Reset; metronome slower/faster) at the right, one line under it (the timer has none: its state, Ends at / Paused / Time's up, is the head's right corner, task 349); the timer beeps at the end and the metronome clicks each beat (Web Audio, started by the Start tap); the countdown ticks to that day's local midnight. No AI, nothing sent anywhere.
 - Always true: exact wording only (a topic like "kitchen timer", "the final countdown", "metronome app" gets nothing); the card keeps its size while it runs; a card that left the page stops its clock and sound.
 - Where: `files/answers/14-timers.js :: timers` `files/page/09r-timers.js :: tmBody`
 - Guard: `test/answers.test.js :: timers: timer, stopwatch, countdown and metronome intents` `test/page.test.js :: timers card` `test/snip.test.js :: snip rows: every type the words decide`
@@ -140,6 +140,13 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Where: `files/answers/12c-calc.js :: moreCalc` `files/answers/12c-calc.js :: cstAnswer` `files/server/05-cst.js :: cstFor`
 - Guard: `test/calc336.test.js :: calculator words: the examples give the right answer` `test/calc336.test.js :: calculator words: ordinary searches get no new box` `test/calc336.test.js :: constants: NIST's value, named, and nothing of the search goes out`
 - Gap: none
+
+### 11e2. Each thing once on every answer box (task 349)
+- Does: a box says each number, date and word once: the line under the value keeps how it was read, never the answer again ("15% of 80" under 12, "0xFF = 255" gone); a year the head names isn't repeated in the value ("Ramadan 2027": "Mon, Feb 8 – Mon, Mar 8"); converters have a plain head (Unit converter, Cooking, Currency, Time zones) and no rule line when it is the answer itself ("a dozen"); the weather's high and low are only in the Today row; the stock's Prev close only on the 1D chart.
+- Always true: what a tap copies and what a screen reader hears stay whole (`say`); a title, corner note or line is drawn only when the box gives one.
+- Where: `files/answers/09-meaning.js :: ansOnce` `files/page/09r-timers.js :: tmDraw` `files/page/09d-convert.js :: cvBody`
+- Guard: `test/repeats349.test.js :: every answer box says each thing once` `test/repeats349.test.js :: the timer's corner says its state` (helper `test/repeats349.js`, searches `test/repeats349.list.txt` + the card exam's + this file's examples)
+- Gap: live kinds without a recorded reply (stk, sports, recipes, food, pkg, flt, dict, cmu, cal, fact, version, const, currency's chart) are listed in the test's LIVE, not drawn
 
 ### 11f. Developer tools: random values, hashes, encodings, lorem ipsum, unix time, chmod, cron, subnets, CSS sizes, screens, colors, resistors (task 337)
 - Does: "random password 16", "random color", "random string", "random date" (crypto random, a new one each search), "md5 hello", "sha256 text" (also SHA-1, SHA-512), "base64 encode hello", "url encode a b", "html entities for &", "rot13 hello", "morse code sos", "hello in binary", "nato alphabet", "ascii for A", "lorem ipsum 3 paragraphs" (the first sentence shown, tap copies all), "unix timestamp 1700000000", "epoch now", "chmod 755", "cron 0 5 * * 1" (meaning and next run), "10.0.0.0/8", "subnet mask 255.255.255.0", "16px in em", "1920x1080 aspect ratio", "ppi of 27 inch 4k", "rgb(255,0,0)", "hsl(100 10% 10%)", "color red", "#f00 to cmyk", "resistor color code brown black red" are worked out on the page from the search itself and shown in the existing answer card (value, detail under it, tap to copy; colors with their swatch). Nothing is asked of any server.

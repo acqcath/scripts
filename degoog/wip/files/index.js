@@ -536,10 +536,10 @@ var calc = (q) => {
     if (k.t === "n")
       return k.c ? k.c === "e" ? "e" : "\u03C0" : exact(k.v);
     if (k.t === "f")
-      return k.v;
+      return toks[n + 1] && toks[n + 1].t === "n" ? `${k.v} ` : k.v;
     const o = { "*": " \xD7 ", "/": " \xF7 ", "-": n === 0 || toks[n - 1].t === "o" && toks[n - 1].v !== ")" && toks[n - 1].v !== "!" ? MINUS : ` ${MINUS} `, "+": " + " }[k.v];
     return o || k.v;
-  }).join("").replace(/([a-z]\d*)(?=[\d\u03C0e])/g, "$1 ").replace(/(\d)(?=[\u03C0(a-z])/g, "$1").trim();
+  }).join("").replace(/(\d)(?=[\u03C0(a-z])/g, "$1").trim();
   return { kind: "calc", label: "Calculator", value: fmtNum(v, 10), detail: `${shown} = ${exact(v)}`, copy: plain(v) };
 };
 var ONE_LETTER = /^[hbcnofpskvyiwu]+$/;
@@ -627,14 +627,14 @@ var balance = (q) => {
   const sub = (f) => shown(f).replace(/(?<=[A-Za-z)])\d+/g, (d) => [...d].map((c) => "\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089"[c]).join(""));
   const side = (xs, o) => xs.map((f, i) => `${co[o + i] > 1 ? co[o + i] : ""}${sub(f)}`).join(" + ");
   const value = `${side(l, 0)} \u2192 ${side(r, l.length)}`;
-  return { kind: "calc", label: "Balanced equation", value, detail: `coefficients ${co.join(", ")}`, copy: value };
+  return { kind: "calc", label: "Balanced equation", value, copy: value };
 };
 var U = {};
 var longest = (a) => a.reduce((x, y) => y.length > x.length ? y : x, "");
 var unit = (kind, factor, names, show) => {
   const words = names.filter((n) => /^[a-z][a-z ]{2,}$/.test(n));
   const one = longest(words.filter((n) => !/s$/.test(n))) || show || names[0];
-  const many = longest(words.filter((n) => /s$/.test(n) || n === "feet")) || one;
+  const many = longest(words.filter((n) => /s$/.test(n) && names.some((x) => x === n.slice(0, -1) || x === n.slice(0, -2) || `${x}s` === n || n.endsWith(" of arc")) || n === "feet")) || one;
   const u = { kind, factor, show: show || names[0], one, many, names };
   for (const n of names)
     U[n] = u;
@@ -798,7 +798,6 @@ var UNIT_NAMES = Object.keys(U).sort((a, b) => b.length - a.length).map((n) => n
 var TEMP_NAMES = "\xB0c|\xB0f|celsius|fahrenheit|kelvins?|c|f|k";
 var ING = Object.keys(CUP_G).sort((a, b) => b.length - a.length).join("|");
 var UNIT_RE = new RegExp(`^(?:convert\\s+|how many\\s+(${UNIT_NAMES})\\s+(?:are\\s+)?in\\s+)?(-?${NUM})\\s*(${UNIT_NAMES}|${TEMP_NAMES})(?:\\s+(?:of\\s+)?(${ING}))?(?:\\s+(?:to|in|into|as|=)\\s+(${UNIT_NAMES}|${TEMP_NAMES}))?\\s*\\??$`, "i");
-var cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 var TEMP_FULL = { C: ["degree Celsius", "degrees Celsius", "Celsius"], F: ["degree Fahrenheit", "degrees Fahrenheit", "Fahrenheit"], K: ["kelvin", "kelvins", "Kelvin"] };
 var TEMP_RULE = { CF: "\xB0F = \xB0C \xD7 9/5 + 32", FC: "\xB0C = (\xB0F \u2212 32) \xD7 5/9", CK: "K = \xB0C + 273.15", KC: "\xB0C = K \u2212 273.15", FK: "K = (\xB0F \u2212 32) \xD7 5/9 + 273.15", KF: "\xB0F = (K \u2212 273.15) \xD7 9/5 + 32" };
 var cvRule = (a, b) => {
@@ -843,7 +842,7 @@ var convert = (q) => {
       value,
       detail: `${exact(v)}${a === "K" ? " K" : ` \xB0${a}`} = ${exact(r)}${b === "K" ? " K" : ` \xB0${b}`}`,
       copy: plain(r),
-      cv: { head: `${TEMP_FULL[a][2]} to ${TEMP_FULL[b][2]}`, n: plain(v), lead: TEMP_FULL[a][Math.abs(v) === 1 ? 0 : 1], value, rule: TEMP_RULE[a + b], from: a.toLowerCase(), to: b.toLowerCase(), set: "temp", src: "" }
+      cv: { head: "Unit converter", n: plain(v), lead: TEMP_FULL[a][Math.abs(v) === 1 ? 0 : 1], value, rule: TEMP_RULE[a + b], from: a.toLowerCase(), to: b.toLowerCase(), set: "temp", src: "" }
     };
   }
   const a = U[from], b = U[to];
@@ -862,7 +861,7 @@ var convert = (q) => {
       value,
       detail: `${exact(v)} ${unitShow(a, v)} ${ing} \u2248 ${exact(Number(r.toPrecision(4)))} ${unitShow(b, r)} \xB7 1 cup = ${g} g`,
       copy: plain(Number(r.toPrecision(4))),
-      cv: { head: `${cap1(a.many)} of ${ing} to ${b.many}`, n: plain(v), lead: `${Math.abs(v) === 1 ? a.one : a.many} of ${ing}`, value, rule: `1 cup of ${ing} \u2248 ${g} g`, from: ukey(a), to: ukey(b), ing, set: "cook", src: "" }
+      cv: { head: "Cooking", n: plain(v), lead: `${Math.abs(v) === 1 ? a.one : a.many} of ${ing}`, value, rule: `1 cup \u2248 ${g} g`, from: ukey(a), to: ukey(b), ing, set: "cook", src: "" }
     };
   }
   if (a === b)
@@ -877,7 +876,7 @@ var convert = (q) => {
     value,
     detail: `${withU(exact(v), a, v)} = ${withU(exact(r), b, r)}`,
     copy: plain(r),
-    cv: { head: `${cap1(a.many)} to ${b.many}`, n: plain(v), lead: Math.abs(v) === 1 ? a.one : a.many, value, rule: cvRule(a, b), from: ukey(a), to: ukey(b), set: a.kind, src: "" }
+    cv: { head: "Unit converter", n: plain(v), lead: Math.abs(v) === 1 ? a.one : a.many, value, rule: cvRule(a, b), from: ukey(a), to: ukey(b), set: a.kind, src: "" }
   };
 };
 var GAS_T = "\xB0c|\xB0f|c|f|celsius|fahrenheit|degrees c|degrees f|degrees celsius|degrees fahrenheit";
@@ -1066,7 +1065,7 @@ var dateMath = (q, nowMs = Date.now()) => {
     const n = dayDiff(p.d, now);
     if (n < 0)
       return null;
-    return { kind: "date", label: `Since ${p.name || p.d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`, value: `${n.toLocaleString("en-US")} ${n === 1 ? "day" : "days"}`, detail: longDate(p.d), copy: String(n), cal: calOf(p.d, now) };
+    return { kind: "date", label: `Since ${p.name || p.d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`, value: `${n.toLocaleString("en-US")} ${n === 1 ? "day" : "days"}`, detail: p.name ? longDate(p.d) : `a ${p.d.toLocaleDateString("en-US", { weekday: "long" })}`, copy: String(n), cal: calOf(p.d, now) };
   }
   if (m = /^(?:what (?:is|day is) |what date is )?(\d{1,5}) (days?|weeks?|months?|years?) (from (?:today|now)|ago|from now)$/.exec(s)) {
     const n = +m[1], u = m[2].replace(/s$/, ""), sign = m[3] === "ago" ? -1 : 1;
@@ -1081,7 +1080,7 @@ var dateMath = (q, nowMs = Date.now()) => {
       d.setFullYear(d.getFullYear() + sign * n);
     if (isNaN(d))
       return null;
-    return { kind: "date", label: `${n} ${n === 1 ? u : `${u}s`} ${sign < 0 ? "ago" : "from today"}`, value: d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }), detail: longDate(d), copy: d.toLocaleDateString("en-CA"), cal: calOf(d, now) };
+    return { kind: "date", label: `${n} ${n === 1 ? u : `${u}s`} ${sign < 0 ? "ago" : "from today"}`, value: d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }), say: longDate(d), copy: d.toLocaleDateString("en-CA"), cal: calOf(d, now) };
   }
   if (m = /^(?:(when|what day|what date|which day)(?: of the week)? (?:is|was|will be|does|did) )?(?:the )?(.+?)(?: (\d{4}))?( date| fall| land| fall on| land on| day of (?:the )?week)?$/.exec(s)) {
     const yr = m[3] ? +m[3] : 0, asked = !!(m[1] || m[4] || yr);
@@ -1366,7 +1365,7 @@ var currency = (q, fx, now = Date.now()) => {
     value,
     detail: `${money(v, a)} \xB7 ${rule}`,
     copy: plain(cp || r),
-    cv: { head: `${cap1(curName(a))} to ${curName(b)}`, n: plain(v), lead: curName(a, v !== 1), value, rule, from: a.toLowerCase(), to: b.toLowerCase(), set: "cur", src: `${fs.src}${day ? ` \xB7 ${day}` : ""}` }
+    cv: { head: "Currency", n: plain(v), lead: curName(a, v !== 1), value, rule, from: a.toLowerCase(), to: b.toLowerCase(), set: "cur", src: `${fs.src}${day ? ` \xB7 ${day}` : ""}` }
   };
 };
 var TZ = {
@@ -1528,7 +1527,7 @@ var tzConvert = (q, now = Date.now()) => {
     value,
     detail: `${lead} = ${value} \xB7 ${day}`,
     copy: value,
-    cv: { head: `${A} to ${B}`, n: hm(h, mi).replace(/ (AM|PM)$/, (x) => x.toLowerCase().replace(" ", "")), lead: A, value, rule, from: m[4], to: m[5], set: "tz", src: "" }
+    cv: { head: "Time zones", n: hm(h, mi).replace(/ (AM|PM)$/, (x) => x.toLowerCase().replace(" ", "")), lead: A, value, rule, from: m[4], to: m[5], set: "tz", src: "" }
   };
 };
 var CITY = (() => {
@@ -1673,7 +1672,7 @@ var eolAnswer = (e, cycles, now = Date.now()) => {
       return null;
     const v = String(c.latest).startsWith(String(c.cycle).split("-")[0]) || /^\d/.test(String(c.latest)) ? c.latest : `${c.cycle} (${c.latest})`;
     const rel = isDate(c.latestReleaseDate) ? dayText(c.latestReleaseDate, now) : "";
-    return { kind: "version", label: `Latest ${e.name}`, value: `${e.name} ${v}`, detail: [rel && `Released ${rel}`, ended(c) ? "no longer supported" : isDate(c.eol) ? `supported until ${dayText(c.eol, now)}` : "supported"].filter(Boolean).join(" \xB7 "), copy: String(v), src: "endoflife.date" };
+    return { kind: "version", label: `Latest ${e.name}`, value: String(v), say: `${e.name} ${v}`, detail: [rel && `Released ${rel}`, ended(c) ? "no longer supported" : isDate(c.eol) ? `supported until ${dayText(c.eol, now)}` : "supported"].filter(Boolean).join(" \xB7 "), copy: String(v), src: "endoflife.date" };
   }
   const want = String(e.cycle).toLowerCase();
   const pick = cycles.filter((c) => {
@@ -1843,7 +1842,7 @@ var wdAnswer = (w, d, now = Date.now()) => {
     if (!b || !b.label || !Array.isArray(b.v) || !b.v.length || !Number.isFinite(v.lat) || !Number.isFinite(b.v[0].lat))
       return null;
     const km = hav(v, b.v[0]), mi = km / 1.609344;
-    return { kind: "fact", label: `${who} to ${b.label} \xB7 straight line`, value: `${fmtNum(km, 3)} km`, detail: `${Math.round(mi).toLocaleString("en-US")} mi as the crow flies`, copy: `${Math.round(km)} km`, src };
+    return { kind: "fact", label: `${who} to ${b.label} \xB7 straight line`, value: `${fmtNum(km, 3)} km`, detail: `${Math.round(mi).toLocaleString("en-US")} mi`, copy: `${Math.round(km)} km`, src };
   }
   return wdMore(w, d, who, desc, d.src || src);
 };
@@ -2217,7 +2216,7 @@ var stkAnswer = (s, { r = "1d", rs = null, now = Date.now() } = {}) => {
   const stale = Number.isFinite(s.at) && now - s.at > 3600000;
   const src = `${s.delay > 0 ? `Delayed ${s.delay} min` : "Yahoo Finance"}${stale ? ` \xB7 as of ${stkWhen(s.at, "", false)}` : ""}`;
   const sub = crypto ? s.tick || "" : index ? "Index" : [s.tick, s.exch].filter(Boolean).join(" \xB7 ");
-  const facts = [["Open", stkNum(s.openPx)], ["High", stkNum(s.hi)], ["Low", stkNum(s.lo)], ["Prev close", stkNum(s.prev)], ["Volume", stkVol(s.vol)]].filter((f) => f[1]);
+  const facts = [["Open", stkNum(s.openPx)], ["High", stkNum(s.hi)], ["Low", stkNum(s.lo)], ["Prev close", r === "1d" && !crypto ? "" : stkNum(s.prev)], ["Volume", stkVol(s.vol)]].filter((f) => f[1]);
   const w52 = Array.isArray(s.w52) && s.w52[1] > s.w52[0] ? { lo: stkNum(s.w52[0]), hi: stkNum(s.w52[1]), at: Math.round(Math.min(1, Math.max(0, (s.price - s.w52[0]) / (s.w52[1] - s.w52[0]))) * 1000) / 1000 } : null;
   return {
     kind: "stk",
@@ -2684,13 +2683,37 @@ var meaningRow = (chips, base, q) => {
   return on < 0 ? null : out.map((c, i) => ({ ...c, cur: i === on }));
 };
 var DEEPL_TO = new Set(["ar", "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "he", "hu", "id", "it", "ja", "ko", "lt", "lv", "nb", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "th", "tr", "uk", "vi", "zh"]);
+var ansOnce = (r) => {
+  if (!r || r.value == null)
+    return r;
+  let v = String(r.value), out = r;
+  const ym = /(?:^|\s)(\d{4})\??$/.exec(String(r.label || ""));
+  if (r.kind === "date" && ym && v.includes(`, ${ym[1]}`)) {
+    v = v.split(`, ${ym[1]}`).join("");
+    out = { ...out, value: v, copy: out.copy || r.value, say: r.value };
+  }
+  if (typeof r.detail !== "string" || r.cv)
+    return out;
+  const vs = [v, v.replace(/^[+]/, "")];
+  const segs = r.detail.split(" \xB7 ").map((x) => {
+    let t = x;
+    for (const w of vs) {
+      if (t.endsWith(` = ${w}`))
+        t = t.slice(0, -(w.length + 3));
+      if (t.startsWith(`${w} = `))
+        t = t.slice(w.length + 3);
+    }
+    return t;
+  }).filter((t) => t && !vs.includes(t));
+  return { ...out, detail: segs.join(" \xB7 ") };
+};
 var answer = (q, now = Date.now(), data = {}) => {
   const s = String(q || "").trim();
   if (!s || s.length > 200 || s.startsWith("!"))
     return null;
   if (/^\d{2}-\d{3}\b/.test(s))
     return null;
-  return chance(s) || timers(s, now) || moreCalc(s, now) || pattern(s) || balance(s) || devTools(s, now) || toolLink(s) || uuidAnswer(s) || convert(s) || ovenGas(s) || paperSize(s) || tireSize(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || calLocal(s, now) || dateMath(s, now) || calc(s);
+  return ansOnce(chance(s) || timers(s, now) || moreCalc(s, now) || pattern(s) || balance(s) || devTools(s, now) || toolLink(s) || uuidAnswer(s) || convert(s) || ovenGas(s) || paperSize(s) || tireSize(s) || currency(s, data.fx) || tzConvert(s, now) || clockAnswer(s, now) || percent(s) || calLocal(s, now) || dateMath(s, now) || calc(s));
 };
 var QA_STOP = new Set("the and for with that this from your you my his her its our their they them about into over than then there what when where which while who why how are was were does did can could should would will have has had been being not too very so it is am be do of in on at to by or an a me i we us get got feel feels".split(" "));
 var DICT_PATS = [
@@ -3023,7 +3046,7 @@ var calLocal = (q, nowMs = Date.now()) => {
     if (!p)
       return null;
     const { w, y } = isoWeek(p.d), mon = new Date(p.d.getFullYear(), p.d.getMonth(), p.d.getDate() - (p.d.getDay() + 6) % 7), sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
-    return { kind: "date", label: m[1] || m[2] || m[3] ? `Week number \xB7 ${calShort(p.d)}` : "Week number \xB7 today", value: `Week ${w}`, detail: `ISO week ${w} of ${y} \xB7 ${calShort(mon, false)} \u2013 ${calShort(sun)}`, copy: String(w), cal: calCal(p.d) };
+    return { kind: "date", label: m[1] || m[2] || m[3] ? `Week number \xB7 ${calShort(p.d)}` : "Week number \xB7 today", value: `Week ${w}`, detail: `ISO week \xB7 ${calShort(mon, false)} \u2013 ${calShort(sun)}`, copy: String(w), cal: calCal(p.d) };
   }
   if (m = /^(days|weekdays|workdays|work days|working days|business days|weeks)(?: are there)? (?:between|from) (.+?) (?:and|to|until|till) (.+?)(?: are there)?$/.exec(s)) {
     const a = calDay(m[2], now);
@@ -3043,13 +3066,13 @@ var calLocal = (q, nowMs = Date.now()) => {
     const span = `${calShort(a.d)} \u2013 ${calShort(b.d)}`;
     if (m[1] === "weeks")
       return { kind: "date", label: "Weeks between", value: `${+(days / 7).toFixed(2)} weeks`, detail: `${span} \xB7 ${calN(days, "day")}`, copy: String(+(days / 7).toFixed(2)), cal: { d: calIso(b.d), from: calIso(a.d) } };
-    return work ? { kind: "date", label: "Workdays between", value: calN(wk, "workday"), detail: `${span} \xB7 Monday to Friday, end day not counted, holidays not removed \xB7 ${calN(days, "day")} in all`, copy: String(wk), cal: { d: calIso(b.d), from: calIso(a.d) } } : { kind: "date", label: "Days between", value: calN(days, "day"), detail: `${span} \xB7 end day not counted \xB7 ${calN(wk, "weekday")}`, copy: String(days), cal: { d: calIso(b.d), from: calIso(a.d) } };
+    return work ? { kind: "date", label: "Workdays", value: wk.toLocaleString("en-US"), detail: `${span} \xB7 Monday to Friday, end day not counted, holidays not removed \xB7 ${calN(days, "day")} in all`, copy: String(wk), cal: { d: calIso(b.d), from: calIso(a.d) } } : { kind: "date", label: "Days between", value: calN(days, "day"), detail: `${span} \xB7 end day not counted \xB7 ${calN(wk, "weekday")}`, copy: String(days), cal: { d: calIso(b.d), from: calIso(a.d) } };
   }
   if (m = /^(?:is (\d{4}) a leap year|(\d{4}) (?:a )?leap year|leap year (\d{4})|(?:when is )?(?:the )?next leap year)$/.exec(s)) {
     const y = +(m[1] || m[2] || m[3]) || 0;
     if (y) {
       const leap = c5isLeap(y), why = y % 400 === 0 ? "divisible by 400" : y % 100 === 0 ? "divisible by 100 but not 400" : y % 4 === 0 ? "divisible by 4" : "not divisible by 4";
-      return { kind: "date", label: `Is ${y} a leap year?`, value: leap ? "Yes" : "No", detail: `${y} has ${leap ? 366 : 365} days \xB7 ${why}${leap ? ` \xB7 February 29 is a ${new Date(y, 1, 29).toLocaleDateString("en-US", { weekday: "long" })}` : ""}`, copy: leap ? "Yes" : "No" };
+      return { kind: "date", label: `Is ${y} a leap year?`, value: leap ? "Yes" : "No", detail: `${leap ? 366 : 365} days \xB7 ${why}${leap ? ` \xB7 February 29 is a ${new Date(y, 1, 29).toLocaleDateString("en-US", { weekday: "long" })}` : ""}`, copy: leap ? "Yes" : "No" };
     }
     let n = now.getFullYear() + 1;
     while (!c5isLeap(n))
@@ -3060,11 +3083,11 @@ var calLocal = (q, nowMs = Date.now()) => {
   if (m = new RegExp(`^days (?:are )?(?:there )?in (?:the month of )?${CAL_MON}(?:,? (\\d{4}))?$`).exec(s)) {
     const y = m[2] ? +m[2] : now.getFullYear(), mo = calMon(m[1]), n = new Date(y, mo + 1, 0).getDate();
     const name = new Date(y, mo, 1).toLocaleDateString("en-US", { month: "long", year: "numeric" });
-    return { kind: "date", label: `Days in ${name}`, value: `${n} days`, detail: mo === 1 ? `${y} is ${c5isLeap(y) ? "" : "not "}a leap year` : `${name} starts on a ${new Date(y, mo, 1).toLocaleDateString("en-US", { weekday: "long" })}`, copy: String(n) };
+    return { kind: "date", label: `Days in ${name}`, value: `${n} days`, detail: mo === 1 ? `${c5isLeap(y) ? "a" : "not a"} leap year` : `${name} starts on a ${new Date(y, mo, 1).toLocaleDateString("en-US", { weekday: "long" })}`, copy: String(n) };
   }
   if (m = /^days (?:are )?(?:there )?in (?:the year )?(\d{4})$/.exec(s)) {
     const y = +m[1], n = c5isLeap(y) ? 366 : 365;
-    return { kind: "date", label: `Days in ${y}`, value: `${n} days`, detail: c5isLeap(y) ? `${y} is a leap year` : `${y} is not a leap year`, copy: String(n) };
+    return { kind: "date", label: `Days in ${y}`, value: `${n} days`, detail: c5isLeap(y) ? "a leap year" : "not a leap year", copy: String(n) };
   }
   let base = null, n = 0, u = "", sign = 1;
   if (m = /^(.+?) ?(\+|-|plus|minus) ?(\d{1,5}) (days?|weeks?|months?|years?)$/.exec(s)) {
@@ -3093,7 +3116,7 @@ var calLocal = (q, nowMs = Date.now()) => {
       d.setFullYear(d.getFullYear() + sign * n);
     if (isNaN(d))
       return null;
-    return { kind: "date", label: `${calShort(p.d)} ${sign < 0 ? "\u2212" : "+"} ${calN(n, un)}`, value: calLong(d), detail: `${calN(Math.abs(dayDiff(p.d, d)), "day")} ${sign < 0 ? "before" : "after"} ${calLong(p.d)}`, copy: calIso(d), cal: { d: calIso(d), from: calIso(p.d) } };
+    return { kind: "date", label: `${calShort(p.d, p.d.getFullYear() !== d.getFullYear())} ${sign < 0 ? "\u2212" : "+"} ${calN(n, un)}`, value: calLong(d), detail: un === "day" ? "" : `${calN(Math.abs(dayDiff(p.d, d)), "day")} ${sign < 0 ? "before" : "after"}`, copy: calIso(d), cal: { d: calIso(d), from: calIso(p.d) } };
   }
   if (m = /^(?:(?:what )?(?:zodiac|star|astrological|astrology|horoscope) sign(?: is| for| of)?|(?:what )?sign is|zodiac(?: for| of)?) (.+)$|^(.+?) (?:zodiac|zodiac sign|star sign|sign|horoscope sign)$/.exec(s)) {
     const p = calDay(m[1] || m[2], now);
@@ -3105,7 +3128,7 @@ var calLocal = (q, nowMs = Date.now()) => {
       while (c5signOf(new Date(b.getFullYear(), b.getMonth(), b.getDate() + 1)) === i)
         b.setDate(b.getDate() + 1);
       const md = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
-      return { kind: "date", label: `Star sign \xB7 ${p.d.toLocaleDateString("en-US", { month: "long", day: "numeric" })}`, value: c5SIGNS[i], detail: `${c5SIGNS[i]}: ${md(a)} \u2013 ${md(b)} in ${y} (by the sun's position; edges move a day some years)`, copy: c5SIGNS[i] };
+      return { kind: "date", label: `Star sign \xB7 ${p.d.toLocaleDateString("en-US", { month: "long", day: "numeric" })}`, value: c5SIGNS[i], detail: `${md(a)} \u2013 ${md(b)} in ${y} (by the sun's position; edges move a day some years)`, copy: c5SIGNS[i] };
     }
   }
   if (m = /^(?:what )?(?:chinese|lunar) (?:zodiac|zodiac sign|zodiac animal|year|animal|sign)(?: (?:for|of|is|in))?(?: (\d{4}))?$|^(\d{4}) (?:chinese|lunar) (?:zodiac|zodiac sign|zodiac animal|year|animal|sign)$|^what chinese zodiac (?:animal |sign )?is (\d{4})$/.exec(s)) {
@@ -3117,7 +3140,7 @@ var calLocal = (q, nowMs = Date.now()) => {
       return null;
     const animal = c5ANIMALS[((y - 4) % 12 + 12) % 12], el = c5ELEMENTS[Math.floor((y % 10 + 10) % 10 / 2)];
     const end = new Date(b.getFullYear(), b.getMonth(), b.getDate() - 1);
-    return { kind: "date", label: `Chinese zodiac \xB7 ${y}`, value: animal, detail: `${el} ${animal} \xB7 ${a.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} \u2013 ${end.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })} (Chinese calendar); born in January or early February = the year before's animal`, copy: animal };
+    return { kind: "date", label: `Chinese zodiac \xB7 ${y}`, value: `${el} ${animal}`, detail: `${a.toLocaleDateString("en-US", { month: "short", day: "numeric" })} \u2013 ${end.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}; born in January or early February = the year before's animal`, copy: animal };
   }
   if (m = new RegExp(`^(?:${CAL_TODAY}|(.+?)) (?:in|on) (?:the )?(hebrew|jewish|islamic|hijri|arabic|chinese|lunar) (?:calendar|date)$|^(?:what is )?(?:the )?(?:${CAL_TODAY} )?(?:(hebrew|jewish|islamic|hijri|chinese|lunar) (?:calendar )?date)(?: today| now| of (.+?))?$|^(hebrew|jewish|islamic|hijri) date (?:of|for) (.+)$`).exec(s)) {
     const k = m[2] || m[3] || m[5], when = m[1] || m[4] || m[6];
@@ -3127,7 +3150,7 @@ var calLocal = (q, nowMs = Date.now()) => {
     const [cal, label] = c5ALT_CAL[k], v = c5altDate(cal, p.d);
     if (!v)
       return null;
-    return { kind: "date", label: `${label} \xB7 ${when ? calShort(p.d) : "today"}`, value: v, detail: `${calLong(p.d)}${cal === "hebrew" ? " \xB7 Hebrew dates begin at the sundown before" : cal === c5ISL ? " \xB7 Umm al-Qura calendar" : ""}`, copy: v, cal: calCal(p.d) };
+    return { kind: "date", label: `${label} \xB7 ${when ? calShort(p.d) : "today"}`, value: v, detail: `${calLong(p.d)}${cal === "hebrew" ? " \xB7 begins at the sundown before" : cal === c5ISL ? " \xB7 Umm al-Qura calendar" : ""}`, copy: v, cal: calCal(p.d) };
   }
   if (m = /^(?:(when|what day|what date)(?: is| does| will| was)? )?(?:the )?(.+?)(?: (\d{4}))?(?: (date|dates|start|begin|begins|start date|day))?$/.exec(s)) {
     const name = m[2].replace(/ (?:start|begins?|starts)$/, ""), yr = m[3] ? +m[3] : 0, asked = !!(m[1] || m[3] || m[4]);
@@ -3443,9 +3466,9 @@ var mcTheory = (s) => {
     while (!mcIsPrime(nx))
       nx++;
     if (mcIsPrime(n))
-      return mcCard("Prime number", `Yes, ${n.toLocaleString("en-US")} is prime`, `Only divisible by 1 and itself \xB7 next prime ${nx.toLocaleString("en-US")}`, "yes");
-    const why = n < 2 ? `Primes start at 2` : `${n.toLocaleString("en-US")} = ${mcPow(mcFactor(n))}`;
-    return mcCard("Prime number", `No, ${n.toLocaleString("en-US")} is not prime`, `${why} \xB7 next prime ${nx.toLocaleString("en-US")}`, "no");
+      return mcCard(`Is ${n.toLocaleString("en-US")} prime?`, "Yes", `Only divisible by 1 and itself \xB7 next prime ${nx.toLocaleString("en-US")}`, "yes");
+    const why = n < 2 ? `Primes start at 2` : mcPow(mcFactor(n));
+    return mcCard(`Is ${n.toLocaleString("en-US")} prime?`, "No", `${why} \xB7 next prime ${nx.toLocaleString("en-US")}`, "no");
   }
   if (m = /^(?:prime factors?|prime factori[sz]ation|factori[sz]ation|factori[sz]e) (?:of )?(\d{1,13})$/.exec(s)) {
     const n = +m[1];
@@ -3468,7 +3491,7 @@ var mcTheory = (s) => {
     const all = [...lo, ...hi];
     if (all.length > 60)
       return null;
-    return mcCard("Factors", all.join(", "), `${all.length} factors of ${n.toLocaleString("en-US")}`, all.join(", "));
+    return mcCard("Factors", all.join(", "), `${all.length} in all`, all.join(", "));
   }
   if (m = new RegExp(`^(?:the )?(gcd|gcf|hcf|greatest common (?:factor|divisor)|highest common factor|lcm|least common multiple|lowest common multiple)(?: of)? ${MC_LIST}$`).exec(s)) {
     const xs = mcInts(m[2]);
@@ -3478,7 +3501,7 @@ var mcTheory = (s) => {
     const v = xs.reduce((a, b) => lcm ? a / mcGcd(a, b) * b : mcGcd(a, b));
     if (!Number.isSafeInteger(v))
       return null;
-    return mcCard(lcm ? "Least common multiple" : "Greatest common factor", v.toLocaleString("en-US"), `${lcm ? "LCM" : "GCF"} of ${xs.map((x) => x.toLocaleString("en-US")).join(", ")}: ${xs.map((x) => `${x.toLocaleString("en-US")} = ${mcFactor(x).length ? mcPow(mcFactor(x)) : "1"}`).join(" \xB7 ")}`, v);
+    return mcCard(lcm ? "Least common multiple" : "Greatest common factor", v.toLocaleString("en-US"), `${xs.map((x) => `${x.toLocaleString("en-US")} = ${mcFactor(x).length ? mcPow(mcFactor(x)) : "1"}`).join(" \xB7 ")}`, v);
   }
   if ((m = /^(\d{1,4}) (?:choose|c) (\d{1,4})$/.exec(s)) || (m = /^(\d{1,4})c(\d{1,4})$/.exec(s)) || (m = /^(?:combinations|ways to choose) (\d{1,4}) (?:from|of) (\d{1,4})$/.exec(s))) {
     let n = +m[1], k = +m[2];
@@ -3726,7 +3749,7 @@ var mcBmi = (s) => {
   if (!kg || !cm || t.trim() || kg < 20 || kg > 350 || cm < 100 || cm > 250)
     return null;
   const b = kg / (cm / 100) ** 2;
-  return mcCard("BMI", fmtNum(Math.round(b * 10) / 10), `${mcBmiCat(b)} \xB7 ${fmtNum(Math.round(kg * 10) / 10)} kg, ${fmtNum(Math.round(cm))} cm \xB7 weight \xF7 height\xB2`, (Math.round(b * 10) / 10).toFixed(1));
+  return mcCard("BMI", fmtNum(Math.round(b * 10) / 10), `${mcBmiCat(b)} \xB7 ${fmtNum(Math.round(kg * 10) / 10)} kg, ${fmtNum(Math.round(cm))} cm \xB7 kg \xF7 m\xB2`, (Math.round(b * 10) / 10).toFixed(1));
 };
 var MC_RACE = { marathon: 42.195, "half marathon": 21.0975, "half-marathon": 21.0975 };
 var mcClock = (t) => {
@@ -3770,7 +3793,7 @@ var mcDue = (s, nowMs) => {
   if (days < -60 || days > 300)
     return null;
   const along = days >= 0 && days <= 294 ? ` \xB7 today ${Math.floor(days / 7)} weeks ${days % 7} days` : "";
-  return mcCard("Due date", longDate(due), `40 weeks after the last period began (${longDate(lmp)})${along}`, isoDay(due));
+  return mcCard("Due date", longDate(due), `40 weeks after the last period began (${lmp.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })})${along}`, isoDay(due));
 };
 var moreCalc = (q, nowMs = Date.now()) => {
   const s = String(q || "").trim().toLowerCase().replace(/[?!]+$|\.$/, "").replace(/\s+/g, " ");
@@ -4105,7 +4128,7 @@ var dvHash = (raw) => {
   if (!t || t.length > 500)
     return null;
   const h = fn(dvUtf8(t));
-  return dvCard(`${name} hash`, h, `${name} of \u201C${t.length > 40 ? `${t.slice(0, 40)}\u2026` : t}\u201D (UTF-8)`, h);
+  return dvCard(`${name} hash`, h, `\u201C${t.length > 40 ? `${t.slice(0, 40)}\u2026` : t}\u201D as UTF-8`, h);
 };
 var dvB64e = (t) => {
   const b = dvUtf8(t);
@@ -4201,12 +4224,12 @@ var dvEncode = (raw) => {
       return d == null ? null : dvCard("Base64 decoded", d, `Base64 \u201C${t.length > 30 ? `${t.slice(0, 30)}\u2026` : t}\u201D as UTF-8 text`, d);
     }
     const e = dvB64e(t);
-    return dvCard("Base64", e, `\u201C${t.length > 40 ? `${t.slice(0, 40)}\u2026` : t}\u201D in Base64 (UTF-8)`, e);
+    return dvCard("Base64", e, `\u201C${t.length > 40 ? `${t.slice(0, 40)}\u2026` : t}\u201D as UTF-8`, e);
   }
   if ((m = /^(["'\u201C\u2018]?\S[\s\S]*?) (?:to|in) base ?64$/i.exec(raw)) && !/\s/.test(dvUnq(m[1]).trim()) && !/^\d+$/.test(m[1])) {
     t = dvUnq(m[1]);
     const e = dvB64e(t);
-    return dvCard("Base64", e, `\u201C${t}\u201D in Base64 (UTF-8)`, e);
+    return dvCard("Base64", e, `\u201C${t}\u201D as UTF-8`, e);
   }
   if ((m = /^(?:url|uri|percent)[ -]?(encode|decode|escape|unescape) ([\s\S]+)$/i.exec(raw)) || (m = /^(?:url|uri)(encode|decode) ([\s\S]+)$/i.exec(raw))) {
     t = m[2];
@@ -4256,11 +4279,11 @@ var dvEncode = (raw) => {
     if (t.length > 60)
       return null;
     const e = dvMorseE(t);
-    return e ? dvCard("Morse code", e, `\u201C${t.toUpperCase()}\u201D in Morse code`, e) : null;
+    return e ? dvCard("Morse code", e, `\u201C${t.toUpperCase()}\u201D`, e) : null;
   }
   if (/^(?:the )?(?:nato|icao|military|police|international radiotelephony|radio)(?: phonetic)? (?:spelling )?alphabet$|^(?:the )?phonetic alphabet(?: nato)?$/i.test(s)) {
     const v = DV_NATO.join(", ");
-    return dvCard("NATO phonetic alphabet", v, "A to Z in order (ICAO spelling alphabet)", v);
+    return dvCard("NATO phonetic alphabet", v, "A to Z in order (ICAO spelling)", v);
   }
   if ((m = /^(?:spell )?([\s\S]+?) (?:in|to) (?:the )?(?:(?:nato|phonetic)(?: phonetic)? alphabet|phonetics?)$/i.exec(raw)) || (m = /^spell ([\s\S]+?) phonetically$/i.exec(raw)) || (m = /^(?:nato|phonetic) (?:alphabet|spelling) (?:for|of) ([\s\S]+)$/i.exec(raw))) {
     t = dvUnq(m[1]).trim();
@@ -4292,7 +4315,7 @@ var dvEncode = (raw) => {
     const c = m[1], cp = c.codePointAt(0);
     if (/\s/.test(c))
       return null;
-    const u = cp < 128 ? `ASCII ${cp}` : `${dvU(c)}`;
+    const u = cp < 128 ? "ASCII" : `${dvU(c)}`;
     return dvCard(`Character code of \u201C${c}\u201D`, String(cp), `${u} \xB7 hex 0x${cp.toString(16).toUpperCase()} \xB7 binary ${cp.toString(2).padStart(8, "0")} \xB7 HTML &#${cp};`, cp);
   }
   if ((m = /^(?:ascii|char(?:acter)?|unicode|chr) (?:code |value |character )?(?:for |of )?(\d{1,3})$/i.exec(raw)) || (m = /^(?:ascii|unicode|chr) ?\((\d{1,3})\)$/i.exec(raw))) {
@@ -4504,7 +4527,7 @@ var dvCron = (s, now) => {
     }
   }
   const v = dvCronSay(f, F);
-  return dvCard("Cron schedule", v, next ? `Next: ${next.toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })} (your time) \xB7 ${m[1]}` : m[1], m[1]);
+  return dvCard("Cron schedule", v, next ? `Next: ${next.toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })} (your time)` : "", m[1]);
 };
 var dvIp = (n) => [24, 16, 8, 0].map((k) => n >>> k & 255).join(".");
 var dvMaskOf = (p) => p ? 4294967295 << 32 - p >>> 0 : 0;
@@ -4551,8 +4574,8 @@ var dvCssUnit = (s) => {
   const base = m[4] ? +m[4] : 16, u = { ...DV_CSS, em: base, rem: base };
   const v = +m[1] * u[m[2]] / u[m[3]];
   const val = `${dvFmt(v)}${m[3]}`;
-  const why = [m[2], m[3]].some((x) => x === "em" || x === "rem") ? `at a ${base} px base font size` : "1 pt = 4/3 px (CSS: 96 px = 72 pt = 1 inch)";
-  return dvCard("CSS units", val, `${m[1]}${m[2]} = ${val} \xB7 ${why}`, val);
+  const why = [m[2], m[3]].some((x) => x === "em" || x === "rem") ? base === 16 ? "at the default base font size" : `at a ${base} px base font size` : "1 pt = 4/3 px (CSS: 96 px = 72 pt = 1 inch)";
+  return dvCard("CSS units", val, why, val);
 };
 var DV_RES = { "4k": [3840, 2160], uhd: [3840, 2160], "2160p": [3840, 2160], "1080p": [1920, 1080], fhd: [1920, 1080], "full hd": [1920, 1080], "1440p": [2560, 1440], qhd: [2560, 1440], "2k": [2560, 1440], "720p": [1280, 720], hd: [1280, 720], "5k": [5120, 2880], "8k": [7680, 4320] };
 var DV_RW = `(\\d{3,5}) ?(?:x|\xD7|by|\\*) ?(\\d{3,5})|(${Object.keys(DV_RES).join("|")})`;
@@ -4969,6 +4992,7 @@ var cdLeft = (ms) => {
   const h = Math.floor(r / 3600), m = Math.floor(r % 3600 / 60), s = r % 60, p = (x) => String(x).padStart(2, "0");
   return d ? `${d.toLocaleString("en-US")} ${d === 1 ? "day" : "days"} ${p(h)}:${p(m)}:${p(s)}` : `${h}:${p(m)}:${p(s)}`;
 };
+var cdDay = (p, left) => p.d.toLocaleDateString("en-US", { weekday: "long", ...p.name ? { month: "long", day: "numeric" } : {}, ...left > 366 * 86400000 ? { year: "numeric" } : {} });
 var timers = (q, nowMs = Date.now()) => {
   const s = String(q || "").trim().toLowerCase().replace(/[?!.]+$/, "").replace(/\s+/g, " ");
   let m, sec;
@@ -4979,7 +5003,7 @@ var timers = (q, nowMs = Date.now()) => {
   else if ((m = /^(?:(?:set|start)(?: an?)? )?(?:countdown )?(?:timer|countdown)(?: for)? (.+)$/.exec(s)) || (m = /^(?:set (?:an? )?)?(.+?) (?:countdown )?timer$/.exec(s)))
     sec = tmDur(m[1].replace(/^(\d+)-/, "$1 "));
   if (sec)
-    return { kind: "timer", t: "timer", sec, label: "Timer", src: tmSay(sec), value: tmClock(sec) };
+    return { kind: "timer", t: "timer", sec, label: "Timer", src: "", value: tmClock(sec), say: tmSay(sec) };
   if ((m = /^(?:countdown|count down|time left|how long) (?:to|until|till|til) (.+)$/.exec(s)) || (m = /^(.+?) count ?down$/.exec(s))) {
     const now = new Date(nowMs), p = parseDay(m[1].replace(/^the /, ""), now);
     if (!p || isNaN(p.d))
@@ -4989,7 +5013,7 @@ var timers = (q, nowMs = Date.now()) => {
     const at = new Date(p.d.getFullYear(), p.d.getMonth(), p.d.getDate()).getTime();
     if (at <= nowMs)
       return null;
-    return { kind: "timer", t: "count", at, label: `Countdown to ${p.name || p.d.toLocaleDateString("en-US", { month: "long", day: "numeric" })}`, src: "", value: cdLeft(at - nowMs), detail: `${longDate(p.d)} \xB7 12:00 AM your time` };
+    return { kind: "timer", t: "count", at, label: `Countdown to ${p.name || p.d.toLocaleDateString("en-US", { month: "long", day: "numeric" })}`, src: "", value: cdLeft(at - nowMs), detail: `${cdDay(p, at - nowMs)} \xB7 12:00 AM your time` };
   }
   if ((m = /^(?:online )?metronome(?: online)?(?:(?: at)? (\d{2,3})(?: ?bpm)?)?$/.exec(s)) || (m = /^(\d{2,3}) ?bpm metronome$/.exec(s))) {
     const bpm = m[1] ? +m[1] : 100;

@@ -28,7 +28,7 @@ const wxBody = (box, label, a) => {
   const t = mk("span", "ct-wx-t", a.value.replace(/°$/, "")); // "41" + the "°F" button
   const u = mk("button", "ct-wx-unit", `°${a.unit}`); u.type = "button"; u.setAttribute("aria-label", `Show in °${a.unit === "F" ? "C" : "F"}`);
   const left = mk("div", "ct-wx-l"); left.append(t, u);
-  const mid = mk("div", "ct-wx-m"); mid.append(mk("div", "ct-wx-cond", a.cond), mk("div", "ct-wx-hl", `H ${a.hi}  L ${a.lo}`));
+  const mid = mk("div", "ct-wx-m"); mid.append(mk("div", "ct-wx-cond", a.cond)); // task 349: today's high and low are in the week's Today row, not here too
   now.append(wxIco(a.icon, "ct-wx-big"), left, mid);
   box.append(now);
   if (a.line) box.append(mk("div", "ct-wx-line", a.line));

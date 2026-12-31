@@ -31,7 +31,8 @@ const tmDraw = (box) => {
   if (a.t === "timer") {
     const left = a.run ? a.end - now : a.left;
     tmSet(v, CT.tmClock(Math.max(0, left) / 1000));
-    tmSet(d, a.done ? "Time's up" : a.run ? `Ends at ${tmHm(a.end)}` : a.left < a.sec * 1000 ? "Paused" : CT.tmSay(a.sec));
+    // task 349: the state sits in the head's corner (nothing before the first Start: 5:00 says it), no line under the clock
+    tmSet(box.querySelector(".ct-wx-src"), a.done ? "Time's up" : a.run ? `Ends at ${tmHm(a.end)}` : a.left < a.sec * 1000 ? "Paused" : "");
     tmSet(go, a.run ? "Pause" : a.done || a.left === a.sec * 1000 ? "Start" : "Resume");
   } else if (a.t === "watch") {
     tmSet(v, tmWatch(a.run ? a.acc + now - a.t0 : a.acc));
@@ -84,7 +85,8 @@ const tmBody = (box, label, a) => {
     row.append(bs);
   }
   box.append(row);
-  if (a.t !== "watch") box.append(mk("div", "ct-ch-d", a.detail || "")); // the stopwatch has no line under it (like the coin)
+  // the stopwatch and timer have no line under them (like the coin; the timer's state is in the corner, task 349)
+  if (a.t !== "watch" && a.t !== "timer") box.append(mk("div", "ct-ch-d", a.detail || ""));
   tmDraw(box);
   if (a.t === "count") tmTick(box);
 };

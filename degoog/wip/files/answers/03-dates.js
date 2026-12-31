@@ -97,7 +97,7 @@ export const dateMath = (q, nowMs = Date.now()) => {
     if (!p.y && dayDiff(p.d, now) < 0) p.d = p.f ? p.f(now.getFullYear() - 1) : new Date(p.d.getFullYear() - 1, p.d.getMonth(), p.d.getDate());
     const n = dayDiff(p.d, now);
     if (n < 0) return null;
-    return { kind: "date", label: `Since ${p.name || p.d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`, value: `${n.toLocaleString("en-US")} ${n === 1 ? "day" : "days"}`, detail: longDate(p.d), copy: String(n), cal: calOf(p.d, now) };
+    return { kind: "date", label: `Since ${p.name || p.d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`, value: `${n.toLocaleString("en-US")} ${n === 1 ? "day" : "days"}`, detail: p.name ? longDate(p.d) : `a ${p.d.toLocaleDateString("en-US", { weekday: "long" })}`, copy: String(n), cal: calOf(p.d, now) };
   }
   // "30 days from today", "2 weeks from now", "90 days ago", "6 months from today"
   if ((m = /^(?:what (?:is|day is) |what date is )?(\d{1,5}) (days?|weeks?|months?|years?) (from (?:today|now)|ago|from now)$/.exec(s))) {
@@ -108,7 +108,7 @@ export const dateMath = (q, nowMs = Date.now()) => {
     else if (u === "month") d.setMonth(d.getMonth() + sign * n);
     else d.setFullYear(d.getFullYear() + sign * n);
     if (isNaN(d)) return null;
-    return { kind: "date", label: `${n} ${n === 1 ? u : `${u}s`} ${sign < 0 ? "ago" : "from today"}`, value: d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }), detail: longDate(d), copy: d.toLocaleDateString("en-CA"), cal: calOf(d, now) };
+    return { kind: "date", label: `${n} ${n === 1 ? u : `${u}s`} ${sign < 0 ? "ago" : "from today"}`, value: d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }), say: longDate(d), copy: d.toLocaleDateString("en-CA"), cal: calOf(d, now) };
   }
   // Task 324: a search that IS one day ("jan 3", "3rd of march 2027", "2027-01-03", "what day is may 5", "when is
   // easter", "thanksgiving 2027 date"): the day itself, its weekday and how far it is. A holiday's bare name stays with

@@ -109,8 +109,8 @@ test("stk card data: which searches, price/change/meta lines, facts, 52-week bar
   expect(a).toMatchObject({ kind: "stk", label: "Apple Inc.", sub: "AAPL · NASDAQ", src: "Yahoo Finance", value: "232.15", cur: "USD", chg: "▲ 2.31 (1.01%)", dir: "up", when: "today", r: "1d" });
   expect(a.meta).toBe("At close: Dec 10, 4:00 PM EST · After hours 233.10 ▲ 0.95 (0.41%)");
   expect(a.chart).toMatchObject({ base: 229.84, prev: true, x0: T0 * 1000, x1: T1 * 1000 });
-  expect(a.facts.map((f) => f[0])).toEqual(["Open", "High", "Low", "Prev close", "Volume"]);
-  expect(a.facts[4][1]).toBe("39.00M");
+  expect(a.facts.map((f) => f[0])).toEqual(["Open", "High", "Low", "Volume"]); // task 349: on 1D the chart's dashed line says Prev close
+  expect(a.facts[3][1]).toBe("39.00M");
   expect(a.w52).toMatchObject({ lo: "164.08", hi: "260.10" });
   expect(a.w52.at).toBeGreaterThan(0.6); expect(a.w52.at).toBeLessThan(0.75);
   expect(a.copy).toBe("AAPL 232.15 USD");

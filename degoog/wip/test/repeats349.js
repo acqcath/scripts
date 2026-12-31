@@ -1,0 +1,65 @@
+// Task 349 helper: draws an answer box the way the page does (the built ct-page.js's own ansCard) in happy-dom
+const fs = require("fs");
+const { Window } = require("happy-dom");
+const CODE = fs.readFileSync(require("path").join(__dirname, "../files/ct-page.js"), "utf8");
+const page = (w = 1280) => {
+  const win = new Window({ url: "https://degoog.local/settings" });
+  win.happyDOM.setViewport({ width: w, height: 900 });
+  win.IntersectionObserver = class { observe() {} unobserve() {} };
+  class MO { observe() {} disconnect() {} takeRecords() { return []; } }
+  win.fetch = async () => new win.Response("{}", { status: 404 });
+  const scope = new Proxy(win, {
+    has: () => true,
+    get: (t, k) => { if (k === "MutationObserver") return MO; if (k === Symbol.unscopables) return undefined; if (!(k in t)) return globalThis[k]; const v = Reflect.get(t, k); return typeof v === "function" && typeof k === "string" && /^[a-z]/.test(k) ? v.bind(t) : v; },
+    set: (t, k, v) => { t[k] = v; return true; },
+  });
+  const out = new Function("scope", `with (scope) {\nconst __PLUGIN_ID__="clean-titles";\n${CODE}\nreturn { ansCard, answer: CT.answer, wx: (w) => CT.wxAnswer(w, { f: false }) };\n}`)(scope);
+  return { win, ...out };
+};
+module.exports = { page };
+// What the box shows, as the pieces a person reads: every leaf text (not buttons, the calendar or "Copied"), cut at " · "
+// A strip's cells (the weather's hours and days) are a table: same numbers in two cells are two facts, so a cell is only
+// held against the box's other pieces (today's high at the top and in the Today row: a repeat)
+const CELL = ".ct-wx-hr, .ct-wx-day";
+const pieces = (box, cells) => {
+  const out = [];
+  const walk = (el) => {
+    if (el.matches && el.matches("button, select, option, .ct-cal, .ct-ans-copied, [hidden], .ct-cal-h")) return;
+    let own = "";
+    for (const n of el.childNodes) if (n.nodeType === 3) own += n.data; else if (n.nodeType === 1 && /^(B|I|EM|STRONG|SUP|SUB|SPAN)$/.test(n.tagName) && !n.children.length && !n.className) own += n.textContent;
+    own = own.trim();
+    if (own) for (const p of own.split(/ · |\n/)) if (p.trim()) { out.push(p.trim()); if (cells) cells.push(!!el.closest(CELL)); }
+    for (const c of el.children) if (!(/^(B|I|EM|STRONG|SUP|SUB|SPAN)$/.test(c.tagName) && !c.children.length && !c.className)) walk(c);
+  };
+  walk(box);
+  return out;
+};
+// One piece -> the facts it states, in one form: "5:00" = "5 minutes", "Sat" = "Saturday", "1,994" = "1994", "0xFF" = "0xff"
+const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"], MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const UNITS = { s: "second", sec: "second", secs: "second", second: "second", seconds: "second", min: "minute", mins: "minute", minute: "minute", minutes: "minute", h: "hour", hr: "hour", hrs: "hour", hour: "hour", hours: "hour", day: "day", days: "day", week: "week", weeks: "week" };
+// words that carry no fact of their own (the glue of a sentence, or a unit counted with its number)
+const STOP = new Set("the and for with from your this that than into onto each only next last then over under about more less what when where which there their have has had was were will would been being per not are its it's also until till since before after between days weeks years months hours minutes seconds year month week hour minute second time today".split(" "));
+const facts = (piece) => {
+  let s = " " + piece.toLowerCase().replace(/(\d),(?=\d{3}\b)/g, "$1") + " ";
+  s = s.replace(/\b(\d{1,3}):(\d{2})(?::(\d{2}))?(?!\s*[ap]\.?m)\b/g, (m, a, b, c) => (c ? (+c === 0 && +b === 0 ? `${a} hour` : m) : +b === 0 ? `${a} minute` : m));
+  for (const d of DAYS) s = s.replace(new RegExp(`\b${d.slice(0, 3)}[a-z]*\b`, "g"), d);
+  for (const m of MONTHS) s = s.replace(new RegExp(`\b${m.slice(0, 3)}[a-z]*\b`, "g"), m);
+  const f = new Set();
+  // a clock time and a temperature are their own facts ("11 AM" is not "11°")
+  s = s.replace(/(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*([ap])\.?m/g, (m, h, mm, ap) => { f.add(`${+h}:${mm || "00"}${ap}m`); return " "; });
+  s = s.replace(/(−|-)?(\d+(?:\.\d+)?)\s*°\s*([cfk])?/g, (m, n, d, u) => { f.add(`${n ? "-" : ""}${d}°${u || ""}`); return " "; });
+  for (const m of s.matchAll(/(\d+(?:\.\d+)?)\s*([a-z]+)?/g)) {
+    const u = UNITS[m[2]];
+    if (u) f.add(`${+m[1]} ${u}`);
+    else if (m[1].replace(".", "").length >= 2) f.add(String(+m[1]));
+  }
+  for (const w of s.match(/[a-z][a-z0-9₀-₉'-]{3,}|[a-z]*\d+[a-z]+[a-z0-9]*|0x[0-9a-f]+|[ivxlcdm]{4,}/g) || []) if (!STOP.has(w) && !/^\d+(st|nd|rd|th)$/.test(w)) f.add(w);
+  return f;
+};
+// The facts said in more than one piece of the box: [fact, [pieces]]
+const repeats = (box) => {
+  const cells = [], ps = pieces(box, cells), seen = new Map();
+  ps.forEach((p, i) => { for (const f of facts(p)) { if (!seen.has(f)) seen.set(f, new Set()); seen.get(f).add(i); } });
+  return [...seen].filter(([, ix]) => ix.size > 1 && [...ix].some((i) => !cells[i])).map(([f, ix]) => [f, [...ix].map((i) => ps[i])]);
+};
+module.exports.pieces = pieces; module.exports.facts = facts; module.exports.repeats = repeats;

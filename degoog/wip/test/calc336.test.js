@@ -12,7 +12,7 @@ const v = (q) => { const a = A.answer(q, now, {}); return a && [a.label, a.value
 test("calculator words: the examples give the right answer", () => {
   expect(v("area of a circle radius 5")).toEqual(["Area of a circle", "78.539816"]);
   expect(v("255 in hex")).toEqual(["Number bases", "0xFF"]);
-  expect(v("is 97 prime")).toEqual(["Prime number", "Yes, 97 is prime"]);
+  expect(v("is 97 prime")).toEqual(["Is 97 prime?", "Yes"]);
   expect(v("average of 4 8 15")).toEqual(["Average (mean)", "9"]);
   expect(v("mortgage 300000 at 6.5% 30 years")).toEqual(["Mortgage payment", "1,896.20 a month"]);
   expect(v("bmi 70kg 175cm")).toEqual(["BMI", "22.9"]);
@@ -22,8 +22,8 @@ test("calculator words: the examples give the right answer", () => {
   expect(v("1994 in roman numerals")).toEqual(["Roman numerals", "MCMXCIV"]);
   expect(v("mcmxciv in numbers")).toEqual(["Roman numerals", "1,994"]);
   expect(v("123 in words")).toEqual(["Number in words", "one hundred twenty-three"]);
-  expect(v("is 91 prime")).toEqual(["Prime number", "No, 91 is not prime"]);
-  expect(A.answer("is 91 prime", now).detail).toMatch(/^91 = 7 × 13/);
+  expect(v("is 91 prime")).toEqual(["Is 91 prime?", "No"]);
+  expect(A.answer("is 91 prime", now).detail).toMatch(/^7 × 13 · next prime 97/);
   expect(v("prime factors of 360")).toEqual(["Prime factors", "2³ × 3² × 5"]);
   expect(v("factors of 36")).toEqual(["Factors", "1, 2, 3, 4, 6, 9, 12, 18, 36"]);
   expect(v("gcd of 12 and 18")).toEqual(["Greatest common factor", "6"]);

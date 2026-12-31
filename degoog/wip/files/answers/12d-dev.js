@@ -154,7 +154,7 @@ const dvHash = (raw) => {
   const [name, fn] = DV_HASH[m[1].toLowerCase().replace("-", "")];
   if (!t || t.length > 500) return null;
   const h = fn(dvUtf8(t));
-  return dvCard(`${name} hash`, h, `${name} of “${t.length > 40 ? `${t.slice(0, 40)}…` : t}” (UTF-8)`, h);
+  return dvCard(`${name} hash`, h, `“${t.length > 40 ? `${t.slice(0, 40)}…` : t}” as UTF-8`, h);
 };
 
 // ----- Encodings: base64, URL, HTML entities, ROT13, Morse, binary / hex text, NATO alphabet, character codes -----
@@ -194,9 +194,9 @@ const dvEncode = (raw) => {
   if ((m = /^base ?64 (encode|decode|encoding|decoding|encoder|decoder) ([\s\S]+)$/i.exec(raw)) || (m = /^(encode|decode) ([\s\S]+?) (?:to|in|from|with|as) base ?64$/i.exec(raw))) {
     t = dvUnq(m[2]);
     if (/^de/i.test(m[1])) { const d = dvB64d(t); return d == null ? null : dvCard("Base64 decoded", d, `Base64 “${t.length > 30 ? `${t.slice(0, 30)}…` : t}” as UTF-8 text`, d); }
-    const e = dvB64e(t); return dvCard("Base64", e, `“${t.length > 40 ? `${t.slice(0, 40)}…` : t}” in Base64 (UTF-8)`, e);
+    const e = dvB64e(t); return dvCard("Base64", e, `“${t.length > 40 ? `${t.slice(0, 40)}…` : t}” as UTF-8`, e);
   }
-  if ((m = /^(["'“‘]?\S[\s\S]*?) (?:to|in) base ?64$/i.exec(raw)) && !/\s/.test(dvUnq(m[1]).trim()) && !/^\d+$/.test(m[1])) { t = dvUnq(m[1]); const e = dvB64e(t); return dvCard("Base64", e, `“${t}” in Base64 (UTF-8)`, e); }
+  if ((m = /^(["'“‘]?\S[\s\S]*?) (?:to|in) base ?64$/i.exec(raw)) && !/\s/.test(dvUnq(m[1]).trim()) && !/^\d+$/.test(m[1])) { t = dvUnq(m[1]); const e = dvB64e(t); return dvCard("Base64", e, `“${t}” as UTF-8`, e); }
   // URL (percent) encoding
   if ((m = /^(?:url|uri|percent)[ -]?(encode|decode|escape|unescape) ([\s\S]+)$/i.exec(raw)) || (m = /^(?:url|uri)(encode|decode) ([\s\S]+)$/i.exec(raw))) {
     t = m[2];
@@ -225,12 +225,12 @@ const dvEncode = (raw) => {
     if (/^(?:code|alphabet|translator|decoder|chart|table|generator|key|audio|sound|for)\b/i.test(t) || /^(?:how|what)\b/i.test(t)) return null;
     if (/^[.\-·•−–—_/| ]+$/.test(t) && /[.\-·•−–—_]/.test(t)) { const d = dvMorseD(t); return d ? dvCard("Morse code", d, `${t} in letters`, d) : null; }
     if (t.length > 60) return null;
-    const e = dvMorseE(t); return e ? dvCard("Morse code", e, `“${t.toUpperCase()}” in Morse code`, e) : null;
+    const e = dvMorseE(t); return e ? dvCard("Morse code", e, `“${t.toUpperCase()}”`, e) : null;
   }
   // NATO spelling alphabet
   if (/^(?:the )?(?:nato|icao|military|police|international radiotelephony|radio)(?: phonetic)? (?:spelling )?alphabet$|^(?:the )?phonetic alphabet(?: nato)?$/i.test(s)) {
     const v = DV_NATO.join(", ");
-    return dvCard("NATO phonetic alphabet", v, "A to Z in order (ICAO spelling alphabet)", v);
+    return dvCard("NATO phonetic alphabet", v, "A to Z in order (ICAO spelling)", v);
   }
   if ((m = /^(?:spell )?([\s\S]+?) (?:in|to) (?:the )?(?:(?:nato|phonetic)(?: phonetic)? alphabet|phonetics?)$/i.exec(raw)) || (m = /^spell ([\s\S]+?) phonetically$/i.exec(raw)) || (m = /^(?:nato|phonetic) (?:alphabet|spelling) (?:for|of) ([\s\S]+)$/i.exec(raw))) {
     t = dvUnq(m[1]).trim();
@@ -256,7 +256,7 @@ const dvEncode = (raw) => {
   if ((m = /^(?:ascii|unicode|char(?:acter)?|utf-?8)(?: (?:code|value|number|code ?point|decimal))? (?:for|of) ([\s\S])$/i.exec(raw)) || (m = /^([\s\S]) (?:ascii|unicode)(?: (?:code|value))?$/i.exec(raw)) || (m = /^(?:ascii|unicode) (?:code |value )?([^\s\d])$/i.exec(raw))) {
     const c = m[1], cp = c.codePointAt(0);
     if (/\s/.test(c)) return null;
-    const u = cp < 128 ? `ASCII ${cp}` : `${dvU(c)}`;
+    const u = cp < 128 ? "ASCII" : `${dvU(c)}`;
     return dvCard(`Character code of “${c}”`, String(cp), `${u} · hex 0x${cp.toString(16).toUpperCase()} · binary ${cp.toString(2).padStart(8, "0")} · HTML &#${cp};`, cp);
   }
   if ((m = /^(?:ascii|char(?:acter)?|unicode|chr) (?:code |value |character )?(?:for |of )?(\d{1,3})$/i.exec(raw)) || (m = /^(?:ascii|unicode|chr) ?\((\d{1,3})\)$/i.exec(raw))) {
@@ -392,7 +392,7 @@ const dvCron = (s, now) => {
     for (const h of [...F[1]].sort((a, b) => a - b)) { for (const mi of [...F[0]].sort((a, b) => a - b)) { const t = new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, mi); if (t >= d) { next = t; break; } } if (next) break; }
   }
   const v = dvCronSay(f, F);
-  return dvCard("Cron schedule", v, next ? `Next: ${next.toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })} (your time) · ${m[1]}` : m[1], m[1]);
+  return dvCard("Cron schedule", v, next ? `Next: ${next.toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })} (your time)` : "", m[1]);
 };
 
 // ----- Subnets: "10.0.0.0/8", "cidr 192.168.1.0/24", "subnet mask 255.255.255.0", "/24 subnet mask" -----
@@ -432,8 +432,8 @@ const dvCssUnit = (s) => {
   const base = m[4] ? +m[4] : 16, u = { ...DV_CSS, em: base, rem: base };
   const v = (+m[1] * u[m[2]]) / u[m[3]];
   const val = `${dvFmt(v)}${m[3]}`;
-  const why = [m[2], m[3]].some((x) => x === "em" || x === "rem") ? `at a ${base} px base font size` : "1 pt = 4/3 px (CSS: 96 px = 72 pt = 1 inch)";
-  return dvCard("CSS units", val, `${m[1]}${m[2]} = ${val} · ${why}`, val);
+  const why = [m[2], m[3]].some((x) => x === "em" || x === "rem") ? (base === 16 ? "at the default base font size" : `at a ${base} px base font size`) : "1 pt = 4/3 px (CSS: 96 px = 72 pt = 1 inch)";
+  return dvCard("CSS units", val, why, val);
 };
 const DV_RES = { "4k": [3840, 2160], uhd: [3840, 2160], "2160p": [3840, 2160], "1080p": [1920, 1080], fhd: [1920, 1080], "full hd": [1920, 1080], "1440p": [2560, 1440], qhd: [2560, 1440], "2k": [2560, 1440], "720p": [1280, 720], hd: [1280, 720], "5k": [5120, 2880], "8k": [7680, 4320] };
 const DV_RW = `(\\d{3,5}) ?(?:x|×|by|\\*) ?(\\d{3,5})|(${Object.keys(DV_RES).join("|")})`;

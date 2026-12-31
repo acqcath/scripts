@@ -16,7 +16,7 @@ test("computed date answers: the examples give the right day or number", () => {
   expect(v("week number")).toEqual(["date", "Week 53"]); // Wed Dec 30 2026: ISO week 53 (2026 starts on a Thursday)
   expect(v("what week is it")).toEqual(["date", "Week 53"]);
   expect(v("week number of march 3 2027")).toEqual(["date", "Week 9"]);
-  expect(v("workdays between jan 1 and mar 1")).toEqual(["date", "41 workdays"]); // Jan 2027 21 + Feb 20
+  expect(v("workdays between jan 1 and mar 1")).toEqual(["date", "41"]); // Jan 2027 21 + Feb 20
   expect(v("days between jan 1 and mar 1")).toEqual(["date", "59 days"]);
   expect(v("is 2028 a leap year")).toEqual(["date", "Yes"]);
   expect(v("is 2100 a leap year")).toEqual(["date", "No"]);
@@ -36,8 +36,8 @@ test("computed date answers: the examples give the right day or number", () => {
   expect(A.answer("hanukkah 2027", now, {}).copy).toBe("2027-12-25");
   expect(A.answer("when is ramadan", now, {}).copy).toBe("2027-02-08"); // the next one
   expect(v("today in hebrew calendar")).toEqual(["date", "20 Tevet 5787"]);
-  expect(v("chinese zodiac 1990")).toEqual(["date", "Horse"]);
-  expect(A.answer("chinese zodiac 1990", now, {}).detail).toMatch(/^Metal Horse · Jan 27, 1990 – Feb 14, 1991/);
+  expect(v("chinese zodiac 1990")).toEqual(["date", "Metal Horse"]);
+  expect(A.answer("chinese zodiac 1990", now, {}).detail).toMatch(/^Jan 27 – Feb 14, 1991/);
   expect(v("zodiac sign march 3")).toEqual(["date", "Pisces"]);
   expect(v("march 21 zodiac sign")).toEqual(["date", "Aries"]);
   expect(v("what sign is july 4")).toEqual(["date", "Cancer"]);
