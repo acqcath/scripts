@@ -11,13 +11,13 @@ $pm = if ($env:CT_PODMAN) { $env:CT_PODMAN } else { (Get-Command podman.exe -Com
 $wsl = if ($env:CT_WSL) { $env:CT_WSL } else { 'wsl.exe' }
 function podman.exe { & $pm @args }
 function Test-Podman { & podman.exe ps -q 2>&1 | Out-Null; $LASTEXITCODE -eq 0 }
-$bad = @()
+$bad = @(); $cut = 0 # start tries stopped after the time limit (task 341.2: written to podman-start.txt so a hang leaves a trace)
 for ($n = 0; $n -lt 4; $n++) {
   $psi = New-Object Diagnostics.ProcessStartInfo $pm, 'machine start'
   $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true
   $p = [Diagnostics.Process]::Start($psi)
   $hung = -not $p.WaitForExit($(if ($env:CT_START_MS) { [int]$env:CT_START_MS } else { 180000 }))
-  if ($hung) { try { $p.Kill() } catch {}; & podman.exe machine stop 2>&1 | Out-Null }
+  if ($hung) { $cut++; try { $p.Kill() } catch {}; & podman.exe machine stop 2>&1 | Out-Null }
   if (Test-Podman) { break }
   if (-not $hung -and "$(& podman.exe machine inspect --format '{{.State}}' 2>$null)".Trim() -eq 'running') {
     & $wsl --shutdown 2>&1 | Out-Null; Start-Sleep -Seconds 5; & podman.exe machine stop 2>&1 | Out-Null; continue
@@ -38,5 +38,5 @@ if (-not $bad -and -not (& podman.exe ps -q --filter volume=/app/data)) { $bad +
 # install (task 101: probe.m95 failed "llama.cpp did not start in 15 min"). Start them again; setup.sh is idempotent.
 $vs = Join-Path $env:LOCALAPPDATA 'clean-titles\ct-vision-src'
 if (-not $bad -and (Test-Path "$vs\run.sh")) { $vm = '/mnt/' + $vs.Substring(0, 1).ToLower() + ($vs.Substring(2) -replace '\\', '/'); & podman.exe machine ssh sudo sh "$vm/run.sh" $vm 2>&1 | Out-Null }
-"$(Get-Date -Format s) started; failed: $($bad -join ',')" | Set-Content $l
+"$(Get-Date -Format s) started; start tries stopped: $cut; failed: $($bad -join ',')" | Set-Content $l
 # no toast (v202, NEXT task 8): the update job reads this file's "failed:" and puts up a PC note (control chat)

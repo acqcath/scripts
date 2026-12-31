@@ -67,7 +67,7 @@ test.skipIf(!have)("a podman machine start that hangs is stopped and tried again
   expect(log.indexOf("machine stop")).toBeGreaterThan(log.indexOf("machine start"));
   expect(log).not.toContain("wsl --shutdown");
   expect(log).toContain("start c1");
-  expect(txt).toMatch(/started; failed: \s*$/);
+  expect(txt).toMatch(/started; start tries stopped: 1; failed: \s*$/); // main: no count at all
   expect(took).toBeLessThan(40000);
 }, 90000);
 
@@ -79,7 +79,7 @@ test.skipIf(!have)("podman that says running but refuses every command: wsl --sh
   expect(log.indexOf("machine stop", w)).toBeGreaterThan(w);
   expect(log.lastIndexOf("machine start")).toBeGreaterThan(log.indexOf("machine stop", w));
   expect(log).toContain("start c1");
-  expect(txt).toMatch(/started; failed: \s*$/);
+  expect(txt).toMatch(/started; start tries stopped: 0; failed: \s*$/);
   expect(took).toBeLessThan(40000);
 }, 90000);
 
@@ -90,7 +90,7 @@ test.skipIf(!have)("healthy podman: nothing is stopped or restarted, the contain
   expect(log).not.toContain("machine stop");
   expect(log.filter((l) => l === "machine start").length).toBe(1);
   expect(log).toContain("start c1");
-  expect(txt).toMatch(/started; failed: \s*$/);
+  expect(txt).toMatch(/started; start tries stopped: 0; failed: \s*$/);
 }, 90000);
 
 // v586: every test named its podman, so none saw that without CT_PODMAN the script's own podman.exe function called itself without end
@@ -100,5 +100,5 @@ test.skipIf(!have || WIN)("podman.exe found on PATH, as on the PC: the container
   expect(r.error?.code).toBeUndefined();
   expect(log).not.toContain("wsl --shutdown");
   expect(log).toContain("start c1");
-  expect(txt).toMatch(/started; failed: \s*$/);
+  expect(txt).toMatch(/started; start tries stopped: 0; failed: \s*$/);
 }, 90000);
