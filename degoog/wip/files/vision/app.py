@@ -4,7 +4,7 @@
 # the SigLIP picture check (/score, /near): no room for it on the card beside the 35B, and 30-150x too slow on the
 # processor (found/277.md). Those routes now answer 404 at once and the page keeps its word rules.
 # These two load BEFORE Basalt takes the card: Basalt fills whatever is free when it loads.
-import asyncio, os, time
+import asyncio, ctypes, gc, os, time
 from collections import OrderedDict
 import torch
 from fastapi import FastAPI
@@ -15,6 +15,13 @@ dev = "cuda" if torch.cuda.is_available() else "cpu"
 dtype = torch.float16 if dev == "cuda" else torch.float32
 torch.set_num_threads(max(1, min(4, os.cpu_count() or 1)))
 T_BOOT = time.time()
+# Task 361.1: loading a model builds its weights in the CPU heap first; after .to(cuda) glibc keeps those freed pages
+# (1 GB resident + 0.5 GB swapped measured on the PC) inside the podman VM's 4 GB, whose full swap stalled `podman`
+# and `wsl` for a whole task run. give_back() hands the freed heap back to the system.
+def give_back():
+    gc.collect()
+    try: ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except Exception: pass
 # Start fast after a restart: load from the local model cache with no network calls (the network may not be up yet at
 # boot, and the hub check costs seconds); download only when the cache doesn't have the model yet
 def load(fn, name, **kw):
@@ -26,6 +33,7 @@ gpu = torch.cuda.get_device_name(0) if dev == "cuda" else ""
 RERANK = os.environ.get("CT_RERANK_MODEL", "Qwen/Qwen3-Reranker-0.6B")
 rtok = load(AutoTokenizer.from_pretrained, RERANK, padding_side="left")
 rmodel = load(AutoModelForCausalLM.from_pretrained, RERANK, torch_dtype=dtype, low_cpu_mem_usage=True).to(dev).eval()
+give_back()
 # Meaning of a search (personalization's "topic", M2): Qwen3-Embedding reads a search and gives a unit vector; searches
 # that mean the same thing point the same way. Last-token pooling, left padding, the model's own query instruction.
 # Fail-soft: if it can't load, /embed answers 503 and everything else keeps working (callers fall back to exact words).
@@ -33,6 +41,7 @@ EMBED = os.environ.get("CT_EMBED_MODEL", "Qwen/Qwen3-Embedding-0.6B")
 try:
     etok = load(AutoTokenizer.from_pretrained, EMBED, padding_side="left")
     emodel = load(AutoModel.from_pretrained, EMBED, torch_dtype=dtype, low_cpu_mem_usage=True).to(dev).eval()
+    give_back()
     E_EOS = etok.convert_tokens_to_ids("<|endoftext|>")
 except Exception:
     etok = emodel = None
@@ -125,6 +134,7 @@ async def warm():
         if emodel is not None:
             async with elock:
                 await asyncio.to_thread(embed, ["warm up"] * 8)
+        give_back()
     except Exception:
         pass
 
