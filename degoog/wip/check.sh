@@ -63,7 +63,6 @@ pic() { n=$1; h=$2; shift 2
 ( stage tests sh -c 'bun test --isolate 2>&1 | tee "$0/bun.out" | tail -40; grep -q "^ *0 fail" "$0/bun.out" || exit 1
   sk=$(sed -n "s/^ *\([0-9][0-9]*\) skip.*/\1/p" "$0/bun.out" | tail -1); sk=${sk:-0}
   rec=$(grep -h "HAS_RECS ? test : test.skip" test/*.test.js | wc -l); [ -d rec ] && rec=0
-  case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) rec=$((rec + $(grep -h "test.skipIf(.*WIN)" test/*.test.js | wc -l)));; esac
   echo "skips: $sk (only the $rec tests that need the private rec/ may skip)"
   [ "$sk" -le "$rec" ] || { echo "SKIP: $sk tests skipped, more than the $rec rec-only ones: a test is silently off"; exit 1; }' "$L" ) >"$L/o-tests" 2>&1
 ( pic render-cards web CT_CASES="$CARDS1" CT_TABS=web ) >"$L/o-r1" 2>&1 &
