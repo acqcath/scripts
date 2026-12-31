@@ -263,6 +263,8 @@ export const cardGood = (g, q, kind0, off) => {
 // Round 2 rule 5 (task 41, "the two thing comparison looks trash"): "X vs Y" -> two names, each one a card name
 // (CT.kpQuery: no question/task words), or null. The compare card is drawn from the two things' own cards (kpFor),
 // never from a model-written table.
+// task 348: build.py's shared export list (locked for tasks) still names these three; the cut cards' code is gone, so they are empty stand-ins until a system task drops them from it
+export const kpCompare = () => null, kpSongAsk = () => false, prodGlance = () => null;
 export const vsQuery = (q) => {
   const m = /^(.+?)\s+(?:vs\.?|versus|v\.?)\s+(.+)$/i.exec(String(q || "").trim().replace(/\s+/g, " "));
   if (!m) return null;
