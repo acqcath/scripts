@@ -326,3 +326,10 @@ How each feature must look and behave (Alex's decisions): SPEC.md.
 - Where: `../../cleanup/shrink-disk.ps1 :: compact vdisk`
 - Guard: `test/shrinkdisk.test.js :: task 353: cleanup/shrink-disk.ps1 exists and PowerShell parses it` `test/shrinkdisk.test.js :: task 353: stops, compacts read-only, starts everything again in that order, releases the runner` `test/shrinkdisk.test.js :: task 353: diskpart fails: detaches, still starts everything and releases the runner` `test/shrinkdisk.test.js :: task 353: waits while a task runs, holding the runner, then goes on` `test/shrinkdisk.test.js :: task 353: nothing is stopped when too little to gain, without admin, or in a dry run`
 - Gap: the real stop, diskpart and restart need admin rights, so they ran only with made-up commands; the minutes degoog is down are an estimate until his first run.
+
+### 32. The release check's skip rule on Windows (task 344.6.1)
+- Does: check.sh lets the tests that skip on Windows by design (podman.exe on PATH) skip there, so the PC's run no longer fails the skip count.
+- Always true: any other skip still fails the check.
+- Where: `check.sh :: skips:`
+- Guard: `test/skiprule.test.js :: task 344.6.1: the skip rule allows the tests that skip on Windows by design, there only`
+- Gap: the test reads check.sh's rule rather than running it on the PC; the first release check there shows it.
