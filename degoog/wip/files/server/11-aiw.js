@@ -26,7 +26,10 @@ export const AIW = new Lru(300);
 // install) zeroed them, so the feed's spd.aiw read n 0 next to 31 answers in spd.ai.aiw. dk = the last 20 dropped
 // sentences' failing number or name ("n:230", "w:Moisseiff"; never the search's words), so task (b) can see whether the
 // check is wrong. Read through aiwS(): ctrApply replaces the object on load.
-const aiwS = () => { const o = SPDS.aiwc || (SPDS.aiwc = {}); for (const [k, v] of [["n", 0], ["fail", 0], ["kept", 0], ["drop", 0], ["rep", 0], ["d1", 0], ["retry", 0]]) if (typeof o[k] !== "number") o[k] = v; if (!o.sizes || typeof o.sizes !== "object") o.sizes = {}; if (!o.tool || typeof o.tool !== "object") o.tool = { ask: 0, lost: 0, ran: 0, none: 0, back: 0 }; if (!o.rw || typeof o.rw !== "object") o.rw = {}; if (!Array.isArray(o.dk)) o.dk = []; for (const k of ["box", "bg", "fu"]) if (!o[k] || typeof o[k] !== "object") o[k] = { n: 0, fail: 0 }; return o; };
+// Task r20261231: the counters start at 0 once with this change (AIW_CTR; since = when), so a day's numbers are clean:
+// box {n 672, fail 561} on 2026-12-31 mixed months of answers, most from before v404's wait for a loading model
+export const AIW_CTR = "r20261231";
+const aiwS = () => { if (!SPDS.aiwc || SPDS.aiwc.z !== AIW_CTR) SPDS.aiwc = { z: AIW_CTR, since: Date.now() }; const o = SPDS.aiwc; for (const [k, v] of [["n", 0], ["fail", 0], ["kept", 0], ["drop", 0], ["rep", 0], ["d1", 0], ["retry", 0]]) if (typeof o[k] !== "number") o[k] = v; if (!o.sizes || typeof o.sizes !== "object") o.sizes = {}; if (!o.tool || typeof o.tool !== "object") o.tool = { ask: 0, lost: 0, ran: 0, none: 0, back: 0 }; if (!o.rw || typeof o.rw !== "object") o.rw = {}; if (!Array.isArray(o.dk)) o.dk = []; for (const k of ["box", "bg", "fu"]) if (!o[k] || typeof o[k] !== "object") o[k] = { n: 0, fail: 0 }; return o; };
 // task 242 (task 234: 220 of 1028 answers ended empty, but n counted every hook-started answer, looked at or not): box =
 // answers a page read to their end (fail = ended with nothing shown: the share Alex sees, target under 2%), fu = the same
 // for follow-ups (AI box and facts box), bg = answers that ended before any page asked for them (probe searches, and
@@ -701,6 +704,7 @@ const aiwAsk = async (job, tool) => {
     // other words after that point used to be ignored, leaving the half answer final. One that changed shown words
     // can't be used (the page only appends) and is counted as rw.div
     const r = await visChatStream(msgs, tool ? Math.max(n, 90) : n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; last = a; if (tool) { const t = a.trimStart(), tl = t.toLowerCase(); if (/^(?:search|open):/i.test(t)) { job.calls = t; return; } if (t.length < 7 && ("search:".startsWith(tl) || "open:".startsWith(tl))) return; } if (job.tbl) { job.raw = a; return; } if (a.length > job.raw.length && a.startsWith(job.raw.slice(0, job.pos))) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0, job, ...(p ? { firstMs: 60000 } : {}) }); // v321: probe searches never queue ahead of a person's answer
+    const nb = r.busy || (r.meta && r.meta.busy) || 0; if (nb && job.mine) { const rw = aiwS().rw; rw.wait503 = (rw.wait503 || 0) + nb; } // waited for a busy Basalt
     if (r.ok) { meta = r.meta; if (k && job.mine && !a.startsWith(job.raw.slice(0, job.pos))) { const rw = aiwS().rw; rw.div = (rw.div || 0) + 1; } }
     else {
       job.why = r.why;
@@ -893,4 +897,4 @@ export const aiwPoll = async (b, ms = 8000) => {
   if (job.done && !job.told) { job.told = true; aiwTally(job.f ? "fu" : "box", job); try { ctrSave(); } catch {} }
   return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size, ...(job.done && job.tb ? { tb: job.tb } : {}), ...((job.game || job.off || job.nb) && job.fail ? { g: job.game ? 1 : job.off ? 2 : 3 } : {}) };
 };
-export const aiwStatus = () => { const S = aiwS(); return { n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, rep: S.rep, d1: S.d1, retry: S.retry, box: { ...S.box }, fu: { ...S.fu }, tool: { ...S.tool }, bg: { ...S.bg }, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };
+export const aiwStatus = () => { const S = aiwS(); return { since: S.since, n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, rep: S.rep, d1: S.d1, retry: S.retry, box: { ...S.box }, fu: { ...S.fu }, tool: { ...S.tool }, bg: { ...S.bg }, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };
