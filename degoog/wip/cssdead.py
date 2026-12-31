@@ -87,6 +87,26 @@ def dead(css):
         last.setdefault(key, []).append(k)
     return sorted(out, key=lambda x: x[0]['start'])
 
+def twice(css):
+    """Task 359: each selector sets a property once. Split comma lists into single selectors; flag (a) a selector that sets
+    the same property in two rules of the same @media/nesting context, (b) a declaration that never wins because a rule of
+    the same selector in a wider context (no @media, or fewer conditions) beats it (!important, or later). Same-block
+    fallbacks (`100vh; 100dvh`) stay. -> list of (selector, prop, [declarations])."""
+    decls, _ = parse(css)
+    by, out = {}, []
+    for i, d in enumerate(decls):
+        if not d['ctx'][-1].startswith('@'):
+            for s in topsplit(d['ctx'][-1]): by.setdefault((s.strip(), d['prop']), []).append(i)
+    for (s, prop), ix in by.items():
+        for i in ix:
+            d, oc = decls[i], set(decls[i]['ctx'][:-1])
+            for j in ix:
+                e = decls[j]
+                if j == i or e['block'] == d['block']: continue
+                if e['ctx'][:-1] == d['ctx'][:-1] or (set(e['ctx'][:-1]) <= oc and (e['imp'] > d['imp'] or (e['imp'] == d['imp'] and j > i))):
+                    out.append((s, prop, [d, e])); break
+    return out
+
 def line(css, pos): return css.count('\n', 0, pos) + 1
 
 def cut(css, spans):
@@ -120,5 +140,9 @@ if __name__ == '__main__':
         print(f"custom.css:{line(css, d['start'])} {' > '.join(d['ctx'])} {{ {d['prop']}: {d['val']}{' !important' if d['imp'] else ''} }}"
               f"  dead: overridden at :{line(css, e['start'])} ({e['val']}{' !important' if e['imp'] else ''})")
     print(len(ds), 'dead declarations')
+    tw = twice(css)
+    for s, prop, (d, e) in tw:
+        print(f"custom.css:{line(css, d['start'])} {s} {{ {prop}: {d['val']} }} also set at :{line(css, e['start'])} ({e['val']})")
+    print(len(tw), 'properties set twice for one selector')
     if '--fix' in sys.argv and ds:
         open(p, 'w', encoding='utf-8', newline='\n').write(fix(css))

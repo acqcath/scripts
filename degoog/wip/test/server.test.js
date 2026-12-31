@@ -1895,7 +1895,7 @@ test("css: the flag button's square tap area applies on PC too", () => {
   const i = css.indexOf("#ct-flag::after"), m = css.lastIndexOf("@media", i), close = css.lastIndexOf("\n}", i);
   expect(i).toBeGreaterThan(-1);
   expect(m < 0 || close > m).toBe(true);
-  expect(css).toMatch(/#ct-flag \{ position: relative; \}/);
+  expect(css).toMatch(/\n#ct-flag \{[^}]*position: relative\b/); // task 359: in its one rule
 });
 
 // Task 270: "<thing> wiki" wants the article, whose title can be another name for the thing (the searched name only a

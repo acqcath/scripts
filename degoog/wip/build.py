@@ -40,6 +40,9 @@ import cssmin, cssdead
 # task 142 (audit U11): no declaration a later same-selector override makes dead: change the rule itself, don't append a patch
 _dead = cssdead.dead(open('files/custom.css', encoding='utf-8').read())
 assert not _dead, f'custom.css has {len(_dead)} declaration(s) a later rule of the same selector overrides: fold the change into the rule (python3 cssdead.py lists them, --fix deletes them)'
+# task 359: one selector sets one property once (outside a width or state): merge into the rule, values from the html:root roles
+_tw = cssdead.twice(open('files/custom.css', encoding='utf-8').read())
+assert not _tw, f'custom.css sets {len(_tw)} property(ies) twice for one selector: merge them (python3 cssdead.py lists them)'
 _c = cssmin.minify(open('files/custom.css', encoding='utf-8').read())
 open('files/custom.min.css', 'w', encoding='utf-8', newline='\n').write(_c + '\n')
 print('custom.min.css', len(_c), 'chars')
