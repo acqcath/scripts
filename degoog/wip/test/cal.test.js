@@ -8,6 +8,7 @@ import fs from "node:fs";
 import * as A from "../files/answers.js";
 import * as S from "../files/index.js";
 const R = JSON.parse(fs.readFileSync(new URL("./cal-src.json", import.meta.url), "utf8"));
+const R2 = JSON.parse(fs.readFileSync(new URL("./cal-347.json", import.meta.url), "utf8")); // task 347
 const now = new Date(2026, 11, 30, 10, 0).getTime();
 const v = (q) => { const a = A.answer(q, now, {}); return a && [a.kind, a.value]; };
 
@@ -48,16 +49,17 @@ test("ordinary searches get no new box", () => {
 });
 
 // the sources as the server sees them: the recorded replies by address; down = every ask fails
-const src = (mode = "ok") => {
+const src = (mode = "ok") => { // "nowd": Wikidata down
   const asked = [];
   globalThis.fetch = async (u) => {
     const url = new URL(String(u));
     asked.push(url.host + url.pathname);
-    if (mode === "down") throw new Error("down");
-    const p = url.host + url.pathname;
+    if (mode === "down" || (mode === "nowd" && url.host === "query.wikidata.org")) throw new Error("down");
+    const p = url.host + url.pathname, sq = url.searchParams.get("query") || "";
+    if (url.host === "query.wikidata.org") { const j = /sitelinks/.test(sq) ? R2.sl1230 : /P300/.test(sq) && /"GB-SCT"/.test(sq) ? R2.gbreg : null; return j ? new Response(JSON.stringify(j), { status: 200 }) : new Response("", { status: 404 }); }
     const j = /geocoding-api/.test(p) ? R.geo : /api\.open-meteo\.com/.test(p) ? R.sun : /moon\/phases/.test(p) ? R.phases : /rstt\/oneday/.test(p) ? R.oneday
-      : /eclipses\/solar/.test(p) ? R[`ecl${url.searchParams.get("year")}`] : /AvailableCountries/.test(p) ? R.countries : /PublicHolidays\/2027\/DE/.test(p) ? R.de2027
-      : /onthisday\/selected\/12\/30/.test(p) ? R.sel1230 : /onthisday\/selected\/07\/20/.test(p) ? R.sel0720 : /onthisday\/events\/07\/20/.test(p) ? R.ev0720 : /onthisday\/births\/12\/30/.test(p) ? R.bi1230 : null;
+      : /eclipses\/solar/.test(p) ? R[`ecl${url.searchParams.get("year")}`] : /AvailableCountries/.test(p) ? R.countries : /PublicHolidays\/2027\/DE/.test(p) ? R.de2027 : /PublicHolidays\/2027\/GB/.test(p) ? R2.gb2027
+      : /onthisday\/selected\/12\/30/.test(p) ? R.sel1230 : /onthisday\/selected\/07\/20/.test(p) ? R.sel0720 : /onthisday\/events\/07\/20/.test(p) ? R.ev0720 : /onthisday\/births\/12\/30/.test(p) ? R2.bi1230 : null;
     return j ? new Response(JSON.stringify(j), { status: 200, headers: { "content-type": "application/json" } }) : new Response("", { status: 404 });
   };
   return asked;
@@ -81,6 +83,11 @@ test("live date answers: the right facts from the named source", async () => {
     expect([hol.src, hol.label, hol.value]).toEqual(["Nager.Date", "Public holidays · Germany 2027", "9 nationwide public holidays"]);
     expect(hol.parts).toContain("Oct 3 German Unity Day");
     expect(hol.parts.join()).not.toMatch(/Epiphany/); // only some states
+    // task 347: the UK lists New Year's Day per nation (global false, all four named): it is nationwide; Easter Monday and
+    // the August bank holiday hold in three of four, named by where they don't; Scotland's own days are left out
+    const uk = await box("uk bank holidays 2027");
+    expect([uk.label, uk.value]).toEqual(["Public holidays · United Kingdom 2027", "6 nationwide public holidays"]);
+    expect(uk.parts).toEqual(["Jan 1 New Year's Day", "Mar 26 Good Friday", "Mar 29 Easter Monday (not in Scotland)", "May 3 Early May Bank Holiday", "May 31 Spring Bank Holiday", "Aug 30 Summer Bank Holiday (not in Scotland)", "Dec 27 Christmas Day", "Dec 28 St. Stephen's Day"]);
     const otd = await box("today in history");
     expect([otd.src, otd.label]).toEqual(["Wikipedia", "On this day · December 30"]);
     expect([otd.value, otd.detail]).toEqual([String(R.sel1230.selected[0].year), R.sel1230.selected[0].text]); // the sentence on the small line
@@ -88,9 +95,10 @@ test("live date answers: the right facts from the named source", async () => {
     expect([moon69.label, moon69.value, /Apollo 11/.test(moon69.detail)]).toEqual(["July 20, 1969", "1969", true]);
     const born = await box("who was born today");
     expect([born.src, born.label]).toEqual(["Wikipedia", "Born on December 30"]);
-    // grown-ups whose article has a picture, newest first; the name on the value line, what they are under it
-    const kids = R.bi1230.births.filter((x) => x.pages[0] && x.pages[0].thumbnail && x.year >= 1900 && x.year <= 2006).sort((a, b) => b.year - a.year);
-    expect([born.value, born.detail]).toEqual([kids[0].text.split(",")[0], `${kids[0].text.split(",").slice(1).join(",").trim()}, born ${kids[0].year}`]);
+    // task 347: the most known first, by the languages their Wikipedia page is in (Wikidata sitelinks), not the youngest
+    // athletes: Rudyard Kipling (190 languages), Empress Dowager Bian (124), LeBron James (115); the name on the value line, what they are under it
+    expect([born.value, born.detail]).toEqual(["Rudyard Kipling", "Indian-English author and poet, Nobel Prize laureate (died 1936), born 1865"]);
+    expect(born.parts.slice(0, 3)).toEqual(["Empress Dowager Bian (159)", "LeBron James (1984)", "Tiger Woods (1975)"]);
     expect(born.parts.length).toBe(7);
   } finally { globalThis.fetch = real; }
 });
@@ -103,5 +111,9 @@ test("live date answers: source down or nothing found = no box", async () => {
     S._calReset(); src();
     expect(await box("public holidays narnia 2027")).toBe(null); // no such country at Nager.Date
     expect(await box("what happened on july 20 1001")).toBe(null); // nothing that year
+    // task 347: no languages count = no birthdays box; the UK's nationwide days still show without the region names
+    S._calReset(); src("nowd");
+    expect(await box("who was born today")).toBe(null);
+    expect((await box("uk bank holidays 2027")).parts).toEqual(["Jan 1 New Year's Day", "Mar 26 Good Friday", "May 3 Early May Bank Holiday", "May 31 Spring Bank Holiday", "Dec 27 Christmas Day", "Dec 28 St. Stephen's Day"]);
   } finally { globalThis.fetch = real; }
 });

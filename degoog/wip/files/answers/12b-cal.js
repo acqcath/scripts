@@ -327,10 +327,12 @@ export const calAnswer = (cq, d) => {
     const h = Array.isArray(d.h) ? d.h.filter((x) => x && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.name) : [];
     if (!h.length || !d.country) return null;
     const day = (x) => { const [y, mo, da] = x.date.split("-").map(Number); return new Date(y, mo - 1, da); };
-    const nat = h.filter((x) => x.global !== false), list = nat.length ? nat : h;
+    // task 347: nationwide days, and days in most regions with the few they are (not) in ("not in Scotland")
+    const nat = h.filter((x) => x.global !== false), list = nat.length ? h.filter((x) => x.global !== false || x.where) : h;
+    const one = (x, at) => `${at} ${x.name}${x.where ? ` (${x.where})` : ""}`;
     const md = (x) => day(x).toLocaleDateString("en-US", { month: "short", day: "numeric" });
     const today = d.today ? c5ymd(d.today) : null, next = today && list.find((x) => day(x) >= today);
-    return { kind: "cal", label: `Public holidays · ${d.country} ${d.y}`, src: "Nager.Date", value: next && !cq.y ? `Next: ${next.name} · ${calShort(day(next))}` : `${list.length} nationwide public holidays`, parts: list.map((x) => `${md(x)} ${x.name}`), copy: list.map((x) => `${x.date} ${x.name}`).join("\n") };
+    return { kind: "cal", label: `Public holidays · ${d.country} ${d.y}`, src: "Nager.Date", value: next && !cq.y ? `Next: ${one(next, "").trim()} · ${calShort(day(next))}` : `${(nat.length ? nat : list).length} nationwide public holidays`, parts: list.map((x) => one(x, md(x))), copy: list.map((x) => one(x, x.date)).join("\n") };
   }
   if (cq.k === "otd") {
     const it = Array.isArray(d.it) ? d.it.filter((x) => x && x.text && Number.isFinite(+x.year)) : [];
