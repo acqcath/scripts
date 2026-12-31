@@ -143,6 +143,7 @@ The rule put to him, and his answers:
 
 How: pills, tabs, the Only line, dictionary words, the "Search <site>" box and the Tools fields all switch in place through degoog's own search start (page/01 goSearch); open in a new tab still works. The top box belongs to the area below the pills. Real page changes kept: an archived copy (another site) and "Search instead" (its address carries ct_keep, which degoog's own start drops).
 Task 344.6 ("can we make sure absolutely everything is unfieid via tests"): one headless check (test/headless/controls.cjs, in check.sh) finds every control by itself and holds each to the rule above; a tab and degoog's own search bar show the same loading at once too.
+One loading screen (report 1798691289416, picture shown and "yes" 2026-12-31; his words: "whys there two loading screens now. goes from tall to short to variable. get rid of any unecessary shit then make sure everything is unfiied pls"): the grey shapes are drawn once and stay the same from the first paint until the results; Images has one fixed pattern of mixed heights (page/07 IMPAT), also as the frames of pictures still loading. The room for pills on an address-bar search follows the last finished search, never a second guess half a second in.
 
 ## 5. The top box
 "keep rethinking the snippet seriously. it needs to be better and right now theyre not all answering what i actually need from them"; "speed and reliability and best results, accurate, well sourced, relevant, something i actually want to know".

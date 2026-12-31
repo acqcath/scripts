@@ -23,7 +23,10 @@ const src = fs.readFileSync(path.join(W, "files/inline.js"), "utf8");
 const i0 = src.indexOf("const early = `"), i1 = src.indexOf("`;\n", i0);
 const EARLY = eval(src.slice(i0 + 14, i1 + 1)); // the template literal as inline.js writes it to the page
 const Q = "python";
-const rows = (ty) => Array.from({ length: 20 }, (_, i) => ({ title: `${Q} ${ty} result ${i}: a guide to what it is - Site ${i % 9}`, url: `https://www.site${i % 9}-${ty}.com/${Q}-${ty}-${i}`, snippet: `Answers about ${Q} from the ${ty} side, number ${i}. Written by people who use it every day.`, sources: ["bing"] }));
+// every load brings results of another shape (two loading screens, report 1798691289416: the copy followed the search before
+// the last, the placeholder the last one)
+let LOAD = 0;
+const rows = (ty) => Array.from({ length: 20 }, (_, i) => ({ title: `${Q} ${ty} result ${i}: a guide to what it is - Site ${i % 9}`, url: `https://www.site${i % 9}-${ty}.com/${Q}-${ty}-${i}`, snippet: `Answers about ${Q} from the ${ty} side, number ${i}. ${"Written by people who use it every day. ".repeat(1 + ((LOAD * 2 + i) % 4))}`, sources: ["bing"] }));
 const fake = `
 const Q = ${JSON.stringify(Q)}, AFTER = ${AFTER_MS};
 const sk = () => '<div class="skeleton-results">' + '<div class="skeleton-card"><div class="skeleton-line"></div><div class="skeleton-line"></div></div>'.repeat(5) + "</div>";
@@ -61,6 +64,7 @@ const page = () => {
     const p = await c.newPage();
     await c.route("http://ct.test/**", async (r) => {
       const u = new URL(r.request().url());
+      if (u.pathname === "/search") LOAD++;
       if (u.pathname === "/search") return r.fulfill({ contentType: "text/html", body: page() });
       if (u.pathname === "/api/search") { await new Promise((z) => setTimeout(z, AFTER_MS)); return r.fulfill({ contentType: "application/json", body: JSON.stringify({ results: rows(u.searchParams.get("type") || "web"), engineTimings: [{ name: "bing", time: 200 }] }) }); }
       return r.fulfill({ status: 404, body: "" });
@@ -74,7 +78,7 @@ const page = () => {
     const ov = await p.evaluate(() => [...document.querySelectorAll("#ct-sk0 > .ct-skb")].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }));
     await p.waitForFunction(() => document.querySelector("#results-list > .skeleton-results[data-ct-skel]"), null, { timeout: 5000 }).catch(() => {});
     const real = await p.evaluate(() => [...document.querySelectorAll("#results-list .ct-skb")].map((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }));
-    if (process.env.DBG) console.log(JSON.stringify(ov.slice(0, 4)), JSON.stringify(real.slice(0, 4)), await p.evaluate(() => localStorage.getItem("ct-skel0").slice(0, 300)));
+    if (process.env.DBG) console.log(JSON.stringify(ov.slice(0, 4)), JSON.stringify(real.slice(0, 4)), await p.evaluate(() => localStorage.getItem("ct-skel1").slice(0, 300)));
     let off = ov.length ? 0 : null;
     for (let i = 0; i < Math.min(ov.length, real.length, 20); i++) off = Math.max(off, ...ov[i].map((v, k) => Math.abs(v - real[i][k])));
     await p.waitForTimeout(AFTER_MS + 1200);

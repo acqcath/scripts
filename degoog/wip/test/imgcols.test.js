@@ -96,3 +96,57 @@ test("Images: the loading tiles have the pictures' columns at 320-1440 px, also 
   } finally { await browser.close(); }
   expect(patch(DEGOOG)).toContain('getPropertyValue("--ct-cols")'); // degoog's grid takes the count from the CSS
 }, 90000);
+
+// ⚑ 1798691289416 (Alex: "whys there two loading screens now. goes from tall to short to variable"): the first-paint copy
+// (inline.js), the placeholder and the frames of pictures still on their way are one and the same picture, whatever
+// shapes the last search's pictures had. Fails up to v601: the copy, the placeholder and the frames each had their own.
+const SRC = fs.readFileSync(path.join(W, "files/inline.js"), "utf8"), E0 = SRC.indexOf("const early = `");
+const EARLY = (0, eval)(SRC.slice(E0 + 14, SRC.indexOf("`;\n", E0) + 1));
+const boxes = (sel) => [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 100 && r.height > 40 && r.top < innerHeight).map((r) => [r.left, r.top, r.width, r.height].map(Math.round)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+const grid = (src) => {
+  const L = document.getElementById("results-list"), g = document.createElement("div"), n = 2;
+  g.className = "image-grid";
+  g.innerHTML = Array.from({ length: n }, (_, c) => '<div class="image-column">' + Array.from({ length: 6 }, (_, r) => `<div class="image-card" data-idx="${c + r * n}"><div class="image-thumb-wrap"><img src="/${src}/${c}-${r}.svg"></div><div class="image-info"><span class="image-title">Red panda ${c} ${r}</span><span class="image-source">site${c}${r}.com</span></div></div>`).join("") + "</div>").join("");
+  L.replaceChildren(g);
+};
+test("Images: one loading screen from the first paint until each picture is in", async () => {
+  const { chromium } = await import(pwDir);
+  const browser = await chromium.launch({ executablePath: chrome, args: ["--no-sandbox"] });
+  try {
+    for (const w of [393, 1440]) {
+      const p = await (await browser.newContext({ viewport: { width: w, height: 800 }, deviceScaleFactor: 1 })).newPage();
+      let load = 0;
+      await p.route("**/*", async (r) => {
+        const u = new URL(r.request().url());
+        if (u.pathname === "/search") { load++; return r.fulfill({ status: 200, contentType: "text/html", body: PAGE.replace("__CSS__", () => CSS).replace("<style>", () => `<script>${EARLY}</script><style>`).replace("</body>", () => `<script type="module">const __PLUGIN_ID__="clean-titles";\n${CODE.replace(/<\/script/gi, "<\\/script")}\n</script></body>`) }); }
+        // load 1's pictures are all tall, load 2's all flat; "slow" ones never come
+        if (u.pathname.startsWith("/pic/")) return r.fulfill({ status: 200, contentType: "image/svg+xml", body: `<svg xmlns="http://www.w3.org/2000/svg" width="200" height="${load === 1 ? 340 : 110}"/>` });
+        if (u.pathname.startsWith("/slow/")) return;
+        return r.fulfill({ status: 404, body: "" });
+      });
+      const shown = async () => {
+        await p.evaluate((h) => { document.getElementById("results-list").innerHTML = h; }, HT);
+        await p.waitForFunction(() => document.querySelector(".skeleton-image-grid[data-ct-skel]"), null, { timeout: 5000 });
+        await p.waitForTimeout(350);
+        return p.evaluate(boxes, "#results-list .ct-skb-in");
+      };
+      const seen = [];
+      for (let n = 1; n <= 3; n++) {
+        await p.goto("https://degoog.local/search?q=red%20panda&type=images");
+        await p.waitForTimeout(200);
+        const copy = await p.evaluate(boxes, "#ct-sk0 > .ct-skb"), tiles = await shown();
+        if (n > 1) expect({ w, n, copy }).toEqual({ w, n, copy: tiles });
+        seen.push(JSON.stringify(tiles));
+        if (n < 3) { await p.evaluate(grid, "pic"); await p.waitForTimeout(3200); continue; }
+        if (w !== 393) continue;
+        await p.evaluate(grid, "slow");
+        await p.waitForTimeout(200);
+        const frames = await p.evaluate(boxes, ".image-grid .image-thumb-wrap");
+        // the first row sits exactly where its tiles were, in the same shapes; lower ones keep the shape too
+        expect(frames.slice(0, 1)).toEqual(tiles.slice(0, 1));
+        expect(frames.map((b) => [b[0], b[2], b[3]])).toEqual(tiles.map((b) => [b[0], b[2], b[3]]));
+      }
+      expect(new Set(seen).size).toBe(1); // tall or flat pictures last time: the same loading screen
+    }
+  } finally { await browser.close(); }
+}, 60000);

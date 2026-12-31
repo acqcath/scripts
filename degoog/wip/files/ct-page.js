@@ -1,5 +1,5 @@
-// clean-titles v604
-const CT_VER = "v604";
+// clean-titles v605
+const CT_VER = "v605";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -7703,8 +7703,12 @@ const gapSkip = (muts) => {
 // degoog's placeholders are generic (4 even columns of grey tiles; 4 text lines per result), so the page changed
 // shape when the results came. Here each placeholder is drawn from what that tab really showed last time on this
 // device and width: list tabs replay the measured boxes of the last real results (favicon, each text line at its
-// real width, thumbnail, row heights and gaps); Images uses the real grid's own CSS and columns, with the measured
-// picture shapes and the title/site lines under each. Nothing measured yet = degoog's own placeholder.
+// real width, thumbnail, row heights and gaps). Images: the real grid's own CSS and columns with ONE fixed pattern of
+// mixed heights (IMPAT) and the title/site lines under each: the same at the first paint, while loading and as the
+// frames of pictures still on their way, so nothing changes until a picture itself arrives (⚑ 1798691289416, Alex:
+// "whys there two loading screens now. goes from tall to short to variable"; the shapes used to follow the last search's).
+const IMPAT = [1, 1.68, 1.05, 0.75, 1.3, 1, 0.8, 1.45]; // height / width
+const imPat = (c, r) => IMPAT[(c + 2 * r) % IMPAT.length]; // column, row
 const SKEL = "ct-skel";
 const skelGet = () => { try { return JSON.parse(localStorage.getItem(SKEL) || "{}") || {}; } catch { return {}; } };
 const skelPut = (k, v) => { const all = skelGet(); all[k] = v; try { localStorage.setItem(SKEL, JSON.stringify(all)); } catch {} };
@@ -7760,21 +7764,14 @@ const skelLearn = () => {
   if (skelFor === key) return;
   const list = document.getElementById("results-list");
   if (!list || list.querySelector(".skeleton-results, .skeleton-image-grid")) return;
-  const imgs = [...list.querySelectorAll(".image-card")].filter((e) => e.style.display !== "none");
+  if (list.querySelector(".image-card")) { sk0Learn(); skelFor = key; return; }
   const rows = [...list.children].filter((e) => e.classList.contains("result-item") && e.style.display !== "none" && !e.classList.contains("ct-grouped"));
-  if (imgs.length < 6 && rows.length < 3) return;
+  if (rows.length < 3) return;
   skelFor = key;
   idle(() => {
     if (searchId() !== key) return;
     const w = list.clientWidth;
     if (!w) return;
-    if (imgs.length >= 6) {
-      // Picture shapes (height per width of the picture box) of the first 24 pictures, in order
-      // (the pictures' own shapes, not their tiles: an on-screen tile keeps its frame's shape, v148)
-      const ar = imgs.slice(0, 24).map((e) => { const im = e.querySelector("img"); if (im && im.naturalWidth > 0) return Math.round((im.naturalHeight / im.naturalWidth) * 100) / 100; const t = e.querySelector(".image-thumb-wrap") || e, r = t.getBoundingClientRect(); return r.width > 0 && r.height > 0 ? Math.round((r.height / r.width) * 100) / 100 : 0; }).filter((x) => x > 0.2 && x < 4);
-      if (ar.length >= 6) skelPut(skelKey(w), { ar });
-      return;
-    }
     const lt = list.getBoundingClientRect().top, picks = rows.slice(0, 6), shapes = [];
     for (let i = 0; i < picks.length; i++) {
       const s = skelShape(picks[i]), nx = picks[i + 1];
@@ -7783,6 +7780,7 @@ const skelLearn = () => {
       shapes.push(s);
     }
     skelPut(skelKey(w), { rows: shapes });
+    sk0Learn(shapes);
   }, 2000, 600);
 };
 // A standard result row for a width with nothing measured yet (the list's text column is at most 44rem, custom.css)
@@ -7795,7 +7793,29 @@ const skelDefRows = (w) => {
 // tab|phone/PC|window width: the early listener (inline.js, top of <head>) replays them over the page at its first
 // paint, ~0.5 s before degoog's own script starts the search; absolutely placed, so nothing moves, and dropped as soon as
 // the real placeholder (or a result) is drawn here. Its paint time goes to the speed report (spd ph).
-const SK0 = "ct-skel0";
+// The copy and the placeholder that replaces it are the same picture (⚑ 1798691289416): b = the boxes with no pill row
+// above, h = the pill row's height; both follow the last finished search (sk0Learn, the moment its rows are kept), and
+// the placeholder that takes over from a copy keeps the copy's room instead of guessing anew (SKC).
+const SK0 = "ct-skel1";
+try { localStorage.removeItem("ct-skel0"); } catch {} // up to v601: boxes of an older search
+const sk0All = () => { try { return JSON.parse(localStorage.getItem(SK0) || "{}") || {}; } catch { return {}; } };
+const pillH = () => { const r = document.querySelector("#results-main > .ct-mean, #results-list > .ct-mean"); return r && r.getClientRects().length ? r.getBoundingClientRect().height + (parseFloat(getComputedStyle(r).marginBottom) || 0) : 0; };
+let SKC = null; // { key, h }: this search's loading screen took over from a copy
+const sk0Learn = (rows) => {
+  const all = sk0All(), e = all[sk0Key()];
+  if (!e) return;
+  e.h = pillH();
+  if (rows && e.x != null) {
+    e.b = [];
+    let y = e.y + (rows[0].top || 0);
+    for (let i = 0; y < innerHeight * 1.2 && i < 30 && e.b.length < 160; i++) {
+      const s = rows[i % rows.length];
+      for (const b of s.b) e.b.push([Math.round((e.x + b[0]) * 10) / 10, Math.round((y + b[1]) * 10) / 10, b[2], b[3], b[4]]);
+      y += s.h + s.gap;
+    }
+  }
+  try { localStorage.setItem(SK0, JSON.stringify(all)); } catch {}
+};
 const sk0Key = () => `${curType()}|${PHONE.matches ? "p" : "d"}|${innerWidth}`; // the exact window width: boxes are where they sat
 const sk0Drop = () => document.getElementById("ct-sk0")?.remove();
 // Read where it settled (what's above the list, e.g. the tab row's Tools fields or the top box's lines, comes in the
@@ -7803,19 +7823,17 @@ const sk0Drop = () => document.getElementById("ct-sk0")?.remove();
 const sk0Rec = (g) => { requestAnimationFrame(() => sk0Put(g)); setTimeout(() => sk0Put(g), 250); };
 const sk0Put = (g) => {
   if (!g.isConnected || !g.dataset.ctSkel) return;
-  const out = [], H = innerHeight * 1.2;
+  const out = [], H = innerHeight * 1.2, h = pillH(), gr = g.getBoundingClientRect();
   for (const e of g.querySelectorAll(".ct-skb, .ct-skb-in, .ct-skt")) {
     const r = e.getBoundingClientRect();
     if (r.width < 2 || r.height < 2 || r.top > H) continue;
-    out.push([r.left + scrollX, r.top + scrollY, r.width, r.height, Math.min(r.height / 2, parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0)].map((v) => Math.round(v * 10) / 10));
+    out.push([r.left + scrollX, r.top + scrollY - h, r.width, r.height, Math.min(r.height / 2, parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0)].map((v) => Math.round(v * 10) / 10));
     if (out.length >= 160) break;
   }
   if (out.length < 3) return;
-  let all = {};
-  try { all = JSON.parse(localStorage.getItem(SK0) || "{}") || {}; } catch {}
-  const k = sk0Key();
+  const all = sk0All(), k = sk0Key();
   delete all[k];
-  all[k] = { b: out };
+  all[k] = { b: out, h, x: gr.left + scrollX, y: gr.top + scrollY - h };
   const ks = Object.keys(all);
   for (const x of ks.slice(0, Math.max(0, ks.length - 12))) delete all[x];
   try { localStorage.setItem(SK0, JSON.stringify(all)); } catch {}
@@ -7839,9 +7857,9 @@ const skel = (root) => {
     if (!g.classList.contains("skeleton-results--more") && skelHeld(g)) continue;
     g.dataset.ctSkel = "1";
     if (!g.classList.contains("skeleton-results--more")) { skShown = searchId(); g.style.setProperty("--ct-skd", `${-(performance.now() % 1600)}ms`); sk0Rec(g); }
+    if (document.getElementById("ct-sk0")) SKC = { key: searchId(), h: (sk0All()[sk0Key()] || {}).h || 0 };
     sk0Drop();
     const w = g.clientWidth || document.getElementById("results-list")?.clientWidth || innerWidth;
-    const t = skelGet()[skelKey(w)];
     if (g.classList.contains("skeleton-image-grid")) {
       // Task 304 (Alex 2026-12-27: "sometimes images load in as four column rather than 2 on phone initially"; before:
       // v237, ⚑ 1797708068601): the count of columns is never picked here. The tiles carry degoog's most (6) and the
@@ -7849,8 +7867,7 @@ const skel = (root) => {
       // now; degoog's grid reads the same rules (inline.js). A width read here could be an early ~980 px iPhone layout,
       // a hidden tab or a page that narrows later, and nothing would put it right afterwards.
       const cols = 6;
-      const ar = (t && t.ar) || [140, 100, 175, 115, 155, 90, 135, 105].map((h) => h / 200); // degoog's tiles at a 200px column
-      const per = Math.max(3, Math.ceil(((innerHeight * 1.2) / (Math.min(w, innerWidth || w) / cols)) / (ar.reduce((a, b) => a + b, 0) / ar.length)));
+      const per = Math.max(3, Math.ceil(((innerHeight * 1.2) / (Math.min(w, innerWidth || w) / cols)) / (IMPAT.reduce((a, b) => a + b, 0) / IMPAT.length)));
       const line = (cls, pct) => { const s = document.createElement("span"); s.className = cls; const i = document.createElement("i"); i.className = "ct-skt"; i.style.width = `${pct}%`; s.append(i); return s; };
       const colsEl = [];
       for (let c = 0; c < cols; c++) {
@@ -7861,7 +7878,7 @@ const skel = (root) => {
           card.className = "ct-skimg";
           const th = document.createElement("div");
           th.className = "image-thumb-wrap ct-skb-in";
-          th.style.aspectRatio = `1 / ${ar[k % ar.length]}`;
+          th.style.aspectRatio = `1 / ${imPat(c, r)}`;
           const info = document.createElement("div");
           info.className = "image-info";
           info.append(line("image-title", 55 + ((k * 37) % 40)), line("image-source", 30 + ((k * 23) % 30)));
@@ -7880,7 +7897,7 @@ const skel = (root) => {
     // List tabs: the measured rows, repeated until the screen is full (the "more results" placeholder keeps its count).
     // Nothing measured yet on this device/width (v237 ⚑ "loading screens not unified across all tabs"): a standard
     // result row (icon + site, title, two snippet lines) in the same look as everywhere else, not degoog's own grey cards
-    const rowsOf = t && t.rows && t.rows.length ? t.rows : skelDefRows(w);
+    const t = skelGet()[skelKey(w)], rowsOf = t && t.rows && t.rows.length ? t.rows : skelDefRows(w);
     const more = g.classList.contains("skeleton-results--more"), n = more ? g.children.length || 3 : 0, cards = [];
     let y = 0;
     for (let i = 0; (more ? i < n : y < innerHeight * 1.2) && i < 30; i++) {
@@ -7896,7 +7913,7 @@ const skel = (root) => {
     g.classList.add("ct-skel-m");
     // task 76: the first result's offset (what sits above it: meanings row, a list card) as this search's word class
     // predicts it (predTop); no agreement yet = the measured last offset (no data) or the smallest one (a neutral slot)
-    const top = more ? 0 : predTop(rowsOf[0].top || 0);
+    const top = more ? 0 : predTop(rowsOf[0].top || 0, SKC && SKC.key === searchId());
     if (top) g.style.paddingTop = `${top}px`;
     g.replaceChildren(...cards);
   }
@@ -7911,12 +7928,12 @@ const predGet = () => { try { return JSON.parse(localStorage.getItem(PRED) || "{
 const predK = (cls) => `${curType()}|${PHONE.matches ? "p" : "d"}|${cls}`;
 let SKP = null; // this search's skeleton: what it predicted
 const predNote = (o) => { const q = curQ(), cls = CT.predClass(q); if (SKP && SKP.q === q.toLowerCase() && SKP.ty === curType()) return; SKP = { q: q.toLowerCase(), ty: curType(), cls, t: performance.now(), top: null, pt: 0, pm: null, ...o }; };
-const predTop = (last) => {
+const predTop = (last, keep) => {
   const q = curQ(), cls = CT.predClass(q), h = predGet()[predK(cls)] || {};
   const t = CT.predPick(h.top, 4), m = CT.predPick(h.m), b = CT.predPick(h.b), bh = CT.predPick(h.bh, 8);
   const tops = Array.isArray(h.top) ? h.top.filter((x) => typeof x === "number") : [];
-  const top = t != null ? t : tops.length >= CT.PRED_MIN ? Math.min(...tops) : last;
-  predNote({ top, pt: t != null ? 1 : 0, pm: m, pb: b, pbh: bh });
+  const top = keep ? last : t != null ? t : tops.length >= CT.PRED_MIN ? Math.min(...tops) : last;
+  predNote({ top, pt: t != null && !keep ? 1 : 0, pm: m, pb: b, pbh: bh });
   return top;
 };
 // At the search's report: the final layout vs what the skeleton drew; kept for the next prediction. {} = nothing drawn
@@ -7944,12 +7961,14 @@ const predFinal = (q) => {
 // then fade in; the first screen's pictures load first instead of waiting for the browser's lazy start
 // v148 ⚑ (Images, Videos: "the item frames when they load, so I know something is coming there"): a picture that
 // hasn't loaded has no height, so its tile was only a title line. Every tile now gets its frame at once: the
-// shape this tab's pictures had last time on this device (skel store), shimmering. When the picture arrives
+// loading tile's shape (IMPAT), shimmering. When the picture arrives
 // the tile takes its true shape (v269: on screen too; the frame lasts only until the picture loads).
-const frameAR = () => {
-  const w = document.getElementById("results-list")?.clientWidth || innerWidth, t = skelGet()[skelKey(w)];
-  const ar = t && Array.isArray(t.ar) && t.ar.length ? t.ar.reduce((a, b) => a + b, 0) / t.ar.length : 0.7; // v249: never a square when nothing is learned yet
-  return `1 / ${Math.min(1.6, Math.max(0.5, ar)).toFixed(3)}`;
+const frameAR = (el) => { // the loading tile's own shape at the same place in the grid
+  const col = el.closest(".image-column");
+  if (!col) return `1 / ${imPat(0, +el.dataset.idx || 0)}`;
+  let r = 0;
+  for (let x = el.previousElementSibling; x; x = x.previousElementSibling) if (x.style.display !== "none") r++;
+  return `1 / ${imPat([...col.parentElement.children].indexOf(col), r)}`;
 };
 const picLoad = (el) => {
   const im = el.querySelector("img");
@@ -7960,7 +7979,7 @@ const picLoad = (el) => {
   if (im.complete && im.naturalWidth) return;
   im.classList.add("ct-ld");
   const wrap = im.closest(".image-thumb-wrap");
-  if (wrap) { wrap.classList.add("ct-frame"); wrap.style.setProperty("--ct-ar", frameAR()); }
+  if (wrap) { wrap.classList.add("ct-frame"); wrap.style.setProperty("--ct-ar", frameAR(el)); }
   const done = () => {
     im.classList.remove("ct-ld");
     if (!wrap) return;
@@ -8123,9 +8142,8 @@ const scroller = () => {
   wrap.upd = () => requestAnimationFrame(upd);
   return [wrap, row];
 };
-// Images row tile's width before its picture arrives (task 60): the shape pictures had on this device's Images tab
-// (frameAR, page/07: "1 / h:w"), as width / height
-const imFrame = () => { const hw = parseFloat(String(frameAR()).split("/")[1]); return (hw > 0 ? Math.min(2, Math.max(0.5, 1 / hw)) : 1.4).toFixed(3); };
+// Images row tile's width / height before its picture arrives (task 60)
+const imFrame = () => "1.400";
 // ⚑ report (Alex, 2026-12-11: "a lot of things popping up in discussions and forums ... lets keep it to 3"): a list box
 // (threads, papers) on Web holds at most 3; worth still decides how many up to it; "More …" opens the full tab.
 // task 265 (Alex: "it just goes on for so long", the same box again): 2, shared by every list box (threads, papers, a
@@ -10262,7 +10280,7 @@ const meanHold = (key, list) => {
   // no results and nothing loading (an error, "no results"): no room kept
   if (!list.querySelector(".skeleton-results, .skeleton-image-grid")) { if (document.querySelector(".ct-mean-hold")) meanDraw(null); return; }
   const q = curQ().toLowerCase();
-  const likely = SKP && SKP.q === q && SKP.ty === curType() && SKP.pm === 1;
+  const likely = SKC && SKC.key === key ? SKC.h > 0 : SKP && SKP.q === q && SKP.ty === curType() && SKP.pm === 1; // a copy was up: as it was
   if (meanHoldKey === key) return;
   meanHoldKey = key;
   if (!likely) { meanDraw(null); return; }
