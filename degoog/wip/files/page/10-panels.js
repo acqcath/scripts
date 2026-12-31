@@ -266,7 +266,7 @@ const kpPass = () => {
   // task 228: a field question ("qellan bridge height") is the fact answer's while it holds an answer (or is on its way);
   // when it has none, the card of the thing keeps its good data (it used to be dropped)
   const wdE = early.get("wd"), wdOwns = !!((early.get("kp") || {}).wdOwn && wdE && wdE.key === key && (wdE.data === undefined || (wdE.data && wdE.data.d)));
-  if (!kp0 || (early.get("kp") || {}).meanOnly || wdOwns || CT.vsQuery(curQ())) return; // "X vs Y": the compare card's spot (vsPass)
+  if (!kp0 || (early.get("kp") || {}).meanOnly || wdOwns || CT.vsQuery(curQ())) return; // "X vs Y": the AI answer's spot
   kpLateKey = key; // data in hand: decided once (in the pass that draws, or the first after it)
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;
@@ -289,22 +289,18 @@ const kpPass = () => {
   if (!kp || !kp.title || !kp.name || !CT.cardKind(kp.type)) return;
   // v234 (task 41(d), the perfume search that got a plant card): only when the search names the thing AND the page-1
   // results clearly agree on it and its kind (CT.kpAgree: most of the top 5), or the meaning holds most of the top
-  // results by meaning vectors (sc > 1/2); a song's lyrics/chords search (v172) by that song's name. Else no card.
-  const song = CT.kpSongAsk(q) && /\b(?:song|single)\b/i.test(kp.desc || "");
+  // results by meaning vectors (sc > 1/2). Else no card.
   const top5 = rows.slice(0, 5).map((r, i) => ({ url: urls[i], text: r.textContent || "" }));
   // A name with 2+ meanings: every meaning's name is in every result, so only the meaning vectors can say which one
   // the results agree on (fresh-eyes review v234: "dune", "mercury")
   const shared = !!(chips && chips.some((c) => typeof c.sc === "number"));
-  const agree = song || (shared ? !!(best && kp === cards[best.id] && CT.meanLead(chips, best)) : CT.kpAgree(kp, top5, q));
+  const agree = (shared ? !!(best && kp === cards[best.id] && CT.meanLead(chips, best)) : CT.kpAgree(kp, top5, q));
   // names it: most of the search's words are the thing's name or description ("apple watch band" is not Apple Inc.)
   if (!CT.namesIt(q, `${kp.name} ${kp.desc || ""}`, "") || !agree) return;
-  // v288 (task 24): a song card's Lyrics action targets a lyrics page among these results (CT.songAct)
   const res = rows.filter((r) => r.style.display !== "none").map((r) => { const t = r.querySelector("a.result-title"); return { url: (t && t.href) || "", title: (t && t.textContent) || "" }; });
   // task 165: right AND good (CT.cardGood: holds the field the search asks for and its kind's must-haves), else the AI
   // answer keeps the box (decided here, in the pass that draws: nothing swaps later)
-  // task 175: the kinds whose pictures passed (pk); a Wikidata card with no picture takes the top page's one of the same thing
-  const pj = globalThis.__ctPRW && globalThis.__ctPRW.get(curQ().trim().toLowerCase());
-  const gl = { ...CT.priceFill(CT.picFill(CT.kpGlance(kp, q, res), pj && pj.ld), pj && pj.v), ...(kp0.pk ? { pk: kp0.pk } : {}) }, bad = CT.cardUseful(gl, q, { off: kp0.off, res, at: kp0.at }); // task 240: the one gate (about it, 3+ useful facts, units, fresh, results agree)
+  const gl = CT.kpGlance(kp, q, res), bad = CT.cardUseful(gl, q, { off: kp0.off, res, at: kp0.at }); // task 240: the one gate (about it, 3+ useful facts, units, fresh, results agree)
   if (bad) { cardWhy(key, "kp", gl, bad); return; }
   if (late) { if (infoTop(gl, "kp")) spdMark("kpLate"); return; }
   // task 287: the article's row keeps the place the engines gave it (the card no longer hides it: fold, never hide)
@@ -315,40 +311,6 @@ const kpPass = () => {
   // the meanings row goes above it in the same pass (meanPass runs after this one)
   // v160 ⚑: the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
   // reserved space for snippet")
-};
-
-// Round 2 rule 5 (task 41): "X vs Y" -> the compare card in the top box, from the two things' own cards (server /kpvs):
-// both of one card kind (CT.kpCompare), each one what the results are about (CT.kpAgree, the single card's rule); else
-// nothing here and the AI answer keeps the spot. Decided once per search, from the data alone (not arrival order:
-// kpPass leaves a vs search to this pass).
-const VS_WHAT = { structure: "landmark", company: "company" };
-let vsKey = "";
-// v286 (rule 5, products with no Wikidata item: "dbr10 vs dbr12"): each side searched on its own (degoog's own search,
-// background), its top pages read like the single product card (server /product), then CT.prodCompare on the two glances.
-// A side with no product card of its own = no compare card (the AI answer keeps the spot).
-const vsSide = (side) => fetch(`/api/search?q=${encodeURIComponent(side)}`, BG).then((r) => (r.ok ? r.json() : null)).then((sj) => {
-  const us = (sj && Array.isArray(sj.results) ? sj.results : []).map((x) => x && x.url).filter((u) => /^https?:\/\//.test(u || "")).slice(0, 6);
-  return us.length ? bridge("product", { q: side, u: us.join("|") }) : null;
-}).then((j) => { const g = j && CT.prodShow(j.v) ? CT.prodGlance(j.v, "") : null; return g && CT.namesIt(side, g.name, "") ? g : null; }).catch(() => null);
-const vsProd = (key, a, b) => Promise.all([vsSide(a), vsSide(b)]).then(([x, y]) => {
-  if (searchId() !== key) return;
-  const c = CT.prodCompare(x, y);
-  if (c) infoTop({ name: `${c.cols[0]} vs ${c.cols[1]}`, what: "product", facts: [], gl: { format: "cmp", ...c }, label: "Compared" }, "kp");
-});
-const vsPass = () => {
-  const key = searchId(), list = document.getElementById("results-list");
-  if (!list || !webTab || SHOW.kp === false || vsKey === key) return;
-  const d = ready("kpvs", key);
-  if (d === undefined) return;
-  const rows = [...list.querySelectorAll(".result-item")];
-  if (!rows.length) return;
-  vsKey = key;
-  if (CT.SNIP_CUT.includes("compare") || (d && Array.isArray(d.off) && d.off.includes("compare"))) return; // task 240: off until its exam rows pass
-  const c = d && d.a && d.b ? CT.kpCompare(d.a, d.b) : null;
-  if (!c) { const vq = CT.vsQuery(curQ()); if (vq) vsProd(key, vq[0], vq[1]); return; }
-  const top5 = rows.slice(0, 5).map((r) => ({ url: r.querySelector("a.result-title")?.href || "", text: r.textContent || "" }));
-  if (![d.a, d.b].every((k) => CT.kpAgree(k, top5, ""))) return;
-  infoTop({ name: `${c.cols[0]} vs ${c.cols[1]}`, what: VS_WHAT[c.kind] || c.kind, facts: [], gl: { format: "cmp", ...c }, label: "Compared" }, "kp");
 };
 
 // Product / repo / package / paper card: asked once the results are on the page (every first page: whether there is
@@ -369,8 +331,7 @@ const prodAbout = (d, q0, off) => {
   return d;
 };
 // v220 (task 21): no product/repo: a top page's JSON-LD kind card (recipe, film, book, app, shop: CT.ldGlance)
-const prodCard = (j, q) => picPk(prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : CT.prodShow(j && j.v) ? CT.prodGlance(j.v, q) : j && j.ld ? CT.ldGlance(j.ld, q) : null, q, j && j.off), j);
-const picPk = (d, j) => (d && j && j.pk ? { ...d, pk: j.pk } : d); // task 175
+const prodCard = (j, q) => (prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : j && j.ld ? CT.ldGlance(j.ld, q) : null, q, j && j.off));
 // v149: the card's data when it came with the results (server prodWith -> inline.js __ctPRW), else undefined
 const prodEarly = (key) => {
   try {

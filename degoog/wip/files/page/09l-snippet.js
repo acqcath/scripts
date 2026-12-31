@@ -50,25 +50,14 @@ const snipBody = (tx, a) => {
   // v231 (Round 2 rule 3, "the images are largely unnecessary"): infoTop passes no picture, the space goes to facts
   if (a.pic) { const im = mk("img", "ct-tb-pic"); im.src = a.pic; im.alt = ""; im.loading = "lazy"; im.decoding = "async"; im.onerror = () => { im.remove(); snipFit(tx); }; tx.append(im); }
   const muted = (t) => mk("div", "ct-snip-s ct-tb-mut", t);
-  // Only the data compare card sets a format now (page/10: "cmp"); the AI's glance formats (answer, steps, vs, word,
-  // best, news, contested) went with glanceParse (v220) and /sides (v350), their drawing with task 244.
-  if (f === "cmp") {
-    // Round 2 rule 5 (task 41): X vs Y of one kind, mirrored: A's value | the field | B's value, rows = the fields both
-    // things' cards hold; a check + the bright value only on a field with a fixed better direction (CT.CMP_BETTER)
-    tx.append(glHead(a));
-    const grid = mk("div", "ct-cmp"), cell = (v, win, side) => { const d = mk("div", `ct-cmp-${side}${win ? " ct-cmp-win" : ""}`); if (win) d.append(glIcon("", "M5 12l5 5L20 7")); d.append(document.createTextNode(v)); d.title = v; return d; };
-    for (const [k, va, vb, w] of g.rows || []) { const r = mk("div", "ct-snip-s ct-cmp-r"); r.append(cell(va, w < 0, "a"), mk("div", "ct-info-k ct-cmp-k", k), cell(vb, w > 0, "b")); r.title = `${k}: ${va} · ${vb}`; grid.append(r); }
-    tx.append(grid);
-  } else {
-    // entity, recipe, place, software, other (and Wikipedia / product / repo cards): name · type, the direct answer or
-    // today's hours, the 2-column facts, an install command, the one-line summary
-    tx.append(glHead(a));
-    if (g.lead) tx.append(mk("div", "ct-snip-s", g.lead));
-    if (g.ctx && f !== "software") tx.append(f === "place" ? mk("div", "ct-snip-s", g.ctx) : muted(g.ctx));
-    if (facts.length) tx.append(glKV(facts));
-    if (g.cmd) tx.append(glCmd(g.cmd));
-    put(glSum(g.sum || (a.from === "kp" ? "" : a.x), facts, `${a.name} ${a.what || ""} ${g.lead || ""}`));
-  }
+  // entity, recipe, place, software, other (and Wikipedia / product / repo cards): name · type, the direct answer or
+  // today's hours, the 2-column facts, an install command, the one-line summary
+  tx.append(glHead(a));
+  if (g.lead) tx.append(mk("div", "ct-snip-s", g.lead));
+  if (g.ctx && f !== "software") tx.append(f === "place" ? mk("div", "ct-snip-s", g.ctx) : muted(g.ctx));
+  if (facts.length) tx.append(glKV(facts));
+  if (g.cmd) tx.append(glCmd(g.cmd));
+  put(glSum(g.sum || (a.from === "kp" ? "" : a.x), facts, `${a.name} ${a.what || ""} ${g.lead || ""}`));
 };
 // A glance card's data as the top box (page/10 kpPass / productPass): it takes the snippet's place, or the AI spot's,
 // in place (same size, so nothing moves even when product data lands after paint). An answer that isn't a snippet
@@ -81,10 +70,9 @@ const BOX_RANK = { kp: 3, prod: 2, ai: 1 };
 const infoTop = (g, kind, tapped) => {
   const top = document.getElementById("at-a-glance");
   if (!top || !g || !g.name) return false;
-  const g0 = g; // task 175: the picture card's quiet lines replace the what-it-is line, so it keeps every fact
   g = CT.glanceClean(g); // v231 (Round 2 rule 2): no fact the name line already says
-  // task 85 (Round 5): song Listen / film Watch icons from the page's results (CT.svcLinks)
-  if (g.kind === "song" || g.kind === "film") {
+  // task 85 (Round 5): film Watch icons from the page's results (CT.svcLinks)
+  if (g.kind === "film") {
     const res = [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none").slice(0, 20).map((el) => { const t = el.querySelector("a.result-title"); return { url: (t && t.href) || "", title: (t && t.textContent) || "", fav: (el.querySelector("img.result-favicon") || {}).src || "" }; });
     const svc = CT.svcLinks(g.kind, g.name, res, ((g.facts || []).find((f) => f.k === "Artist") || {}).v);
     if (svc.length) g = { ...g, svc };
@@ -101,15 +89,12 @@ const infoTop = (g, kind, tapped) => {
   let lines = 0;
   if (!tapped && spot && spot.dataset.seen) { const t = spot.querySelector(".ct-snip"); lines = Number(spot.dataset.lines) || (t && Math.round(t.clientHeight / 24)) || SLOT_LINES; }
   const a = { kind: "info", from: kind, label: g.label || (g.src && g.src.t ? `From ${g.src.t}` : "About"), name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", gl: g.gl || null, pic: "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
-  // task 175: the picture card for a kind whose pictures passed the probe, only in the pass that draws the results
-  // (its room is there before paint; late data or a tap keeps today's card in the room already on screen)
   // task 221: every other wiki kind gets one look, facts always showing (factCard), drawn in the same pass or on a tap
   const fresh = !tapped && drawnFor !== searchId(), fc = !!CT.factKind(g); // task 228: late data too (same card, in the room already on screen)
-  const pic = !fc && fresh && CT.picOn(g.kind, g.pk);
-  const card = fc ? factCard(g, a) : pic ? picCard({ ...g0, ...(g.svc ? { svc: g.svc } : {}) }, a) : ansCard(a);
+  const card = fc ? factCard(g, a) : ansCard(a);
   kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
   ansVal = a; aiVal = false;
-  if (!pic && !fc) setLines(card, lines);
+  if (!fc) setLines(card, lines);
   // task 228: late data takes the height of the box it replaces, so nothing seen moves (what doesn't fit scrolls inside it: task 229, every fact and the follow-up field stay reachable)
   const room = fc && !fresh && !tapped && spot && spot.dataset.seen ? Math.round(spot.getBoundingClientRect().height) : 0;
   top.style.display = ""; top.prepend(card);

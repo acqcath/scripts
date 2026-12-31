@@ -437,7 +437,7 @@ export const productFor = async (q, urls, check = publicUrl, titles = []) => {
   _prodQ.set(qk, { t: t0, p, u: new Set(urls) });
   return p;
 };
-const LD_KINDS = { recipe: "recipe", movie: "film", book: "book", app: "software", place: "business" };
+const LD_KINDS = { recipe: "recipe", movie: "film" };
 const LDQ = new Lru(300);
 export const ldFor = (q) => LDQ.get(String(q || "").toLowerCase()) || null;
 // Round 5 recipes (task 85, SPEC.md Category cards 11): an "x recipe" search compares recipes, not one recipe's facts: up to 3
@@ -486,7 +486,7 @@ const productRun = async (q, urls, check, key, titles = []) => {
     if (p) p.ru = x.u; // task 41 rule 13: the result it came from (pg.url may be a redirect's end)
     if (p) { PROD_H.add(x.h); if (PROD_H.size > 2000) PROD_H.delete(PROD_H.values().next().value); }
     if (pg && pg.html) try { frs[us.indexOf(x)] = filmRating(pg.html, x.h); } catch {}
-    if (pg && pg.html && (!p || rcp)) try { const d = qvFrom(pg.html, pg.url); if (rcp) rcs[us.indexOf(x)] = recipeRow(d, x.u, DRINK_RE.test(q)); if (!p && d && LD_KINDS[d.kind] && d.title && d.facts.length >= 2) lds[us.indexOf(x)] = { kind: d.kind, title: d.title, facts: d.facts.slice(0, 8), url: pg.url, ru: x.u, ...(d.img && pcUrl(d.img) ? { pic: pcUrl(d.img) } : {}) }; } catch {}
+    if (pg && pg.html && (!p || rcp)) try { const d = qvFrom(pg.html, pg.url); if (rcp) rcs[us.indexOf(x)] = recipeRow(d, x.u, DRINK_RE.test(q)); if (!p && d && LD_KINDS[d.kind] && d.title && d.facts.length >= 2) lds[us.indexOf(x)] = { kind: d.kind, title: d.title, facts: d.facts.slice(0, 8), url: pg.url, ru: x.u }; } catch {}
     return p;
   }));
   // v220 (NEXT task 21): the first top page (in the results' order) whose JSON-LD names its kind (a recipe, film, book,
@@ -542,18 +542,13 @@ export const starsFor = async (urls, check = publicUrl) => {
 };
 
 
-// ===== Glance card sources for software and papers (v104): a top result that IS a repo, package or paper =====
+// ===== Glance card source for software (v104): a top result that IS a repo (task 348: packages and papers were cut) =====
 // The top results decide (the search is about that thing when its own page ranks there); one API call each, cached
 // like every card. -> {name, what, facts: [{k, v}], act: {t, u}, src: {t, u}} or null
 export const srcKind = (u) => {
   let x; try { x = new URL(u); } catch { return null; }
   const h = x.hostname.replace(/^www\./, "").toLowerCase(), p = x.pathname.split("/").filter(Boolean).map(decodeURIComponent);
   if (h === "github.com" && p.length >= 2 && !/^(?:orgs|topics|search|features|marketplace|sponsors|settings|about|collections|trending|login|enterprise)$/.test(p[0])) return { kind: "github", id: `${p[0]}/${p[1].replace(/\.git$/, "")}` };
-  if (h === "npmjs.com" && p[0] === "package" && p[1]) return { kind: "npm", id: p[1].startsWith("@") && p[2] ? `${p[1]}/${p[2]}` : p[1] };
-  if (h === "pypi.org" && p[0] === "project" && p[1]) return { kind: "pypi", id: p[1] };
-  if (h === "doi.org" && p.length >= 2) return { kind: "paper", id: p.join("/") };
-  const d = /(?:^|\/)(10\.\d{4,9}\/[^\s?#]+)/.exec(x.pathname);
-  if (/(?:arxiv\.org|acm\.org|ieee\.org|springer\.com|sciencedirect\.com|nature\.com|wiley\.com|plos\.org|pnas\.org|science\.org)$/.test(h) && d) return { kind: "paper", id: d[1] };
   return null;
 };
 const ago = (t, now = Date.now()) => { const d = Math.max(0, (now - Date.parse(t)) / 86400000); return !Number.isFinite(d) ? "" : d < 1 ? "today" : d < 2 ? "yesterday" : d < 60 ? `${Math.round(d)} days ago` : d < 730 ? `${Math.round(d / 30.4)} months ago` : `${Math.round(d / 365)} years ago`; };
@@ -562,9 +557,6 @@ export const srcCard = (kind, id, j, extra = {}, now = Date.now()) => {
   if (!j) return null;
   const F = (k, v) => (v || v === 0 ? [{ k, v: String(v) }] : []);
   if (kind === "github" && j.full_name) return { name: j.full_name, what: j.description || "GitHub repository", facts: [...F("Stars", Number.isFinite(j.stargazers_count) && num(j.stargazers_count)), ...F("Last update", j.pushed_at && ago(j.pushed_at, now)), ...F("Language", j.language), ...F("License", j.license && j.license.spdx_id !== "NOASSERTION" && j.license.spdx_id)].concat(j.archived ? [{ k: "Status", v: "Archived" }] : []), act: { t: "Open repo", u: j.html_url }, src: { t: "GitHub", u: j.html_url } };
-  if (kind === "npm" && j.name) return { name: j.name, what: j.description || "npm package", facts: [...F("Latest", j.version), ...F("Weekly downloads", extra.dl != null && num(extra.dl)), ...F("License", typeof j.license === "string" && j.license), ...F("Node", j.engines && j.engines.node)], act: { t: "Install", u: `https://www.npmjs.com/package/${j.name}` }, src: { t: "npm", u: `https://www.npmjs.com/package/${j.name}` } };
-  if (kind === "pypi" && j.info && j.info.name) { const i = j.info, rel = (j.urls || [])[0]; return { name: i.name, what: i.summary || "Python package", facts: [...F("Latest", i.version), ...F("Released", rel && rel.upload_time_iso_8601 && ago(rel.upload_time_iso_8601, now)), ...F("Python", i.requires_python), ...F("License", i.license && i.license.length <= 40 && i.license)], act: { t: "Install", u: `https://pypi.org/project/${i.name}/` }, src: { t: "PyPI", u: `https://pypi.org/project/${i.name}/` } }; }
-  if (kind === "paper" && j.title) { const v = j.primary_location && j.primary_location.source && j.primary_location.source.display_name, au = (j.authorships || []).map((a) => a.author && a.author.display_name).filter(Boolean); const oa = j.open_access && j.open_access.oa_url; return { name: j.title, what: [au.length ? `${au[0]}${au.length > 1 ? " et al." : ""}` : "", j.publication_year].filter(Boolean).join(", ") || "Paper", facts: [...F("Cited by", Number.isFinite(j.cited_by_count) && num(j.cited_by_count)), ...F("Published in", v), ...F("Open access", j.open_access ? (j.open_access.is_oa ? "Yes" : "No") : "")], act: { t: oa ? "Read free" : "Open paper", u: oa || j.doi || `https://doi.org/${id}` }, src: { t: "OpenAlex", u: j.id || "https://openalex.org" } }; }
   return null;
 };
 const _src = new Lru(300);
@@ -579,9 +571,7 @@ export const srcFor = async (urls) => {
   const get = async (u, h = {}) => { const r = await net(u, { timeout: 3000, max: 1_000_000, accept: "application/json", headers: { ...WD_UA, ...h } }).catch(() => null); try { return r && r.status === 200 ? JSON.parse(r.text) : null; } catch { return null; } };
   let v = null;
   if (hit.kind === "github") v = srcCard("github", hit.id, await get(`https://api.github.com/repos/${hit.id}`, { Accept: "application/vnd.github+json" }));
-  else if (hit.kind === "npm") { const e = encodeURIComponent(hit.id).replace("%40", "@"); const [j, d] = await Promise.all([get(`https://registry.npmjs.org/${e}/latest`), get(`https://api.npmjs.org/downloads/point/last-week/${e}`)]); v = srcCard("npm", hit.id, j, { dl: d && d.downloads }); }
-  else if (hit.kind === "pypi") v = srcCard("pypi", hit.id, await get(`https://pypi.org/pypi/${encodeURIComponent(hit.id)}/json`));
-  else v = srcCard("paper", hit.id, await get(`https://api.openalex.org/works/doi:${encodeURIComponent(hit.id)}`));
+  else return null;
   memoPut(_src, key, v, TTL);
   return v;
 };

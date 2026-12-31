@@ -19,26 +19,20 @@ export const SNIP_TYPES = [
   { t: "weather", k: ["wx"], how: "live", gate: 1 },
   { t: "stocks", k: ["stk"], how: "live", gate: 1 },
   { t: "dictionary", k: ["dict"], how: "live", gate: 1 },
-  { t: "flights", k: ["flt"], how: "live", gate: 1 },
   { t: "versions", k: ["version"], how: "live", gate: 1 },
   { t: "facts", k: ["fact"], how: "live", gate: 1 },
   { t: "course", k: ["cmu"], how: "live", gate: 1 },
   { t: "food", k: ["food"], how: "live", gate: 1 }, // task 332: USDA FoodData Central
   { t: "almanac", k: ["cal"], how: "live", gate: 1 }, // task 335: sun, moon, eclipses, public holidays, on this day
   { t: "constants", k: ["const"], how: "live", gate: 1 }, // task 336: physical constants (NIST CODATA)
-  { t: "compare", k: ["compare"], how: "live" }, // "alien vs predator" is a film: only its results can tell
   { t: "sports", k: ["sports"], how: "live" },
-  { t: "picture", k: ["pic"], how: "live" },
   // the AI answer (and its shapes, and the "no quick answer" line when there is no AI): the box when no card is called for
   { t: "ai", k: ["ai", "nosnip", "steps", "timeline", "chart"], how: "words" },
   // the fact cards, one type per kind (CARD_KINDS + the source cards); recipe also draws the recipes list card,
   // package the install-command card
-  ...["person", "place", "company", "structure", "film", "show", "song", "album", "book", "game", "band", "software", "medication", "product", "business", "repo", "paper"].map((t) => ({ t, k: [t], how: "live" })),
+  ...["person", "structure", "film", "game", "band", "repo"].map((t) => ({ t, k: [t], how: "live" })),
   { t: "recipe", k: ["recipe", "recipes"], how: "live" },
-  { t: "package", k: ["package", "pkg"], how: "live" },
 ];
-// task 241: a cut type keeps its entry (its kinds are still named, never drawn: cardUseful "cut <type>"), no exam rows
-for (const t of SNIP_TYPES) if (SNIP_CUT.includes(t.t)) t.cut = 1;
 // a card's kind (answer kind or fact-card kind) -> its type
 export const snipTypeOf = (kind, a) => {
   if (kind === "pattern" && a) return /tracking number/i.test(a.label || "") ? "tracking" : /^time\b/i.test(a.label || "") ? "time" : "patterns";
@@ -67,9 +61,6 @@ export const wxQuery = (q) => {
 export const snipWord = (q, now = Date.now(), fx = null) => {
   const s = String(q || "").trim();
   if (!s || s.length > 200 || s.startsWith("!")) return "";
-  const pq = pkgQuery(s), fq = fltQuery(s);
-  if (pq && !pq.soft) return "package";
-  if (fq && !fq.soft) return "flights";
   const a = answer(s, now, { fx });
   if (a) return snipTypeOf(a.kind, a);
   if (/^\d{2}-?\d{3}$/.test(s)) return "course";
@@ -81,9 +72,6 @@ export const snipWord = (q, now = Date.now(), fx = null) => {
   if (stkQuery(s)) return "stocks";
   if (dictQuery(s)) return "dictionary";
   if (wdQuery(s)) return "facts";
-  if (pq) return "package";
-  if (fq) return "flights";
-  if (vsQuery(s)) return "compare";
   if (shapeOf(s) === "recipe" && !filterSite(s)) return "recipe";
   return "";
 };
@@ -214,10 +202,9 @@ export const cardUseful = (c, q = "", o = {}) => {
   const now = o.now || Date.now(), off = Array.isArray(o.off) ? o.off : [];
   const glance = !!(c.name && Array.isArray(c.facts) && c.kind !== "info" && !["stk", "wx", "sports"].includes(c.kind));
   const type = glance ? "" : snipTypeOf(c.kind, c);
-  if (type && SNIP_CUT.includes(type)) return `cut ${type}`; // task 241
   if (type && off.includes(type)) return `off ${type}`;
   const W = glance ? ufGlance(c, String(q || ""), o, now) : ufAnswer(c, String(q || ""), o, now); return W;
 };
 // The server's copy of these rules (task 240): build.py shares only the names on its list, and cardGood is one of them,
 // so the one gate and the live types' word and answer rules ride along on it (server/01-base.js unpacks them).
-cardGood.live = { SNIP_CUT, cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity, cstQuery, cstAnswer };
+cardGood.live = { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity, cstQuery, cstAnswer };

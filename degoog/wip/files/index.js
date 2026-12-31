@@ -266,11 +266,6 @@ var relDate = (d, now = Date.now()) => {
   return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 };
 var AGO_MS = { s: 1000, mi: 60000, h: 3600000, d: 86400000, w: 604800000, mo: 2629800000, y: 31557600000 };
-var dayOnly = (t) => t % 43200000 === 0;
-var localDay = (t) => {
-  const d = new Date(t);
-  return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12).getTime();
-};
 var dayStamp = (d) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), 12);
 var pubStamp = (raw, now = Date.now()) => {
   const s = String(raw || "").replace(/\u00B7/g, " ").trim();
@@ -287,36 +282,6 @@ var pubStamp = (raw, now = Date.now()) => {
   const iso = /^(\d{4}-\d{2}-\d{2})(?:[T ]00:00(?::00(?:\.0+)?)?(?:Z|[+-]\d{2}:?\d{2})?)?$/i.exec(s);
   const t = Date.parse(iso ? `${iso[1]}T12:00:00Z` : s);
   return !Number.isFinite(t) ? 0 : iso || /\d:\d/.test(s) ? t : dayStamp(new Date(t));
-};
-var agePart = (t, now) => {
-  if (!t)
-    return null;
-  let ms = now - t;
-  if (dayOnly(t)) {
-    const n = dayDiff(localDay(t), now);
-    if (n < 1)
-      return n ? null : [0, "day"];
-    ms = n * 86400000;
-  }
-  if (!(ms > -3600000))
-    return null;
-  const n = (unit) => Math.max(1, Math.floor(ms / unit));
-  if (ms < 3600000)
-    return [n(60000), "min"];
-  if (ms < 86400000)
-    return [n(3600000), "hr"];
-  if (ms < 7 * 86400000)
-    return [n(86400000), "day"];
-  if (ms < 30 * 86400000)
-    return [n(604800000), "wk"];
-  if (ms < 365 * 86400000)
-    return [Math.min(11, n(AGO_MS.mo)), "mo"];
-  return [n(AGO_MS.y), "yr"];
-};
-var AGE_WORD = { min: "minute", hr: "hour", day: "day", wk: "week", mo: "month", yr: "year" };
-var ageLong = (t, now = Date.now()) => {
-  const p = agePart(t, now);
-  return !p ? "" : p[0] ? `${p[0]} ${AGE_WORD[p[1]]}${p[0] === 1 ? "" : "s"} ago` : "today";
 };
 var SCHOLAR = /(?:^|\.)(?:doi\.org|ncbi\.nlm\.nih\.gov|nih\.gov|europepmc\.org|jstor\.org|springer\.com|springeropen\.com|tandfonline\.com|taylorfrancis\.com|oup\.com|cambridge\.org|semanticscholar\.org|ieee\.org|acm\.org|arxiv\.org|sciencedirect\.com|elsevier\.com|wiley\.com|nature\.com|science\.org|plos\.org|frontiersin\.org|mdpi\.com|biorxiv\.org|medrxiv\.org|ssrn\.com|researchgate\.net|degruyter\.com|degruyterbrill\.com|brill\.com|sagepub\.com|bmj\.com|thelancet\.com|nejm\.org|jamanetwork\.com|oed\.com|oxford[a-z]*\.com|britannica\.com|bsigroup\.com|openalex\.org|researchhub\.com|hal\.science|osf\.io|zenodo\.org|theconversation\.com|palgraveconnect\.com|jhu\.edu|annualreviews\.org|apa\.org|pnas\.org|cell\.com|acs\.org|rsc\.org|aps\.org|iop\.org|aip\.org|royalsocietypublishing\.org|biomedcentral\.com|hindawi\.com|karger\.com|thieme-connect\.com|mit\.edu|nii\.ac\.jp|cnrs\.fr|scielo\.[a-z.]+|core\.ac\.uk|dramaonlinelibrary\.com|[a-z0-9-]+\.edu|[a-z0-9-]+\.ac\.[a-z]{2})$/i;
 var kindHost = (re, h) => re.test(h);
@@ -396,7 +361,6 @@ var namesIt = (q, name, more = "") => {
 };
 var TOPIC_STOP = new Set("that this your with from have more about what when where which their there they them will been were into also just like only some than then these those other such most many much number word words meaning definition best free online official home page site http https html".split(" "));
 var FLAG_KINDS = [["looks", "Looks"], ["results", "Results"], ["loading", "Loading or broken"]];
-var prodShow = (p) => !!(p && p.name && (p.price || p.rating || p.rel || p.specs && p.specs.length >= 2));
 var SUBJ_STOP = new Set("the and for with your from news updates official home page site today latest local current conditions maps map".split(" "));
 var AI_STEPS = /^(?:how (?:to|do i|do you|can i|should i|would i)|steps? (?:to|for)|ways? to|tips? (?:for|to|on)|guide to|list of|checklist)\b|\b(?:step by step|tutorial|walkthrough)\b/;
 var AI_MED = /^(?:why|explain|how (?:does|do|did|is|are|was|were|can|could|come)\b(?! (?:much|many|long|old|tall|big|far|high|deep|fast|heavy|hot|cold|often)\b)|tell me about|describe|difference|what(?:'s| is| are) the (?:difference|best|point|purpose)|should i|which is better)|\b(?:vs\.?|versus|compared? (?:to|with)|comparison|pros and cons|worth it|better than|explained|review|best)\b/;
@@ -411,6 +375,7 @@ var aiSize = (q) => {
     return { k: "short", lines: 2 };
   return { k: "medium", lines: 5 };
 };
+var prodShow = () => false;
 // files/answers.js
 var NBSP = "\xA0";
 var MINUS = "\u2212";
@@ -1183,8 +1148,6 @@ var ipv4 = (s) => {
 };
 var ipKind = ([a, b]) => a === 10 || a === 172 && b >= 16 && b <= 31 || a === 192 && b === 168 ? "Private network address" : a === 127 ? "Loopback (this device)" : a === 169 && b === 254 ? "Link-local address" : a === 100 && b >= 64 && b <= 127 ? "Carrier-grade NAT address" : a >= 224 && a <= 239 ? "Multicast address" : a === 0 || a >= 240 ? "Reserved address" : "Public address";
 var NOT_REPO = /^(?:and\/or|he\/him|she\/her|they\/them|km\/h|m\/s|w\/o|n\/a|24\/7|ft\/s|mi\/h|lb\/ft|ac\/dc)$|\.(?:com|org|net|io|edu|gov)\//i;
-var ICAO = Object.fromEntries("AA:AAL UA:UAL DL:DAL WN:SWA B6:JBU AS:ASA NK:NKS F9:FFT HA:HAL G4:AAY SY:SCX AC:ACA WS:WJA BA:BAW VS:VIR AF:AFR KL:KLM LH:DLH LX:SWR OS:AUA SN:BEL SK:SAS AY:FIN EI:EIN IB:IBE VY:VLG FR:RYR U2:EZY AZ:ITY TP:TAP TK:THY EK:UAE QR:QTR EY:ETD SV:SVA MS:MSR ET:ETH QF:QFA NZ:ANZ VA:VOZ Y4:VOI FI:ICE JQ:JST NH:ANA JL:JAL KE:KAL OZ:AAR CI:CAL BR:EVA CX:CPA SQ:SIA MH:MAS TG:THA GA:GIA VN:HVN AI:AIC 6E:IGO AM:AMX AV:AVA LA:LAN CM:CMP LO:LOT W6:WZZ DY:NOZ CA:CCA MU:CES CZ:CSN".split(" ").map((x) => x.split(":")));
-var fltUrl = (code, n) => `https://www.flightaware.com/live/flight/${ICAO[String(code).toUpperCase()] || String(code).toUpperCase()}${n}`;
 var pattern = (q) => {
   const raw = String(q).trim();
   const s = raw.replace(/\s+/g, " ");
@@ -2276,7 +2239,6 @@ var stkAnswer = (s, { r = "1d", rs = null, now = Date.now() } = {}) => {
 };
 var KP_NOT = /^(?:how|what|whats|why|when|where|who|whos|which|is|are|was|do|does|did|can|could|should|will|define|weather|time|best|top|cheap|buy|download|install|watch|play|login|log|sign|free|near|latest|new)\b|\b(?:vs|versus|or|near me|review|reviews|price|prices|deal|deals|stock|tutorial|login|error|errors|support|setup|fix|not working|lyrics|meaning|tickets|hours|menu|coupon|codes?|app|apk|wallpaper|jobs|careers|salary|today|tonight|score|schedule|news|recipe|pdf|reddit)\b/i;
 var KP_ASK = / (?:specs|spec sheet|specifications|tech specs|price|msrp|launch price|release date|discontinued|end of production|lyrics|song lyrics|song meaning|chords|guitar chords)$/i;
-var kpSongAsk = (q) => / (?:lyrics|song lyrics|song meaning|chords|guitar chords)$/i.test(String(q || "").trim());
 var KP_MODEL = /^\p{L}{1,4}\d{1,5}\p{L}{0,3}$/u;
 var KP_PLACE_ASK = [/^(?:what(?:'?s| is| are) )?(?:the )?(?:total )?(?:population|area|land area) (?:of|in) (?:the )?(.+)$/i, /^how (?:big|large) is (?:the )?(.+)$/i, /^how many people (?:live|are) in (?:the )?(.+)$/i, /^(.+?) population$/i];
 var KP_WIKI = /^(?:wikipedia|wiki) (?=\S)|(?<=\S) (?:on |in |from )?(?:wikipedia|wiki)$/i;
@@ -2456,24 +2418,13 @@ var kpFromResults = (items) => {
 var GLANCE_ROWS = 4;
 var CARD_KINDS = {
   person: ["Born", "Died", "Known for"],
-  place: ["Country", "Population", "Area"],
-  company: ["Founded", "CEO", "Headquarters"],
   structure: ["Location", "Height", "Opened", "Architect"],
   film: ["Ratings", "Released", "Director", "Length"],
-  show: ["First aired", "Network", "Seasons"],
-  song: ["Artist", "Album", "Released", "Length"],
-  album: ["Artist", "Released", "Label"],
-  book: ["Author", "Published", "Series"],
   game: ["Made by", "Released", "Platforms"],
   band: ["Origin", "Formed", "Genre"],
-  software: ["Made by", "Latest version", "Runs on", "Price"],
-  medication: ["Used for", "Side effects"],
-  product: ["Price", "Rating", "Released", "Made by", "Processor", "Display", "Memory", "Storage", "Battery", "Graphics", "Camera", "Engine", "Power", "Weight", "OS"],
-  recipe: ["Total time", "Serves", "Calories", "Rating"],
-  business: ["Address", "Hours", "Rating", "Phone"]
+  recipe: ["Total time", "Serves", "Calories", "Rating"]
 };
-var PRODUCT_SPECS = 4;
-var KIND_ALIAS = { app: "software", language: "software", "programming language": "software", organization: "company", organisation: "company", landmark: "structure", building: "structure", medicine: "medication", shop: "business", restaurant: "business" };
+var KIND_ALIAS = { landmark: "structure", building: "structure" };
 var cardKind = (k) => {
   const t = String(k || "").toLowerCase().trim();
   return CARD_KINDS[t] ? t : KIND_ALIAS[t] || "";
@@ -2508,10 +2459,7 @@ var kindFacts = (kind0, facts) => {
       by.set(lab, f.u && f.u.length ? { k: lab, v: f.v, u: f.u } : { k: lab, v: f.v });
   }
   const out = want.filter((w) => by.has(w)).map((w) => by.get(w));
-  if (kind !== "product")
-    return out;
-  const base = want.slice(0, 4);
-  return [...out.filter((f) => base.includes(f.k)), ...out.filter((f) => !base.includes(f.k)).slice(0, PRODUCT_SPECS)];
+  return out;
 };
 var glanceFacts = (facts, q, name) => (facts || []).filter((f) => f && f.k && f.v).slice(0, GLANCE_ROWS * 2);
 var capFirst = (t) => t ? t.charAt(0).toUpperCase() + t.slice(1) : "";
@@ -2539,21 +2487,11 @@ var glanceClean = (g) => {
 };
 var CARD_MUST = {
   person: [["Born"]],
-  place: [["Population"]],
-  company: [["Headquarters", "CEO"]],
   structure: [["Location"]],
   film: [["Released"], ["Director", "Length", "Ratings"]],
-  show: [["First aired"], ["Network", "Seasons"]],
-  song: [["Artist"]],
-  album: [["Artist"], ["Released"]],
-  book: [["Author"]],
   game: [["Released"], ["Platforms", "Made by"]],
   band: [["Origin", "Genre"]],
-  software: [["Runs on", "Latest version", "Price"]],
-  medication: [["Used for"]],
-  product: [["Price"]],
-  recipe: [["Total time"]],
-  business: [["Hours"], ["Address"]]
+  recipe: [["Total time"]]
 };
 var CARD_ASK = [
   [/ (?:price|prices|cost|costs|how much|msrp) /, ["Price"]],
@@ -2593,14 +2531,11 @@ var cardAsks = (q, g) => {
   const s = ` ${txtWords(q).filter((w) => !own.has(w)).join(" ")} `;
   return s.length < 3 ? [] : CARD_ASK.filter(([re]) => re.test(s)).map(([, ls]) => ls);
 };
-var SRC_KIND = { GitHub: "repo", npm: "package", PyPI: "package", OpenAlex: "paper" };
-var glanceKind = (g, kind0) => cardKind(kind0 || g && g.kind) || g && g.src && SRC_KIND[g.src.t] || (/\bproduct$/.test(g && g.what || "") ? "product" : "");
-var SNIP_CUT = ["place", "company", "show", "song", "album", "book", "software", "medication", "product", "business", "package", "paper", "picture", "compare", "flights"];
+var SRC_KIND = { GitHub: "repo" };
+var glanceKind = (g, kind0) => cardKind(kind0 || g && g.kind) || g && g.src && SRC_KIND[g.src.t] || "";
 var cardGood = (g, q, kind0, off) => {
   if (!g || !g.name)
     return "no card";
-  if (SNIP_CUT.includes(glanceKind(g, kind0)))
-    return `cut ${glanceKind(g, kind0)}`;
   const has = new Set([...g.facts || [], ...Array.isArray(g.more) ? g.more : []].filter((f) => f && f.k && f.v).map((f) => f.k));
   for (const ls of cardAsks(q, g))
     if (!ls.some((l) => has.has(l)))
@@ -2613,6 +2548,9 @@ var cardGood = (g, q, kind0, off) => {
       return `no ${grp[0]}`;
   return "";
 };
+var kpCompare = () => null;
+var kpSongAsk = () => false;
+var prodGlance = () => null;
 var vsQuery = (q) => {
   const m = /^(.+?)\s+(?:vs\.?|versus|v\.?)\s+(.+)$/i.exec(String(q || "").trim().replace(/\s+/g, " "));
   if (!m)
@@ -2620,106 +2558,15 @@ var vsQuery = (q) => {
   const a = kpQuery(m[1]), b = kpQuery(m[2]);
   return a && b && a.toLowerCase() !== b.toLowerCase() ? [a, b] : null;
 };
-var CMP_BETTER = { Price: -1, Rating: 1, Battery: 1, Memory: 1, Storage: 1 };
-var cmpNum = (v) => {
-  const t = String(v || "").replace(/(\d),(?=\d{3}\b)/g, "$1"), m = /^([^\d]*?)(\d+(?:\.\d+)?)\s*([^\s\d(\u2013-]*)/.exec(t);
-  if (!m)
-    return null;
-  let n = Number(m[2]), u = `${m[1].trim()}${m[3]}`.toLowerCase();
-  if (u === "tb") {
-    n *= 1000;
-    u = "gb";
-  }
-  return Number.isFinite(n) ? { n, u } : null;
-};
-var kpCompare = (a, b) => {
-  if (!a || !b || !a.name || !b.name || a.qid && a.qid === b.qid)
-    return null;
-  const kind = cardKind(a.type);
-  if (!kind || kind !== cardKind(b.type))
-    return null;
-  return cmpRows(kind, a.name, b.name, kindFacts(kind, a.facts), kindFacts(kind, b.facts));
-};
-var cmpRows = (kind, na, nb, fa0, fb0) => {
-  const fa = new Map(fa0.map((f) => [f.k, f.v])), fb = new Map(fb0.map((f) => [f.k, f.v]));
-  const rows = CARD_KINDS[kind].filter((k) => fa.has(k) && fb.has(k)).map((k) => {
-    const va = fa.get(k), vb = fb.get(k), d = CMP_BETTER[k], x = cmpNum(va), y = cmpNum(vb);
-    const better = d && x && y && x.u === y.u && x.n !== y.n ? (x.n - y.n) * d > 0 ? -1 : 1 : 0;
-    return [k, va, vb, better];
-  }).slice(0, GLANCE_ROWS * 2);
-  return rows.length >= Math.min(3, CARD_KINDS[kind].length) ? { kind, cols: [na, nb], rows } : null;
-};
-var LYRIC_HOST = /(?:^|\.)(?:genius\.com|azlyrics\.com|musixmatch\.com|lyrics\.com|songlyrics\.com|lyricsfreak\.com|metrolyrics\.com|lyricstranslate\.com|letras\.com|letras\.mus\.br|lyrics\.az|lyricsondemand\.com|lyricsmode\.com|lyrics\.lyricfind\.com|elyrics\.net|songtexte\.com|paroles\.net)$/;
-var lyWords = (t) => txtWords(String(t || "").replace(/['\u2019]/g, ""));
-var songAct = (name, res, artist) => {
-  const nw = [...new Set(lyWords(String(name || "").replace(/\s*\([^)]*\)\s*$/, "")))], aw = lyWords(artist);
-  if (!nw.length)
-    return null;
-  for (const r of res || []) {
-    let u;
-    try {
-      u = new URL(r.url);
-    } catch {
-      continue;
-    }
-    if (!/^https?:$/.test(u.protocol))
-      continue;
-    const host = u.hostname.toLowerCase().replace(/^www\./, "");
-    let path = u.pathname.toLowerCase();
-    try {
-      path = decodeURIComponent(path);
-    } catch {}
-    if (!LYRIC_HOST.test(host) && !/\blyrics?\b/.test(`${String(r.title || "").toLowerCase()} ${path.replace(/[-_/.]+/g, " ")}`))
-      continue;
-    if (path.length < 2 || /\/(?:search|artists?)(?:\/|$)/.test(path))
-      continue;
-    const have = new Set(lyWords(`${r.title || ""} ${path}`));
-    if (nw.every((w) => have.has(w)) && aw.every((w) => have.has(w)))
-      return { t: "Lyrics", u: u.href, fix: 1 };
-  }
-  return null;
-};
 var MOBILE_ONLY = /^(?:android(?: operating system)?|ios|ipados)$/i;
 var kpTrust = (facts) => (facts || []).filter((f) => !(f && /^(?:runs on|platforms?)$/i.test(f.k) && MOBILE_ONLY.test(String(f.v || "").trim())));
 var kpGlance = (kp, q, res) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
   return { ...kp.at ? { at: kp.at } : {}, kind: cardKind(kp.type), name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kpTrust(kindFacts(kp.type, kp.facts)), kp.name, kp.name), act: cardKind(kp.type) === "song" && songAct(kp.name, res, ((kp.facts || []).find((f) => f.k === "Artist") || {}).v) || (kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }), src: { t: "Wikipedia", u: wiki }, ...Array.isArray(kp.cast) && kp.cast.length ? { cast: kp.cast.slice(0, 4) } : {}, link: wiki, ...Array.isArray(kp.more) && kp.more.length ? { more: kp.more.filter((f) => f && f.k && f.v).slice(0, 6) } : {}, x: String(kp.extract || "").slice(0, 1500), pic: (kp.p18 || kp.cover) && kp.photo ? kp.photo : "" };
 };
-var glMoney = (n, cur) => {
-  try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency: cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n);
-  } catch {
-    return `${n} ${cur}`;
-  }
-};
-var prodGlance = (p, q) => {
-  const facts = [];
-  if (p.price && p.price.lo)
-    facts.push({ k: "Price", v: p.price.hi > p.price.lo ? `${glMoney(p.price.lo, p.price.cur)}\u2013${glMoney(p.price.hi, p.price.cur)}` : glMoney(p.price.lo, p.price.cur) });
-  if (p.rating && p.rating.v)
-    facts.push({ k: "Rating", v: `${Number(p.rating.v).toFixed(1)} \u2605${p.rating.n ? ` (${Number(p.rating.n).toLocaleString("en-US")})` : ""}` });
-  if (p.rel)
-    facts.push({ k: "Released", v: p.rel });
-  if (p.brand)
-    facts.push({ k: "Made by", v: p.brand });
-  for (const [k, v] of p.specs || [])
-    facts.push({ k, v });
-  const su = p.u && typeof p.u === "object" ? p.u : {};
-  for (const f of facts) {
-    const us = su[f.k];
-    if (Array.isArray(us) && us.length)
-      f.u = us.filter((x) => typeof x === "string" && /^https?:\/\//.test(x)).slice(0, 6);
-  }
-  let host = "";
-  try {
-    host = new URL(p.url).hostname.replace(/^www\./, "");
-  } catch {}
-  const ok = /^https?:\/\//.test(p.url || "");
-  return { name: p.name, what: [p.brand, "product"].filter(Boolean).join(" "), facts: glanceFacts(kindFacts("product", facts), q, `${p.brand || ""} ${p.name}`), pic: p.pic || "", act: ok ? { t: "View product", u: p.url } : null, src: ok ? { t: host, u: p.url } : null, link: ok ? p.url : "" };
-};
 var srcGlance = (g, q) => ({ ...g, facts: glanceFacts(g.facts, q, g.name), link: g.src && g.src.u || "" });
-var LD_KIND = { recipe: "recipe", movie: "film", book: "book", app: "software", place: "business" };
-var LD_WHAT = { recipe: "Recipe", film: "Film", book: "Book", software: "App", business: "Place" };
+var LD_KIND = { recipe: "recipe", movie: "film" };
+var LD_WHAT = { recipe: "Recipe", film: "Film" };
 var ldGlance = (d, q) => {
   const kind = d && LD_KIND[d.kind];
   if (!kind || !d.title)
@@ -2877,140 +2724,6 @@ var dictQuery = (q) => {
     return { w, mode };
   }
   return null;
-};
-var PKG_NAME = "((?:@[a-z0-9][a-z0-9._-]*\\/)?[a-z0-9][a-z0-9._-]{0,100})";
-var PKG_PATS = [
-  [`(npm install|npm i|npm package|npm|yarn add|pnpm add) ${PKG_NAME}`, "npm"],
-  [`(pip3? install|pip3?|pypi) ${PKG_NAME}`, "pypi"],
-  [`(cargo add|cargo install|rust crate|crates\\.io) ${PKG_NAME}`, "crates"],
-  [`${PKG_NAME} (npm package|npm)`, "npm", true],
-  [`${PKG_NAME} (pypi|python package)`, "pypi", true],
-  [`${PKG_NAME} (rust crate|crates\\.io)`, "crates", true]
-].map(([re, eco, soft]) => [new RegExp(`^${re}$`, "i"), eco, !!soft]);
-var PKG_NOT = new Set("a access add an and audit best boy build cache calculator check ci command commands config create dev docs download error errors exec find fix for forex freeze from help how i in init install is latest link list login ls mirror my new no not of on or outdated package packages private proxy publish registry remove run scripts search show size start test the to token uninstall update upgrade use value version vs what where why with workspace workspaces yarn pip npm pnpm cargo python rust node my".split(" "));
-var pkgQuery = (q) => {
-  const s = String(q || "").trim().replace(/\s+/g, " ");
-  if (!s || s.length > 130)
-    return null;
-  for (const [re, eco, soft] of PKG_PATS) {
-    const m = re.exec(s);
-    if (!m)
-      continue;
-    const n = soft ? m[1] : m[2], how = (soft ? m[2] : m[1]).toLowerCase();
-    if (PKG_NOT.has(n.toLowerCase()))
-      return null;
-    const cmd = eco === "npm" ? `${how === "yarn add" ? "yarn add" : how === "pnpm add" ? "pnpm add" : "npm install"} ${n}` : eco === "pypi" ? `pip install ${n}` : `cargo ${how === "cargo install" ? "install" : "add"} ${n}`;
-    return { eco, n, cmd, soft };
-  }
-  return null;
-};
-var PKG_SITE = { npm: ["npm", (n) => `https://www.npmjs.com/package/${n}`], pypi: ["PyPI", (n) => `https://pypi.org/project/${n}/`], crates: ["crates.io", (n) => `https://crates.io/crates/${n}`] };
-var pkgAgo = (t, now) => {
-  const x = Date.parse(t), d = dayDiff(x, now);
-  return !Number.isFinite(x) ? "" : d <= 0 ? "released today" : d === 1 ? "released yesterday" : `released ${ageLong(x, now)}`;
-};
-var pkgAnswer = (pq, d, now = Date.now()) => {
-  if (!pq)
-    return null;
-  const [site, url] = PKG_SITE[pq.eco], p = d && d.p, ok = !!(p && p.v);
-  const n = ok ? p.n : pq.n;
-  return {
-    kind: "pkg",
-    label: `${n} \xB7 ${site}`,
-    eco: pq.eco,
-    cmd: pq.cmd,
-    url: url(n),
-    site,
-    wait: d === undefined,
-    ok,
-    value: ok ? String(p.v) : d === undefined ? "" : p && p.nf ? "Not found" : "No reply",
-    when: ok ? pkgAgo(p.t, now) : d === undefined ? "" : p && p.nf ? `no package named ${pq.n} on ${site}` : `couldn't reach ${site}`,
-    lic: ok ? String(p.lic || "") : "",
-    dl: ok && p.dl > 0 ? Number(p.dl).toLocaleString("en-US") : "",
-    dlK: ok && p.dlDays === 90 ? "Downloads, 90 days" : "Weekly downloads",
-    repo: ok && /^https?:\/\//.test(p.repo || "") ? p.repo : ""
-  };
-};
-var FLT_AIR = { united: "UA", american: "AA", "american airlines": "AA", delta: "DL", southwest: "WN", jetblue: "B6", alaska: "AS", spirit: "NK", frontier: "F9", hawaiian: "HA", allegiant: "G4", "sun country": "SY", "air canada": "AC", westjet: "WS", "british airways": "BA", lufthansa: "LH", "air france": "AF", klm: "KL", iberia: "IB", ryanair: "FR", easyjet: "U2", "aer lingus": "EI", swiss: "LX", "turkish airlines": "TK", emirates: "EK", "qatar airways": "QR", qatar: "QR", etihad: "EY", "singapore airlines": "SQ", "cathay pacific": "CX", ana: "NH", "japan airlines": "JL", "korean air": "KE", qantas: "QF", "air new zealand": "NZ", aeromexico: "AM", volaris: "Y4", "virgin atlantic": "VS", icelandair: "FI" };
-var FLT_CODES = new Set([...Object.keys(ICAO), ...Object.values(FLT_AIR)]);
-var FLT_BARE = new Set("UA AA DL WN B6 NK F9 G4 BA LH AF KL LX QR EK EY CX QF VS".split(" "));
-var fltQuery = (q) => {
-  const bare = String(q || "").trim().toLowerCase().replace(/\s+/g, " ");
-  if (!bare || bare.length > 60)
-    return null;
-  const s = bare.replace(/\b(flight status|flight tracker|flight|status|tracker|track)\b/g, " ").replace(/\s+/g, " ").trim();
-  const said = /\b(flight|track)/.test(bare);
-  const m = /^(.*?[a-z0-9]) ?(?<!\d)(\d{1,4})$/.exec(s);
-  if (!m)
-    return null;
-  const who = m[1], num = String(Number(m[2]));
-  if (num === "0")
-    return null;
-  const named = Object.hasOwn(FLT_AIR, who);
-  const code = named ? FLT_AIR[who] : who.length === 2 && FLT_CODES.has(who.toUpperCase()) ? who.toUpperCase() : "";
-  if (!code)
-    return null;
-  if (!said && (named ? m[2].length < 3 : !FLT_BARE.has(code) || m[2].length < 2))
-    return null;
-  return { n: `${code}${num}`, label: `${code} ${num}`, soft: !said };
-};
-var fltMs = (t) => Date.parse(String(t && t.utc || "").replace(" ", "T"));
-var fltClock = (t) => {
-  const m = /(\d{4})-(\d\d)-(\d\d)[ T](\d\d):(\d\d)/.exec(String(t && t.local || ""));
-  if (!m)
-    return null;
-  const h = Number(m[4]);
-  return { t: `${h % 12 || 12}:${m[5]}`, ap: h < 12 ? "AM" : "PM", day: `${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[Number(m[2]) - 1]} ${Number(m[3])}` };
-};
-var fltLate = (min) => min >= 60 ? `${Math.floor(min / 60)} h ${min % 60 ? `${min % 60} min` : ""}`.trim() : `${min} min`;
-var fltAnswer = (fq, d, now = Date.now()) => {
-  if (!fq)
-    return null;
-  const f = d && d.f, ok = !!(f && f.dep && f.arr);
-  const base = { kind: "flt", label: fq.label, wait: d === undefined, ok, url: fltUrl(fq.n.slice(0, 2), fq.n.slice(2)), nf: !!(f && f.nf) };
-  if (!ok) {
-    const [msg, why] = d === undefined ? ["", ""] : f && f.nf ? ["Not found", `no flight ${fq.label} around today`] : f && f.key ? ["Key not accepted", "check it in Settings"] : f && f.limit ? ["Limit reached", "free requests used up"] : ["No reply", "couldn't reach AeroDataBox"];
-    return { ...base, msg, why };
-  }
-  const side = (m) => {
-    const act = m.rwy || m.rev || m.pred, sc = fltClock(m.sch), ac = fltClock(act), late = Math.round((fltMs(act) - fltMs(m.sch)) / 60000);
-    const shown = ac || sc;
-    return { code: m.code, city: m.city, t: shown ? shown.t : "\u2013", ap: shown ? shown.ap : "", day: (sc || ac || {}).day || "", was: sc && ac && (sc.t !== ac.t || sc.ap !== ac.ap) ? `${sc.t} ${sc.ap}` : "", late: Number.isFinite(late) ? late : null, ms: fltMs(act || m.sch), gate: [m.term ? `Terminal ${m.term}` : "", m.gate ? `Gate ${m.gate}` : "", m.belt ? `Belt ${m.belt}` : ""].filter(Boolean).join(" \xB7 ") };
-  };
-  const dep = side(f.dep), arr = side(f.arr), st = String(f.status || "");
-  const air = /^(EnRoute|Departed|Approaching)$/.test(st), done = st === "Arrived";
-  const late = air || done ? arr.late : dep.late;
-  let chip, tone = "";
-  if (/^Cancell?ed/.test(st)) {
-    chip = st === "CanceledUncertain" ? "Likely canceled" : "Canceled";
-    tone = "bad";
-  } else if (st === "Diverted") {
-    chip = "Diverted";
-    tone = "bad";
-  } else if (done) {
-    chip = late >= 15 ? `Arrived ${fltLate(late)} late` : "Arrived";
-    tone = late >= 15 ? "late" : "good";
-  } else if (air) {
-    chip = late >= 15 ? `In the air \xB7 ${fltLate(late)} late` : "In the air";
-    tone = late >= 15 ? "late" : "good";
-  } else if (late >= 15) {
-    chip = `Delayed ${fltLate(late)}`;
-    tone = "late";
-  } else if (st === "Delayed") {
-    chip = "Delayed";
-    tone = "late";
-  } else if (st === "Boarding") {
-    chip = "Boarding";
-    tone = "good";
-  } else if (st === "GateClosed")
-    chip = "Gate closed";
-  else if (late !== null) {
-    chip = "On time";
-    tone = "good";
-  } else
-    chip = "Scheduled";
-  const at = done ? 1 : air && arr.ms > dep.ms ? Math.min(0.95, Math.max(0.05, (now - dep.ms) / (arr.ms - dep.ms))) : 0;
-  return { ...base, label: f.airline ? `${fq.label} \xB7 ${f.airline}` : fq.label, chip, tone, at, dep, arr, day: dep.day };
 };
 var dictAnswer = (d, mode = "def") => {
   if (!d || !d.w || !Array.isArray(d.pos) || !d.pos.length)
@@ -4996,24 +4709,17 @@ var SNIP_TYPES = [
   { t: "weather", k: ["wx"], how: "live", gate: 1 },
   { t: "stocks", k: ["stk"], how: "live", gate: 1 },
   { t: "dictionary", k: ["dict"], how: "live", gate: 1 },
-  { t: "flights", k: ["flt"], how: "live", gate: 1 },
   { t: "versions", k: ["version"], how: "live", gate: 1 },
   { t: "facts", k: ["fact"], how: "live", gate: 1 },
   { t: "course", k: ["cmu"], how: "live", gate: 1 },
   { t: "food", k: ["food"], how: "live", gate: 1 },
   { t: "almanac", k: ["cal"], how: "live", gate: 1 },
   { t: "constants", k: ["const"], how: "live", gate: 1 },
-  { t: "compare", k: ["compare"], how: "live" },
   { t: "sports", k: ["sports"], how: "live" },
-  { t: "picture", k: ["pic"], how: "live" },
   { t: "ai", k: ["ai", "nosnip", "steps", "timeline", "chart"], how: "words" },
-  ...["person", "place", "company", "structure", "film", "show", "song", "album", "book", "game", "band", "software", "medication", "product", "business", "repo", "paper"].map((t) => ({ t, k: [t], how: "live" })),
-  { t: "recipe", k: ["recipe", "recipes"], how: "live" },
-  { t: "package", k: ["package", "pkg"], how: "live" }
+  ...["person", "structure", "film", "game", "band", "repo"].map((t) => ({ t, k: [t], how: "live" })),
+  { t: "recipe", k: ["recipe", "recipes"], how: "live" }
 ];
-for (const t of SNIP_TYPES)
-  if (SNIP_CUT.includes(t.t))
-    t.cut = 1;
 var snipTypeOf = (kind, a) => {
   if (kind === "pattern" && a)
     return /tracking number/i.test(a.label || "") ? "tracking" : /^time\b/i.test(a.label || "") ? "time" : "patterns";
@@ -5038,11 +4744,6 @@ var snipWord = (q, now = Date.now(), fx = null) => {
   const s = String(q || "").trim();
   if (!s || s.length > 200 || s.startsWith("!"))
     return "";
-  const pq = pkgQuery(s), fq = fltQuery(s);
-  if (pq && !pq.soft)
-    return "package";
-  if (fq && !fq.soft)
-    return "flights";
   const a = answer(s, now, { fx });
   if (a)
     return snipTypeOf(a.kind, a);
@@ -5064,12 +4765,6 @@ var snipWord = (q, now = Date.now(), fx = null) => {
     return "dictionary";
   if (wdQuery(s))
     return "facts";
-  if (pq)
-    return "package";
-  if (fq)
-    return "flights";
-  if (vsQuery(s))
-    return "compare";
   if (shapeOf(s) === "recipe" && !filterSite(s))
     return "recipe";
   return "";
@@ -5235,14 +4930,12 @@ var cardUseful = (c, q = "", o = {}) => {
   const now = o.now || Date.now(), off = Array.isArray(o.off) ? o.off : [];
   const glance = !!(c.name && Array.isArray(c.facts) && c.kind !== "info" && !["stk", "wx", "sports"].includes(c.kind));
   const type = glance ? "" : snipTypeOf(c.kind, c);
-  if (type && SNIP_CUT.includes(type))
-    return `cut ${type}`;
   if (type && off.includes(type))
     return `off ${type}`;
   const W = glance ? ufGlance(c, String(q || ""), o, now) : ufAnswer(c, String(q || ""), o, now);
   return W;
 };
-cardGood.live = { SNIP_CUT, cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity, cstQuery, cstAnswer };
+cardGood.live = { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity, cstQuery, cstAnswer };
 var TM_UNIT = { h: 3600, hr: 3600, hrs: 3600, hour: 3600, hours: 3600, m: 60, min: 60, mins: 60, minute: 60, minutes: 60, s: 1, sec: 1, secs: 1, second: 1, seconds: 1 };
 var TM_PART = /(\d{1,3}(?:\.\d+)?|an?|half an?) ?(hours?|hrs?|h|minutes?|mins?|m|seconds?|secs?|s)(?![a-z])/g;
 var tmDur = (s) => {
@@ -5314,7 +5007,7 @@ import { lookup } from "node:dns/promises";
 import { createServer as netServer } from "node:net";
 
 // task 240: the one card gate and the live types' rules, shared with the page (answers/13-snip.js puts them on cardGood)
-export const { SNIP_CUT, cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, pkgQuery, pkgAnswer, fltQuery, fltAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity, cstQuery, cstAnswer } = cardGood.live;
+export const { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity, cstQuery, cstAnswer } = cardGood.live;
 
 const INFO_HTML =
   `<div class="command-result"><p>Tidies result titles and loads sharper news/video thumbnails on every search page.</p></div>`;
@@ -6017,25 +5710,11 @@ export const cmuFor = async (id, now = Date.now()) => {
 // article (spec 3). Facts per type from the item's own "instance of" (P31) values, no subclass walking.
 const KP_TYPES = [
   ["person", ["Q5"], [["Born", "P569"], ["Died", "P570"], ["Known for", "P800|P106", 2]]],
-  ["place", ["Q515", "Q1093829", "Q5119", "Q486972", "Q1549591", "Q3957", "Q532", "Q6256", "Q35657", "Q15284"], [["Country", "P17"], ["Population", "P1082"], ["Area", "P2046"]]],
-  ["company", ["Q4830453", "Q6881511", "Q783794", "Q891723", "Q43229", "Q167037"], [["Founded", "P571"], ["CEO", "P169"], ["Headquarters", "P159"]]],
   ["structure", ["Q41176", "Q811979", "Q12518", "Q12280", "Q570116", "Q2319498", "Q839954"], [["Location", "P131"], ["Height", "P2048"], ["Opened", "P1619|P571"], ["Architect", "P84"]]],
   ["film", ["Q11424"], [["Released", "P577"], ["Director", "P57"], ["Length", "P2047"]]],
-  // v220 (NEXT task 21: same fields for every card of a kind): TV series were "films" (Released/Director/Running
-  // time, which series rarely have, so each showed a different leftover); a show's own fields
-  ["show", ["Q5398426", "Q581714", "Q117467246"], [["First aired", "P580", 1, "year"], ["Network", "P449"], ["Seasons", "P2437"]]],
   // v231 (task 41(c)): apps, programs and programming languages are one kind, software (task 176: + software library,
   // so "JavaScript library" items like Lodash reach it by the subclass walk)
-  ["software", ["Q9143", "Q7397", "Q166142", "Q620615", "Q1639024", "Q218616", "Q188860"], [["Made by", "P178|P287|P170"], ["Latest version", "P348"], ["Runs on", "P306", 3]]],
   // v234 (Round 2 rule 10): animal (taxon) and "any other" kinds are cut: no card fields, only the meanings row data
-  // Medicines: what it treats, then ONE risk row (v104, the user: medication gets one key-risk row; Wikidata's side
-  // effects, best-ranked first, labelled as what they are)
-  ["medication", ["Q12140", "Q28885102"], [["Used for", "P2175", 2], ["Side effects", "P1909", 2]]],
-  // Works (v140, ⚑: "Something" showed no facts: songs, albums, books, games and shows had no type). Songs and
-  // albums: who, on what, when (year: a glance), how long
-  ["song", ["Q7366", "Q134556", "Q105543609", "Q2188189", "Q207628", "Q55850593"], [["Artist", "P175", 2], ["Album", "P361"], ["Released", "P577", 1, "year"], ["Length", "P2047"]]],
-  ["album", ["Q482994", "Q208569", "Q209939", "Q169930", "Q222910", "Q1242743"], [["Artist", "P175", 2], ["Released", "P577", 1, "year"], ["Label", "P264"]]],
-  ["book", ["Q7725634", "Q571", "Q8261", "Q47461344", "Q277759"], [["Author", "P50", 2], ["Published", "P577", 1, "year"], ["Series", "P179"]]],
   ["game", ["Q7889"], [["Made by", "P178"], ["Released", "P577", 1, "year"], ["Platforms", "P400", 3]]],
   ["band", ["Q215380", "Q2088357", "Q5741069"], [["Origin", "P740"], ["Formed", "P571", 1, "year"], ["Genre", "P136", 2]]],
 ];
@@ -6045,17 +5724,10 @@ const KP_TYPES = [
 // card leaves empty, and only when a shown result says that value (page/09l snipMore); never a card row.
 export const KP_SPARE = {
   person: [["Spouse", "P26", 1], ["Born in", "P19"]],
-  place: [["Capital", "P36"], ["Language", "P37", 2]],
-  company: [["Founded by", "P112", 2], ["Owned by", "P127"]],
   structure: [["Owned by", "P127"], ["Built by", "P193"]],
   film: [["Starring", "P161", 2], ["Written by", "P58", 2], ["Music by", "P86"]],
-  show: [["Created by", "P170", 2], ["Starring", "P161", 2]],
-  song: [["Written by", "P86|P676", 2], ["Producer", "P162", 2]],
-  album: [["Producer", "P162", 2], ["Genre", "P136", 2]],
-  book: [["Genre", "P136", 2], ["Publisher", "P123"]],
   game: [["Series", "P179"], ["Genre", "P136", 2]],
   band: [["Members", "P527", 3], ["Label", "P264"]],
-  software: [["Written in", "P277", 2], ["License", "P275"]],
 };
 const kpRows = (cl, defs) => {
   const rows = [];
@@ -6067,20 +5739,6 @@ const kpRows = (cl, defs) => {
   }
   return rows;
 };
-// Products (phones, laptops, consoles, cars, cameras…): any item with a manufacturer or brand that isn't one of the
-// types above. Wikidata gives the dates and a few specs; the Wikipedia infobox fills in the rest (kpInfobox).
-const KP_PRODUCT = ["product", [], [["Released", "P577|P571"], ["Price", "P2284"], ["Made by", "P176|P1716"], ["Processor", "P880"], ["Memory", "P2928"], ["OS", "P306", 2]]];
-// Task 176 (card exam probe.m165: medication 0/6 and software/repo/package mostly no card): Wikidata types most medicines
-// "chemical compound" / "group of stereoisomers" (ibuprofen, metformin...) and most open programs only "free software" /
-// "open-source software" (Neovim, Ollama, LibreOffice, Pi-hole...), none of them a card kind, so those got no card at all.
-// Asked last, after the subclass walk (a specific type wins: a free game stays a game): an ATC code (P267) is given to medicines only; the
-// licence-kind types are software.
-const KP_SOFT_LATE = ["Q341", "Q1130645", "Q506883"];
-const kpLate = (p31, cl) => (cl.P267 ? KP_TYPES.find(([k]) => k === "medication") : p31.some((x) => KP_SOFT_LATE.includes(x)) ? KP_TYPES.find(([k]) => k === "software") : null) || null;
-// ...and such a medicine's own description is that chemistry class ("chemical compound"): it says "medication" instead,
-// the word its card is shown as and that drug pages say (kpAgree looks for a description word in the results)
-const kpDesc = (type, d) => (type === "medication" && /^(?:chemical compound|group of stereoisomers|type of chemical entity|chemical substance|pharmaceutical compound)$/i.test(String(d).trim()) ? "medication" : d);
-const KP_ORDER = ["Price", "Released", "Made by", "Processor", "Graphics", "Memory", "Storage", "Display", "Battery", "Camera", "OS", "Engine", "Weight"];
 // entity JSON (wbgetentities) -> {type, rows: [{k, prop, vals: [wdValue...], max}], image, title}
 // up: {P31 value: its own "subclass of" (P279) values}, asked only when no P31 value is a known type
 // (Golden Gate Bridge is a "suspension bridge", which is a subclass of "bridge")
@@ -6088,83 +5746,17 @@ export const kpPlan = (ent, up0) => {
   const up = up0 || {};
   const cl = (ent && ent.claims) || {};
   const p31 = wdBest(cl.P31).map(wdValue).filter((v) => v && v.id).map((v) => v.id);
-  const t = KP_TYPES.find(([, ids]) => p31.some((x) => ids.includes(x))) || ((cl.P176 || cl.P1716) && KP_PRODUCT) || KP_TYPES.find(([, ids]) => p31.some((x) => (up[x] || []).some((y) => ids.includes(y)))) || (up0 ? kpLate(p31, cl) : null); // after the subclass walk (kpCard passes up)
+  const t = KP_TYPES.find(([, ids]) => p31.some((x) => ids.includes(x))) || KP_TYPES.find(([, ids]) => p31.some((x) => (up[x] || []).some((y) => ids.includes(y)))); // after the subclass walk (kpCard passes up)
   const rows = kpRows(cl, t ? t[2] : []); // v234: no KP_ANY, the "other" kind is cut (rule 10)
   const spare = t ? kpRows(cl, KP_SPARE[t[0]]) : [];
   const site = wdBest(cl.P856).map(wdValue).find((x) => typeof x === "string") || "";
   const img = wdBest(cl.P18).map((c) => c.mainsnak.datavalue.value).find((x) => typeof x === "string");
   const title = ent && ent.sitelinks && ent.sitelinks.enwiki && ent.sitelinks.enwiki.title;
-  // task 175: an album's (or single's) MusicBrainz release group = its Cover Art Archive cover; a film/show's first 4
-  // cast members with the role they play (P453 qualifier), for the picture card's cast row
-  const mb = wdBest(cl.P436).map(wdValue).find((x) => typeof x === "string" && /^[0-9a-f-]{36}$/.test(x)) || "";
-  const cast = t && (t[0] === "film" || t[0] === "show") ? wdBest(cl.P161).slice(0, 4).map((c) => { const v = wdValue(c), r = c.qualifiers && c.qualifiers.P453 && c.qualifiers.P453[0] && c.qualifiers.P453[0].datavalue && c.qualifiers.P453[0].datavalue.value; return v && v.id ? { id: v.id, role: (r && r.id) || "" } : null; }).filter(Boolean) : [];
-  return { type: t ? t[0] : "", rows, spare, image: img || "", title: title || "", p31, site, mb, cast };
+  return { type: t ? t[0] : "", rows, spare, image: img || "", title: title || "", p31, site };
 };
 // Units and currencies read by their English label (no guessed item ids)
 const CUR_SYM = { "united states dollar": "$", "euro": "€", "pound sterling": "£", "japanese yen": "¥", "canadian dollar": "CA$", "australian dollar": "A$", "indian rupee": "₹", "renminbi": "CN¥" };
 const UNIT_ABBR = { "gigabyte": "GB", "megabyte": "MB", "terabyte": "TB", "kilobyte": "KB", "gibibyte": "GiB", "mebibyte": "MiB", "gram": "g", "kilogram": "kg", "millimetre": "mm", "centimetre": "cm", "inch": "in", "milliampere hour": "mAh", "watt": "W", "gigahertz": "GHz", "megahertz": "MHz", "megapixel": "MP" };
-// ----- Wikipedia infobox -> [{k, v}] (product specs). Wikitext of the article's lead section; values cleaned of
-// references, links and templates; dates from {{Start date|2023|9|22}} etc. written like Wikidata's ("Sep 22, 2023").
-const IB_KEYS = [["Released", /^(?:release_?date|released|first_?release|launch_?date|date_?released|introduced|introductory_?date)$/], ["Price", /^(?:price|introductory_?price|launch_?price|msrp|retail_?price|price_?launch|introductory_?price_?us)$/], ["Made by", /^(?:manufacturer|maker)$/], ["Processor", /^(?:cpu|soc|processor|chipset)$/], ["Graphics", /^(?:gpu|graphics)$/], ["Memory", /^(?:memory|ram)$/], ["Storage", /^(?:storage|internal_?storage)$/], ["Display", /^(?:display|screen)$/], ["Battery", /^battery$/], ["Camera", /^(?:camera|rear_?camera|primary_?camera)$/], ["OS", /^(?:os|operating_?system|operatingsystem)$/], ["Engine", /^engine$/], ["Weight", /^(?:weight|mass)$/]];
-const MON3 = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const ibDate = (a) => {
-  const n = a.filter((x) => !x.includes("=")).map((x) => x.trim()).filter(Boolean);
-  const y = +n[0], m = +n[1], d = +n[2];
-  if (!(y > 1000)) return "";
-  return m >= 1 && m <= 12 ? (d >= 1 && d <= 31 ? `${MON3[m - 1]} ${d}, ${y}` : `${MON3[m - 1]} ${y}`) : String(y);
-};
-const ibTpl = (name, a) => {
-  const t = name.trim().toLowerCase();
-  if (/^(?:start date|end date|release date|film date|start date and age|end date and age|date|birth date|dts)$/.test(t)) return ibDate(a);
-  if (/^(?:us\$|usd)$/.test(t)) return `$${(a[0] || "").trim()}`;
-  if (/^(?:€|eur|euro)$/.test(t)) return `€${(a[0] || "").trim()}`;
-  if (/^(?:£|gbp)$/.test(t)) return `£${(a[0] || "").trim()}`;
-  if (/^(?:¥|jpy|yen)$/.test(t)) return `¥${(a[0] || "").trim()}`;
-  if (t === "convert" || t === "cvt") return `${(a[0] || "").trim()} ${(a[1] || "").trim()}`;
-  if (/^(?:nowrap|nobr|small|abbr|tooltip|nowrap begin|lang-?\w*|resize)$/.test(t)) return (t.startsWith("lang") && a.length > 1 ? a[1] : a[0]) || "";
-  if (t === "nbsp" || t === "sp") return " ";
-  if (/^(?:ubl|unbulleted list|plainlist|plain list|flatlist|hlist|bulleted list|ubil|br separated entries)$/.test(t)) return a.filter((x) => !/^\s*\w+\s*=/.test(x)).join("\n");
-  return "";
-};
-export const ibClean = (v) => {
-  let s = String(v || "").replace(/<!--[\s\S]*?-->/g, "").replace(/<ref[^>]*\/>/gi, "").replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, "");
-  s = s.replace(/\[\[(?:File|Image):[^\]]*\]\]/gi, "").replace(/\[\[([^\]|]*)\|([^\]]*)\]\]/g, "$2").replace(/\[\[([^\]]*)\]\]/g, "$1");
-  for (let i = 0; i < 8 && /\{\{[^{}]*\}\}/.test(s); i++) s = s.replace(/\{\{([^{}]*)\}\}/g, (_, x) => { const [n, ...a] = x.split("|"); return ibTpl(n, a); });
-  s = s.replace(/\{\{|\}\}/g, "").replace(/\[https?:\/\/\S+\s+([^\]]+)\]/g, "$1").replace(/\[https?:\/\/\S+\]/g, "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/'{2,}/g, "").replace(/&nbsp;/g, " ").replace(/&ndash;/g, "–").replace(/&amp;/g, "&");
-  s = s.split("\n").map((x) => x.replace(/^[*#:;\s]+/, "").trim()).filter(Boolean).join(", ");
-  s = s.replace(/\s+/g, " ").replace(/\s+,/g, ",").replace(/,(\s*,)+/g, ",").replace(/^[,;\s]+|[,;:\s]+$/g, "").replace(/\(\s*\)/g, "").trim();
-  if (s.length > 140) s = `${s.slice(0, 140).replace(/[\s,;]+\S*$/, "")}…`;
-  return s;
-};
-export const kpInfobox = (wikitext) => {
-  const w = String(wikitext || ""), at = w.search(/\{\{\s*Infobox/i);
-  if (at < 0) return [];
-  let depth = 0, end = w.length;
-  for (let i = at; i < w.length - 1; i++) {
-    if (w[i] === "{" && w[i + 1] === "{") { depth++; i++; } else if (w[i] === "}" && w[i + 1] === "}") { depth--; i++; if (!depth) { end = i - 1; break; } }
-  }
-  const body = w.slice(at + 2, end), parts = [];
-  let d = 0, cur = "";
-  for (let i = 0; i < body.length; i++) {
-    const c = body[i], two = body.slice(i, i + 2);
-    if (two === "{{" || two === "[[") { d++; cur += two; i++; continue; }
-    if (two === "}}" || two === "]]") { d--; cur += two; i++; continue; }
-    if (c === "|" && d === 0) { parts.push(cur); cur = ""; continue; }
-    cur += c;
-  }
-  parts.push(cur);
-  const out = [];
-  for (const p of parts.slice(1)) {
-    const eq = p.indexOf("=");
-    if (eq < 0) continue;
-    const key = p.slice(0, eq).trim().toLowerCase().replace(/[\s-]+/g, "_");
-    const hit = IB_KEYS.find(([, re]) => re.test(key));
-    if (!hit || out.some((f) => f.k === hit[0])) continue;
-    const v = ibClean(p.slice(eq + 1));
-    if (v) out.push({ k: hit[0], v });
-  }
-  return out;
-};
 export const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
 const UNIT_NAME = { Q11573: ["m", 1], Q712226: ["km²", 1], Q25343: ["m²", 1e-6], Q7727: ["min", 1], Q11574: ["s", 1], Q174728: ["cm", 1] };
 // One fact's text (labels: {Qid: name}); dates as written, "as of" for population, imperial next to metric
@@ -6205,46 +5797,6 @@ export const fillStatus = () => {
   for (const src of ["s", "a", "m"]) for (const [k, e] of Object.entries(FILL[src] || {})) out[`${src}.${k}`] = `n${e.n} ${Object.entries(e.f).map(([f, c]) => `${f.replace(/ /g, "_")}=${c}`).join(" ")}`;
   return out;
 };
-// v291 (task 41, Round 2 rule 13 "drug card": Used for / Common side effects from official labels): the FDA's drug
-// label (openFDA, public, no key) for a medication card. Side effects = the label's own "most common adverse
-// reactions" list (first 3); Used for = an OTC label's Purpose line ("Pain reliever/fever reducer"). Anything the
-// label doesn't state in those words keeps Wikidata's value (prescription "Used for" stays Wikidata's: label
-// indications are paragraphs, not a glance value).
-export const fdaUrl = (name) => {
-  const n = String(name || "").toLowerCase().replace(/[^a-z0-9 -]/g, "").trim().slice(0, 60);
-  if (n.length < 3) return "";
-  return `https://api.fda.gov/drug/label.json?search=${encodeURIComponent(`openfda.generic_name:"${n}"`)}+${encodeURIComponent(`openfda.brand_name:"${n}"`)}&limit=5`;
-};
-const fdaStr = (x) => (Array.isArray(x) ? x.join(" ") : String(x || "")).replace(/\s+/g, " ").trim();
-export const fdaSide = (text) => {
-  const t = fdaStr(text).replace(/≥|>=|&gt;/g, ">");
-  const m = /most (?:common|frequent|commonly (?:reported|observed)) (?:adverse (?:reactions?|events?)|side effects)\b(?:\s*\([^)]*\))?(?:[^.:;]{0,160}?)\b(?:are|were|is|was|include|included|includes)\s*:?\s*([^.;]{3,300})/i.exec(t);
-  if (!m) return [];
-  const out = [];
-  for (let x of m[1].replace(/\([^)]*\)/g, "").replace(/\[[^\]]*\]/g, "").split(/,|\band\b|\bor\b/)) {
-    x = x.replace(/^\s*(?:and|or)\s+/i, "").replace(/\s*\d+(?:\.\d+)?\s*%.*$/, "").trim().toLowerCase();
-    if (x.length < 3 || x.length > 40 || /\b(?:placebo|patients?|incidence|trials?|studies|treated|compared|greater|than)\b/.test(x)) continue;
-    if (!out.includes(x)) out.push(x);
-    if (out.length === 3) break;
-  }
-  return out;
-};
-export const fdaPurpose = (purpose) => {
-  const p = fdaStr(purpose).replace(/^purposes?\s*:?\s*/i, "").replace(/\s*\*.*$/, "").trim();
-  return p.length >= 3 && p.length <= 60 && !/[.;]/.test(p) ? p.charAt(0).toUpperCase() + p.slice(1) : "";
-};
-// openFDA answer JSON -> {used, side} (each "" when no label says it plainly)
-export const fdaFacts = (j) => {
-  const rs = (j && Array.isArray(j.results) ? j.results : []);
-  let side = [], used = "";
-  for (const r of rs) {
-    if (!side.length) side = fdaSide(r.adverse_reactions);
-    if (!used) used = fdaPurpose(r.purpose);
-  }
-  return { used, side: side.join(", ") };
-};
-// One meaning's card data (glance card) from its Wikidata item: h = {id, label, description}, ent = the item with
-// claims + enwiki sitelink. Shared by the search's top item, the other likely meanings and a tap on a meaning (v135).
 // Meanings besides the top item whose cards come in the first answer: what a phone's swipe row shows without
 // scrolling (the rest load on tap)
 const KP_MORE = 3;
@@ -6260,16 +5812,10 @@ const kpCard = async (h, ent) => {
   if (!plan.title) why("kp", "no English Wikipedia article");
   if (plan.title) {
     const ids = [...new Set([...plan.rows, ...(plan.spare || [])].flatMap((r) => r.vals.flatMap((x) => x.id ? [x.id] : x.unit && /^Q\d+$/.test(x.unit) && !UNIT_NAME[x.unit] ? [x.unit] : [])))].slice(0, 30);
-    const prod = plan.type === "product", maker = prod && (plan.rows.find((r) => r.k === "Made by") || { vals: [] }).vals.find((x) => x.id);
     const page = encodeURIComponent(plan.title.replace(/ /g, "_"));
-    const fu = plan.type === "medication" ? fdaUrl(h.label || plan.title) : "";
-    const [lab, sum, raw, mk, fda, cast] = await Promise.all([
+    const [lab, sum] = await Promise.all([
       ids.length ? wdGet({ action: "wbgetentities", ids: ids.join("|"), props: "labels", languages: "en|mul" }) : null,
       net(`https://en.wikipedia.org/api/rest_v1/page/summary/${page}`, { timeout: 3000, max: 200000, accept: "application/json", headers: WD_UA }),
-      prod ? net(`https://en.wikipedia.org/w/index.php?title=${page}&action=raw&section=0`, { timeout: 3000, max: 400000, headers: WD_UA }) : null,
-      maker ? wdGet({ action: "wbgetclaims", entity: maker.id, property: "P856" }) : null,
-      fu ? net(fu, { timeout: 2500, max: 3_000_000, accept: "application/json" }).catch(() => null) : null,
-      plan.cast && plan.cast.length ? pcCast(plan.cast).catch(() => []) : [],
     ]);
     const labels = {};
     for (const id of ids) { const ls = lab && lab.entities && lab.entities[id] && lab.entities[id].labels, l = ls && (ls.en || ls.mul); if (l) labels[id] = l.value; }
@@ -6277,36 +5823,12 @@ const kpCard = async (h, ent) => {
     try { sj = sum.status === 200 ? JSON.parse(sum.text) : null; } catch {}
     let facts = plan.rows.map((r) => ({ k: r.k, v: kpText(r, labels) })).filter((f) => f.v);
     let more = (plan.spare || []).map((r) => ({ k: r.k, v: kpText(r, labels) })).filter((f) => f.v);
-    // Medications: the FDA label's words win where it states them plainly (v291)
-    if (fu) {
-      let fj = null;
-      try { fj = fda && fda.status === 200 ? JSON.parse(fda.text) : null; } catch {}
-      const ff = fdaFacts(fj);
-      for (const [k, v] of [["Used for", ff.used], ["Side effects", ff.side]]) {
-        if (!v) continue;
-        const at = facts.findIndex((x) => x.k === k);
-        if (at >= 0) facts[at] = { k, v }; else facts.push({ k, v });
-      }
-      facts.sort((a, b) => (a.k === "Used for" ? 0 : 1) - (b.k === "Used for" ? 0 : 1));
-      if (!ff.side) why("kp-fda", fda ? (fda.status === 200 ? "no common-side-effects line" : `http ${fda.status || "no answer"}`) : "not asked");
-    }
-    // Products: the infobox adds what Wikidata lacks (specs, launch price); its official sites back the panel up
-    const hosts = [];
-    if (prod) {
-      const ib = raw && raw.status === 200 ? kpInfobox(raw.text) : [];
-      for (const f of ib) if (!facts.some((x) => x.k === f.k)) facts.push(f);
-      facts.sort((a, b) => KP_ORDER.indexOf(a.k) - KP_ORDER.indexOf(b.k));
-      const ms = mk && mk.claims ? wdBest(mk.claims.P856).map(wdValue).find((x) => typeof x === "string") : "";
-      for (const u of [plan.site, ms]) { const h = u && hostOf(u); if (h && !hosts.includes(h)) hosts.push(h); }
-      if (!ib.length) why("kp-specs", raw ? `infobox ${raw.status === 200 ? "not found" : `http ${raw.status || "no answer"}`}` : "not asked");
-    }
-    const photo = (plan.mb && (plan.type === "album" || plan.type === "song") ? caaUrl(plan.mb) : "") || (plan.image ? commonsUrl(plan.image) : sj && sj.thumbnail && sj.thumbnail.source || "");
-    why("kp", [!plan.type && "type not known", !facts.length && "no facts", !(sj && sj.extract) && `Wikipedia summary ${sum.status ? `http ${sum.status}` : "no answer"}`, !photo && "no photo", photo && !_sign && "no image signer"].filter(Boolean).join(", ") || "ok");
+    why("kp", [!plan.type && "type not known", !facts.length && "no facts", !(sj && sj.extract) && `Wikipedia summary ${sum.status ? `http ${sum.status}` : "no answer"}`].filter(Boolean).join(", ") || "ok");
     // v234 (Round 2 rule 10): a cut kind (no KP_TYPES / product type: taxa, planets, concepts...) keeps qid, title,
     // name, desc and extract (the meanings row and its shares use them) but has no card fields: the page shows no card
     if (!plan.type) facts = more = [];
     try { if (plan.type && !probeKind(h.label || plan.title)) { fillAdd("s", plan.type, kindFacts(plan.type, facts)); fillAdd("m", plan.type, more); } } catch {}
-    v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: kpDesc(plan.type, h.description || (sj && sj.description) || ""), extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, ...(more.length ? { more } : {}), site: /^https?:\/\//.test(plan.site) ? plan.site : "", photo: photo && _sign ? pcUrl(photo) : "", p18: !!plan.image, ...(photo && plan.mb && photo === caaUrl(plan.mb) ? { cover: true } : {}), ...(cast && cast.length ? { cast } : {}), ...(hosts.length ? { hosts } : {}) };
+    v = { qid: h.id, title: plan.title, name: h.label || plan.title, type: plan.type, desc: h.description || (sj && sj.description) || "", extract: sj && typeof sj.extract === "string" ? sj.extract : "", facts, ...(more.length ? { more } : {}), site: /^https?:\/\//.test(plan.site) ? plan.site : "" };
   }
   return v;
 };
@@ -6847,7 +6369,7 @@ export const productFor = async (q, urls, check = publicUrl, titles = []) => {
   _prodQ.set(qk, { t: t0, p, u: new Set(urls) });
   return p;
 };
-const LD_KINDS = { recipe: "recipe", movie: "film", book: "book", app: "software", place: "business" };
+const LD_KINDS = { recipe: "recipe", movie: "film" };
 const LDQ = new Lru(300);
 export const ldFor = (q) => LDQ.get(String(q || "").toLowerCase()) || null;
 // Round 5 recipes (task 85, SPEC.md Category cards 11): an "x recipe" search compares recipes, not one recipe's facts: up to 3
@@ -6896,7 +6418,7 @@ const productRun = async (q, urls, check, key, titles = []) => {
     if (p) p.ru = x.u; // task 41 rule 13: the result it came from (pg.url may be a redirect's end)
     if (p) { PROD_H.add(x.h); if (PROD_H.size > 2000) PROD_H.delete(PROD_H.values().next().value); }
     if (pg && pg.html) try { frs[us.indexOf(x)] = filmRating(pg.html, x.h); } catch {}
-    if (pg && pg.html && (!p || rcp)) try { const d = qvFrom(pg.html, pg.url); if (rcp) rcs[us.indexOf(x)] = recipeRow(d, x.u, DRINK_RE.test(q)); if (!p && d && LD_KINDS[d.kind] && d.title && d.facts.length >= 2) lds[us.indexOf(x)] = { kind: d.kind, title: d.title, facts: d.facts.slice(0, 8), url: pg.url, ru: x.u, ...(d.img && pcUrl(d.img) ? { pic: pcUrl(d.img) } : {}) }; } catch {}
+    if (pg && pg.html && (!p || rcp)) try { const d = qvFrom(pg.html, pg.url); if (rcp) rcs[us.indexOf(x)] = recipeRow(d, x.u, DRINK_RE.test(q)); if (!p && d && LD_KINDS[d.kind] && d.title && d.facts.length >= 2) lds[us.indexOf(x)] = { kind: d.kind, title: d.title, facts: d.facts.slice(0, 8), url: pg.url, ru: x.u }; } catch {}
     return p;
   }));
   // v220 (NEXT task 21): the first top page (in the results' order) whose JSON-LD names its kind (a recipe, film, book,
@@ -6952,18 +6474,13 @@ export const starsFor = async (urls, check = publicUrl) => {
 };
 
 
-// ===== Glance card sources for software and papers (v104): a top result that IS a repo, package or paper =====
+// ===== Glance card source for software (v104): a top result that IS a repo (task 348: packages and papers were cut) =====
 // The top results decide (the search is about that thing when its own page ranks there); one API call each, cached
 // like every card. -> {name, what, facts: [{k, v}], act: {t, u}, src: {t, u}} or null
 export const srcKind = (u) => {
   let x; try { x = new URL(u); } catch { return null; }
   const h = x.hostname.replace(/^www\./, "").toLowerCase(), p = x.pathname.split("/").filter(Boolean).map(decodeURIComponent);
   if (h === "github.com" && p.length >= 2 && !/^(?:orgs|topics|search|features|marketplace|sponsors|settings|about|collections|trending|login|enterprise)$/.test(p[0])) return { kind: "github", id: `${p[0]}/${p[1].replace(/\.git$/, "")}` };
-  if (h === "npmjs.com" && p[0] === "package" && p[1]) return { kind: "npm", id: p[1].startsWith("@") && p[2] ? `${p[1]}/${p[2]}` : p[1] };
-  if (h === "pypi.org" && p[0] === "project" && p[1]) return { kind: "pypi", id: p[1] };
-  if (h === "doi.org" && p.length >= 2) return { kind: "paper", id: p.join("/") };
-  const d = /(?:^|\/)(10\.\d{4,9}\/[^\s?#]+)/.exec(x.pathname);
-  if (/(?:arxiv\.org|acm\.org|ieee\.org|springer\.com|sciencedirect\.com|nature\.com|wiley\.com|plos\.org|pnas\.org|science\.org)$/.test(h) && d) return { kind: "paper", id: d[1] };
   return null;
 };
 const ago = (t, now = Date.now()) => { const d = Math.max(0, (now - Date.parse(t)) / 86400000); return !Number.isFinite(d) ? "" : d < 1 ? "today" : d < 2 ? "yesterday" : d < 60 ? `${Math.round(d)} days ago` : d < 730 ? `${Math.round(d / 30.4)} months ago` : `${Math.round(d / 365)} years ago`; };
@@ -6972,9 +6489,6 @@ export const srcCard = (kind, id, j, extra = {}, now = Date.now()) => {
   if (!j) return null;
   const F = (k, v) => (v || v === 0 ? [{ k, v: String(v) }] : []);
   if (kind === "github" && j.full_name) return { name: j.full_name, what: j.description || "GitHub repository", facts: [...F("Stars", Number.isFinite(j.stargazers_count) && num(j.stargazers_count)), ...F("Last update", j.pushed_at && ago(j.pushed_at, now)), ...F("Language", j.language), ...F("License", j.license && j.license.spdx_id !== "NOASSERTION" && j.license.spdx_id)].concat(j.archived ? [{ k: "Status", v: "Archived" }] : []), act: { t: "Open repo", u: j.html_url }, src: { t: "GitHub", u: j.html_url } };
-  if (kind === "npm" && j.name) return { name: j.name, what: j.description || "npm package", facts: [...F("Latest", j.version), ...F("Weekly downloads", extra.dl != null && num(extra.dl)), ...F("License", typeof j.license === "string" && j.license), ...F("Node", j.engines && j.engines.node)], act: { t: "Install", u: `https://www.npmjs.com/package/${j.name}` }, src: { t: "npm", u: `https://www.npmjs.com/package/${j.name}` } };
-  if (kind === "pypi" && j.info && j.info.name) { const i = j.info, rel = (j.urls || [])[0]; return { name: i.name, what: i.summary || "Python package", facts: [...F("Latest", i.version), ...F("Released", rel && rel.upload_time_iso_8601 && ago(rel.upload_time_iso_8601, now)), ...F("Python", i.requires_python), ...F("License", i.license && i.license.length <= 40 && i.license)], act: { t: "Install", u: `https://pypi.org/project/${i.name}/` }, src: { t: "PyPI", u: `https://pypi.org/project/${i.name}/` } }; }
-  if (kind === "paper" && j.title) { const v = j.primary_location && j.primary_location.source && j.primary_location.source.display_name, au = (j.authorships || []).map((a) => a.author && a.author.display_name).filter(Boolean); const oa = j.open_access && j.open_access.oa_url; return { name: j.title, what: [au.length ? `${au[0]}${au.length > 1 ? " et al." : ""}` : "", j.publication_year].filter(Boolean).join(", ") || "Paper", facts: [...F("Cited by", Number.isFinite(j.cited_by_count) && num(j.cited_by_count)), ...F("Published in", v), ...F("Open access", j.open_access ? (j.open_access.is_oa ? "Yes" : "No") : "")], act: { t: oa ? "Read free" : "Open paper", u: oa || j.doi || `https://doi.org/${id}` }, src: { t: "OpenAlex", u: j.id || "https://openalex.org" } }; }
   return null;
 };
 const _src = new Lru(300);
@@ -6989,9 +6503,7 @@ export const srcFor = async (urls) => {
   const get = async (u, h = {}) => { const r = await net(u, { timeout: 3000, max: 1_000_000, accept: "application/json", headers: { ...WD_UA, ...h } }).catch(() => null); try { return r && r.status === 200 ? JSON.parse(r.text) : null; } catch { return null; } };
   let v = null;
   if (hit.kind === "github") v = srcCard("github", hit.id, await get(`https://api.github.com/repos/${hit.id}`, { Accept: "application/vnd.github+json" }));
-  else if (hit.kind === "npm") { const e = encodeURIComponent(hit.id).replace("%40", "@"); const [j, d] = await Promise.all([get(`https://registry.npmjs.org/${e}/latest`), get(`https://api.npmjs.org/downloads/point/last-week/${e}`)]); v = srcCard("npm", hit.id, j, { dl: d && d.downloads }); }
-  else if (hit.kind === "pypi") v = srcCard("pypi", hit.id, await get(`https://pypi.org/pypi/${encodeURIComponent(hit.id)}/json`));
-  else v = srcCard("paper", hit.id, await get(`https://api.openalex.org/works/doi:${encodeURIComponent(hit.id)}`));
+  else return null;
   memoPut(_src, key, v, TTL);
   return v;
 };
@@ -7280,49 +6792,6 @@ export const dictAudio = async (file) => {
   }
   return null;
 };
-// ----- server/05-flt.js: flight card data (Round 5 5.1.8, task 85): AeroDataBox through RapidAPI, with Alex's own key -----
-// Only the flight number goes out (and the key, in its header), and only when a key is saved in Settings. The free plan
-// is 400 units a month, so replies are kept: 3 min while a flight can still change, 6 h once over, 10 min for "no such
-// flight". The reply's shape is from a published client's models, unprobed (no key yet): WHY.flt says what came back
-// (kill signal: any "no answer" / "odd reply" once a key is in).
-let FLTKEY = "";
-const _flt = new Lru(100), FLTST = { n: 0, ok: 0 };
-export const fltKeySet = (k) => { const s = String(k || "").trim(), v = /^[\x21-\x7e]{10,200}$/.test(s) ? s : ""; if (v !== FLTKEY) _flt.clear(); FLTKEY = v; return !!v; };
-const fltSide = (m) => {
-  const a = m.airport || {}, s = (x) => String(x || "").slice(0, 40);
-  return { code: s(a.iata || a.icao), city: s(a.municipalityName || a.shortName || a.name), sch: m.scheduledTime, rev: m.revisedTime, pred: m.predictedTime, rwy: m.runwayTime, term: s(m.terminal), gate: s(m.gate), belt: s(m.baggageBelt) };
-};
-// The provider's list (every leg of the nearest day) -> the one being asked about: in the air, else the next to leave
-// (or arrived under 3 h ago), else the latest
-export const fltPick = (list, now = Date.now()) => {
-  const ms = (t) => Date.parse(String((t && t.utc) || "").replace(" ", "T"));
-  const legs = (Array.isArray(list) ? list : []).filter((x) => x && x.departure && x.arrival)
-    .map((x) => ({ x, d: ms(x.departure.revisedTime || x.departure.scheduledTime), a: ms(x.arrival.revisedTime || x.arrival.predictedTime || x.arrival.scheduledTime) }))
-    .sort((p, q) => (p.d || 0) - (q.d || 0));
-  const best = legs.find((l) => /^(EnRoute|Departed|Approaching)$/.test(l.x.status)) || legs.find((l) => (l.a || l.d) > now - 3 * 3600000) || legs[legs.length - 1];
-  if (!best) return null;
-  const x = best.x;
-  return { airline: String((x.airline && x.airline.name) || "").slice(0, 40), status: String(x.status || ""), dep: fltSide(x.departure), arr: fltSide(x.arrival) };
-};
-// -> the flight, { nf }, { key } (refused), { limit }, or null (no answer: asked again next time)
-export const fltFor = async (number, now = Date.now()) => {
-  const n = String(number || "").trim().toUpperCase();
-  if (!FLTKEY || !/^[A-Z0-9]{2}\d{1,4}$/.test(n)) return null;
-  const c = _flt.get(n);
-  if (c && now < c.until) return c.v;
-  const r = await net(`https://aerodatabox.p.rapidapi.com/flights/number/${n}`, { timeout: 5000, max: 500_000, accept: "application/json", headers: { "X-RapidAPI-Key": FLTKEY, "X-RapidAPI-Host": "aerodatabox.p.rapidapi.com" } }).catch(() => null);
-  const status = (r && r.status) || 0;
-  let v = null;
-  if (status === 200) { try { const j = r.text.trim() ? JSON.parse(r.text) : []; v = fltPick(j, now) || (Array.isArray(j) && !j.length ? { nf: true } : null); } catch {} }
-  else if (status === 204 || status === 404) v = { nf: true };
-  else if (status === 401 || status === 403) v = { key: true };
-  else if (status === 429) v = { limit: true };
-  FLTST.n++; if (v && (v.dep || v.nf)) FLTST.ok++;
-  why("flt", `ok ${FLTST.ok}/${FLTST.n}${v && v.dep ? (v.dep.sch && v.arr.sch ? "" : " · last: no times") : v && v.nf ? " · last: no such flight" : v && v.key ? ` · last: key refused ${status}` : v && v.limit ? " · last: limit" : status === 200 ? " · last: odd reply" : ` · last: no answer ${status}`}`);
-  if (!v) return null;
-  _flt.set(n, { until: now + (v.dep ? (/^(Arrived|Canceled)$/.test(v.status) ? 6 * 3600000 : 180000) : v.nf ? 600000 : 60000), v });
-  return v;
-};
 // ----- server/05-food.js: food calories and nutrients (task 332): USDA FoodData Central, looked up live -----
 // Alex 2026-12-29: no fact tables in the code; a fact is looked up live at a named official source when searched and the
 // box names it; source down = no box. Only the food's words go out (with the public DEMO_KEY), one SR Legacy search a food
@@ -7462,62 +6931,6 @@ export const foodFor = async (name, portion = false, now = Date.now(), o = {}) =
   return v;
 };
 export const _foodReset = () => { _food.clear(); FDQ.h = []; FDQ.d = []; FDQ.x = []; FDQ.stop = 0; };
-// ----- server/05-pkg.js: software package card data (Round 5 5.1.14b, task 85): npm, PyPI, crates.io -----
-// Only the package name goes out, at submit, cached 1 h (no keys). npm: /name/latest decides it exists; the registry
-// search gives the release date and weekly downloads. PyPI: its JSON; weekly downloads from pypistats (left out if it
-// doesn't answer). crates.io gives 90-day downloads only, so that is what the card says. Counted in WHY.pkg (kill
-// signal: < 90% ok).
-const PKG_TTL = 3600000, _pkg = new Lru(300), PST = { n: 0, ok: 0 };
-export const pkgRepo = (u) => {
-  let s = String((u && u.url) || u || "").trim().replace(/^git\+/, "").replace(/^git@([^:]+):/, "https://$1/").replace(/^(?:git|ssh):\/\/(?:git@)?/, "https://").replace(/^github:/, "https://github.com/");
-  if (/^[\w.-]+\/[\w.-]+$/.test(s)) s = `https://github.com/${s}`;
-  s = s.replace(/#.*$/, "").replace(/\.git\/?$/, "").replace(/\/$/, "");
-  return /^https?:\/\/[^\s]+$/.test(s) ? s.slice(0, 200) : "";
-};
-// The registry's replies -> { n, v, t (release date), lic, dl, dlDays, repo }
-export const pkgFrom = (eco, j, x = {}) => {
-  const lic = (s) => { s = String(s || "").trim(); return s.length <= 40 && !/\n/.test(s) ? s : ""; };
-  if (eco === "npm" && j && j.name && j.version) {
-    const o = ((x.search && x.search.objects) || []).find((e) => e && e.package && e.package.name === j.name);
-    return { n: j.name, v: j.version, t: (o && o.package.version === j.version && o.package.date) || "", lic: lic(j.license && j.license.type ? j.license.type : j.license), dl: (o && o.downloads && o.downloads.weekly) || 0, dlDays: 7, repo: pkgRepo(j.repository) };
-  }
-  if (eco === "pypi" && j && j.info && j.info.version) {
-    const i = j.info, urls = Object.entries(i.project_urls || {});
-    const cls = (i.classifiers || []).map((c) => /^License :: OSI Approved :: (.+?)(?: License)?$/.exec(c)).find(Boolean);
-    const repo = urls.find(([k]) => /source|repo|code|github/i.test(k)) || urls.find(([, v]) => /^https?:\/\/(?:github|gitlab)\.com\/[^/]+\/[^/]+\/?$/.test(v));
-    const up = (j.urls || [])[0];
-    return { n: i.name, v: i.version, t: (up && up.upload_time_iso_8601) || "", lic: lic(i.license_expression) || lic(i.license) || (cls ? lic(cls[1]) : ""), dl: (x.stats && x.stats.data && x.stats.data.last_week) || 0, dlDays: 7, repo: repo ? pkgRepo(repo[1]) : "" };
-  }
-  if (eco === "crates" && j && j.crate && j.crate.name) {
-    const c = j.crate, ver = (j.versions || [])[0] || {}, v = c.default_version || c.max_stable_version || ver.num;
-    return v ? { n: c.name, v, t: (ver.num === v && ver.created_at) || "", lic: lic(ver.license), dl: c.recent_downloads || 0, dlDays: 90, repo: pkgRepo(c.repository) } : null;
-  }
-  return null;
-};
-// -> the data, { nf: true } (no such package), or null (the registry didn't answer: asked again next time)
-export const pkgFor = async (eco, name, now = Date.now()) => {
-  const n = String(name || "").trim().slice(0, 214);
-  if (!["npm", "pypi", "crates"].includes(eco) || !/^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9_][a-z0-9._-]*$/i.test(n)) return null;
-  const k = `${eco}\n${n.toLowerCase()}`, c = _pkg.get(k);
-  if (c && now - c.t < PKG_TTL) return c.v;
-  let status = 0;
-  const get = async (u, first) => {
-    const r = await net(u, { timeout: first ? 3500 : 2000, max: 2_000_000, accept: "application/json", headers: WD_UA }).catch(() => null);
-    if (first) status = (r && r.status) || 0;
-    try { return r && r.status === 200 ? JSON.parse(r.text) : null; } catch { return null; }
-  };
-  const e = encodeURIComponent(n).replace("%40", "@");
-  let v = null;
-  if (eco === "npm") { const [j, s] = await Promise.all([get(`https://registry.npmjs.org/${e.toLowerCase()}/latest`, true), get(`https://registry.npmjs.org/-/v1/search?size=5&text=${e}`)]); v = pkgFrom(eco, j, { search: s }); }
-  else if (eco === "pypi") { const [j, s] = await Promise.all([get(`https://pypi.org/pypi/${e}/json`, true), get(`https://pypistats.org/api/packages/${e.toLowerCase().replace(/[._]+/g, "-")}/recent`)]); v = pkgFrom(eco, j, { stats: s }); }
-  else v = pkgFrom(eco, await get(`https://crates.io/api/v1/crates/${e}?include=default_version,downloads`, true));
-  if (!v && status === 404) v = { nf: true };
-  PST.n++; if (v) PST.ok++;
-  why("pkg", `ok ${PST.ok}/${PST.n}${v ? (v.nf ? " · last: no such package" : !v.dl ? ` · last: ${eco} no downloads` : "") : ` · last: ${eco} ${status || "no answer"}`}`);
-  if (!v) return null;
-  _pkg.set(k, { t: now, v });
-  return v;
-};
 // ----- server/05-sports.js: sports card (ESPN) and whether ai-summary will answer -----
 // ===== Sports (ESPN's public site API): a team's live, last or next game =====
 // Team names come from ESPN's team lists (fetched once a day, only when a short search could be a team), so the
@@ -13512,18 +12925,6 @@ export const routes = [
     },
   },
   {
-    // Round 2 rule 5 (task 41): "X vs Y" -> both things' cards (the same cached kpFor as each name's own card), asked at
-    // once; the page builds the compare card from them (answers.js kpCompare) or leaves the spot to the AI answer
-    method: "get",
-    path: "/kpvs",
-    async handler(req) {
-      const sp = new URL(req.url).searchParams, a = (sp.get("a") || "").slice(0, 80), b = (sp.get("b") || "").slice(0, 80);
-      const strip = (v) => { if (!v) return null; const { alts, cards, ms, res, ...c } = v; return c.qid && c.title ? c : null; };
-      const [x, y] = a && b ? await Promise.all([kpFor(a).catch(() => null), kpFor(b).catch(() => null)]) : [null, null];
-      return jsonOut(cxSend({ a: strip(x), b: strip(y) }));
-    },
-  },
-  {
     // M2b: this tab's earlier searches (newest first, sent by the page, kept nowhere) pick the search's meaning
     method: "get",
     path: "/ctx",
@@ -13550,15 +12951,6 @@ export const routes = [
     async handler(req) {
       const p = (new URL(req.url).searchParams.get("p") || "").slice(0, 80);
       return jsonOut(cxSend({ w: await wxFor(p) }));
-    },
-  },
-  {
-    // Round 5 package card (task 85): the registry and the package name only (server/05-pkg)
-    method: "get",
-    path: "/pkg",
-    async handler(req) {
-      const p = new URL(req.url).searchParams;
-      return jsonOut(cxSend({ p: await pkgFor(p.get("e") || "", p.get("n") || "") }));
     },
   },
   {
@@ -13589,15 +12981,6 @@ export const routes = [
     async handler(req) {
       const cq = cstQuery(new URL(req.url).searchParams.get("q") || "");
       return jsonOut(cxSend({ c: cq ? await cstFor(cq) : null }));
-    },
-  },
-  {
-    // Round 5 flight card (task 85): the flight number only, with the key from Settings (server/05-flt)
-    method: "get",
-    path: "/flt",
-    async handler(req) {
-      const p = new URL(req.url).searchParams;
-      return jsonOut(cxSend({ f: await fltFor(p.get("n") || "") }));
     },
   },
   {
@@ -13813,7 +13196,6 @@ export default {
     { key: "showVideos", label: "Videos", type: "toggle", default: true, description: "Video results as a row of cards." },
     { key: "showTopStories", label: "Top stories", type: "toggle", default: true, description: "Fresh news cards when your results look like news (one extra News search)." },
     { key: "showAnswers", label: "Instant answers", type: "toggle", default: true, description: "One answer above the results: sums, conversions, currency, tracking numbers, versions, facts, CMU courses, scores." },
-    { key: "flightKey", label: "Flight status key", type: "password", secret: true, default: "", description: "Your AeroDataBox key from RapidAPI (free plan). With it, a flight number (\"UA 123\") shows status, times and gates; only the flight number is sent. Empty: no flight card." },
     { key: "showKnowledge", label: "Knowledge panel", type: "toggle", default: true, description: "About a person, place or thing, when your results include its encyclopedia article (replaces degoog's Wikipedia card)." },
     { key: "showMeanings", label: "Other meanings", type: "toggle", default: true, description: "A line offering a word's other meanings when all your results are about one of them." },
     { key: "showImagesRow", label: "Images row", type: "toggle", default: true, description: "A row of pictures for searches that clearly want them (one extra Images search, usually from degoog's cache)." },
@@ -13839,7 +13221,7 @@ export default {
     const off = (k) => !!s && (s[k] === false || s[k] === "false");
     // Personalized results (M1): one switch for everything that keeps data from your searches, default off
     const on = !!s && (s.personal === true || s.personal === "true");
-    SHOW = { sl: !off("showSitelinks"), forum: !off("showDiscussions"), video: !off("showVideos"), news: !off("showTopStories"), ans: !off("showAnswers"), kp: !off("showKnowledge"), img: !off("showImagesRow"), qv: !off("showQuickView"), arch: !off("showArchive"), mean: !off("showMeanings"), stars: !off("showStars"), plain: !off("plainLists"), pw: !off("showPaywall"), pers: on, flt: fltKeySet(s && s.flightKey) };
+    SHOW = { sl: !off("showSitelinks"), forum: !off("showDiscussions"), video: !off("showVideos"), news: !off("showTopStories"), ans: !off("showAnswers"), kp: !off("showKnowledge"), img: !off("showImagesRow"), qv: !off("showQuickView"), arch: !off("showArchive"), mean: !off("showMeanings"), stars: !off("showStars"), plain: !off("plainLists"), pw: !off("showPaywall"), pers: on };
     // Off deletes what it fed (also once after the upgrade: the old switches' data and the auto-Lowered sites);
     // a moment later, so degoog has finished loading the plugin
     if (process.env.CT_NO_TIMERS) persSet(on).catch(() => {});
@@ -14352,7 +13734,7 @@ export const probeMark = (q, now = Date.now()) => { PROBE_LIVE.set(prNorm(q), no
 const CTR_TAGS = { pb: "v203", rk: "v211", spd: "v217", fill: "v220" }; // spd: change the tag to start the speed numbers afresh (a before/after)
 const PRB = { at: 0, err: "" };
 const ctrFile = () => `${DIR}/counters.json`;
-export const ctrSnap = () => ({ tags: CTR_TAGS, pb: PB, pbp: PBP, rk: RK, rkp: RKP, sc: RKSC, spd: SPDS, fill: FILL, meas: MEAS_R, cx: cxSnap(), pc: pcSnap(), eng: engSnap() });
+export const ctrSnap = () => ({ tags: CTR_TAGS, pb: PB, pbp: PBP, rk: RK, rkp: RKP, sc: RKSC, spd: SPDS, fill: FILL, meas: MEAS_R, cx: cxSnap(), eng: engSnap() });
 const ctrPut = (into, from) => { if (from && typeof from === "object") for (const k in into) if (k in from && typeof from[k] === typeof into[k]) into[k] = Array.isArray(into[k]) ? from[k].slice(-100) : from[k]; };
 export const ctrApply = (j) => {
   if (!j || typeof j !== "object") return;
@@ -14364,7 +13746,6 @@ export const ctrApply = (j) => {
   if (t.fill === CTR_TAGS.fill) ctrPut(FILL, j.fill); // v220 (task 21): fields filled per kind
   measPut(j.meas); // task 70
   cxPut(j.cx); // task 170: the card exam
-  pcPut(j.pc); // task 175: the picture probe
   engPut(j.eng); // task 250: engine health
 };
 let _ctrT = null, CTR_LOADED = false;
@@ -14448,7 +13829,7 @@ export const measStatus = (id) => {
 let PRB_RUN = null;
 export const probeKick = () => {
   if (PRB_RUN) return PRB_RUN;
-  PRB_RUN = measRun().then(() => mnKick()).then(() => cxRun()).then(() => exKick()).then(() => pcRun()).then(() => esKick()).catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
+  PRB_RUN = measRun().then(() => mnKick()).then(() => cxRun()).then(() => exKick()).then(() => esKick()).catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
   return PRB_RUN;
 };
 // task 155: how far each unfinished measuring job is, small enough for the feed's first post: {id: [done, total, since, from]} =
@@ -14460,7 +13841,6 @@ export const progStatus = (now = Date.now(), st = probeStatus()) => {
   all.m158 = mnProg();
   all.m165 = cxProg();
   all.m174 = exProg();
-  all.m175 = pcProg();
   all.m179 = esProg();
   for (const [k, [d, n]] of Object.entries(all)) {
     if (d >= n) { delete PROG[k]; continue; }
@@ -14470,7 +13850,7 @@ export const progStatus = (now = Date.now(), st = probeStatus()) => {
   }
   return out;
 };
-export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m158: mnStatus(), m165: cxStatus(), m174: exStatus(), m175: pcStatus(), m178: egStatus(), m179: esStatus() });
+export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m158: mnStatus(), m165: cxStatus(), m174: exStatus(), m178: egStatus(), m179: esStatus() });
 // ----- server/17-thumbs.js: Images-tab thumbnails fetched and kept on the PC (task 40) -----
 // degoog's image proxy (/api/proxy/image) fetched every thumbnail from its outside host on every ask and kept nothing.
 // Now: the moment an Images answer exists (results hook), its first TH_WARM thumbnails are fetched here, in parallel,
@@ -14962,7 +14342,7 @@ export const llpCheck = (r, text) => {
   return { s: job.kept + job.drop, d: job.drop, w: job.shown.split(/\s+/).filter(Boolean).length };
 };
 // ----- server/21b-card.js: the card the page would show for a search, and one public search with its card data -----
-// Used by the card exam (21d-exam.js) and the pictures exam (24-pics.js). Task 154's samples and task 162's reads, which
+// Used by the card exam (21d-exam.js). Task 154's samples and task 162's reads, which
 // measured the removed small chat models, lived in this file and 21c-reads.js until task 280.
 let SM_SEARCH = null;
 export const _smSet = (o) => { ({ search: SM_SEARCH = SM_SEARCH } = o || {}); }; // tests
@@ -14971,17 +14351,12 @@ export const _smSet = (o) => { ({ search: SM_SEARCH = SM_SEARCH } = o || {}); };
 // o.off = the kinds with no card now (cxOff); o.held gets {kind, name, why} of a card that was right but not good enough
 // o.lost (task 176): why no card at all, the first step that dropped the name's card (the exam's "none" rows)
 const lose0 = (o, w) => { if (!o.lost) o.lost = w; return null; };
-export const smCard = (q, results, kp0, prod, vs, o = {}) => {
+export const smCard = (q, results, kp0, prod, o = {}) => {
   const good = (g) => { const why = cardUseful(g, q, { off: o.off, res: rs, at: (kp0 && kp0.at) || (prod && (prod.at || Date.now())) }); // (the pages' data was read for this search) // task 240: the page's one gate
     if (why && o.held) o.held.push({ kind: glanceKind(g), name: g.name, why }); return !why; };
   const rs = (results || []).filter((r) => r && r.url), urls = rs.map((r) => r.url), text = rs.map((r) => `${stripT(r.title || "")} ${stripT(r.snippet || "")}`);
   const top5 = rs.slice(0, 5).map((r, i) => ({ url: r.url, text: text[i] }));
   const out = (from, g) => { const c = g && glanceClean(g); return c && c.name && c.facts && c.facts.length ? { from, kind: glanceKind(g), name: c.name, what: c.what || "", facts: c.facts.map((f) => [f.k, String(f.v)]), ...(c.pic ? { pic: c.pic } : {}) } : null; };
-  if (vsQuery(q)) {
-    if (SNIP_CUT.includes("compare")) return lose0(o, "cut compare"); // task 241
-    const c = vs && vs[0] && vs[1] ? kpCompare(vs[0], vs[1]) : null;
-    return c && vs.every((k) => kpAgree(k, top5, "")) ? { from: "vs", kind: c.kind, name: `${c.cols[0]} vs ${c.cols[1]}`, what: c.kind, facts: c.rows.map(([k, x, y]) => [k, `${c.cols[0]}: ${x}; ${c.cols[1]}: ${y}`]) } : null;
-  }
   const lose = (w) => { if (!o.lost) o.lost = w; return null; };
   const kpg = (() => {
     if (!kp0) return lose("no data");
@@ -14993,20 +14368,20 @@ export const smCard = (q, results, kp0, prod, vs, o = {}) => {
     if (!ok && r0 && r0.title && r0.name && namesIt(q, r0.name, "") && kpMatch(r0.title, urls, r0.hosts, r0.desc).ok) kp = r0;
     if (!kp || !kp.title || !kp.name) return lose("no data");
     if (!cardKind(kp.type)) return lose("no kind");
-    const song = kpSongAsk(q) && /\b(?:song|single)\b/i.test(kp.desc || ""), shared = !!(chips && chips.some((c) => typeof c.sc === "number"));
-    const agree = song || (shared ? !!(best && kp === cards[best.id] && meanLead(chips, best)) : kpAgree(kp, top5, q));
+    const shared = !!(chips && chips.some((c) => typeof c.sc === "number"));
+    const agree = (shared ? !!(best && kp === cards[best.id] && meanLead(chips, best)) : kpAgree(kp, top5, q));
     if (!agree) return lose(shared ? "meaning" : "results disagree");
     if (!namesIt(q, `${kp.name} ${kp.desc || ""}`, "")) return lose("not named");
-    const g = pcPrice(pcFill(kpGlance(kp, q, []), prod && prod.ld), prod && prod.v); // task 175: a page's picture of the same thing
+    const g = kpGlance(kp, q, []);
     return good(g) ? g : null; // task 165: the page's own "good" check
   })();
   const kpc = out("kp", kpg);
   if (kpc) return kpc;
   if (shapeOf(q) || filterSite(q)) return lose("own shape"); // productPass: a search of its own shape (recipe, site...) has no such card
-  const j = prod || {}, p = j.src && j.src.name ? srcGlance(j.src, q) : prodShow(j.v) ? prodGlance(j.v, q) : j.ld ? ldGlance(j.ld, q) : null;
+  const j = prod || {}, p = j.src && j.src.name ? srcGlance(j.src, q) : j.ld ? ldGlance(j.ld, q) : null;
   const pw = !p ? "no page data" : !namesIt(q, p.name, `${p.link || ""} ${p.what || ""}`) ? "page card not named" : "";
   if (pw) { o.lost = o.lost ? `${o.lost}/${pw}` : pw; return null; }
-  return good(p) ? out(j.src && j.src.name ? "src" : prodShow(j.v) ? "product" : "ld", p) : null;
+  return good(p) ? out(j.src && j.src.name ? "src" : "ld", p) : null;
 };
 // one public search on the PC, with the data its card is made from (task 170's exam uses it too)
 export const smLook = async (q) => {
@@ -15014,13 +14389,11 @@ export const smLook = async (q) => {
   const got = await (SM_SEARCH || measSearch)(q, "web");
   const all = got && got.status === 200 && got.j && Array.isArray(got.j.results) ? got.j.results : null;
   if (!all || all.length < 2) throw new Error(`search answered ${got ? got.status : 0}, ${all ? all.length : 0} results`);
-  const vq = vsQuery(q);
-  const [kp, prod, vs] = await Promise.all([
-    vq ? null : kpBundle(q, () => kpFor(kpQuery(q) || q)).catch(() => null),
-    vq ? null : prodBundle(q, async () => got.j.ctProd || null).catch(() => null),
-    vq ? Promise.all(vq.map((x) => kpFor(x).catch(() => null))) : null,
+  const [kp, prod] = await Promise.all([
+    kpBundle(q, () => kpFor(kpQuery(q) || q)).catch(() => null),
+    prodBundle(q, async () => got.j.ctProd || null).catch(() => null),
   ]);
-  return { all, kp, prod, vs };
+  return { all, kp, prod };
 };
 // ----- server/21d-exam.js: task 170's card exam: does each kind of top-box card show when it must and stay away when it must not? -----
 // FIXED PUBLIC searches, never Alex's, run on the PC by degoog's own /api/search: idle-gated and tagged like
@@ -15041,7 +14414,7 @@ export const smLook = async (q) => {
 // CX_V 3 (task 224): + `fail` (the must-show rows that did not show, with their code: m:<step it dropped at>, a:<why held>) and `ms` (the kind's exam time).
 // CX_V 5 (task 335): + almanac (sun, moon, eclipses, public holidays, on this day).
 // CX_V 6 (task 336): + constants (NIST CODATA).
-// CX_V 7 (task 241): the cut types' rows gone (answers/08 SNIP_CUT: never drawn, the AI keeps the box); versions and
+// CX_V 7 (task 241): the cut types' rows gone (task 348: their code too); versions and
 // course read their data the way the page does (the v488 run's 0/8 for both was the exam's own misreading).
 const CX_V = 7, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
 const CX_TEXT = `
@@ -15424,10 +14797,8 @@ const cxWrong = (x) => (x || []).filter((c) => c.startsWith("w:"));
 // the kinds with no card for now: every kind a finished run saw a wrong card of
 export const cxOff = () => [...new Set(Object.values(CXR.k).flatMap((x) => cxWrong(x.r)).map((c) => c.slice(2)))].sort();
 // the card data as the page gets it: + the kinds that are off (nothing off: unchanged)
-// task 175: + the kinds whose pictures passed the picture probe (server/24 pcOn: those get the picture card)
 // task 240: + at (when it was sent: the server reads its card data at most its cache time before, so a price or CEO on it is of today)
-// task 241: + the cut types (answers/08 SNIP_CUT), so every gate that reads off (the compare card, the picture card) has them too
-export const cxSend = (d) => { if (!d || typeof d !== "object") return d; const off = cxOff(), pk = off.includes("picture") || SNIP_CUT.includes("picture") ? [] : pcOn(); /* task 240: picture off = no picture card */ return { ...d, ...(d.at ? {} : { at: Date.now() }), ...(off.length ? { off } : {}), ...(pk.length ? { pk } : {}) }; };
+export const cxSend = (d) => { if (!d || typeof d !== "object") return d; const off = cxOff(); return { ...d, ...(d.at ? {} : { at: Date.now() }), ...(off.length ? { off } : {}) }; };
 
 // one row's code, from the card shown (smCard's {name, kind}) and the card held back (kind, name, why), if any
 export const cxCode = (kind, row, card, held, lost = "") => {
@@ -15444,7 +14815,6 @@ const CX_DATA = {
   weather: async (q) => { const w = wxQuery(q); return w ? wxAnswer(await wxFor(w.p)) : null; },
   stocks: async (q) => { const s = stkQuery(q); return s ? stkAnswer(await stkFor(s.p)) : null; },
   dictionary: async (q) => { const d = dictQuery(q); return d ? dictAnswer(await dictFor(d.w), d.mode) : null; },
-  flights: async (q) => { const f = fltQuery(q), a = f ? fltAnswer(f, await fltFor(f.n)) : null; return a && a.ok ? a : null; },
   versions: async (q) => { const e = eolQuery(q), c = e ? await eolFor(e.slug) : null; return Array.isArray(c) && c.length ? eolAnswer(e, c) : null; }, // task 241: eolFor gives the cycles themselves
   facts: async (q) => { const w = wdQuery(q), d = w ? await wdFor(w.fact, w.s, w.s2) : null; return d ? wdAnswer(w, d) : null; },
   // task 347: the check uses at most 3 of USDA's 50 asks a day (server/05-food); a food it may not ask about isn't judged ("x")
@@ -15467,15 +14837,8 @@ export const cxLive = async (type, row, data = CX_DATA[type]) => {
 };
 const cxOne = async (kind, row) => {
   if (CX_DATA[kind]) return cxLive(kind, row, CX_LOOK[kind] || CX_DATA[kind]);
-  const { all, kp, prod, vs } = await (CX_SEARCH || smLook)(row.q), held = [], o = { held };
-  const card = smCard(row.q, all, kp, prod, vs, o);
-  // task 240: the compare card (two things' cards side by side) and the picture card are judged on the card shown
-  if (kind === "compare") return !row.want ? (card && card.from === "vs" ? "w:compare" : "-") : card && card.from === "vs" ? "s" : held.length ? `a:${held[0].why}` : o.lost ? `m:${o.lost}` : "m";
-  if (kind === "picture") {
-    if (!row.want) return card && card.pic ? "w:picture" : "-";
-    const c = cxCode(card ? card.kind : "", row, card, held, o.lost);
-    return c === "s" || c.startsWith("o:") ? (card.pic ? "s" : "m:no picture") : c.startsWith("w:") ? "m:another thing" : c;
-  }
+  const { all, kp, prod } = await (CX_SEARCH || smLook)(row.q), held = [], o = { held };
+  const card = smCard(row.q, all, kp, prod, o);
   return cxCode(kind, row, card, held, o.lost);
 };
 const cxDue = (now) => Object.keys(CX_SET).filter((k) => { const x = cxOf(k); return x.n.length || now - x.at >= (cxWrong(x.r).length ? CX_DAY : CX_WEEK); });
@@ -16133,186 +15496,3 @@ export const ccProbe = (result) => {
   }
 };
 export const ccStatus = () => ({ rows: { ...CCR }, eng: { ...CCE }, fld: { ...CCF }, err: { ...CCX } });
-// ----- server/24-pics.js: task 175's picture card: where its pictures come from, and the probe that decides which kinds get it -----
-// (SPEC.md The picture card.) Pictures, no key, no sign-up: the JSON-LD image of the result pages the product
-// reader already fetches (server/04 qvFrom img -> ld.pic), album covers from the Cover Art Archive (Wikidata P436 =
-// the MusicBrainz release group), people, places and cast photos from Wikidata P18 (Wikimedia Commons). Every picture
-// goes to the phone through the PC's thumbnail route (degoog's signed image proxy, kept on disk by server/17), never
-// straight from the outside host: pcUrl.
-// PROBE (m175): fixed PUBLIC searches, never Alex's, run like the card exam (idle-gated, 90 s apart, tagged probe):
-// per row "p" the right card showed with a picture that loads, "n" the right card with no (loading) picture, "m" no
-// right card (not counted), "x" the search failed. A kind passes at >= 60% p of p+n over at least PC_MIN rows; only a
-// passing kind gets the picture card (pcOn -> the card data's `pk`, page/10 + answers picOn); the others keep today's
-// card. Run again after PC_WEEK. Feed: probe.m175 = {v, st, n, on, k: {kind: "pic 7/8 none 1 nocard 0"}, miss: [...]}.
-export const PC_V = 1, PC_PASS = 0.6, PC_MIN = 4, PC_WEEK = 7 * 86400e3;
-const PC_TEXT = `
-# film
-dune part two|dune
-oppenheimer film|oppenheimer
-the godfather|godfather
-parasite 2019 film|parasite
-everything everywhere all at once|everything everywhere
-spirited away|spirited away
-the dark knight|dark knight
-la la land|la la land
-# show
-breaking bad|breaking bad
-the office us tv series|office
-stranger things|stranger things
-succession tv series|succession
-the bear tv series|bear
-game of thrones|game of thrones
-the sopranos|sopranos
-severance tv series|severance
-# album
-abbey road album|abbey road
-thriller michael jackson album|thriller
-rumours fleetwood mac|rumours
-to pimp a butterfly|pimp a butterfly
-the dark side of the moon|dark side of the moon
-21 adele album|21
-nevermind nirvana album|nevermind
-blonde frank ocean|blonde
-# book
-to kill a mockingbird|mockingbird
-pride and prejudice novel|pride and prejudice
-the great gatsby|great gatsby
-nineteen eighty-four novel|nineteen eighty/1984
-the hobbit book|hobbit
-beloved toni morrison|beloved
-dune frank herbert novel|dune
-the road cormac mccarthy|road
-# game
-the legend of zelda breath of the wild|breath of the wild
-minecraft|minecraft
-elden ring|elden ring
-red dead redemption 2|red dead redemption
-hollow knight|hollow knight
-stardew valley|stardew valley
-baldur's gate 3|baldur
-the last of us part ii game|last of us
-# person
-marie curie|curie
-david attenborough|attenborough
-frida kahlo|kahlo
-usain bolt|bolt
-serena williams|serena williams
-# place
-iceland|iceland
-kyoto|kyoto
-lisbon|lisbon
-yosemite national park|yosemite
-eiffel tower|eiffel
-# song
-bohemian rhapsody|bohemian rhapsody
-billie jean song|billie jean
-hey jude|hey jude
-smells like teen spirit|teen spirit
-# product
-iphone 15 pro|iphone 15
-sony wh-1000xm5|1000xm5
-nintendo switch oled|switch
-kindle paperwhite|paperwhite
-`;
-const pcParse = (t) => { const out = {}; let k = ""; for (const l of t.split("\n").map((x) => x.trim()).filter(Boolean)) { if (l.startsWith("# ")) { k = l.slice(2); out[k] = []; } else { const [q, w] = l.split("|"); out[k].push({ q, want: w.split("/") }); } } return out; };
-export let PC_SET = pcParse(PC_TEXT);
-const PCR = { v: PC_V, k: {} };
-let PC_ST = "", PC_SEARCH = null, PC_GAP = null, PC_ERR = "", PC_LOAD = null;
-const PC_RAW = new Map(); // signed picture URL -> the outside URL (the probe checks it loads)
-export const _pcSet = (o) => { const x = o || {}; if (x.reset) { PCR.k = {}; PC_ST = PC_ERR = ""; PC_RAW.clear(); } if (x.set) PC_SET = pcParse(x.set); if ("look" in x) PC_SEARCH = x.look; if ("gap" in x) PC_GAP = x.gap; if ("load" in x) PC_LOAD = x.load; if ("sign" in x) _sign = x.sign; }; // tests
-export const pcSnap = () => PCR;
-export const pcPut = (j) => { if (j && j.v === PC_V && j.k && typeof j.k === "object") PCR.k = Object.fromEntries(Object.entries(j.k).filter(([k, x]) => PC_SET[k] && x && Array.isArray(x.r) && Array.isArray(x.n))); };
-
-// An outside picture -> the PC's signed thumbnail-route URL (kept on disk by server/17 once asked), "" when it can't be
-export const pcUrl = (u) => {
-  try {
-    if (!u || typeof _sign !== "function" || !thOk(u)) return "";
-    TH.known.set(u, Date.now()); // server/17 thServe fetches and keeps it on the first ask
-    const s = _sign(u);
-    if (s) { PC_RAW.set(s, u); if (PC_RAW.size > 3000) PC_RAW.delete(PC_RAW.keys().next().value); }
-    return s || "";
-  } catch { return ""; }
-};
-// A Wikidata card with no picture takes the top page's JSON-LD picture of the same thing (same name words); the
-// page's own copy of this rule is answers picFill (the server keeps its own: build.py's shared list stays as it is)
-export const pcFill = (g, ld) => {
-  if (!g || g.pic || !ld || !ld.pic || !ld.title) return g;
-  const a = txtWords(g.name).join(" "), b = txtWords(ld.title).join(" ");
-  return a && (a === b || b.startsWith(`${a} `)) ? { ...g, pic: ld.pic } : g;
-};
-// The server's own copy of answers priceFill (task 249; build.py's shared list stays as it is): a Wikidata product card
-// with no Price takes the shops' price when the page product is the same product (same name, a leading brand word aside)
-export const pcPrice = (g, v) => {
-  if (!g || g.kind !== "product" || !v || !v.price || !(v.price.lo > 0) || !v.name) return g;
-  if ((g.facts || []).some((f) => f.k === "Price")) return g;
-  const a = txtWords(g.name).join(" "), b = txtWords(v.name).join(" "), br = txtWords(v.brand).join(" ");
-  if (!a || !(a === b || (br && (b === `${br} ${a}` || a === `${br} ${b}`)))) return g;
-  const m = (n) => { try { return new Intl.NumberFormat("en-US", { style: "currency", currency: v.price.cur, maximumFractionDigits: n >= 100 ? 0 : 2 }).format(n); } catch { return `${n} ${v.price.cur}`; } };
-  const { lo, hi } = v.price;
-  return { ...g, facts: [{ k: "Price", v: hi > lo ? `${m(lo)}–${m(hi)}` : m(lo) }, ...(g.facts || [])] };
-};
-export const caaUrl = (mbid) => `https://coverartarchive.org/release-group/${mbid}/front-250`;
-export const commonsUrl = (file, w = 330) => `https://commons.wikimedia.org/w/index.php?title=Special:FilePath/${encodeURIComponent(file)}&width=${w}`;
-// A film/show's cast [{id, role}] -> [{n: name, r: role, p: photo}] (P18 of each actor; one labels ask + one claims ask each)
-export const pcCast = async (cast) => {
-  const ids = [...new Set(cast.flatMap((c) => [c.id, c.role]).filter((x) => /^Q\d+$/.test(x || "")))];
-  const [lab, ...cl] = await Promise.all([wdGet({ action: "wbgetentities", ids: ids.join("|"), props: "labels", languages: "en|mul" }), ...cast.map((c) => wdGet({ action: "wbgetclaims", entity: c.id, property: "P18" }))]);
-  const name = (id) => { const e = id && lab && lab.entities && lab.entities[id]; const l = e && e.labels && (e.labels.en || e.labels.mul); return (l && l.value) || ""; };
-  return cast.map((c, i) => {
-    const f = cl[i] && cl[i].claims ? wdBest(cl[i].claims.P18).map(wdValue).find((x) => typeof x === "string") : "";
-    return { n: name(c.id), r: name(c.role), p: f ? pcUrl(commonsUrl(f, 120)) : "" };
-  }).filter((c) => c.n);
-};
-
-const pcOf = (k) => PCR.k[k] || (PCR.k[k] = { at: 0, r: [], n: [] });
-// one row's code from the card the search got (smCard's {name, kind, pic})
-export const pcCode = async (row, card) => {
-  if (!card || !card.name) return "m";
-  const w = ` ${txtWords(card.name).join(" ")} `;
-  if (!row.want.some((x) => w.includes(` ${txtWords(x).join(" ")} `))) return "m";
-  if (!card.pic) return "n";
-  const raw = PC_RAW.get(card.pic) || "";
-  const got = raw ? await (PC_LOAD || thFetch)(raw).catch(() => null) : null;
-  return got ? "p" : "n";
-};
-const pcOne = async (row) => {
-  const { all, kp, prod, vs } = await (PC_SEARCH || smLook)(row.q);
-  return pcCode(row, smCard(row.q, all, kp, prod, vs, { off: cxOff() }));
-};
-const pcCount = (r) => ({ p: r.filter((c) => c === "p").length, n: r.filter((c) => c === "n").length, m: r.filter((c) => c === "m").length });
-// the kinds whose pictures passed: >= PC_PASS of the rows with the right card had a picture, over >= PC_MIN such rows
-export const pcOn = () => Object.entries(PCR.k).filter(([k, x]) => { const c = pcCount(x.r); return PC_SET[k] && c.p + c.n >= PC_MIN && c.p >= PC_PASS * (c.p + c.n); }).map(([k]) => k).sort();
-export const pcRun = async (now = Date.now) => {
-  if (SNIP_CUT.includes("picture")) return; // task 241: the picture card is cut, so its probe spends no searches
-  let down = 0;
-  for (const k of Object.keys(PC_SET).filter((k) => { const x = pcOf(k); return x.n.length || now() - x.at >= PC_WEEK; })) {
-    const x = pcOf(k), rows = PC_SET[k];
-    while (x.n.length < rows.length) {
-      while (!prIdle()) await prSleep(15000);
-      PC_ST = "run";
-      let c = "";
-      try { c = await pcOne(rows[x.n.length]); down = 0; } catch (e) {
-        PC_ERR = `${rows[x.n.length].q.slice(0, 20)}: ${String((e && e.message) || e).slice(0, 80)}`;
-        if (++down >= 3) { PC_ST = "search failed"; ctrSave(); return; }
-        c = "x";
-      }
-      x.n.push(c); ctrSave();
-      await prSleep(PC_GAP == null ? PROBE_GAP : PC_GAP);
-    }
-    Object.assign(x, { r: x.n, n: [], at: now() });
-    ctrSave();
-  }
-  PC_ST = ""; PC_ERR = "";
-};
-export const pcProg = () => { const ks = Object.keys(PC_SET), d = (k) => { const x = PCR.k[k]; return !x ? 0 : x.r.length ? PC_SET[k].length : x.n.length; }; return [ks.reduce((a, k) => a + d(k), 0), ks.reduce((a, k) => a + PC_SET[k].length, 0)]; };
-export const pcStatus = () => {
-  const [d, n] = pcProg(), k = {}, miss = [];
-  for (const [kind, rows] of Object.entries(PC_SET)) {
-    const r = (PCR.k[kind] || {}).r || [];
-    if (!r.length) continue;
-    const c = pcCount(r);
-    k[kind] = `pic ${c.p}/${c.p + c.n} none ${c.n} nocard ${c.m}`;
-    r.forEach((x, i) => { if (x === "n" && rows[i]) miss.push(`${kind}: ${rows[i].q}`); });
-  }
-  return { v: PC_V, st: PC_ST || (d >= n ? "done" : "wait"), n: `${d}/${n}`, on: pcOn(), k, miss, ...(PC_ERR ? { err: PC_ERR } : {}) };
-};

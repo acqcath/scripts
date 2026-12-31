@@ -354,18 +354,6 @@ export const routes = [
     },
   },
   {
-    // Round 2 rule 5 (task 41): "X vs Y" -> both things' cards (the same cached kpFor as each name's own card), asked at
-    // once; the page builds the compare card from them (answers.js kpCompare) or leaves the spot to the AI answer
-    method: "get",
-    path: "/kpvs",
-    async handler(req) {
-      const sp = new URL(req.url).searchParams, a = (sp.get("a") || "").slice(0, 80), b = (sp.get("b") || "").slice(0, 80);
-      const strip = (v) => { if (!v) return null; const { alts, cards, ms, res, ...c } = v; return c.qid && c.title ? c : null; };
-      const [x, y] = a && b ? await Promise.all([kpFor(a).catch(() => null), kpFor(b).catch(() => null)]) : [null, null];
-      return jsonOut(cxSend({ a: strip(x), b: strip(y) }));
-    },
-  },
-  {
     // M2b: this tab's earlier searches (newest first, sent by the page, kept nowhere) pick the search's meaning
     method: "get",
     path: "/ctx",
@@ -392,15 +380,6 @@ export const routes = [
     async handler(req) {
       const p = (new URL(req.url).searchParams.get("p") || "").slice(0, 80);
       return jsonOut(cxSend({ w: await wxFor(p) }));
-    },
-  },
-  {
-    // Round 5 package card (task 85): the registry and the package name only (server/05-pkg)
-    method: "get",
-    path: "/pkg",
-    async handler(req) {
-      const p = new URL(req.url).searchParams;
-      return jsonOut(cxSend({ p: await pkgFor(p.get("e") || "", p.get("n") || "") }));
     },
   },
   {
@@ -431,15 +410,6 @@ export const routes = [
     async handler(req) {
       const cq = cstQuery(new URL(req.url).searchParams.get("q") || "");
       return jsonOut(cxSend({ c: cq ? await cstFor(cq) : null }));
-    },
-  },
-  {
-    // Round 5 flight card (task 85): the flight number only, with the key from Settings (server/05-flt)
-    method: "get",
-    path: "/flt",
-    async handler(req) {
-      const p = new URL(req.url).searchParams;
-      return jsonOut(cxSend({ f: await fltFor(p.get("n") || "") }));
     },
   },
   {
@@ -655,7 +625,6 @@ export default {
     { key: "showVideos", label: "Videos", type: "toggle", default: true, description: "Video results as a row of cards." },
     { key: "showTopStories", label: "Top stories", type: "toggle", default: true, description: "Fresh news cards when your results look like news (one extra News search)." },
     { key: "showAnswers", label: "Instant answers", type: "toggle", default: true, description: "One answer above the results: sums, conversions, currency, tracking numbers, versions, facts, CMU courses, scores." },
-    { key: "flightKey", label: "Flight status key", type: "password", secret: true, default: "", description: "Your AeroDataBox key from RapidAPI (free plan). With it, a flight number (\"UA 123\") shows status, times and gates; only the flight number is sent. Empty: no flight card." },
     { key: "showKnowledge", label: "Knowledge panel", type: "toggle", default: true, description: "About a person, place or thing, when your results include its encyclopedia article (replaces degoog's Wikipedia card)." },
     { key: "showMeanings", label: "Other meanings", type: "toggle", default: true, description: "A line offering a word's other meanings when all your results are about one of them." },
     { key: "showImagesRow", label: "Images row", type: "toggle", default: true, description: "A row of pictures for searches that clearly want them (one extra Images search, usually from degoog's cache)." },
@@ -681,7 +650,7 @@ export default {
     const off = (k) => !!s && (s[k] === false || s[k] === "false");
     // Personalized results (M1): one switch for everything that keeps data from your searches, default off
     const on = !!s && (s.personal === true || s.personal === "true");
-    SHOW = { sl: !off("showSitelinks"), forum: !off("showDiscussions"), video: !off("showVideos"), news: !off("showTopStories"), ans: !off("showAnswers"), kp: !off("showKnowledge"), img: !off("showImagesRow"), qv: !off("showQuickView"), arch: !off("showArchive"), mean: !off("showMeanings"), stars: !off("showStars"), plain: !off("plainLists"), pw: !off("showPaywall"), pers: on, flt: fltKeySet(s && s.flightKey) };
+    SHOW = { sl: !off("showSitelinks"), forum: !off("showDiscussions"), video: !off("showVideos"), news: !off("showTopStories"), ans: !off("showAnswers"), kp: !off("showKnowledge"), img: !off("showImagesRow"), qv: !off("showQuickView"), arch: !off("showArchive"), mean: !off("showMeanings"), stars: !off("showStars"), plain: !off("plainLists"), pw: !off("showPaywall"), pers: on };
     // Off deletes what it fed (also once after the upgrade: the old switches' data and the auto-Lowered sites);
     // a moment later, so degoog has finished loading the plugin
     if (process.env.CT_NO_TIMERS) persSet(on).catch(() => {});

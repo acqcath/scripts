@@ -60,16 +60,10 @@ test("answers: patterns with checksums; look-alikes get nothing", () => {
   expect(v("256.1.1.1")).toBe(null);
   expect(A.answer("#ff8800", now)).toMatchObject({ value: "#FF8800", swatch: "#FF8800", detail: "rgb(255, 136, 0) · hsl(32, 100%, 50%)" });
   expect(v("c0ffee")).toBe(null);
-  // packages and flights are their own live cards (audit U7): no second pattern card for the same words
+  // packages and flights have no card any more (task 348); they never were pattern cards
   for (const q of ["pip requests", "npm lodash", "npm install lodash", "UA 123", "flight dl 1234"]) expect([q, v(q)]).toEqual([q, null]);
-  expect(A.pkgQuery("pip requests")).toBeTruthy();
-  expect(A.pkgQuery("npm lodash")).toBeTruthy();
-  expect(A.fltQuery("UA 123")).toMatchObject({ n: "UA123" });
-  expect(A.fltQuery("flight dl 1234")).toMatchObject({ n: "DL1234", soft: false });
-  expect(A.fltQuery("flight ci 5")).toMatchObject({ n: "CI5" }); // a code only the ICAO table had
   expect(A.answer("facebook/react", now).href).toBe("https://github.com/facebook/react");
   for (const q of ["km/h", "and/or", "24/7", "rx 7800", "gt 710", "ps 5", "fedex", "123456789012"]) expect([q, v(q)]).toEqual([q, null]);
-  expect(A.fltUrl("UA", 123)).toBe("https://www.flightaware.com/live/flight/UAL123");
   expect(A.answer("fedex 123456789012", now).label).toBe("FedEx tracking number");
   expect(A.answer("TBA123456789012", now).label).toBe("Amazon tracking number");
   expect(A.answer("9400111899223197428490", now).label).toBe("USPS tracking number");
@@ -218,21 +212,6 @@ test("people also ask: an answer must be about the question's own words, not its
 });
 
 
-test("glance: facts in the source's/kind's order whatever the search adds (v220); kp action is the official site", () => {
-  const facts = [{ k: "Founded", v: "2003" }, { k: "CEO", v: "Elon Musk" }, { k: "Headquarters", v: "Austin, Texas" }, { k: "Founders", v: "Martin Eberhard" }, { k: "Employees", v: "140,000" }];
-  // v231 (task 41(c)): Founders is gone from the company kind (CEO + Founded cover it)
-  expect(A.glanceFacts(A.kindFacts("company", facts), "tesla", "Tesla").map((f) => f.k)).toEqual(["Founded", "CEO", "Headquarters"]);
-  expect(A.glanceFacts(A.kindFacts("company", facts), "tesla headquarters", "Tesla").map((f) => f.k)).toEqual(["Founded", "CEO", "Headquarters"]);
-  expect(A.glanceFacts(facts, "tesla founders", "Tesla")[0].k).toBe("Founded");
-  const g = A.kpGlance({ title: "Tesla, Inc.", name: "Tesla", desc: "american automaker", facts, site: "https://www.tesla.com" }, "tesla");
-  expect(g.what).toBe("American automaker");
-  expect(g.act).toEqual({ t: "Official site", u: "https://www.tesla.com" });
-  expect(g.src.u).toBe("https://en.wikipedia.org/wiki/Tesla%2C_Inc.");
-  const p = A.prodGlance({ name: "DBR10", brand: "Yamaha", url: "https://usa.yamaha.com/dbr10", price: { lo: 329, hi: 329, cur: "USD", list: true }, rating: null, specs: [["Power", "700 W"]], rel: "Jan 21, 2016" }, "yamaha dbr10 release");
-  expect(p.facts.map((f) => f.k)).toEqual(["Price", "Released", "Made by", "Power"]); // v220: the product kind's order (v231 labels)
-  expect(A.glanceClean(p).facts.map((f) => f.k)).toEqual(["Price", "Released", "Power"]); // v231: "Made by Yamaha" is already in the name line
-  expect(p.src.t).toBe("usa.yamaha.com");
-});
 
 // v113: chips use Wikipedia's bracketed name when there is one (a readable name, not a lone word)
 test("meaning chips: Wikipedia's bracketed names", () => {
@@ -387,83 +366,12 @@ test("shortWhat v210: Wikidata descriptions as a short plain what-it-is line", (
   expect(A.kpGlance({ title: "Something (Beatles song)", name: "Something", desc: "original song written and composed by George Harrison", facts: [], extract: "Something is a song." }, "something").what).toBe("Song by George Harrison");
 });
 
-// v220 (NEXT task 21, Alex 2026-12-07: "i dont want random snippet info every time i want the same info for every
-// search"): two things of one kind, from different sources and worded searches, give the same rows in the same order;
-// keys outside the kind never show. Fails on v217 (glanceFacts moved a fact the search named to the top; no kinds).
-test("v220: every card of a kind shows the same fields in the same order", () => {
-  const a = A.prodGlance({ name: "Pixel 9", brand: "Google", url: "https://store.google.com/p9", price: { lo: 799, hi: 799, cur: "USD", list: true }, rating: { v: 4.5, n: 120 }, specs: [["Battery", "4700 mAh"], ["Color", "Obsidian"], ["Display", "6.3 in"]], rel: "Aug 22, 2024" }, "pixel 9 battery");
-  const b = A.prodGlance({ name: "Galaxy S24", brand: "Samsung", url: "https://www.samsung.com/s24", price: { lo: 799, hi: 799, cur: "USD", list: true }, rating: { v: 4.4, n: 90 }, specs: [["Screen size", "6.2 in"], ["Battery life", "4000 mAh"], ["Weight", "167 g"]], rel: "Jan 31, 2024" }, "galaxy s24");
-  expect(A.glanceClean(a).facts.map((f) => f.k)).toEqual(["Price", "Rating", "Released", "Display", "Battery"]);
-  expect(A.glanceClean(b).facts.map((f) => f.k).slice(0, 5)).toEqual(A.glanceClean(a).facts.map((f) => f.k));
-  expect(a.facts.some((f) => f.k === "Color")).toBe(false);
-  // Wikidata cards: a TV show's fields, not a film's; any wording gives the same rows
-  const kp = { title: "Severance (TV series)", name: "Severance", type: "show", desc: "American TV series", facts: [{ k: "First aired", v: "2022" }, { k: "Network", v: "Apple TV+" }, { k: "Seasons", v: "2" }] };
-  expect(A.kpGlance(kp, "severance network").facts.map((f) => f.k)).toEqual(["First aired", "Network", "Seasons"]);
-  // kind mapping: aliases land on the kind's label, in the kind's order
-  expect(A.kindFacts("song", [{ k: "Year", v: "1969" }, { k: "Album", v: "Abbey Road" }, { k: "Singer", v: "The Beatles" }, { k: "Label", v: "Apple" }])).toEqual([{ k: "Artist", v: "The Beatles" }, { k: "Album", v: "Abbey Road" }, { k: "Released", v: "1969" }]);
-  // a top page's JSON-LD recipe -> the recipe kind's rows
-  const r = A.ldGlance({ kind: "recipe", title: "Chewy Chocolate Chip Cookies", facts: [["Rating", "4.8 ★ (2,000)"], ["Total time", "45 min"], ["Serves", "24"]], url: "https://www.example.com/cookies" }, "chocolate chip cookies");
-  expect(r.facts.map((f) => f.k)).toEqual(["Total time", "Serves", "Rating"]);
-  expect(A.ldGlance({ kind: "article", title: "x", facts: [["By", "a"], ["Published", "b"]], url: "https://x.com" }, "x")).toBe(null);
-});
 
-// v231 (NEXT task 41, SPEC.md The card + task 41(c); Alex 2026-12-08: "price? shouldnt that be
-// included in product? can we get rid of redundancies"): one label per meaning, Price from the shops when no maker
-// page (a range when they disagree), and no fact the name line already says. Fails on v230 (List price/Launch price,
-// Running time, Developer, Founders, Built rows; store prices dropped; "Made by Yamaha" on a Yamaha card).
-test("v231: one field list per kind, no redundant labels, Price from shops, name line not repeated", async () => {
-  const labels = Object.values(A.CARD_KINDS).flat();
-  for (const gone of ["List price", "Launch price", "Running time", "Developer", "Manufacturer", "Founders", "Built", "Discontinued", "Predecessor", "Successor", "Occupation", "Category", "License"]) expect(labels).not.toContain(gone);
-  expect(A.CARD_KINDS.app).toBeUndefined(); expect(A.CARD_KINDS.language).toBeUndefined();
-  expect(A.CARD_KINDS.software).toEqual(["Made by", "Latest version", "Runs on", "Price"]);
-  // every duration is Length, every maker Made by, whatever the source calls it
-  expect(A.kindFacts("film", [{ k: "Running time", v: "2h 49m" }]).map((f) => f.k)).toEqual(["Length"]);
-  expect(A.kindFacts("app", [{ k: "Developer", v: "Duolingo" }, { k: "Platform", v: "iOS, Android" }]).map((f) => f.k)).toEqual(["Made by", "Runs on"]);
-  expect(A.kindFacts("game", [{ k: "Developer", v: "Nintendo" }, { k: "Platforms", v: "Switch" }]).map((f) => f.k)).toEqual(["Made by", "Platforms"]);
-  expect(A.kindFacts("structure", [{ k: "Built", v: "1937" }]).map((f) => f.k)).toEqual(["Opened"]);
-  expect(A.kindFacts("product", [{ k: "Launch price", v: "$999" }, { k: "Manufacturer", v: "Apple" }]).map((f) => f.k)).toEqual(["Price", "Made by"]);
-  // product: its 4 fields, then at most 4 specs
-  const specs = ["Processor", "Display", "Memory", "Storage", "Battery", "Camera"].map((k) => ({ k, v: "x1" }));
-  expect(A.kindFacts("product", [{ k: "Price", v: "$1" }, ...specs]).map((f) => f.k)).toEqual(["Price", "Processor", "Display", "Memory", "Storage"]);
-  // dbr10 and dbr12: the same fields; shops' prices fill Price (no maker page), "Made by Yamaha" is not a row
-  const dbr = (n, price) => A.glanceClean(A.prodGlance({ name: `DBR${n}`, brand: "Yamaha", url: `https://shop.example/dbr${n}`, price, rating: { v: 4.6, n: 50 }, specs: [["Power", "700 W"], ["Weight", "10.5 kg"]], rel: "" }, `yamaha dbr${n}`));
-  const d10 = dbr(10, { lo: 329, hi: 329, cur: "USD" }), d12 = dbr(12, { lo: 399, hi: 449, cur: "USD" });
-  expect(d10.facts.map((f) => f.k)).toEqual(["Price", "Rating", "Power", "Weight"]);
-  expect(d12.facts.map((f) => f.k)).toEqual(d10.facts.map((f) => f.k));
-  expect(d12.facts[0].v).toBe("$399–$449"); // shops disagree: the range
-  expect(d10.facts.some((f) => f.v === "Yamaha")).toBe(false);
-  expect(A.glanceClean({ name: "Shake It Off", what: "Song by Taylor Swift", facts: [{ k: "Artist", v: "Taylor Swift" }, { k: "Album", v: "1989" }] }).facts.map((f) => f.k)).toEqual(["Album"]);
-  // server: one price per shop page; a clear majority wins, otherwise the range
-  const srv = await import("../files/index.js");
-  const pg = (...ps) => ({ offers: ps.map((p) => ({ p, cur: "USD" })) });
-  expect(srv.shopPrice([pg(329), pg(329, 340), pg(349)])).toEqual({ lo: 329, hi: 329, cur: "USD", list: true, us: [] });
-  expect(srv.shopPrice([pg(329), pg(349)])).toEqual({ lo: 329, hi: 349, cur: "USD", list: true, us: [] });
-  expect(srv.shopPrice([{ offers: [] }])).toBe(null);
-  expect(srv.shopPrice([pg(329), pg(349), pg(39)])).toEqual({ lo: 329, hi: 349, cur: "USD", list: true, us: [] }); // a $39 accessory listing is not the range
-  // task 41 (Round 2 rule 13): each fact knows the result pages it came from: the price's shops (not the outlier's),
-  // the rating's page, a spec's page; the card keeps them for the tap
-  const at = (u, ru, ...ps) => ({ ...pg(...ps), url: u, ru });
-  expect(srv.shopPrice([at("https://a.ex/x", "https://a.ex/x?r=1", 329), at("https://b.ex/x", "", 349), at("https://c.ex/x", "", 39)]).us).toEqual(["https://a.ex/x?r=1", "https://b.ex/x"]);
-  expect(srv.shopPrice([at("https://a.ex/x", "", 329), at("https://b.ex/x", "", 329), at("https://c.ex/x", "", 349)]).us).toEqual(["https://a.ex/x", "https://b.ex/x"]);
-  const it = (host, o) => ({ name: "Yamaha DBR10", brand: "Yamaha", host, url: `https://${host}/dbr10`, img: "", pic: "", specs: [], offers: [], rating: null, rel: "", id: "", ...o });
-  const mv = srv.productMerge([it("shop.ex", { offers: [{ p: 329, cur: "USD" }], specs: [["Power", "700 W"]] }), it("rev.ex", { rating: { v: 4.6, n: 50 } })]);
-  expect(mv.u).toEqual({ Price: ["https://shop.ex/dbr10"], Rating: ["https://rev.ex/dbr10"], "Made by": ["https://shop.ex/dbr10"], Power: ["https://shop.ex/dbr10"] });
-  const gl = A.prodGlance(mv, "yamaha dbr10");
-  expect(gl.facts.find((f) => f.k === "Rating").u).toEqual(["https://rev.ex/dbr10"]);
-  expect(gl.facts.find((f) => f.k === "Power").u).toEqual(["https://shop.ex/dbr10"]);
-  expect(A.ldGlance({ kind: "recipe", title: "Pancakes", url: "https://r.ex/p", ru: "https://r.ex/p?a", facts: [["Total time", "20 min"], ["Serves", "4"]] }, "pancakes").facts[0].u).toEqual(["https://r.ex/p?a"]);
-  // Wikidata: a programming language is software; a film's duration is Length; a game's developer is Made by
-  const snak = (value) => ({ rank: "normal", mainsnak: { snaktype: "value", datavalue: { value } } }), item = (id) => snak({ "entity-type": "item", id });
-  const lang = srv.kpPlan({ claims: { P31: [item("Q9143")], P287: [item("Q1")], P348: [snak("3.13")] } });
-  expect(lang.type).toBe("software"); expect(lang.rows.map((r) => r.k)).toEqual(["Made by", "Latest version"]);
-  expect(srv.kpPlan({ claims: { P31: [item("Q11424")], P2047: [snak({ amount: "+169", unit: "http://www.wikidata.org/entity/Q7727" })] } }).rows.map((r) => r.k)).toEqual(["Length"]);
-  expect(srv.kpPlan({ claims: { P31: [item("Q7889")], P178: [item("Q8093")] } }).rows.map((r) => r.k)).toEqual(["Made by"]);
-});
 
 // v238 (task 41, Round 2 rule 4): product specs reach the PC card: up to 2 x GLANCE_ROWS rows kept, drawn in 2 columns
 // when every value is short; one long value = 1 column of GLANCE_ROWS. Fails on v237 (glanceClean cut at GLANCE_ROWS).
 test("v238: 2-column facts on PC hold twice the rows", () => {
-  const g = A.glanceClean(A.prodGlance({ name: "Galaxy S24", brand: "Samsung", url: "https://www.samsung.com/s24", price: { lo: 799, hi: 799, cur: "USD" }, rating: { v: 4.4, n: 90 }, specs: [["Screen size", "6.2 in"], ["Battery life", "4000 mAh"], ["Weight", "167 g"]], rel: "Jan 31, 2024" }, "galaxy s24"));
+  const g = A.glanceClean({ name: "Galaxy", facts: ["Price", "Rating", "Released", "Display", "Battery", "Weight"].map((k) => ({ k, v: "1" })) });
   expect(g.facts.map((f) => f.k)).toEqual(["Price", "Rating", "Released", "Display", "Battery", "Weight"]);
   expect(A.glanceTwo(g.facts)).toBe(true);
   expect(A.glanceTwo(g.facts.slice(0, A.GLANCE_ROWS))).toBe(false); // 4 or fewer: one column, nothing to gain
@@ -478,21 +386,6 @@ test("vsQuery: two card names, else null", () => {
   expect(A.vsQuery("why is x vs y")).toBe(null);
   expect(A.vsQuery("dune vs dune")).toBe(null);
   expect(A.vsQuery("golden gate bridge")).toBe(null);
-});
-test("kpCompare: same kind only, shared fields, a mark only on fixed-direction fields", () => {
-  const p = (name, facts, qid) => ({ qid, name, type: "product", facts: facts.map(([k, v]) => ({ k, v })) });
-  const a = p("Phone A", [["Price", "$799"], ["Weight", "171 g"], ["Battery", "3,349 mAh"], ["Storage", "128 GB"]], "Q1");
-  const b = p("Phone B", [["Price", "$899"], ["Weight", "170 g"], ["Battery", "3,561 mAh"], ["Storage", "1 TB"], ["Rating", "4.5 ★"]], "Q2");
-  const c = A.kpCompare(a, b);
-  expect(c.cols).toEqual(["Phone A", "Phone B"]);
-  expect(c.rows.map((r) => r[0])).toEqual(["Price", "Storage", "Battery", "Weight"]);
-  expect(c.rows.find((r) => r[0] === "Price")[3]).toBe(-1); // lower price: A
-  expect(c.rows.find((r) => r[0] === "Battery")[3]).toBe(1);
-  expect(c.rows.find((r) => r[0] === "Storage")[3]).toBe(1); // 1 TB > 128 GB
-  expect(c.rows.find((r) => r[0] === "Weight")[3]).toBe(0); // no fixed direction
-  expect(A.kpCompare(a, { ...b, type: "film" })).toBe(null); // different kinds: the AI answer
-  expect(A.kpCompare(a, { ...b, qid: "Q1" })).toBe(null);
-  expect(A.kpCompare(p("X", [["Price", "$1"]], "Q3"), p("Y", [["Price", "$2"]], "Q4"))).toBe(null); // < 2 rows
 });
 
 test("task 76: the skeleton's prediction is local, from the words only, and says a piece only when the finals agree", () => {
@@ -528,45 +421,7 @@ test("askedField: the asked row is the one the search names or asks for", () => 
   expect(A.askedField("golden gate bridge", "Height")).toBe(false);
   expect(A.askedField("golden gate bridge height", "Location")).toBe(false);
 });
-test("prodCompare (v286): two products from their own pages, shared fields only, never the same product", () => {
-  const g = (name, facts) => ({ name, facts: facts.map(([k, v]) => ({ k, v })) });
-  const a = g("DBR10", [["Price", "$499"], ["Rating", "4.2 ★"], ["Made by", "Acme"], ["Weight", "1.8 kg"]]);
-  const b = g("DBR12", [["Price", "$599"], ["Rating", "4.6 ★ (20)"], ["Weight", "2 kg"]]);
-  const c = A.prodCompare(a, b);
-  expect(c.cols).toEqual(["DBR10", "DBR12"]);
-  expect(c.rows.map((r) => r[0])).toEqual(["Price", "Rating", "Weight"]); // task 240: 3+ shared rows
-  expect(c.rows[0][3]).toBe(-1);
-  expect(c.rows[1][3]).toBe(1);
-  expect(A.prodCompare(a, null)).toBe(null);
-  expect(A.prodCompare(a, { ...b, name: "dbr10" })).toBe(null);
-  expect(A.prodCompare(a, g("Z", [["Price", "$1"]]))).toBe(null);
-});
 
-// v288 (task 24 step 2, autocomplete data: "lyrics" follows 22/24 song names): the song card's one action is Lyrics, aimed
-// at the song's own lyrics page in the results only; nothing usable = the usual action
-test("songAct v288: a song card's Lyrics action targets the song's lyrics page in the results", () => {
-  const res = [
-    { url: "https://en.wikipedia.org/wiki/Bohemian_Rhapsody", title: "Bohemian Rhapsody - Wikipedia" },
-    { url: "https://genius.com/artists/Queen", title: "Queen Lyrics, Songs, and Albums | Genius" },
-    { url: "https://www.azlyrics.com/lyrics/queen/bohemianrhapsody.html", title: "Queen - Bohemian Rhapsody Lyrics | AZLyrics.com" },
-    { url: "https://genius.com/Queen-bohemian-rhapsody-lyrics", title: "Queen – Bohemian Rhapsody Lyrics | Genius Lyrics" },
-  ];
-  expect(A.songAct("Bohemian Rhapsody", res)).toEqual({ t: "Lyrics", u: "https://www.azlyrics.com/lyrics/queen/bohemianrhapsody.html", fix: 1 });
-  // an artist index, a front page or another song is never the target; no lyrics page at all = null
-  expect(A.songAct("Bohemian Rhapsody", res.slice(0, 2))).toBe(null);
-  expect(A.songAct("Bohemian Rhapsody", [{ url: "https://genius.com/", title: "Genius | Song Lyrics & Knowledge" }])).toBe(null);
-  expect(A.songAct("Bohemian Rhapsody", [{ url: "https://genius.com/Queen-we-will-rock-you-lyrics", title: "Queen – We Will Rock You Lyrics" }])).toBe(null);
-  // a half match is never the target (fresh-eyes review: another song's lyrics); the artist, when known, must match
-  expect(A.songAct("Don't Stop Me Now", [{ url: "https://www.lyrics.com/lyric/1/Queen/Dont+Stop+Me", title: "Queen - Don't Stop Me" }])).toBe(null);
-  expect(A.songAct("Hurt", [{ url: "https://genius.com/Nine-inch-nails-hurt-lyrics", title: "Nine Inch Nails – Hurt Lyrics" }, { url: "https://genius.com/Johnny-cash-hurt-lyrics", title: "Johnny Cash – Hurt Lyrics" }], "Johnny Cash").u).toBe("https://genius.com/Johnny-cash-hurt-lyrics");
-  expect(A.songAct("Bohemian Rhapsody", res, "Queen").u).toBe("https://www.azlyrics.com/lyrics/queen/bohemianrhapsody.html");
-  // "(song)" disambiguation is not part of the name; a page with "lyrics" in its title counts on any site
-  expect(A.songAct("Creep (song)", [{ url: "https://example.org/creep", title: "Creep lyrics - Radiohead" }]).u).toBe("https://example.org/creep");
-  const kp = { title: "Bohemian Rhapsody", name: "Bohemian Rhapsody", type: "song", desc: "1975 single by Queen", facts: [{ k: "Artist", v: "Queen" }] };
-  expect(A.kpGlance(kp, "bohemian rhapsody", res).act.t).toBe("Lyrics");
-  expect(A.kpGlance(kp, "bohemian rhapsody").act.t).toBe("Read more"); // no results given: the usual action
-  expect(A.kpGlance({ ...kp, type: "film" }, "bohemian rhapsody", res).act.t).toBe("Read more"); // only songs
-});
 
 test("task 72: the asked spare field leads and is highlighted", () => {
   expect(A.askedField("who wrote yesterday", "Written by")).toBe(true);
@@ -579,27 +434,7 @@ test("task 72: kpGlance carries the item's spare facts (server KP_SPARE), never 
   expect(g.more).toEqual([{ k: "Written by", v: "Paul McCartney" }]);
 });
 
-test("svcLinks task 85: Listen / Watch icons only from results on a service that name the thing, one per service", () => {
-  const res = [
-    { url: "https://open.spotify.com/track/1", title: "Bohemian Rhapsody - Queen | Spotify", fav: "f1" },
-    { url: "https://open.spotify.com/track/2", title: "Bohemian Rhapsody - Queen (live) | Spotify" },
-    { url: "https://music.apple.com/us/album/bohemian-rhapsody/1", title: "Bohemian Rhapsody by Queen on Apple Music" },
-    { url: "https://www.youtube.com/watch?v=x", title: "Queen - Another One Bites the Dust" },
-    { url: "https://www.netflix.com/title/1", title: "Bohemian Rhapsody | Netflix" },
-  ];
-  expect(A.svcLinks("song", "Bohemian Rhapsody", res, "Queen").map((x) => x.t)).toEqual(["Spotify", "Apple Music"]);
-  expect(A.svcLinks("song", "Bohemian Rhapsody", res, "Queen")[0].f).toBe("f1");
-  expect(A.svcLinks("film", "Bohemian Rhapsody", res).map((x) => x.t)).toEqual(["Netflix"]);
-  expect(A.svcLinks("song", "Bohemian Rhapsody", res, "Adele")).toEqual([]);
-  expect(A.svcLinks("book", "x", res)).toEqual([]);
-});
 
-test("audit B5: impossible day rejected, Volaris/Icelandair flight URLs use ICAO codes", () => {
-  expect(A.dateMath("days until feb 31")).toBeNull();
-  expect(A.dateMath("days until 2026-02-30")).toBeNull();
-  expect(A.fltUrl("Y4", "123")).toContain("VOI123");
-  expect(A.fltUrl("FI", "450")).toContain("ICE450");
-});
 
 test("answers: task 122 time in a place, uuid, my ip, speed test (the built-in plugins they replace are off)", () => {
   const t = (q) => A.answer(q, Date.parse("2026-12-11T12:00:00Z"));

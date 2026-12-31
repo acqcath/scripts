@@ -894,7 +894,6 @@ export const forumsAsked = (n) => {
 };
 export const blockShare = (fmt, b, kind) => (fmt && b && typeof b[kind] === "number" && b.web > 0 ? fmt.text * b[kind] / b.web : null);
 // Product panel (M6): worth drawing only with something a plain result doesn't show (price, rating, release, specs)
-export const prodShow = (p) => !!(p && p.name && (p.price || p.rating || p.rel || (p.specs && p.specs.length >= 2)));
 // What the results are about (v145 ⚑ "weather pgh" showed Pantnagar, India: "pgh" is also Pantnagar's airport code).
 // The capitalised word most of the first result titles share (once per title), leaving out words that describe the
 // kind of page (drop: the card's own words, e.g. Weather, Forecast, Hourly) and short ones. null = no clear subject.
@@ -937,3 +936,4 @@ export const aiSize = (q) => {
   if (AI_SHORT.test(s)) return { k: "short", lines: 2 };
   return { k: "medium", lines: 5 };
 };
+export const prodShow = () => false; // task 348: stand-in, build.py (locked for tasks) still exports it

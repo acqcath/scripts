@@ -18,10 +18,6 @@ const ansPass = () => {
     let q = "";
     try { q = (keyURL(key).searchParams.get("q") || "").trim(); } catch {}
     ansVal = webTab && page <= 1 && SHOW.ans !== false ? CT.answer(q, Date.now(), { fx: FX }) : null;
-    // a package named by its registry or install command: our card, not the plain link one ("express npm": only once
-    // the registry has it, below)
-    { const pq = webTab && page <= 1 && SHOW.ans !== false && CT.pkgQuery(q); if (pq && !pq.soft) ansVal = pkgVal(key, q) || ansVal; }
-    { const fq = webTab && page <= 1 && SHOW.ans !== false && SHOW.flt && CT.fltQuery(q); if (fq && !fq.soft) ansVal = fltVal(key, q) || ansVal; }
     // task 240: a card that is not worth the box (CT.cardUseful) is never drawn: the AI answer has it, before paint
     if (ansVal && CT.cardUseful(ansVal, q, { off: liveOff })) ansVal = null;
     aiVal = webTab && page <= 1 && !ansVal && aiWanted(q);
@@ -47,8 +43,6 @@ const ansPass = () => {
     else if (w && w.d) ansVal = CT.wdAnswer(CT.wdQuery(q), w.d);
     else if (cm && cm.c) ansVal = CT.cmuAnswer(cmuQ(q), cm.c.course, cm.c.fces);
     else if (ready("dict", key)?.d) { const dq = CT.dictQuery(q); ansVal = CT.dictAnswer(ready("dict", key).d, dq ? dq.mode : "def"); }
-    if (!ansVal && CT.pkgQuery(q)) { const a = pkgVal(key, q); if (a && a.ok) ansVal = a; }
-    if (!ansVal && SHOW.flt && CT.fltQuery(q)) { const a = fltVal(key, q); if (a && (a.ok || !a.nf)) ansVal = a; }
     if (!ansVal && webTab && page <= 1 && SHOW.ans !== false && SHOW.kp !== false && recipeSearch(q)) ansVal = rcpFirst(key, q);
     if (!ansVal && !(j && j.cycles) && !(w && w.d) && !(cm && cm.c)) {
       // Round 5 weather (task 85): in hand -> the card; still coming -> its slot reserved now at its final size

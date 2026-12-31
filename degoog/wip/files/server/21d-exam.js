@@ -17,7 +17,7 @@
 // CX_V 3 (task 224): + `fail` (the must-show rows that did not show, with their code: m:<step it dropped at>, a:<why held>) and `ms` (the kind's exam time).
 // CX_V 5 (task 335): + almanac (sun, moon, eclipses, public holidays, on this day).
 // CX_V 6 (task 336): + constants (NIST CODATA).
-// CX_V 7 (task 241): the cut types' rows gone (answers/08 SNIP_CUT: never drawn, the AI keeps the box); versions and
+// CX_V 7 (task 241): the cut types' rows gone (task 348: their code too); versions and
 // course read their data the way the page does (the v488 run's 0/8 for both was the exam's own misreading).
 const CX_V = 7, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
 const CX_TEXT = `
@@ -400,10 +400,8 @@ const cxWrong = (x) => (x || []).filter((c) => c.startsWith("w:"));
 // the kinds with no card for now: every kind a finished run saw a wrong card of
 export const cxOff = () => [...new Set(Object.values(CXR.k).flatMap((x) => cxWrong(x.r)).map((c) => c.slice(2)))].sort();
 // the card data as the page gets it: + the kinds that are off (nothing off: unchanged)
-// task 175: + the kinds whose pictures passed the picture probe (server/24 pcOn: those get the picture card)
 // task 240: + at (when it was sent: the server reads its card data at most its cache time before, so a price or CEO on it is of today)
-// task 241: + the cut types (answers/08 SNIP_CUT), so every gate that reads off (the compare card, the picture card) has them too
-export const cxSend = (d) => { if (!d || typeof d !== "object") return d; const off = cxOff(), pk = off.includes("picture") || SNIP_CUT.includes("picture") ? [] : pcOn(); /* task 240: picture off = no picture card */ return { ...d, ...(d.at ? {} : { at: Date.now() }), ...(off.length ? { off } : {}), ...(pk.length ? { pk } : {}) }; };
+export const cxSend = (d) => { if (!d || typeof d !== "object") return d; const off = cxOff(); return { ...d, ...(d.at ? {} : { at: Date.now() }), ...(off.length ? { off } : {}) }; };
 
 // one row's code, from the card shown (smCard's {name, kind}) and the card held back (kind, name, why), if any
 export const cxCode = (kind, row, card, held, lost = "") => {
@@ -420,7 +418,6 @@ const CX_DATA = {
   weather: async (q) => { const w = wxQuery(q); return w ? wxAnswer(await wxFor(w.p)) : null; },
   stocks: async (q) => { const s = stkQuery(q); return s ? stkAnswer(await stkFor(s.p)) : null; },
   dictionary: async (q) => { const d = dictQuery(q); return d ? dictAnswer(await dictFor(d.w), d.mode) : null; },
-  flights: async (q) => { const f = fltQuery(q), a = f ? fltAnswer(f, await fltFor(f.n)) : null; return a && a.ok ? a : null; },
   versions: async (q) => { const e = eolQuery(q), c = e ? await eolFor(e.slug) : null; return Array.isArray(c) && c.length ? eolAnswer(e, c) : null; }, // task 241: eolFor gives the cycles themselves
   facts: async (q) => { const w = wdQuery(q), d = w ? await wdFor(w.fact, w.s, w.s2) : null; return d ? wdAnswer(w, d) : null; },
   // task 347: the check uses at most 3 of USDA's 50 asks a day (server/05-food); a food it may not ask about isn't judged ("x")
@@ -443,15 +440,8 @@ export const cxLive = async (type, row, data = CX_DATA[type]) => {
 };
 const cxOne = async (kind, row) => {
   if (CX_DATA[kind]) return cxLive(kind, row, CX_LOOK[kind] || CX_DATA[kind]);
-  const { all, kp, prod, vs } = await (CX_SEARCH || smLook)(row.q), held = [], o = { held };
-  const card = smCard(row.q, all, kp, prod, vs, o);
-  // task 240: the compare card (two things' cards side by side) and the picture card are judged on the card shown
-  if (kind === "compare") return !row.want ? (card && card.from === "vs" ? "w:compare" : "-") : card && card.from === "vs" ? "s" : held.length ? `a:${held[0].why}` : o.lost ? `m:${o.lost}` : "m";
-  if (kind === "picture") {
-    if (!row.want) return card && card.pic ? "w:picture" : "-";
-    const c = cxCode(card ? card.kind : "", row, card, held, o.lost);
-    return c === "s" || c.startsWith("o:") ? (card.pic ? "s" : "m:no picture") : c.startsWith("w:") ? "m:another thing" : c;
-  }
+  const { all, kp, prod } = await (CX_SEARCH || smLook)(row.q), held = [], o = { held };
+  const card = smCard(row.q, all, kp, prod, o);
   return cxCode(kind, row, card, held, o.lost);
 };
 const cxDue = (now) => Object.keys(CX_SET).filter((k) => { const x = cxOf(k); return x.n.length || now - x.at >= (cxWrong(x.r).length ? CX_DAY : CX_WEEK); });
