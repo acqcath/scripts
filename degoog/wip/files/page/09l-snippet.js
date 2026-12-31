@@ -105,8 +105,7 @@ const infoTop = (g, kind, tapped) => {
   top.style.display = ""; top.prepend(card);
   if (room > 0) { card.style.height = `${room}px`; card.style.overflowX = "hidden"; card.style.overflowY = "auto"; }
   seen(card);
-  card.querySelectorAll(".ct-snip").forEach(snipFit);
-  if (fitRO) fitRO.observe(card);
+  fitOn(card);
   spdMark("box");
   return true;
 };

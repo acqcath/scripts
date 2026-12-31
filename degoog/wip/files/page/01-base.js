@@ -219,7 +219,7 @@ const goSearch = (to, e) => {
   const st = { degoog: true, query: q, type: u.searchParams.get("type") || "web", page: 1 };
   if (e) e.preventDefault();
   try { history.pushState(st, "", u.pathname + u.search); const pe = new PopStateEvent("popstate", { state: st }); if (pe.state !== st) Object.defineProperty(pe, "state", { value: st }); dispatchEvent(pe); } catch { return false; }
-  loadingNow(st.type);
+  loadingNow(st.type, undefined, 0, q);
   return true;
 };
 // Task 344.6 (test/headless/controls.cjs presses every control): ONE "loading" for every press that starts a search
@@ -227,18 +227,19 @@ const goSearch = (to, e) => {
 // the old search's results and box would show under the new address. The same placeholder now, in the shape the tab
 // draws (page/07 skel shapes it before the paint); degoog's replaces it. sg = SG at the press: a start degoog never takes
 // (SG still the same after ms) puts back what was there, so a press degoog ignores never leaves only grey shapes.
-const loadingNow = (type, sg, ms = 2500) => {
+const loadingNow = (type, sg, ms = 2500, q) => {
   const list = document.getElementById("results-list");
   if (!list || list.querySelector(".skeleton-results, .skeleton-image-grid")) return;
-  const g = document.getElementById("at-a-glance"), was = [...list.childNodes], gw = g ? [...g.childNodes] : [];
+  const g = document.getElementById("at-a-glance"), was = [...list.childNodes], gw = g ? [...g.childNodes] : [], mw = document.querySelector(".ct-mean");
   if (g) g.replaceChildren();
+  if (q != null) meanAt(q, type);
   const sk = document.createElement("div");
   sk.className = /images/.test(type || "") ? "skeleton-image-grid" : "skeleton-results";
   list.replaceChildren(sk);
-  if (sg !== undefined) setTimeout(() => { if (SG === sg && list.firstChild === sk && sk.isConnected) { list.replaceChildren(...was); if (g) g.replaceChildren(...gw); } }, ms);
+  if (sg !== undefined) setTimeout(() => { if (SG === sg && list.firstChild === sk && sk.isConnected) { list.replaceChildren(...was); if (g) g.replaceChildren(...gw); if (mw && !mw.isConnected) meanDraw(mw); } }, ms);
 };
 // degoog's own search bar (its button, Enter): the same loading in the next frame
-const barGo = () => { const i = document.getElementById("results-search-input"); if (i && i.value.trim()) loadingNow(curType(), SG); };
+const barGo = () => { const i = document.getElementById("results-search-input"); if (i && i.value.trim()) loadingNow(curType(), SG, 2500, i.value.trim()); };
 document.addEventListener("click", (e) => { if (e.target && e.target.closest && e.target.closest("#results-search-btn")) barGo(); }, true);
 document.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.target && e.target.id === "results-search-input") barGo(); }, true);
 // Back/forward to a search this page has just shown: its results come from memory, not another request (task 344.5:
