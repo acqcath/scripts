@@ -815,3 +815,12 @@ test("runner: task 310: add reads FEATURES.md from the repo and refuses a repeat
   fs.writeFileSync(`${T}/n310.md`, "title: add: a kazoo tuner for left-handed plumbers\narea: n310\nmin: 5\n---\nDone when: it shows.\n"); expect((await cmd(["add", `${T}/n310.md`])).t).toBe("added");
   await cmd(["drop", "f310", "n310"]);
 });
+test("runner: an add task on the page needs a Done when that says what the box shows and why; the brief asks for the cut-down check", () => {
+  const mk = (done, area = "answers") => R.parseTask("x1", `title: add: a box\narea: ${area}\nmin: 20\n---\nText.\nDone when: ${done}`);
+  expect(R.pageLint(mk("it is right"))).toContain("what the box shows");
+  expect(R.pageLint(mk("it shows the time, because that is what he asked for"))).toBe("");
+  expect(R.pageLint(mk("it is right", "gpu"))).toBe("");
+  expect(R.pageLint(R.parseTask("x2", "title: fix: a\narea: answers\nmin: 5\n---\nDone when: ok"))).toBe("");
+  expect(R.brief({ id: "x", title: "add: a", kind: "add", text: "Done when: a" })).toContain("never its empty places");
+  expect(R.brief({ id: "x", title: "find: a", kind: "find", text: "Done when: a" })).not.toContain("empty places");
+});
