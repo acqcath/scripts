@@ -213,6 +213,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     if (!pk) try { recSearch(result, query, params, Date.now(), live); } catch {} // Personalized results on only (Settings); nothing otherwise
   } finally {
     await fxP;
+    try { await qsWith(result, query, params); } catch {} // task 360: People also ask, in hand with the results
     // v189 meantSwap searched what was meant: that is the line, whatever the typo check said
     if (result.ctMeant && result.ctFix) delete result.ctFix;
     try { thWarm(result, params); } catch {} // a typo re-search or widen brought other pictures

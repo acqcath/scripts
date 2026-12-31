@@ -11,6 +11,38 @@ export const qsNames = (t, q) => {
   const n = qw.filter((w) => tw.has(w) || tw.has(`${w}s`) || tw.has(`${w}es`)).length;
   return qw.length <= 3 ? n === qw.length : n * 2 >= qw.length;
 };
+// Task 360: one People-also-ask run per search (the questions and their fit), shared by the page's /qs ask (made at
+// page load by the early listener, inline.js) and the search itself: qsWith puts it on the results, so the box is in
+// hand in the pass that draws them even when the results land first. Only a run the page asked starts anything.
+const QSRUN = new Lru(300);
+const QS_WAIT_MS = 400;
+export const qsFor = (q) => {
+  const k = String(q || "").trim().toLowerCase(), hit = QSRUN.get(k);
+  if (hit && Date.now() - hit.t < 600000) return hit.p;
+  const p = (async () => {
+    let qs = [], sc = null;
+    try { if (!skip(norm(q))) qs = (await questions(q)).filter((t) => qsNames(t, q)); } catch {}
+    // v199: each question's fit to the search on the results' own scale (the answer AI, same as ctRel), so the page
+    // places the box by the same worth rule as every box (page/08 placeAt); no AI in time = no scores (old place)
+    if (qs.length) try { const j = await vis("/rank", { q, docs: qs }, 1200); if (j && Array.isArray(j.s) && j.s.length === qs.length) sc = j.s; } catch {}
+    return sc ? { q: qs, s: sc } : { q: qs };
+  })();
+  QSRUN.set(k, { p, t: Date.now() });
+  p.then((j) => { if (!j.q.length && QSRUN.get(k)?.p === p) QSRUN.delete(k); }, () => QSRUN.delete(k)); // none: asked afresh next time, as before
+  return p;
+};
+// The run the page already asked for this search, waited for at most QS_WAIT_MS once the hook's own work is done (a
+// run still going then was 200-250 ms from done in the bench, found/360.md; the results it holds still land sooner
+// than before the early asks) -> result.ctQs
+// {q, j} -> inline.js __ctQSW -> page/04 ready("qs"). No run (the page didn't ask: other tabs, page 2, its own
+// background searches) = nothing asked here.
+export const qsWith = async (result, query, params) => {
+  const q = String(query || "").trim().slice(0, 300), hit = q && QSRUN.get(q.toLowerCase());
+  if (!result || !hit || q.startsWith("!") || mtType(params) !== "web" || Number((params && params.page) || 1) > 1) return;
+  const cap = new Promise((r) => { const t = setTimeout(() => r(null), QS_WAIT_MS); if (t.unref) t.unref(); });
+  const j = await Promise.race([hit.p.catch(() => null), cap]);
+  if (j && j.q.length) result.ctQs = { q: q.toLowerCase(), j };
+};
 // /relay only reaches plugin routes: the path is checked as fetch will resolve it, so `..` / `.` segments can't step
 // out to Settings or any other degoog route (audit B1/SB12: `/api/plugin/x/../../api/...` passed the old regex)
 export const relayPathOk = (path) => {
@@ -218,13 +250,8 @@ export const routes = [
     method: "get",
     path: "/qs",
     async handler(req) {
-      const q = qOf(new URL(req.url).searchParams);
-      let qs = [], sc = null;
-      try { if (!skip(norm(q))) qs = (await questions(q)).filter((t) => qsNames(t, q)); } catch {}
-      // v199: each question's fit to the search on the results' own scale (the answer AI, same as ctRel), so the page
-      // places the box by the same worth rule as every box (page/08 placeAt); no AI in time = no scores (old place)
-      if (qs.length) try { const j = await vis("/rank", { q, docs: qs }, 1200); if (j && Array.isArray(j.s) && j.s.length === qs.length) sc = j.s; } catch {}
-      return new Response(JSON.stringify(sc ? { q: qs, s: sc } : { q: qs }), { headers: { "Content-Type": "application/json", "Cache-Control": qs.length ? "private, max-age=3600" : "no-store" } });
+      const j = await qsFor(qOf(new URL(req.url).searchParams)); // task 360: the run the search's results carry too
+      return new Response(JSON.stringify(j), { headers: { "Content-Type": "application/json", "Cache-Control": j.q.length ? "private, max-age=3600" : "no-store" } });
     },
   },
   {
