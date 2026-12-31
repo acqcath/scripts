@@ -125,6 +125,12 @@ No reason = remove it or find the right value; counts follow what is actually wo
   description (no one-word guessing); nothing is learned from logged searches.
 - Swiping the card sideways = the next or previous meaning (not from the screen edges, where the browser's back swipe lives).
 
+### Meanings: clearly about one thing
+Task 344.7, from Alex's ⚑ 1798655597127, talked over in the dg chat 2026-12-30. Put to him: a group earns its pill with at least one result clearly about it; unsure results go in Other, not the nearest guess; a missing meaning is added when many results are about the same thing; tests score small groups on their own; one clearly right result is enough for a pill. His answer:
+"yes. we should be more extremen in cateogrization that way the results are more relevant refined and accutally of subtances. but that doesnt meancut out too many results, we still want good quantity and good range, just higher potency of each thing and more clearly defined. oes nt ahve to be extreme lowk"
+- Clearly about a meaning = it leads the next meaning that isn't a near-twin of it by a measured margin (server/08 meanPlace). Unsure: on a pill's own search it stays on that pill; on the plain search it stays in the default when it is as near the default as anything (a page about the whole name), else Other. A result that fits none of them is Other on any pill.
+- A meaning with no result clearly about it has no pill. A thing Wikidata names with a longer name ("Delta Air Lines" for "delta") becomes a meaning when 3 results from 2 sites or more are clearly about it, from the same Wikidata answer (no added wait).
+
 ### Meanings, and loading
 Task 344.5, from Alex's ⚑ 1798655521905, talked over in the dg chat 2026-12-30. His words: "the pills shouldnt disappear while loading. can we make sure this experience is unfiied and intuitive as possible in many ways. lets look at things (usually loading transitions between buttons)".
 The rule put to him, and his answers:
