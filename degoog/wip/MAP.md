@@ -1123,7 +1123,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ccProbe` :105
   - `ccStatus` :119
 
-## page/01-base.js (366 lines)
+## page/01-base.js (367 lines)
   - `bridgeReq` :3
   - `bridgeOut` :11
   - `bridge` :17
@@ -1150,20 +1150,20 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `goTo` :201
   - `goSearch` :214
   - `loadingNow` :230
-  - `barGo` :241
-  - `backKey` :249
-  - `fetchB` :256
-  - `idle` :267
-  - `pageOf` :268
-  - `onClick` :272
-  - `resultUrl` :277
-  - `shaped` :278
-  - `nameLike` :287
-  - `stripTail` :288
-  - `cleanTitle0` :299
-  - `cleanTitle` :342
-  - `readQuery` :345
-  - `junk` :358
+  - `barGo` :242
+  - `backKey` :250
+  - `fetchB` :257
+  - `idle` :268
+  - `pageOf` :269
+  - `onClick` :273
+  - `resultUrl` :278
+  - `shaped` :279
+  - `nameLike` :288
+  - `stripTail` :289
+  - `cleanTitle0` :300
+  - `cleanTitle` :343
+  - `readQuery` :346
+  - `junk` :359
 
 ## page/02-list.js (706 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
@@ -1261,7 +1261,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `wordsOf` :336
   - `extras` :338
 
-## page/05-sites-tools.js (363 lines)
+## page/05-sites-tools.js (362 lines)
 - **Site choices, People also ask, and search Tools** :2
   - `rowHost` :3
 - **Sites: Show / Hide, one rounded group in each result's menu** :4
@@ -1275,7 +1275,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `paa` :144
   - `advParse` :289
   - `tabSee` :303
-  - `tools` :310
+  - `tools` :309
 
 ## page/06-flag.js (733 lines)
   - `flagPage` :9
@@ -1453,7 +1453,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `spBody` :66
   - `livePoll` :81
 
-## page/09l-snippet.js (256 lines)
+## page/09l-snippet.js (255 lines)
   - `glHead` :6
   - `glVal` :17
   - `glKV` :18
@@ -1463,16 +1463,16 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `snipBody` :46
   - `boxFor` :73
   - `infoTop` :75
-  - `snipFit` :113
-  - `moreLines` :153
-  - `moreWords` :170
-  - `snipMore` :171
-  - `litNorm` :194
-  - `litFind` :195
-  - `litKey` :205
-  - `litUrls` :206
-  - `litUp` :211
-  - `aiOpen` :251
+  - `snipFit` :112
+  - `moreLines` :152
+  - `moreWords` :169
+  - `snipMore` :170
+  - `litNorm` :193
+  - `litFind` :194
+  - `litKey` :204
+  - `litUrls` :205
+  - `litUp` :210
+  - `aiOpen` :250
 
 ## page/09m-ai-answer.js (321 lines)
 - **The AI answer box (v282, NEXT task 42; SPEC.md AI answer)** :2
@@ -1495,8 +1495,9 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `factsFollow` :264
 
 ## page/09n-place.js (109 lines)
-  - `endOf` :7
-  - `ansPass` :12
+  - `fitAll` :3
+  - `endOf` :9
+  - `ansPass` :14
   - `within` :97
   - `ansCopy` :99
 
@@ -1527,34 +1528,36 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `tmBody` :70
   - `tmOf` :93
 
-## page/10-panels.js (437 lines)
+## page/10-panels.js (434 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
-  - `qvs` :68
-  - `starsWanted` :69
-  - `starsPass` :71
-  - `meantQ` :108
-  - `meanRow` :111
-  - `meanTop` :122
-  - `meanKept` :123
-  - `meanOwn` :125
-  - `meanBox` :132
-  - `meanDraw` :141
-  - `meanHold` :150
-  - `meanPass` :164
-- **Glance card (v104; replaces the knowledge and product panels)** :203
-  - `kpWanted` :211
-  - `kpAny` :218
-  - `glIcon` :227
-  - `glanceCard` :234
-  - `glanceOn` :258
-  - `cardWhy` :265
-  - `kpPass` :266
-  - `prodAbout` :331
-  - `prodCard` :343
-  - `prodEarly` :345
-  - `productPass` :353
-  - `sideRow` :401
+  - `qvs` :67
+  - `starsWanted` :68
+  - `starsPass` :70
+  - `meantQ` :107
+  - `meanRow` :110
+  - `meanTop` :121
+  - `meanKept` :122
+  - `meanOwn` :124
+  - `meanBox` :131
+  - `meanDraw` :140
+  - `meanHold` :149
+  - `meanRoom` :158
+  - `meanAt` :160
+  - `meanPass` :161
+- **Glance card (v104; replaces the knowledge and product panels)** :200
+  - `kpWanted` :208
+  - `kpAny` :215
+  - `glIcon` :224
+  - `glanceCard` :231
+  - `glanceOn` :255
+  - `cardWhy` :262
+  - `kpPass` :263
+  - `prodAbout` :328
+  - `prodCard` :340
+  - `prodEarly` :342
+  - `productPass` :350
+  - `sideRow` :398
 
 ## page/11-init.js (217 lines)
   - `tabKind` :2

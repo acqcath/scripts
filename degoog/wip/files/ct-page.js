@@ -1,5 +1,5 @@
-// clean-titles v622
-const CT_VER = "v622";
+// clean-titles v623
+const CT_VER = "v623";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -4712,7 +4712,7 @@ const goSearch = (to, e) => {
   const st = { degoog: true, query: q, type: u.searchParams.get("type") || "web", page: 1 };
   if (e) e.preventDefault();
   try { history.pushState(st, "", u.pathname + u.search); const pe = new PopStateEvent("popstate", { state: st }); if (pe.state !== st) Object.defineProperty(pe, "state", { value: st }); dispatchEvent(pe); } catch { return false; }
-  loadingNow(st.type);
+  loadingNow(st.type, undefined, 0, q);
   return true;
 };
 // Task 344.6 (test/headless/controls.cjs presses every control): ONE "loading" for every press that starts a search
@@ -4720,18 +4720,19 @@ const goSearch = (to, e) => {
 // the old search's results and box would show under the new address. The same placeholder now, in the shape the tab
 // draws (page/07 skel shapes it before the paint); degoog's replaces it. sg = SG at the press: a start degoog never takes
 // (SG still the same after ms) puts back what was there, so a press degoog ignores never leaves only grey shapes.
-const loadingNow = (type, sg, ms = 2500) => {
+const loadingNow = (type, sg, ms = 2500, q) => {
   const list = document.getElementById("results-list");
   if (!list || list.querySelector(".skeleton-results, .skeleton-image-grid")) return;
-  const g = document.getElementById("at-a-glance"), was = [...list.childNodes], gw = g ? [...g.childNodes] : [];
+  const g = document.getElementById("at-a-glance"), was = [...list.childNodes], gw = g ? [...g.childNodes] : [], mw = document.querySelector(".ct-mean");
   if (g) g.replaceChildren();
+  if (q != null) meanAt(q, type);
   const sk = document.createElement("div");
   sk.className = /images/.test(type || "") ? "skeleton-image-grid" : "skeleton-results";
   list.replaceChildren(sk);
-  if (sg !== undefined) setTimeout(() => { if (SG === sg && list.firstChild === sk && sk.isConnected) { list.replaceChildren(...was); if (g) g.replaceChildren(...gw); } }, ms);
+  if (sg !== undefined) setTimeout(() => { if (SG === sg && list.firstChild === sk && sk.isConnected) { list.replaceChildren(...was); if (g) g.replaceChildren(...gw); if (mw && !mw.isConnected) meanDraw(mw); } }, ms);
 };
 // degoog's own search bar (its button, Enter): the same loading in the next frame
-const barGo = () => { const i = document.getElementById("results-search-input"); if (i && i.value.trim()) loadingNow(curType(), SG); };
+const barGo = () => { const i = document.getElementById("results-search-input"); if (i && i.value.trim()) loadingNow(curType(), SG, 2500, i.value.trim()); };
 document.addEventListener("click", (e) => { if (e.target && e.target.closest && e.target.closest("#results-search-btn")) barGo(); }, true);
 document.addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.isComposing && e.target && e.target.id === "results-search-input") barGo(); }, true);
 // Back/forward to a search this page has just shown: its results come from memory, not another request (task 344.5:
@@ -6819,10 +6820,9 @@ const advParse = (q) => {
 // looking selected. Brought into view once per drawn tab, so it never fights a swipe; only the strip moves.
 const tabSee = () => {
   const row = document.getElementById("results-tabs"), a = row && row.querySelector(".results-tab.active");
-  if (!a || a.__ctSeen || !row.clientWidth) return;
-  a.__ctSeen = true;
-  const r = row.getBoundingClientRect(), t = a.getBoundingClientRect();
-  if (t.left < r.left || t.right > r.right) row.scrollLeft += t.left - r.left - (r.width - t.width) / 2;
+  if (!a || a.__ctSeen) return;
+  a.__ctSeen = true; // task 358: measured in the next frame, before its paint (here it forced a whole-page layout mid-pass)
+  requestAnimationFrame(() => { const r = row.getBoundingClientRect(), t = a.getBoundingClientRect(); if (!r.width) a.__ctSeen = false; else if (t.left < r.left || t.right > r.right) row.scrollLeft += t.left - r.left - (r.width - t.width) / 2; });
 };
 const tools = () => {
   const tabs = document.getElementById("results-tabs");
@@ -7859,7 +7859,7 @@ const skel = (root) => {
 // the feed's spd.pred gives the match rate per class and the mean shift in px. Only the class and numbers are sent.
 const PRED = "ct-pred2"; // v402: the meanings row left the list (above the box), so older tops counted it
 const predGet = () => { try { return JSON.parse(localStorage.getItem(PRED) || "{}") || {}; } catch { return {}; } };
-const predK = (cls) => `${curType()}|${PHONE.matches ? "p" : "d"}|${cls}`;
+const predK = (cls, ty = curType()) => `${ty}|${PHONE.matches ? "p" : "d"}|${cls}`;
 let SKP = null; // this search's skeleton: what it predicted
 const predNote = (o) => { const q = curQ(), cls = CT.predClass(q); if (SKP && SKP.q === q.toLowerCase() && SKP.ty === curType()) return; SKP = { q: q.toLowerCase(), ty: curType(), cls, t: performance.now(), top: null, pt: 0, pm: null, ...o }; };
 const predTop = (last, keep) => {
@@ -9310,8 +9310,7 @@ const infoTop = (g, kind, tapped) => {
   top.style.display = ""; top.prepend(card);
   if (room > 0) { card.style.height = `${room}px`; card.style.overflowX = "hidden"; card.style.overflowY = "auto"; }
   seen(card);
-  card.querySelectorAll(".ct-snip").forEach(snipFit);
-  if (fitRO) fitRO.observe(card);
+  fitOn(card);
   spdMark("box");
   return true;
 };
@@ -9779,7 +9778,9 @@ onClick("*", (e, t) => { // every tap: the answer boxes' own controls, else ends
   if (tx && tx.closest(".ct-snip-more, .ct-snip-open")) { const box = tx.closest(".ct-ans"); box.classList.toggle("ct-snip-open"); snipFit(tx); }
 });
 // ----- page/09n-place.js: where the card goes (ansPass), the slot deadline, tap to copy -----
-const fitRO = typeof ResizeObserver === "function" ? new ResizeObserver((es) => es.forEach((e) => { e.target.querySelectorAll(".ct-fit").forEach(fitLine); e.target.querySelectorAll(".ct-snip").forEach(snipFit); })) : null;
+// task 358: a card's rows are fitted after the browser lays it out, before paint (fitting in the pass forced a layout mid-pass)
+const fitAll = (el) => { el.querySelectorAll(".ct-fit").forEach(fitLine); el.querySelectorAll(".ct-snip").forEach(snipFit); };
+const fitRO = typeof ResizeObserver === "function" ? new ResizeObserver((es) => es.forEach((e) => fitAll(e.target))) : null, fitOn = (el) => (fitRO ? fitRO.observe(el) : fitAll(el));
 // Where a card goes on the one scale (answer card, info panel): before the first shown result worth less, or null =
 // on top (also without the AI, or before the results are on the page)
 // A result's whole group: the result plus what hangs under it (its "N more from…" fold rows and the folded or hidden
@@ -9862,9 +9863,7 @@ const ansPass = () => {
   // AI summary's spot (above), so the AI summary is on top only when there is no answer or snippet.
   g.style.display = ""; g.prepend(card);
   seen(card);
-  card.querySelectorAll(".ct-fit").forEach(fitLine);
-  card.querySelectorAll(".ct-snip").forEach(snipFit);
-  if (fitRO) fitRO.observe(card);
+  fitOn(card);
   // v282 (task 42): no card = the AI answer at once, streamed (no glance facts first: model-filled cards were 1 in the
   // v278 sample, and waiting for them was most of the box's 3.7 s)
   // task 220: a facts box never turns into the AI answer (its follow-up field asks under the facts)
@@ -10151,8 +10150,7 @@ onClick(".ct-qv-b", async (e, b) => {
   const v = j && j.v && Array.isArray(j.v.facts) && Array.isArray(j.v.lists) && Array.isArray(j.v.text) ? j.v : null;
   const nb = qvBox(v);
   box.replaceWith(nb);
-  nb.querySelectorAll(".ct-fit").forEach(fitLine);
-  if (fitRO) fitRO.observe(nb);
+  fitOn(nb);
   // The page says it's for subscribers (isAccessibleForFree: false): the Paywall word joins the source line
   const cite = el.querySelector(".result-cite");
   if (v && v.facts.some(([k, x]) => k === "Access" && x === "Paywall") && cite && !el.querySelector(".result-url-row .ct-paywall:not(.ct-pdf)")) cite.after(mk("span", "ct-paywall", "Paywall"));
@@ -10251,13 +10249,11 @@ const meanHold = (key, list) => {
   const likely = SKC && SKC.key === key ? SKC.h > 0 : SKP && SKP.q === q && SKP.ty === curType() && SKP.pm === 1; // a copy was up: as it was
   if (meanHoldKey === key) return;
   meanHoldKey = key;
-  if (!likely) { meanDraw(null); return; }
-  const h = mk("nav", "ct-mean ct-mean-hold");
-  h.setAttribute("aria-hidden", "true");
-  h.style.visibility = "hidden";
-  h.append(mk("span", "ct-mean-a", " "));
-  meanDraw(h);
+  meanDraw(likely ? meanRoom() : null);
 };
+const meanRoom = () => { const h = mk("nav", "ct-mean ct-mean-hold"); h.setAttribute("aria-hidden", "true"); h.style.visibility = "hidden"; h.append(mk("span", "ct-mean-a", " ")); return h; };
+// Task 358: a press loading other words decides the row with its loading screen, by meanHold's rule (the old row stayed, then went)
+const meanAt = (q, ty) => { if (SHOW.mean !== false && !meanKept(q)) meanDraw(CT.predPick((predGet()[predK(CT.predClass(q), ty)] || {}).m) === 1 ? meanRoom() : null); };
 const meanPass = () => {
   if (SHOW.mean !== false) meanBox();
   const key = searchId(), list = document.getElementById("results-list");
