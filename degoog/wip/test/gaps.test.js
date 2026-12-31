@@ -16,6 +16,8 @@ const PARTS = {
   facts: '<div class="ct-ans ct-pc ct-fc" data-kind="info"><div class="ct-pc-name">Taylor Swift</div></div>',
   ai: '<div class="ct-ans ct-aiw-on" data-kind="nosnip"><div class="ct-aiw">Answer</div></div>',
   aiwait: '<div class="ct-ai ct-aiw-on"><div class="ct-aiw">...</div></div>',
+  // degoog's own placeholder while a panel is pending: never drawn, so no room either (24 px for 0.3 s on every tab but Web)
+  pending: '<div class="results-slot-panel"><div class="glance-box"><div class="skeleton-glance"></div></div></div>',
   stock: '<div class="ct-ans" data-kind="stk"><div class="ct-ans-label">NVDA</div></div>',
 };
 const row = (u, st = "") => `<div class="result-item" data-result-url="${u}"${st ? ` style="${st}"` : ""}><div class="result-item-inner"><div class="result-body"><div class="result-url-row">site.com</div><a class="result-title">A title</a></div></div></div>`;
@@ -37,7 +39,7 @@ test("space between the parts: one rule, whatever is shown, hidden or empty, on 
       const g = w < 768 ? 16 : 20, p = await browser.newPage({ viewport: { width: w, height: 900 } });
       for (const tab of Object.keys(TABS)) for (const list of Object.keys(LISTS)) {
         if ((list === "images") !== (tab === "images")) continue;
-        for (const above of [[], ["pills"], ["typo"], ["pills", "typo"]]) for (const box of tab === "web" ? ["", "facts", "ai", "aiwait", "stock"] : [""]) {
+        for (const above of [[], ["pills"], ["typo"], ["pills", "typo"]]) for (const box of tab === "web" ? ["", "facts", "ai", "aiwait", "stock", "pending"] : ["", "pending"]) {
           await p.setContent(page(above, box, list, tab)); n++;
           const seen = await p.evaluate(() => [...document.querySelectorAll("#results-tabs, .ct-mean, #ct-fix, #at-a-glance > *, .result-url-row, .ct-skc, .image-card, .news-none")].map((e) => [e.id || e.className.split(" ")[0], e.getBoundingClientRect(), !!e.closest(".result-item, .ct-skc, .image-card")]).filter(([, r]) => r.height > 0).sort((a, b) => a[1].top - b[1].top).filter(([, , l], i, a) => !l || !a.slice(0, i).some((x) => x[2])).map(([k, r]) => [k, Math.round(r.top), Math.round(r.bottom)]));
           for (let i = 1; i < seen.length; i++) {

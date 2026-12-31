@@ -1474,11 +1474,11 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `factsAsk` :253
   - `factsFollow` :264
 
-## page/09n-place.js (107 lines)
+## page/09n-place.js (109 lines)
   - `endOf` :7
   - `ansPass` :12
-  - `within` :95
-  - `ansCopy` :97
+  - `within` :97
+  - `ansCopy` :99
 
 ## page/09o-only.js (28 lines)
   - `onlyPass` :6
@@ -2057,7 +2057,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 
 ## demo.js (217 lines)
 
-## custom.css (1510 lines)
+## custom.css (1509 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :23
 - Lines a description may use (every tab, results and answer blocks) :24
@@ -2170,50 +2170,50 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - ===== Vertical rhythm (one scale, by how things belong together) ===== :1176
 - Line breaks, the middle ground (v146 ⚑) :1189
 - Phones :1200
-- Image/video preview :1206
-- Preview (v108, every tab with one, phone and PC) :1210
-- PC :1215
-- Image AI :1219
-- v132 :1221
-- CJK opening bracket first in a title or snippet :1226
-- Loading placeholders in the shape of what comes (script :1230
-- v258 (task 50, ⚑ 1796781129661 :1233
-- v237 ⚑ "loading screens not unified across all tabs" :1241
-- Task 157 :1249
-- A picture tile's frame until its picture arrives (v269 :1256
-- v249 (task 55; Alex :1258
-- "Fixed" note (page/06 fixedNote) :1266
-- The tab row and the Tools fields under it always sit above the results for taps :1277
-- v161 :1280
-- v187 ⚑ (the user :1285
-- Settings page (v206, NEXT task 12) :1291
-- ===== v210 (NEXT task 13, Alex 2026-12-07 :1296
-- Top box :1299
-- task 85 :1307
-- Facts :1317
-- Meaning chips :1326
-- Box headings ("More from <site>", Discussions, Videos :1333
-- v249 (task 55, Google-style left; re-landed v261, task 61) :1339
-- v212 (SPEC :1347
-- v222 :1352
-- ===== v229 (SPEC :1359
-- headings :1368
-- titles :1370
-- the name line :1373
-- body :1376
-- meta :1380
-- ===== The AI answer box (v282, NEXT task 42; SPEC :1383
-- a card that is not the AI answer never shows an AI box (task 220 :1390
-- task 309 :1402
-- task 306 :1438
-- v282 (task 42, SPEC :1444
-- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1447
-- Task 139 (e) ⚑ "AI request failed" on a site :1462
-- (task 139 a) the quiet Show more has no fill :1466
-- task 179 :1469
-- task 175 :1475
-- ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1484
-- task 221 (SPEC :1500
+- Image/video preview :1205
+- Preview (v108, every tab with one, phone and PC) :1209
+- PC :1214
+- Image AI :1218
+- v132 :1220
+- CJK opening bracket first in a title or snippet :1225
+- Loading placeholders in the shape of what comes (script :1229
+- v258 (task 50, ⚑ 1796781129661 :1232
+- v237 ⚑ "loading screens not unified across all tabs" :1240
+- Task 157 :1248
+- A picture tile's frame until its picture arrives (v269 :1255
+- v249 (task 55; Alex :1257
+- "Fixed" note (page/06 fixedNote) :1265
+- The tab row and the Tools fields under it always sit above the results for taps :1276
+- v161 :1279
+- v187 ⚑ (the user :1284
+- Settings page (v206, NEXT task 12) :1290
+- ===== v210 (NEXT task 13, Alex 2026-12-07 :1295
+- Top box :1298
+- task 85 :1306
+- Facts :1316
+- Meaning chips :1325
+- Box headings ("More from <site>", Discussions, Videos :1332
+- v249 (task 55, Google-style left; re-landed v261, task 61) :1338
+- v212 (SPEC :1346
+- v222 :1351
+- ===== v229 (SPEC :1358
+- headings :1367
+- titles :1369
+- the name line :1372
+- body :1375
+- meta :1379
+- ===== The AI answer box (v282, NEXT task 42; SPEC :1382
+- a card that is not the AI answer never shows an AI box (task 220 :1389
+- task 309 :1401
+- task 306 :1437
+- v282 (task 42, SPEC :1443
+- Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing :1446
+- Task 139 (e) ⚑ "AI request failed" on a site :1461
+- (task 139 a) the quiet Show more has no fill :1465
+- task 179 :1468
+- task 175 :1474
+- ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1483
+- task 221 (SPEC :1499
 
 ## vision/app.py (177 lines)
   - `load` :20

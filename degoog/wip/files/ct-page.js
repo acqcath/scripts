@@ -9857,6 +9857,8 @@ const ansPass = () => {
   if (ansVal && aiVal) { aiVal = false; g.querySelectorAll(".ct-ai").forEach((x) => x.remove()); }
   aiPass(g, key);
   if (!ansVal || g.querySelector(".ct-ans") || document.querySelector("#results-list > .ct-ans")) return;
+  // the next search is loading (its address may still be the old one): the finished search's box is over with it
+  if (drawnFor === key && document.querySelector("#results-list > :is(.skeleton-results:not(.skeleton-results--more), .skeleton-image-grid)")) return;
   const had = BOXES.has(ansVal), card = boxFor(ansVal);
   // Always the first thing under the tabs (v146 ⚑, the user: "snippet should be top result always, and if no
   // snippet then the AI summary"): it is the answer, so it never goes below a result by worth any more. It takes the
