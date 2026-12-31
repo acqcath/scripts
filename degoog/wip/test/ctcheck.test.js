@@ -11,3 +11,11 @@ test("self-check: every bridge route it asks exists on the server", () => {
   expect(asked.length).toBeGreaterThan(10);
   expect(asked.filter((r) => !srv.includes(`path: "/${r}"`))).toEqual([]);
 });
+// task 354: the self-check failed since v601 on the knowledge panel's photo, which task 348 cut: it asks only for what the
+// card still has (a person's and a band's type, facts and Wikipedia text), and nothing for the cut photo
+test("self-check: the knowledge panel check asks for a kept kind's facts, not the cut photo", () => {
+  const ck = fs.readFileSync(dir + "ctcheck.js", "utf8"), kp = ck.split("\n").filter((l) => /\["Knowledge panel/.test(l));
+  expect(kp.length).toBe(2);
+  expect(kp.join("\n")).not.toMatch(/photo/);
+  for (const t of ["person", "band"]) expect(kp.some((l) => l.includes(`j.kp.type === "${t}"`) && /facts\.length > 0/.test(l))).toBe(true);
+});

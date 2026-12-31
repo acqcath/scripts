@@ -78,7 +78,7 @@ test("live date answers: the right facts from the named source", async () => {
     expect([moon.src, moon.value]).toEqual(["U.S. Naval Observatory", "Last quarter"]);
     expect((await box("next full moon")).value).toBe("Friday, January 22, 2027");
     const ecl = await box("next solar eclipse");
-    expect([ecl.src, ecl.value]).toEqual(["U.S. Naval Observatory", "Annular Solar Eclipse · Sat, Feb 6, 2027"]);
+    expect([ecl.src, ecl.value]).toEqual(["U.S. Naval Observatory", "Annular · Sat, Feb 6, 2027"]); // task 354: the label says solar eclipse
     const hol = await box("public holidays germany 2027");
     expect([hol.src, hol.label, hol.value]).toEqual(["Nager.Date", "Public holidays · Germany 2027", "9 nationwide public holidays"]);
     expect(hol.parts).toContain("Oct 3 German Unity Day");
@@ -97,7 +97,7 @@ test("live date answers: the right facts from the named source", async () => {
     expect([born.src, born.label]).toEqual(["Wikipedia", "Born on December 30"]);
     // task 347: the most known first, by the languages their Wikipedia page is in (Wikidata sitelinks), not the youngest
     // athletes: Rudyard Kipling (190 languages), Empress Dowager Bian (124), LeBron James (115); the name on the value line, what they are under it
-    expect([born.value, born.detail]).toEqual(["Rudyard Kipling", "Indian-English author and poet, Nobel Prize laureate (died 1936), born 1865"]);
+    expect([born.value, born.detail]).toEqual(["Rudyard Kipling", "Indian-English author and poet, Nobel Prize laureate, 1865–1936"]); // task 354: the years of the life
     expect(born.parts.slice(0, 3)).toEqual(["Empress Dowager Bian (159)", "LeBron James (1984)", "Tiger Woods (1975)"]);
     expect(born.parts.length).toBe(7);
   } finally { globalThis.fetch = real; }

@@ -820,6 +820,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-snip-more:not(.ct-snip-load) .ct-snip { cursor: pointer; }
 .ct-snip > .ct-tb-sum.ct-tb-clamp { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .ct-ans-detail { margin-top: 2px; font-size: 13px; line-height: 18px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+/* Task 354 (Alex: "born 1865" showed as "born 1" on a phone): a line never runs out of the box. One text wraps at its words;
+   a line of items (.ct-fit) shortens at an item (page/09c fitLine), and wraps only when its first item alone is too wide. */
+.ct-ans-detail:not(.ct-fit), .ct-fit.ct-fit-wrap { white-space: normal; overflow-wrap: break-word; }
 /* Task 324: the date card's month calendar (page/09c calBody): 8 rows of 18 px = 6 lines of 24, 7 columns of 22 px; right of the text */
 .ct-ans.ct-has-cal { display: flow-root; min-height: 144px; }
 .ct-has-cal > .ct-ans-detail { white-space: normal; }
@@ -986,7 +989,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-ch-v { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 40px; line-height: 48px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .ct-ch-again { flex: none; height: 32px; padding: 0 14px; border: 1px solid var(--border, var(--bg-light)); border-radius: 16px; background: transparent; color: var(--text-link); font: inherit; font-size: 15px; line-height: 30px; cursor: pointer; }
 .ct-ch-again:hover { background: var(--bg-light); }
-.ct-ch-d { height: 20px; margin-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; line-height: 20px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.ct-ch-d { min-height: 20px; margin-top: 4px; overflow-wrap: break-word; font-size: 15px; line-height: 20px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 /* Task 333 (Alex 2026-12-29: the existing answer card look): timer, stopwatch, countdown and metronome use the chance
    card's rows and pills; their pills sit side by side at the value row's right. */
 .ct-ans[data-kind=timer] { cursor: default; }
@@ -1021,7 +1024,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-stk-chg { height: 20px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; line-height: 20px; font-variant-numeric: tabular-nums; }
 .ct-stk-d { color: var(--stk); }
 .ct-stk-w { color: var(--text-secondary); }
-.ct-stk-meta { height: 18px; margin-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; line-height: 18px; color: var(--text-cite); font-variant-numeric: tabular-nums; }
+.ct-stk-meta { min-height: 18px; margin-top: 4px; overflow: hidden; white-space: nowrap; font-size: 13px; line-height: 18px; color: var(--text-cite); font-variant-numeric: tabular-nums; }
 .ct-stk-chart { position: relative; height: 168px; margin-top: 12px; touch-action: pan-y; cursor: crosshair; -webkit-user-select: none; user-select: none; }
 .ct-stk-chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .ct-stk-line { fill: none; stroke: var(--stk); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }

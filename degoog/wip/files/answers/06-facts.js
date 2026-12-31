@@ -141,7 +141,7 @@ export const wdAnswer = (w, d, now = Date.now()) => {
   if (w.fact === "age") {
     const age = v.prec >= 11 ? ageAt(v.time, now, d.died) : null;
     if (age == null || d.died) return null; // "how old was" isn't asked; a person who died gets no "age"
-    return { kind: "fact", label: `${who} · age`, value: `${age} years`, detail: `born ${wdDay(v.time, v.prec)}${desc}`, copy: String(age), src };
+    return { kind: "fact", label: `${who} · age`, value: `${age} years`, detail: `born ${wdDay(v.time, v.prec)}${desc.replace(/\s*\((?:born|b\.) [^()]*\)/, "")}`, copy: String(age), src }; // task 354: Wikidata's "(born 1989)" once
   }
   if (w.fact === "born" || w.fact === "died" || w.fact === "founded" || w.fact === "released") {
     const day = wdDay(v.time, v.prec);

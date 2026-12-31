@@ -127,3 +127,28 @@ test("the weekly answer-box check uses at most 3 of USDA's asks a day", async ()
     expect(asked.length).toBe(4);
   } finally { globalThis.fetch = real; }
 });
+
+// Task 354 (Alex: "lettuce" showed "Lettuce, red leaf, raw"): a kind named right after the food, in any number of words, is
+// one kind of it, not the food people mean; the plain everyday entry is USDA's survey food "Lettuce, raw" (every Lettuce
+// entry of USDA's bulk downloads: test/food-354.json)
+test("task 354: one kind of a food is never the food: the plain survey entry, else no box", async () => {
+  const L = JSON.parse(fs.readFileSync(new URL("./food-354.json", import.meta.url), "utf8"));
+  expect(S.foodPick("lettuce", L.sr)).toBe(null);
+  expect(S.foodPick("iceberg lettuce", L.sr).description).toBe("Lettuce, iceberg (includes crisphead types), raw");
+  expect(S.foodPick("red leaf lettuce", L.sr).description).toBe("Lettuce, red leaf, raw");
+  const real = globalThis.fetch;
+  try {
+    S._foodReset();
+    globalThis.fetch = async (u) => {
+      const url = new URL(String(u)), fn = url.searchParams.get("dataType") === "Survey (FNDDS)";
+      return new Response(JSON.stringify({ foods: url.pathname.endsWith("/search") ? (fn ? L.fndds : L.sr) : [] }), { status: 200, headers: { "content-type": "application/json" } });
+    };
+    const fq = A.foodQuery("calories in lettuce"), f = await S.foodFor("lettuce", false);
+    const a = A.foodAnswer(fq, { f: [f] });
+    expect(a.label).toMatch(/^Lettuce, raw\b/);
+    expect(a.value).toBe("20 calories");
+    globalThis.fetch = async (u) => new Response(JSON.stringify({ foods: new URL(String(u)).searchParams.get("dataType") === "Survey (FNDDS)" ? [] : L.sr }), { status: 200 });
+    S._foodReset();
+    expect(await S.foodFor("lettuce", false)).toEqual({ nf: true });
+  } finally { globalThis.fetch = real; S._foodReset(); }
+});
