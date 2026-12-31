@@ -112,6 +112,7 @@ test("person box: the line under the name and the rows never say the same thing 
   expect(c("American singer-songwriter (born 1989)", [["Born", "Dec 13, 1989"], ["Known for", "singer-songwriter, singer"]])).toEqual(["American singer-songwriter", ["Born: Dec 13, 1989"]]);
   expect(c("German-born theoretical physicist (1879–1955)", [["Born", "Mar 14, 1879"], ["Died", "Apr 18, 1955"], ["Known for", "special relativity, general relativity"]])).toEqual(["German-born theoretical physicist", ["Born: Mar 14, 1879", "Died: Apr 18, 1955", "Known for: special relativity, general relativity"]]);
   expect(c("English actor (born 1970)", [["Known for", "actor, film director"]])).toEqual(["English actor (born 1970)", ["Known for: film director"]]);
+});
 // Task 351 (every box drawn at 390 and 1280 px and looked at): a line breaks between its items, never inside one; the line
 // under an answer says how it was worked out, not the answer again at more digits; a lone die has no line under it.
 test("task 351: answer lines break between items, no answer said twice at two roundings", () => {
