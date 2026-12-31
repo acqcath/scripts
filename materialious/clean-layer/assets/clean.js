@@ -30,7 +30,18 @@
       }));
       s.setItem('clean-skip', '1');
     }
+    // The app paints its saved colours only once it runs; until then the page stood in another dark. Same colours from the first moment.
+    const saved = JSON.parse(s.getItem('advancedTheming') || '{}');
+    for (const [k, v] of Object.entries(saved.dark || saved)) if (k.startsWith('--') && typeof v === 'string') document.documentElement.style.setProperty(k, v);
+    document.documentElement.toggleAttribute('data-early', !!(saved.dark || saved)['--background'] && !location.pathname.startsWith('/embed/'));
   } catch {}
+  // The app draws nothing at all until a search or a tag has its answer (1 to 2 s): the list's own shape stands there meanwhile.
+  // clean.css shows it only after 0.25 s, so quick pages never flash it, and drops it the moment the app draws.
+  if (/^\/(search|hashtag)\/./.test(location.pathname)) addEventListener('DOMContentLoaded', () => {
+    const wait = document.createElement('div'); wait.id = 'clean-wait'; wait.setAttribute('aria-busy', 'true');
+    wait.innerHTML = '<i></i><div>' + '<article><b></b><p></p><p></p></article>'.repeat(18) + '</div>';
+    document.body.append(wait);
+  });
   // No browser picture-in-picture button floating over the player (Firefox and Zen draw their own on every video).
   addEventListener('loadstart', e => e.target.setAttribute?.('disablepictureinpicture', ''), true);
 })();
@@ -101,9 +112,17 @@ const cleanNames = new Map();
   };
 })();
 
+/* A channel's tabs are links to #video, #shorts and so on: each one became a step in the browser's history that changes nothing, so Back had to be
+   pressed once per tab before it left the channel. The click still works the app's own switch. */
+addEventListener('click', e => { if (e.target.closest?.('.tabs > a[href^="#"]')) e.preventDefault(); }, true);
+
 /* Marks the watch page before the app draws it, so its layout is there from the first moment. */
 (() => {
-  const mark = () => document.documentElement.toggleAttribute('data-watch', location.pathname.startsWith('/watch/'));
+  const mark = () => {
+    document.documentElement.toggleAttribute('data-watch', location.pathname.startsWith('/watch/'));
+    // On a phone the open search field takes the place of the queue and settings buttons. It stays with its results; any other page closes it.
+    if (!location.pathname.startsWith('/search/')) document.querySelector('.mobile-search-container button')?.click();
+  };
   for (const f of ['pushState', 'replaceState']) { const real = history[f]; history[f] = function () { const r = real.apply(this, arguments); mark(); return r; }; }
   addEventListener('popstate', mark); mark();
 })();
@@ -410,6 +429,12 @@ const cleanSide = (() => {
     if (t && document.title !== t) document.title = t;
   };
   const tick = () => {
+    // A page that failed shows a sad face and an error number, with no way on.
+    const failed = $('main.root > div[style*="90px"]');
+    if (failed && !failed.querySelector('.clean-retry')) {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'clean-retry'; b.textContent = 'Try again'; b.onclick = () => location.reload();
+      failed.append(b);
+    }
     wait = 0; more(); name(); cleanBar(); cleanSide(); views(); moreReplies(); counts(); bubbles();
     document.querySelectorAll('.comment-info > .author > .bold, .video-meta .author-text > .bold').forEach(b => {
       const full = cleanNames.get(b.closest('a')?.pathname.split('/')[2]), t = [...b.childNodes].find(n => n.nodeType === 3 && n.data.trim());
