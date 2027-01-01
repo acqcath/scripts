@@ -50,7 +50,10 @@ SPEC.md holds his decisions; one that clashes with these is brought to him, not 
 (worked from the degoog chat of 2026-12-31; measured in the test rig, 87 page loads per round, 375 to 2560 px)
 - Step 1: `test-rig/walk.py` (every page and size, list of what is wrong) and `moves.py` (clicks through the app, counts screens). Still missing in them: Firefox, saved real answers, live and upcoming videos.
 - Round 1, each seen before and gone after: search and tags blank until the answer (now the list's shape after 0.25 s); the page started in another dark (#141316) than the theme; page edges 0/12/14/16/24 px, now 16 everywhere; a channel's text at 60% width; the fourth channel tab off a phone's screen; Back stuck in a channel once per tab clicked; the phone's search field stayed open on other pages and hid settings and queue; the side list's names under the menu button; comments pushed the videos down on narrow screens (shift 0.13 to 0.27, now 0.008); names and titles 17 to 21 px high, now 24 and more; the small player on top of settings; settings' save buttons cut off on a phone; an unreadable link in a red box; failed pages had no way on (Try again).
-- Known, not fixed: live videos in lists carry no mark (the app never fills it in for YouTube). Skeletons on quick pages stay unseen for 0.1 s on purpose.
+- Skeletons on quick pages stay unseen for 0.1 s on purpose.
+- Round 2 (steps 2 and 5, rig): `odd.py` (live, upcoming, private, deleted, age, bot check, very long, nothing at all, comments off or failing, no stream), `play.py` (every key, click, tap, full screen), `end.py` (end, next, back, forward, quick clicks, reload), `live.py`. Fixed: a failed video showed only buttons on a phone, its reason was below the edge; an upcoming video's side list slid up under the top bar, its box had no shape; live videos in lists say LIVE and "watching".
+  Worked as it should: seek, full screen, double tap, end, next, back, forward, three quick clicks, reload, no double sound (one video element). Not proven: internet lost in the middle (the rig had it all loaded). The app has no k, j, l or number keys; not asked for.
+- Next: step 4 (every past change rechecked), then 6 to 8, Firefox in walk.py.
 
 ## For Alex
 (nothing yet)

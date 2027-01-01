@@ -289,3 +289,19 @@ body:has(dialog.active, dialog[open]) .pip { z-index: 1 !important; }
 #dialog-settings .error-container a { color: inherit !important; text-decoration: underline; }
 main.root > div[style*="90px"] { padding: 48px 0 !important; }
 main.root > div[style*="90px"] > svg { inline-size: 96px; block-size: 96px; }
+
+/* A video that cannot play. The reason comes first and small; on a phone only the buttons fitted and the reason was below the edge. */
+.player-error { padding: 8px !important; }
+.player-error-content { padding: 12px !important; gap: 8px !important; }
+.player-error-content > h5 { order: -3; margin: 0 !important; font-size: 16px !important; line-height: 22px !important; }
+.player-error-content > p { font-size: 14px !important; line-height: 20px !important; }
+.player-error-content > .player-error-detail { order: -2; opacity: 1 !important; }
+.player-error-content:has(> .player-error-detail) > h5 + p { display: none; }
+.player-error-content > h5 + p:not(:has(~ .player-error-detail)) { order: -2; }
+@media (max-width: 600px) { .player-error-actions i { display: none; } .player-error-actions :is(button, .button) { block-size: 32px !important; min-block-size: 0 !important; padding-inline: 12px !important; margin: 0 !important; } .player-error-actions { gap: 6px !important; } }
+/* A video that isn't out yet has no player: its box takes the player's shape, and the side list no longer slides up under the top bar. */
+html[data-watch] main > .grid:has(.video-placeholder) > .recommended { margin-block-start: 0 !important; }
+html[data-watch] .video-placeholder { block-size: auto !important; min-block-size: 0 !important; aspect-ratio: 16 / 9; margin: 0 0 12px !important; }
+html[data-watch] .video-placeholder + .space { display: none; }
+
+.thumbnail-corner.clean-live { background: #d20f39 !important; color: #fff !important; font-weight: 600; }
