@@ -82,7 +82,7 @@ test("task 316: the model list gets normal (thinking off) and think harder (low 
   expect(seed).toContain('select 1 from model where id=?'); // a row that is there is never touched
   expect(seed).toContain("'model', i, 'user', '*', 'read'");
   const fn2 = (ps.match(/\nfunction Sync-ChatModels \{[\s\S]*?\n\}\n/) || [""])[0];
-  expect(fn2).toContain("exec ct-chat python3 -c"); // task 346: no stdin (the piped form hung every install)
+  expect(fn2).toContain("Invoke-ChatPy $chatSeed"); // task 346: no stdin (the piped form hung every install; test/pcsock346.test.js)
   expect(ps).toMatch(/\nSync-ChatApp\nSync-ChatModels\n/);
   expect(fn).not.toContain("Sync-ChatModels"); // the app's own setup is unchanged
 });
@@ -295,4 +295,16 @@ print(c.execute("select params from model where id='qwen4-think'").fetchone()[0]
     run();
     expect(sys()["qwen4-think"] == null).toBe(true); // cleared after the once: stays cleared
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
+
+test("the cleaner look: the installer writes it where the app copies from and where it serves, and what gets used stays on screen", () => {
+  const ps = readFileSync(join(import.meta.dir, "../../install.ps1"), "utf8");
+  const css = (ps.match(/\$chatCss = @'\n([\s\S]*?)\n'@/) || [])[1] || "";
+  expect(css.split("{").length).toBeGreaterThan(20);
+  expect(css.split("{").length).toBe(css.split("}").length);
+  expect(ps).toContain("('/app/build/static','/app/backend/open_webui/static')");
+  expect(ps).toMatch(/\nSync-ChatModels\nSync-ChatLook\n/);
+  const hidden = css.split("}").filter((r) => /display:none/.test(r)).join("\n");
+  for (const gone of ["data-id=greeting", "data-id=activity", 'aria-label="Model controls"', "data-id=workspace"]) expect(hidden).toContain(gone);
+  for (const kept of ["#chat-input", "model-selector-model-button", "voice-input-button", "input-menu-button", "sidebar-toggle-button", "sidebar-search-button", "chat-context-menu-button", '"Good Response"', "aria-label=Regenerate"]) expect(hidden).not.toContain(kept);
 });

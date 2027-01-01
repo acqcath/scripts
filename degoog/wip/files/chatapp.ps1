@@ -199,22 +199,98 @@ c.commit(); print('added %d' % n)
 # for hours), so every install stopped there with no output until the watcher's 30 min limit ended it (2026-12-29 21:18
 # on: v572's installs, 14 of them). Now: no stdin (the script goes in as base64 on the command line), and the call is
 # stopped after 60 s whatever happens.
+function Invoke-ChatPy($code) { # python inside the chat app's container; what it printed, or $null after 60 s
+  $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($code))
+  $al = 'exec ct-chat python3 -c "import base64;exec(base64.b64decode(''' + $b64 + '''))"'
+  $psi = New-Object Diagnostics.ProcessStartInfo $(if ($ctPodman) { 'podman.exe' } else { 'docker.exe' }), $al
+  $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true; $psi.CreateNoWindow = $true
+  $pr = [Diagnostics.Process]::Start($psi); $pr.StandardInput.Close()
+  $oT = $pr.StandardOutput.ReadToEndAsync(); $eT = $pr.StandardError.ReadToEndAsync()
+  if (-not $pr.WaitForExit(60000)) { try { $pr.Kill() } catch {}; return $null }
+  return ($oT.Result + $eT.Result).Trim()
+}
 function Sync-ChatModels {
   try {
-    $b64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($chatSeed))
-    $al = 'exec ct-chat python3 -c "import base64;exec(base64.b64decode(''' + $b64 + '''))"'
-    $psi = New-Object Diagnostics.ProcessStartInfo $(if ($ctPodman) { 'podman.exe' } else { 'docker.exe' }), $al
-    $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.RedirectStandardInput = $true; $psi.CreateNoWindow = $true
-    $pr = [Diagnostics.Process]::Start($psi); $pr.StandardInput.Close()
-    $oT = $pr.StandardOutput.ReadToEndAsync(); $eT = $pr.StandardError.ReadToEndAsync()
-    if (-not $pr.WaitForExit(60000)) { try { $pr.Kill() } catch {}; "chat app: the model list was not checked (no answer in 60 s)"; return }
-    $r = ($oT.Result + $eT.Result).Trim()
+    $r = Invoke-ChatPy $chatSeed
+    if ($null -eq $r) { "chat app: the model list was not checked (no answer in 60 s)"; return }
     if ($r -match 'added [1-9]') { "chat app: the two ways to ask (normal, thinking) added to the model list" }
     if ($r -match 'renamed') { "chat app: 'Qwen, think harder' is now 'Qwen Thinking'" }
+  } catch {}
+}
+# The look (Alex 2027-01-01: "it looks like some toy"): Open WebUI loads static/custom.css on every page, empty as shipped. It is
+# written into the folder the app copies from at each start and the one it serves now, so no restart is needed. Hidden, not
+# removed: everything still works by its address. His own instance, one person (LICENSE: branding may change up to 50 users).
+$chatCss = @'
+/* one quiet look for the chat app: system font, one grey scale, only the controls that get used */
+:root{--ct-bg:#0f0f10;--ct-side:#0b0b0c;--ct-field:#1b1b1d;--ct-line:#2a2a2d;--ct-text:#ececee;--ct-dim:#98989f}
+html.dark,html.dark body{--color-base-900:var(--ct-bg);--color-base-950:var(--ct-side);background:var(--ct-bg)}
+body,button,input,textarea,.markdown-prose,.input-prose{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif!important;-webkit-font-smoothing:antialiased}
+/* home: nothing but the box */
+[aria-label=Widgets]>[data-id=greeting],[aria-label=Widgets]>[data-id=activity]{display:none!important}
+button[aria-label="Edit Home"],#temporary-chat-button[aria-pressed=false],nav button[aria-label=Tabs],nav button[aria-label=Status]{display:none!important}
+[aria-label=Widgets]{display:block!important}
+[aria-label=Widgets]>[data-id=composer]{margin:0!important}
+/* the box */
+#message-input-container{background:var(--ct-field)!important;border:1px solid var(--ct-line)!important;border-radius:24px!important;box-shadow:none!important;backdrop-filter:none!important}
+#message-input-container:focus-within{border-color:#434348!important}
+#chat-input,#chat-input p{font-size:16px!important;line-height:24px!important;color:var(--ct-text)}
+#chat-input p.is-editor-empty::before{color:var(--ct-dim)!important}
+#chat-input-container{padding:12px 10px 4px!important}
+#message-input-container button[aria-label="Model controls"],#message-input-container div[aria-hidden=true].h-4{display:none!important}
+#message-input-container button[aria-label="Voice mode"]{background:transparent!important;color:var(--ct-dim)!important}
+#input-menu-button,#voice-input-button{color:var(--ct-dim)!important}
+#model-selector-model-button>div{color:var(--ct-dim)!important;font-size:14px!important}
+/* a chat */
+nav h1{font-size:15px!important;font-weight:600!important;color:var(--ct-text)!important}
+nav button{color:var(--ct-dim)!important}
+#response-message-model-name,.assistant-message-profile-image,#messages-container [role=listitem]>div:has(>time),#messages-container time{display:none!important}
+.markdown-prose{font-size:16px!important;line-height:1.6!important;color:var(--ct-text)!important}
+.markdown-prose strong{font-weight:600}
+.user-message .rounded-3xl,.user-message [class*=rounded-3xl]{background:#242427!important;border-radius:20px!important}
+#messages-container button:is([aria-label="Fork chat"],[aria-label="Continue Response"]),[id^=message-]:not(.user-message) .buttons>*>button[aria-label=Edit],[id^=message-]:not(.user-message) button.visible[aria-label=Edit]{display:none!important}
+#messages-container button:is([aria-label=Copy],[aria-label="Read Aloud"],[aria-label="Good Response"],[aria-label="Bad Response"],[aria-label=Regenerate]){color:#77777e!important}
+/* code: one flat panel */
+.markdown-prose div:has(>.sticky .copy-code-button),.markdown-prose .rounded-2xl:has(.copy-code-button){background:#161618!important;border:1px solid var(--ct-line)!important;border-radius:12px!important}
+.markdown-prose [class*=language-],.markdown-prose [class*=language-] *:not(span){background:transparent!important}
+.markdown-prose .cm-gutters{display:none!important}
+.markdown-prose .cm-content{padding:6px 14px 12px!important}
+.markdown-prose .cm-scroller{overflow-x:auto!important}
+div:has(>.buttons .copy-code-button),.sticky:has(.copy-code-button),.sticky:has(~* .copy-code-button){background:transparent!important}
+.markdown-prose .buttons button:not(.copy-code-button):has(>div:first-child){display:none!important}
+button[aria-label=Tabs],button[aria-label=Status]{display:none!important}
+/* the menu: new chat, search, your chats, you */
+#sidebar{background:var(--ct-side)!important;border-color:var(--ct-line)!important}
+#sidebar [data-id=library],#sidebar [data-id=workspace],#sidebar button[aria-label=Notifications],#sidebar .sidebar>a,#sidebar span.bg-green-500,#sidebar span:has(>.bg-green-500){display:none!important}
+#sidebar .sidebar{justify-content:flex-end!important}
+#sidebar .w-full:has(>*>*>#sidebar-folders-button),#sidebar div:has(>div>#sidebar-chats-button),#sidebar div:has(>#sidebar-chats-button){display:none!important}
+#sidebar [data-id] .leading-5,#sidebar-chat-item div{font-size:15px!important}
+#sidebar [data-id]>a,#sidebar [data-id]>button{height:40px!important}
+#sidebar-chat-item{padding-top:9px!important;padding-bottom:9px!important;border-radius:10px!important}
+#sidebar-chats-content h3{font-size:13px!important;padding-bottom:6px}
+/* phone: box at the thumb, 44 px targets */
+@media (max-width:767px){
+ #chat-pane:has([aria-label=Widgets])>.flex.h-full{align-items:flex-end!important}
+ #chat-pane:has([aria-label=Widgets]) .m-auto{margin:0!important;padding-bottom:calc(12px + env(safe-area-inset-bottom))!important}
+ nav button{min-width:44px!important;min-height:44px!important}
+ #input-menu-button,#voice-input-button,#message-input-container button[aria-label="Voice mode"]{min-width:40px;min-height:40px;display:flex;align-items:center;justify-content:center}
+ #messages-container button.visible{width:40px!important;height:40px!important}
+}
+
+#sidebar-library-button,#sidebar-workspace-button,a[href="/library"],a[href="/workspace"]{display:none!important}
+#sidebar .justify-between.h-6:has(#sidebar-folders-button),#sidebar .justify-between.h-6:has(#sidebar-chats-button){display:none!important}
+'@
+function Sync-ChatLook {
+  try {
+    $c = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($chatCss.Replace("`r", '')))
+    $r = Invoke-ChatPy ("import os,base64`nc=base64.b64decode('$c')`nn=0`nfor d in ('/app/build/static','/app/backend/open_webui/static'):`n  f=d+'/custom.css'`n  if os.path.isdir(d):`n    n+=1`n    if not os.path.exists(f) or open(f,'rb').read()!=c: open(f,'wb').write(c); print('look set')`nif n<2: print('look folder missing')")
+    if ($null -eq $r) { 'chat app: the look was not checked (no answer in 60 s)' }
+    elseif ($r -match 'look folder missing|Error') { 'chat app: the look did not go in: its folder moved' }
+    elseif ($r -match 'look set') { 'chat app: the cleaner look is in' }
   } catch {}
 }
 $script:chatTalk = $false; Sync-ChatVoice
 Sync-ChatApp
 Sync-ChatModels
+Sync-ChatLook
 $ctT['chat'] = $ctSw.Elapsed.TotalSeconds
 # ----- end chat app -----

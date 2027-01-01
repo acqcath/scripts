@@ -49,8 +49,10 @@ test("task 346: the watcher writes one sockets line, with the top 3, only when t
 
 test("task 346: the chat app's model seed has no stdin and no way to hang an install", () => {
   const chat = fs.readFileSync(path.join(import.meta.dir, "..", "files", "chatapp.ps1"), "utf8");
-  const f = (chat.match(/\nfunction Sync-ChatModels \{[\s\S]*?\n\}\n/) || [""])[0];
+  // the one way into the container (the model list and the look both use it)
+  const f = (chat.match(/\nfunction Invoke-ChatPy\(\$code\) \{[\s\S]*?\n\}\n/) || [""])[0];
   expect(f).not.toBe("");
+  expect(chat).toContain("$r = Invoke-ChatPy $chatSeed");
   expect(f).not.toMatch(/exec -i|\| docker/); // the pipeline form that hung
   expect(f).toContain("ct-chat python3 -c");
   expect(f).toContain("StandardInput.Close()");
