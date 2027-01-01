@@ -1,5 +1,5 @@
-// clean-titles v632
-const CT_VER = "v632";
+// clean-titles v633
+const CT_VER = "v633";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -696,7 +696,13 @@ const relWords = (q) => {
   return [...new Set([...t.filter((w) => (/[#+.]/.test(w) || (/\p{L}/u.test(w) ? w.length >= 3 && !REL_STOP.has(w) : w.length >= 4))), ...joined])];
 };
 const relIdent = (q) => { const t = relToks(qPlus(q)); return t.length > 0 && t.every((w) => /\d/.test(w)); };
-const relHit = (w, t) => t === w || (w.length >= 4 && t.length >= 4 && (t.startsWith(w) || w.startsWith(t)));
+// (task 372, ⚑ "how does this happen": "collapsibly" folded 78 "Collapsible ..." videos): a word of 6+ letters and its
+// other ending are the same word: -bly/-ble, -ically/-ical, -ily/-y, -ly/(none). A rule about endings, not a word list.
+// [stem, prefix ok]: a -ble/-ical stem also starts longer words ("collapsibly" / "collapsibles"); a bare -ly/-ily stem
+// only matches whole ("supply" is no "support")
+const relEnd = (w) => w.length < 6 ? null : /ically$/.test(w) ? [w.slice(0, -2), true] : /bly$/.test(w) ? [`${w.slice(0, -1)}e`, true] : /ily$/.test(w) ? [`${w.slice(0, -3)}y`, false] : /ly$/.test(w) ? [w.slice(0, -2), false] : null;
+const relEndHit = (w, t) => { const e = relEnd(w); return !!e && e[0].length >= 4 && (e[0] === t || relEnd(t)?.[0] === e[0] || (e[1] && t.length > e[0].length && t.startsWith(e[0]))); };
+const relHit = (w, t) => t === w || (w.length >= 4 && t.length >= 4 && (t.startsWith(w) || w.startsWith(t) || relEndHit(w, t) || relEndHit(t, w)));
 const matchShare = (words, text) => {
   if (!words.length) return 1;
   const toks = [...new Set(relToks(text))];
@@ -5027,7 +5033,10 @@ const aiAbout = (p) => !(p < 0) && (FOLD == null || p > FOLD);
 // titles sharing a word with the search): the same line for every box's items and every Images/Videos card. A set
 // where it would drop more than half of the scored items isn't judged by it (the line was drawn on web pages; a
 // picture's short title may score lower overall): those keep the word rule only.
-const aiKeep = (xs, get) => { const sc = xs.filter((x) => typeof get(x) === "number"), low = sc.filter((x) => !aiAbout(get(x))); return low.length && low.length * 2 <= sc.length ? xs.filter((x) => !low.includes(x)) : xs; };
+// Task 372: not in a search whose earlier items passed (aiKnown: relPass's whole-search rule): there a set that is
+// mostly below the line is filler and folds
+const aiKeep = (xs, get, known = aiKnown()) => { const sc = xs.filter((x) => typeof get(x) === "number"), low = sc.filter((x) => !aiAbout(get(x))); return low.length && (known || low.length * 2 <= sc.length) ? xs.filter((x) => !low.includes(x)) : xs; };
+const aiKnown = () => RP.key === searchId() && (RP.ok >= 2 || (RP.ok >= 1 && !!RP.core && RP.core.length > 0));
 // a weak score (under server/13 weakLine) folds nothing by itself: a right shop page can score that low
 const aiWeak = (ai) => WEAK != null && !!ai && typeof ai.p === "number" && ai.p < WEAK;
 // ok = results that passed so far; all = every result judged so far (mainTopic reads them)
@@ -5078,7 +5087,10 @@ const relPass = () => {
     }
   }
   // Words of the corrected search too, when degoog searched a typo fix ("Showing results for …")
-  const fixQ = document.querySelector("#ct-fix a")?.textContent || "";
+  // (task 372): the typo answer as soon as it is in hand (it comes with the results: inline.js __ctFIXW), not only
+  // once its line is drawn: that pass runs after this one, so the first batch was judged without the corrected word
+  const fj = ready("fix", key);
+  const fixQ = document.querySelector("#ct-fix a")?.textContent || (fj && (fj.fix || fj.dym)) || "";
   const words = [...new Set([...qWords, ...CT.relWords(fixQ)])];
   let q0 = "";
   q0 = meantQ(qRaw());
@@ -5101,6 +5113,11 @@ const relPass = () => {
   if (grow || RP.pair === undefined) RP.pair = [CT.relPair(q0, RP.txt), fixQ ? CT.relPair(fixQ, RP.txt) : null];
   const [pair, pairFix] = RP.pair || [];
   const core = RP.core || [];
+  // (task 372, ⚑ "how does this happen": 20 trending videos, then adult ones, stayed under a one-word search): "a batch
+  // never folds all of its results" is a rule for the whole search, not each batch. Once earlier batches of this search
+  // showed what it is about (2+ results passed, or one and a core word), a later batch where every result fails (an
+  // engine's or a later page's filler) folds like any other failed result; the first batch keeps the old rule
+  const before = RP.ok, known = before >= 2 || (before >= 1 && core.length > 0);
   let out = [];
   for (const el of fresh) {
     relPlanned.add(el);
@@ -5142,13 +5159,13 @@ const relPass = () => {
   // nothing passed (no result holds a joined or misspelled word the engine understood by itself), or this whole
   // batch failed: the words can't judge, so the results do. Off the topic most of them share AND scored low = folded;
   // no shared topic or no score = all stay
-  if (out.length && (!RP.ok || !shown.length)) {
+  if (out.length && !known && (!RP.ok || !shown.length)) {
     const on = CT.mainTopic(RP.all);
     out = failed.filter(([, r]) => r.not || (on && r.weak && !on(r)));
     shown = left();
   }
   out = out.map(([el]) => el);
-  if (!out.length || !shown.length) return;
+  if (!out.length || (!shown.length && !known)) return;
   for (const el of out) { el.style.display = "none"; el.dataset.ctUnrel = "1"; }
   ufAdd(UF, out, "u");
 };
@@ -5691,7 +5708,7 @@ const mediaRel = (el, kind, text, title) => {
   // words say little: the image AI decides this one (visApply, CT.mediaWeakFold); no AI = it stays
   if (!qIdent && CT.mediaWeak(qWords, text, tw)) el.dataset.ctWeak = "1";
   if (CT.related(qWords, qIdent, text, 0, 99)) {
-    // names the search but the answer AI puts its page at or below the fold line: decided per batch (aiKeep's rule)
+    // names the search but the answer AI puts its page at or below the fold line: decided per batch, or per search once cards passed (mediaFold)
     if (ai && !aiAbout(ai.p)) { (R.qa || (R.qa = [])).push([el, r]); el.style.display = "none"; el.dataset.ctUnrel = "1"; return; }
     R.rel.push(r); return;
   }
@@ -5707,11 +5724,14 @@ const mediaFold = (kind) => {
   const qa = (R.qa || []).splice(0), bn = R.bn || 0;
   R.bn = 0;
   const out = [];
-  // more than half of this batch's scored cards below the line: the line doesn't fit here, they stay
-  if (qa.length && qa.length * 2 <= bn) out.push(...qa.map(([el]) => el));
+  // more than half of this batch's scored cards below the line: the line doesn't fit here, they stay; unless earlier
+  // cards of this search passed (task 372: the rule is per search, not per batch): then the batch is filler and folds
+  // (R.seen: the cards that had passed when the last batch was judged; this batch's own don't count)
+  if (qa.length && (qa.length * 2 <= bn || (R.seen || 0) >= 2)) out.push(...qa.map(([el]) => el));
   else for (const [el, r] of qa) { el.style.display = ""; delete el.dataset.ctUnrel; R.rel.push(r); }
   const same = CT.topicOf(R.rel, qWords);
   for (const [el, r] of R.q.splice(0)) { if (same(r)) { el.style.display = ""; delete el.dataset.ctUnrel; } else out.push(el); }
+  R.seen = R.rel.length;
   if (out.length) mediaFoldAdd(kind, out);
 };
 // the folded pictures/videos (off-topic, duplicates) wait hidden in place; ONE row after the grid offers them,

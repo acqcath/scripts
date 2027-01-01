@@ -102,7 +102,9 @@ test("Images: the loading tiles have the pictures' columns at 320-1440 px, also 
 // shapes the last search's pictures had. Fails up to v601: the copy, the placeholder and the frames each had their own.
 const SRC = fs.readFileSync(path.join(W, "files/inline.js"), "utf8"), E0 = SRC.indexOf("const early = `");
 const EARLY = (0, eval)(SRC.slice(E0 + 14, SRC.indexOf("`;\n", E0) + 1));
-const boxes = (sel) => [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 100 && r.height > 40 && r.top < innerHeight).map((r) => [r.left, r.top, r.width, r.height].map(Math.round)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+// (task 372: Chrome reports a 178.5 px tile as 178.49998 now and then; layout is in 1/64 px, so snap to that before
+// rounding, or the same tile rounds to 178 one run and 179 the next)
+const boxes = (sel) => [...document.querySelectorAll(sel)].map((e) => e.getBoundingClientRect()).filter((r) => r.width > 100 && r.height > 40 && r.top < innerHeight).map((r) => [r.left, r.top, r.width, r.height].map((v) => Math.round(Math.round(v * 64) / 64))).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 const grid = (src) => {
   const L = document.getElementById("results-list"), g = document.createElement("div"), n = 2;
   g.className = "image-grid";

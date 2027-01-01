@@ -139,7 +139,10 @@ const aiAbout = (p) => !(p < 0) && (FOLD == null || p > FOLD);
 // titles sharing a word with the search): the same line for every box's items and every Images/Videos card. A set
 // where it would drop more than half of the scored items isn't judged by it (the line was drawn on web pages; a
 // picture's short title may score lower overall): those keep the word rule only.
-const aiKeep = (xs, get) => { const sc = xs.filter((x) => typeof get(x) === "number"), low = sc.filter((x) => !aiAbout(get(x))); return low.length && low.length * 2 <= sc.length ? xs.filter((x) => !low.includes(x)) : xs; };
+// Task 372: not in a search whose earlier items passed (aiKnown: relPass's whole-search rule): there a set that is
+// mostly below the line is filler and folds
+const aiKeep = (xs, get, known = aiKnown()) => { const sc = xs.filter((x) => typeof get(x) === "number"), low = sc.filter((x) => !aiAbout(get(x))); return low.length && (known || low.length * 2 <= sc.length) ? xs.filter((x) => !low.includes(x)) : xs; };
+const aiKnown = () => RP.key === searchId() && (RP.ok >= 2 || (RP.ok >= 1 && !!RP.core && RP.core.length > 0));
 // a weak score (under server/13 weakLine) folds nothing by itself: a right shop page can score that low
 const aiWeak = (ai) => WEAK != null && !!ai && typeof ai.p === "number" && ai.p < WEAK;
 // ok = results that passed so far; all = every result judged so far (mainTopic reads them)
@@ -190,7 +193,10 @@ const relPass = () => {
     }
   }
   // Words of the corrected search too, when degoog searched a typo fix ("Showing results for …")
-  const fixQ = document.querySelector("#ct-fix a")?.textContent || "";
+  // (task 372): the typo answer as soon as it is in hand (it comes with the results: inline.js __ctFIXW), not only
+  // once its line is drawn: that pass runs after this one, so the first batch was judged without the corrected word
+  const fj = ready("fix", key);
+  const fixQ = document.querySelector("#ct-fix a")?.textContent || (fj && (fj.fix || fj.dym)) || "";
   const words = [...new Set([...qWords, ...CT.relWords(fixQ)])];
   let q0 = "";
   q0 = meantQ(qRaw());
@@ -213,6 +219,11 @@ const relPass = () => {
   if (grow || RP.pair === undefined) RP.pair = [CT.relPair(q0, RP.txt), fixQ ? CT.relPair(fixQ, RP.txt) : null];
   const [pair, pairFix] = RP.pair || [];
   const core = RP.core || [];
+  // (task 372, ⚑ "how does this happen": 20 trending videos, then adult ones, stayed under a one-word search): "a batch
+  // never folds all of its results" is a rule for the whole search, not each batch. Once earlier batches of this search
+  // showed what it is about (2+ results passed, or one and a core word), a later batch where every result fails (an
+  // engine's or a later page's filler) folds like any other failed result; the first batch keeps the old rule
+  const before = RP.ok, known = before >= 2 || (before >= 1 && core.length > 0);
   let out = [];
   for (const el of fresh) {
     relPlanned.add(el);
@@ -254,13 +265,13 @@ const relPass = () => {
   // nothing passed (no result holds a joined or misspelled word the engine understood by itself), or this whole
   // batch failed: the words can't judge, so the results do. Off the topic most of them share AND scored low = folded;
   // no shared topic or no score = all stay
-  if (out.length && (!RP.ok || !shown.length)) {
+  if (out.length && !known && (!RP.ok || !shown.length)) {
     const on = CT.mainTopic(RP.all);
     out = failed.filter(([, r]) => r.not || (on && r.weak && !on(r)));
     shown = left();
   }
   out = out.map(([el]) => el);
-  if (!out.length || !shown.length) return;
+  if (!out.length || (!shown.length && !known)) return;
   for (const el of out) { el.style.display = "none"; el.dataset.ctUnrel = "1"; }
   ufAdd(UF, out, "u");
 };

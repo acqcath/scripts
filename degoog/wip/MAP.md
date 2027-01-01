@@ -669,7 +669,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwPoll` :902
   - `aiwStatus` :912
 
-## server/11-rank.js (1155 lines)
+## server/11-rank.js (1192 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
   - `cell` :3
   - `resText` :4
@@ -692,84 +692,87 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `qOnlyDrop` :129
   - `rkOpen` :137
   - `globalThis.__ctResults` :138
-- **Video channels** :228
-  - `ytId` :236
-  - `chOf` :246
-  - `chWith` :259
-  - `chFor` :270
-- **Thin Web results look wider** :276
-  - `relaxQ` :285
-  - `aiOnTopic` :293
-  - `aiUse` :298
-  - `widen` :299
-- **Google's order leads** :329
-  - `srcToks` :372
-  - `hostLabels` :373
-  - `isWikiResult` :374
-  - `sourceOf` :380
-  - `scopeHits` :416
-  - `vsOpinion` :451
-  - `queryIntent` :460
-  - `leadHost` :469
-  - `engPos` :470
-  - `siteName` :472
-  - `leadScore` :473
-  - `vsSides` :528
-  - `vsBag` :542
-  - `vsNames` :551
-  - `vsLift` :556
-  - `googleLead` :580
-  - `leadStatus` :594
-- **Engine health from your own searches** :596
-  - `engFailing` :602
-  - `engAdd` :603
-  - `engSnap` :619
-  - `engPut` :620
-  - `engStatus` :624
-  - `ctResults` :632
-  - `siteOf` :644
-  - `onSite` :645
-  - `wikiSearch` :646
-  - `siteOnly` :652
-  - `wikiHit` :679
-  - `wikiKey` :680
-  - `wikiNamed` :681
-  - `minusToks` :705
-  - `minusIn` :707
-  - `minusDrop` :711
-  - `notTok` :732
-  - `notState` :734
-  - `notOf` :735
-  - `notHit` :751
-  - `notFold` :765
-  - `exN` :792
-  - `exactOf` :793
-  - `exactMiss` :811
-  - `exactFold` :831
-  - `ctResults0` :840
-  - `meanPillOf` :919
-  - `meanDrop` :931
-  - `meanCut` :953
-  - `kpMake` :962
-  - `kpbPut` :972
-  - `kpbPend` :977
-  - `kpbOpen` :982
-  - `kpBundle` :985
-  - `_meanHs` :1006
-  - `meanSeed` :1007
-  - `meanTab` :1009
-  - `meanSide` :1023
-  - `meanKey` :1024
-  - `meanFor` :1025
-  - `meanQual` :1043
-  - `globalThis.__ctQ` :1059
-  - `globalThis.__ctPre` :1062
-  - `fixWith` :1083
-  - `prbPut` :1096
-  - `prodBundle` :1097
-  - `prodWith` :1102
-  - `relBundle` :1116
-  - `rankPart` :1122
+- **Video channels** :229
+  - `ytId` :237
+  - `chOf` :247
+  - `chWith` :260
+  - `chFor` :271
+- **One engine's filler (task 372, ⚑ "how does this happen")** :277
+  - `fillerFold` :282
+- **Thin Web results look wider** :301
+  - `relaxQ` :310
+  - `rewordQ` :320
+  - `aiOnTopic` :329
+  - `aiUse` :334
+  - `widen` :335
+- **Google's order leads** :366
+  - `srcToks` :409
+  - `hostLabels` :410
+  - `isWikiResult` :411
+  - `sourceOf` :417
+  - `scopeHits` :453
+  - `vsOpinion` :488
+  - `queryIntent` :497
+  - `leadHost` :506
+  - `engPos` :507
+  - `siteName` :509
+  - `leadScore` :510
+  - `vsSides` :565
+  - `vsBag` :579
+  - `vsNames` :588
+  - `vsLift` :593
+  - `googleLead` :617
+  - `leadStatus` :631
+- **Engine health from your own searches** :633
+  - `engFailing` :639
+  - `engAdd` :640
+  - `engSnap` :656
+  - `engPut` :657
+  - `engStatus` :661
+  - `ctResults` :669
+  - `siteOf` :681
+  - `onSite` :682
+  - `wikiSearch` :683
+  - `siteOnly` :689
+  - `wikiHit` :716
+  - `wikiKey` :717
+  - `wikiNamed` :718
+  - `minusToks` :742
+  - `minusIn` :744
+  - `minusDrop` :748
+  - `notTok` :769
+  - `notState` :771
+  - `notOf` :772
+  - `notHit` :788
+  - `notFold` :802
+  - `exN` :829
+  - `exactOf` :830
+  - `exactMiss` :848
+  - `exactFold` :868
+  - `ctResults0` :877
+  - `meanPillOf` :956
+  - `meanDrop` :968
+  - `meanCut` :990
+  - `kpMake` :999
+  - `kpbPut` :1009
+  - `kpbPend` :1014
+  - `kpbOpen` :1019
+  - `kpBundle` :1022
+  - `_meanHs` :1043
+  - `meanSeed` :1044
+  - `meanTab` :1046
+  - `meanSide` :1060
+  - `meanKey` :1061
+  - `meanFor` :1062
+  - `meanQual` :1080
+  - `globalThis.__ctQ` :1096
+  - `globalThis.__ctPre` :1099
+  - `fixWith` :1120
+  - `prbPut` :1133
+  - `prodBundle` :1134
+  - `prodWith` :1139
+  - `relBundle` :1153
+  - `rankPart` :1159
 
 ## server/12-feed.js (170 lines)
 - **Status feed** :2
@@ -1172,7 +1175,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `readQuery` :346
   - `junk` :359
 
-## page/02-list.js (706 lines)
+## page/02-list.js (717 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -1185,31 +1188,32 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `ufRow` :84
   - `ufCheck` :113
   - `aiAbout` :137
-  - `aiKeep` :142
-  - `aiWeak` :144
-  - `rpNew` :146
-  - `relLate` :153
-  - `relPass` :167
-  - `forumPass` :273
-  - `forumLab` :302
-  - `listPass` :308
-  - `siteBox` :358
-  - `foldPass` :381
-  - `canHD` :447
-  - `sizeHint` :459
-  - `lowres` :467
-  - `hdImg` :468
-  - `newsPic` :516
-  - `picKey` :535
-  - `hang` :547
-  - `row` :558
-- **Reply counts on forum rows (server/23-cc)** :661
-  - `comPut` :665
-  - `ccWant` :680
-  - `ccAsk` :685
-  - `aiImg` :705
+  - `aiKeep` :144
+  - `aiKnown` :145
+  - `aiWeak` :147
+  - `rpNew` :149
+  - `relLate` :156
+  - `relPass` :170
+  - `forumPass` :284
+  - `forumLab` :313
+  - `listPass` :319
+  - `siteBox` :369
+  - `foldPass` :392
+  - `canHD` :458
+  - `sizeHint` :470
+  - `lowres` :478
+  - `hdImg` :479
+  - `newsPic` :527
+  - `picKey` :546
+  - `hang` :558
+  - `row` :569
+- **Reply counts on forum rows (server/23-cc)** :672
+  - `comPut` :676
+  - `ccWant` :691
+  - `ccAsk` :696
+  - `aiImg` :716
 
-## page/03-images.js (507 lines)
+## page/03-images.js (510 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
   - `origOf` :10
   - `imgPage` :12
@@ -1222,26 +1226,26 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `visApply` :62
   - `mediaRel` :83
   - `mediaFold` :112
-  - `mediaFoldAdd` :127
-  - `mediaEnd` :138
-  - `mediaSeen` :152
-  - `recBack` :168
-  - `recLeft` :173
-  - `previewPass` :219
-  - `relatedStrip` :233
-  - `relOk` :280
-  - `vidInfo` :290
-  - `vidStack` :297
-  - `vidArgs` :326
-  - `vidLate` :327
-  - `vidRestack` :349
-  - `imgDup` :371
-  - `imgToWeb` :382
-  - `card` :387
-  - `slugTitle` :458
-  - `bareTitle` :469
-  - `handle` :477
-  - `scan` :486
+  - `mediaFoldAdd` :130
+  - `mediaEnd` :141
+  - `mediaSeen` :155
+  - `recBack` :171
+  - `recLeft` :176
+  - `previewPass` :222
+  - `relatedStrip` :236
+  - `relOk` :283
+  - `vidInfo` :293
+  - `vidStack` :300
+  - `vidArgs` :329
+  - `vidLate` :330
+  - `vidRestack` :352
+  - `imgDup` :374
+  - `imgToWeb` :385
+  - `card` :390
+  - `slugTitle` :461
+  - `bareTitle` :472
+  - `handle` :480
+  - `scan` :489
 
 ## page/04-early.js (449 lines)
   - `bangFor` :7
@@ -1582,7 +1586,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `init` :148
 - **Load timing (for the self-check; no searches, no addresses, only milliseconds)** :166
 
-## core.js (939 lines)
+## core.js (945 lines)
 - **Sites: registrable domain via the public suffix list** :4
   - `pslParse` :6
   - `regDomain` :26
@@ -1679,37 +1683,39 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `qToks` :688
   - `relWords` :690
   - `relIdent` :695
-  - `relHit` :696
-  - `matchShare` :697
-  - `qOnly` :704
-  - `namesIt` :716
-  - `relJudgeable` :723
-  - `relCore` :731
-  - `related` :738
-  - `mediaWeak` :744
-  - `mediaWeakFold` :749
-  - `topicToks` :755
-  - `topicOf` :756
-  - `mainTopic` :772
-  - `relThin` :783
-  - `pairIn` :794
-  - `relPair` :795
-  - `redditTitle` :807
-  - `fixQuotes` :818
-  - `tidyTitle` :825
-  - `fmtShares` :839
-  - `boxWorth` :840
-  - `blockPick` :849
-  - `boxSpot` :863
-  - `boxAt` :864
-  - `blockGo` :870
-  - `threadKey` :876
-  - `forumsAsked` :888
-  - `blockShare` :895
-  - `resultsSubject` :901
-  - `cardOff` :916
-- **The AI answer's size (SPEC.md AI answer: "really be logical here")** :922
-  - `aiSize` :932
+  - `relEnd` :700
+  - `relEndHit` :701
+  - `relHit` :702
+  - `matchShare` :703
+  - `qOnly` :710
+  - `namesIt` :722
+  - `relJudgeable` :729
+  - `relCore` :737
+  - `related` :744
+  - `mediaWeak` :750
+  - `mediaWeakFold` :755
+  - `topicToks` :761
+  - `topicOf` :762
+  - `mainTopic` :778
+  - `relThin` :789
+  - `pairIn` :800
+  - `relPair` :801
+  - `redditTitle` :813
+  - `fixQuotes` :824
+  - `tidyTitle` :831
+  - `fmtShares` :845
+  - `boxWorth` :846
+  - `blockPick` :855
+  - `boxSpot` :869
+  - `boxAt` :870
+  - `blockGo` :876
+  - `threadKey` :882
+  - `forumsAsked` :894
+  - `blockShare` :901
+  - `resultsSubject` :907
+  - `cardOff` :922
+- **The AI answer's size (SPEC.md AI answer: "really be logical here")** :928
+  - `aiSize` :938
 
 ## answers/01-math.js (171 lines)
 - **Answer card, local part (no network): math, units incl. cooking, tip / percent, date math, patterns** :3

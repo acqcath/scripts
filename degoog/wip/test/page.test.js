@@ -2115,3 +2115,57 @@ test("pills 370: typing in the first pill searches the search with those words a
   expect(pops.length).toBe(1);
   expect(a.errors).toEqual([]);
 });
+// Task 372 (⚑ 1798759459613, found/369.md): a later batch of one engine's filler (every result off-topic) stayed under a
+// rare-adverb search because "a batch never folds all of its results" was judged per batch. Made-up words only.
+test("page 372: a whole later batch of filler folds once the search showed what it is about; -bly keeps -ble", async () => {
+  const on = [{ title: "Foldably designed desk for small rooms", url: "https://a.example.com/desk", snippet: "A foldably built desk.", sources: ["bing"] },
+    { title: "Foldable chair guide", url: "https://b.example.com/chair", snippet: "Which foldable chair to buy.", sources: ["brave"] }];
+  const W = "lisbon ferry harbour opera tram castle garden museum bakery market river bridge tower palace beach canyon forest island glacier volcano".split(" ");
+  const junk = W.map((x, i) => ({ title: `Top ${x} trips this year`, url: `https://${x}${i}trips.net/best`, snippet: `Plan a ${x} visit with ${W[(i + 7) % 20]} tips.`, sources: ["bing"] }));
+  for (const [type, w] of [[undefined, 390], [undefined, 1280], ["news", 390], ["science", 1280]]) {
+    const r = await run("foldably", { res: on, type, pre: (win) => { win.innerWidth = w; } });
+    const list = r.document.getElementById("results-list");
+    list.insertAdjacentHTML("beforeend", junk.map((x, i) => render(TPL, ctx(x, i + 2))).join(""));
+    r.fire([...list.children].slice(2));
+    const items = [...list.querySelectorAll(".result-item")];
+    expect(items.filter((el) => el.style.display !== "none").map((el) => el.querySelector("a.result-title").textContent)).toEqual(on.map((x) => x.title));
+    expect(items.filter((el) => el.dataset.ctUnrel).length).toBe(20);
+    expect(r.errors).toEqual([]);
+  }
+  // an adverb search keeps its adjective's results ("collapsibly": 78 "Collapsible ..." videos folded)
+  const col = "bottle bowl crate kettle ladder bucket lantern funnel".split(" ").map((x, i) => ({ title: `Collapsible ${x} review`, url: `https://${x}${i}shop.org/item`, snippet: `A ${x} that packs flat.`, sources: ["bing"] }));
+  col.push({ title: "Collapsibly packed tent", url: "https://t.example.org/tent", snippet: "Packs small.", sources: ["bing"] });
+  const c = await run("collapsibly", { res: col });
+  expect(c.visible.length).toBe(9);
+  // the first batch alone still never folds all of itself (nothing shown yet to judge by)
+  const f = await run("foldably", { res: junk.slice(0, 6) });
+  expect(f.visible.length).toBe(6);
+});
+// Task 372: on Images and Videos too, "most of a batch below the line: they stay" is for the search's first batch; once
+// cards passed, a later batch the answer AI puts below the line folds (filler naming the search in its title)
+test("Images/Videos 372: a later batch of cards below the line folds once earlier cards passed", async () => {
+  for (const type of ["images", "videos"]) {
+    const W = "dawn storm winter keeper stairs lamp night fog beam cliffs boats gulls".split(" ");
+    const T = ["Brookvale lighthouse at dawn", "Climbing the Brookvale lighthouse stairs", "Storm waves hit Brookvale lighthouse", "A night with the Brookvale lighthouse keeper", "Brookvale lighthouse lamp restored", "Fog rolls past Brookvale lighthouse",
+      "Brookvale lighthouse cliffs drone", "Winter boats near Brookvale lighthouse", "Gulls nesting by Brookvale lighthouse", "Brookvale lighthouse beam timelapse", "Painting Brookvale lighthouse", "Brookvale lighthouse history talk"];
+    const mkr = (i, p) => ({ title: T[i], url: `https://${W[i % 12]}${i}pics.org/brookvale-lighthouse-${i}`, thumbnail: `https://i${i}.${W[i % 12]}img.net/${W[(i + 5) % 12]}.jpg`, p });
+    const first = Array.from({ length: 6 }, (_, i) => mkr(i, 0.8)), later = Array.from({ length: 6 }, (_, i) => mkr(i + 6, 0.001)).map((x, i) => ({ ...x, url: x.url.replace("pics.org", `x${i}.org`) }));
+    const key = (r) => r.url.replace(/^https:\/\//, "");
+    const r = await run("brookvale lighthouse", { type, res: first, aiw: first.map((x) => [key(x), { p: x.p, best: null }]), store: { "ct-sites-auto": JSON.stringify({ auto: [], fold: 0.02 }) } });
+    await new Promise((x) => setTimeout(x, 10));
+    const sel = `.${type === "images" ? "image" : "video"}-card`, was = [...r.document.querySelectorAll(sel)].map((c) => c.style.display === "none");
+    expect(was.filter((h) => !h).length).toBeGreaterThanOrEqual(2);
+    for (const x of later) { globalThis.__ctAIW.set(key(x), { p: x.p, best: null }); globalThis.__ctIMGU.set(x.thumbnail, x.url); }
+    const host = (u) => new URL(u).hostname;
+    const html = later.map((x, i) => type === "images"
+      ? `<div class="image-card" data-idx="${i + 6}">${render(IMG_TPL, { title: x.title, url: x.url, thumbnail_url: x.thumbnail, fallback_url: x.thumbnail, hostname: host(x.url) })}</div>`
+      : `<div class="video-card" data-idx="${i + 6}"><div class="video-thumb-wrap"><img class="video-thumb" src="${x.thumbnail}"></div><span class="video-title">${x.title}</span><span class="video-source">${host(x.url)}</span></div>`).join("");
+    const box = type === "images" ? r.document.getElementById("results-list") : r.document.querySelector(".video-grid");
+    box.insertAdjacentHTML("beforeend", html);
+    r.fire([...box.children].slice(-6));
+    await new Promise((x) => setTimeout(x, 10));
+    const cards = [...r.document.querySelectorAll(sel)];
+    expect(cards.map((c) => c.style.display === "none")).toEqual([...was, ...later.map(() => true)]);
+    expect(r.errors).toEqual([]);
+  }
+});
