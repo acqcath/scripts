@@ -39,7 +39,7 @@ const val = (k) => (env.match(new RegExp("(?:^|[ ;])" + k + " = '([^']*)'", "m")
 test("task 313: the installer sets up Open WebUI pinned, on 127.0.0.1 and the tailnet only, on our model and search", () => {
   expect(fn).toBeTruthy();
   // the block is plain installer PowerShell from files/chatapp.ps1, copied in whole by patch_installer.py (install.ps1 is generated)
-  const chat = readFileSync(join(import.meta.dir, "..", "files", "chatapp.ps1"), "utf8").replace(/\r\n/g, "\n").replace(/\n+$/, "");
+  const chat = readFileSync(join(import.meta.dir, "..", "files", "chatapp.ps1"), "utf8").replace(/\r\n/g, "\n").replace(/\n+$/, "").replace("@@VOICE@@", () => readFileSync(join(import.meta.dir, "..", "files", "voice.py"), "utf8").replace(/\r\n/g, "\n").replace(/\n+$/, ""));
   expect(ps.split(chat).length).toBe(2);
   expect(chat).toContain(fn.trim());
   const img = (ps.match(/\n\$chatImg = '([^']+)'/) || [])[1];

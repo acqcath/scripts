@@ -790,10 +790,33 @@ public static class Basalt {
     Launch();
   }
 }
+// The one app's speech (wip/files/voice.py: hears and speaks on 127.0.0.1:18097, 23 MB until asked). Set up by the installer
+// (voice\ready is written once it has heard itself); started here, started again when it ends (a newer voice.py ends it by
+// itself), and it ends with this watcher. Three ends within 2 min of a start = left off until the next start of the watcher.
+public static class Voice {
+  public static void Start(string d) {
+    new Thread(() => {
+      string v = Path.Combine(d, "voice"), f = Path.Combine(v, "voice.py"), py = Path.Combine(d, @"tools\python\python\pythonw.exe"); int bad = 0;
+      while (bad < 3) {
+        if (!File.Exists(Path.Combine(v, "ready")) || !File.Exists(py)) { Thread.Sleep(60000); continue; }
+        var t0 = DateTime.Now;
+        try {
+          var p = Process.Start(new ProcessStartInfo(py, "\"" + f + "\" serve \"" + v + "\" " + Process.GetCurrentProcess().Id) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = v });
+          try { p.PriorityClass = ProcessPriorityClass.Normal; } catch {} // not this watcher's BelowNormal: it answers a person
+          p.WaitForExit();
+        } catch {}
+        bad = (DateTime.Now - t0).TotalMinutes < 2 ? bad + 1 : 0;
+        Thread.Sleep(3000);
+      }
+      try { File.AppendAllText(Path.Combine(d, "basalt.txt"), DateTime.Now.ToString("s") + " voice: ended 3 times at once, left off until the next start" + Environment.NewLine); } catch {}
+    }) { IsBackground = true, Name = "ct-voice" }.Start();
+  }
+}
 }
 "@
 try { Add-Type -TypeDefinition $gameCs -ErrorAction Stop; [Ct.Game]::Start($ENG, (Join-Path $d 'game.txt')) } catch { WLog "game watch: $($_.Exception.Message)" }
 try { [Ct.Basalt]::Start($d, $ENG) } catch { WLog "basalt: $($_.Exception.Message)" }
+try { [Ct.Voice]::Start($d) } catch { WLog "voice: $($_.Exception.Message)" }
 # task 277/278: Linux gets 4 GB (the text models and degoog use 2.9 GB), so Windows keeps 2 GB more for the 35B; from WSL's next start
 try { $wc = Join-Path $env:USERPROFILE '.wslconfig'; if (Test-Path $wc) { $t = [IO.File]::ReadAllText($wc); if ($t -match '(?m)^memory=6GB\s*$') { [IO.File]::WriteAllText($wc, ($t -replace '(?m)^memory=6GB', 'memory=4GB')); WLog 'wslconfig: memory=4GB from the next start' } } } catch {}
 function Container {
