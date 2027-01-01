@@ -202,6 +202,12 @@ export const routes = [
     async handler(req) { return jsonOut(await owuiSearch(new URL(req.url).searchParams.get("q"))); },
   },
   {
+    // the chat app's page reader (Open WebUI's "external" web loader): {urls} -> [{page_content, metadata}]
+    method: "post",
+    path: "/owui-page",
+    async handler(req) { let b = {}; try { b = await req.json(); } catch {} return jsonOut(await owuiPages(b && b.urls)); },
+  },
+  {
     // Search time (self-check): median ms the hook added per search, the reranker's median run, the wait in use
     method: "get",
     path: "/speed",

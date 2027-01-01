@@ -486,6 +486,16 @@ export const aiwPageText = (v) => {
   const lines = [v.title, ...(v.facts || []).map(([k, x]) => `${k}: ${x}`), ...(v.lists || []).map((l) => `${l.label ? `${l.label}: ` : ""}${(l.items || []).join("; ")}`), ...(v.text || [])];
   return lines.map((l) => String(l || "").replace(/<<<|>>>/g, " ").trim()).filter((l) => l && !/^(?:search|open)\s*:/i.test(l)).join("\n").slice(0, 3000).trim();
 };
+// the chat app opens a page through degoog too (its "external" page reader: POST {urls} -> [{page_content, metadata}]), so
+// its pages get Quick view's fetch, address check (never this network) and block memory, and the whole page's text (pageAll).
+// A page that gives nothing says so in words: an empty text made the model answer as if it had read it. 5 pages a call at most.
+export const OWUI_MAX = 24000;
+export const owuiPages = async (urls) => Promise.all((Array.isArray(urls) ? urls : []).slice(0, 5).map(async (x) => {
+  const u = String(x || ""); let v = null;
+  if (/^https?:\/\//i.test(u)) try { v = await qvFor(u, aiwUrlOk, "all"); } catch {}
+  const t = v ? v.text[0] : "";
+  return { page_content: t ? (t.length > OWUI_MAX ? `${t.slice(0, OWUI_MAX)}\n[the page goes on]` : t) : "This page could not be read (it blocks readers, needs a sign-in, or has no text). Say so; do not guess what it says.", metadata: { source: u, title: (v && v.title) || hostOf(u) || u } };
+}));
 export let AIW_OPEN_MS = 4000;
 let aiwUrlOk = publicUrl;
 // tests: ok = the address check (default publicUrl: never this server's own network), ms = the per-page limit
