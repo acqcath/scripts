@@ -576,7 +576,8 @@ const copy = (t) => {
   git(w, ["checkout", "-q", "--detach", "HEAD"]);
   let clash = [];
   if (t.from) { // generated files take main's side (the build remakes them); line endings alone never clash; real clashes stay as marks for the chat
-    git(w, ["fetch", "-q", "origin", t.from]);
+    const mine = git(base, ["rev-parse", "-q", "--verify", `refs/heads/${t.from}`], { ok: true }); // a report's kept work lives only in the PC's own clone
+    if (mine) git(w, ["fetch", "-q", base, `refs/heads/${t.from}`]); else git(w, ["fetch", "-q", "origin", t.from]);
     if (git(w, [...ID, "merge", "-q", "--no-edit", "-X", "ignore-space-at-eol", "FETCH_HEAD"], { ok: true }) === null) {
       const gen = read(path.join(w, "degoog/wip/gen.list")).split("\n").filter(Boolean), u = git(w, ["diff", "--name-only", "--diff-filter=U"]).split("\n").filter(Boolean);
       if (!u.length) git(w, ["merge", "--abort"], { ok: true }), git(w, [...ID, "merge", "-q", "--no-edit", "FETCH_HEAD"]); // no clash: git's own words
@@ -690,16 +691,26 @@ A first chat already worked on this; its work is in your copy. ${text}`, false);
   finally { try { killTree(run.pid); } catch {} }
 };
 // work that didn't get out is never thrown away (158 and 195 lost $15 of it, 2026-12-23): branch kept/<id>-<text>, for a next try's
-// `from:`. Not for a report's task: its files may hold his searches.
+// `from:`. A report's task (its files may hold his searches) keeps it as a branch in the PC's own clone only, never pushed (task 374:
+// 368 stopped with 23 min of work and lost it); sweepKept() removes it when the task is done or dropped.
 const keep = (t) => {
-  if (t.local || t.report || t.kind === "run" || t.kind === "drill") return "";
+  if (t.kind === "run" || t.kind === "drill") return "";
   try {
     const w = work(t.id), b = `kept/${t.id}-${t.h.slice(0, 4)}`, gen = read(path.join(w, "degoog/wip/gen.list")).split("\n").filter(Boolean);
     git(w, ["fetch", "-q", "origin", "+main:refs/remotes/origin/main"]); git(w, ["merge", "--abort"], { ok: true }); if (gen.length) git(w, ["checkout", "-q", "HEAD", "--", ...gen], { ok: true }); stage(w);
     if (git(w, ["diff", "--cached", "--quiet"], { ok: true }) === null) git(w, [...ID, "commit", "-q", "-m", `unfinished: ${t.title}`]);
     if (!git(w, ["diff", "--name-only", "refs/remotes/origin/main...HEAD"]).trim()) return "";
-    git(w, ["push", "-q", "-f", cfg.repo, `HEAD:refs/heads/${b}`]); return b;
+    if (t.local || t.report) git(w, ["branch", "-f", b, "HEAD"]); else git(w, ["push", "-q", "-f", cfg.repo, `HEAD:refs/heads/${b}`]);
+    return b;
   } catch { return ""; }
+};
+// the PC-only kept branches whose task is done or gone (dropped), and that no live task goes on from, are deleted
+const sweepKept = (tasks, log, busy, say) => {
+  const base = path.join(cfg.home, "repo"); if (!fs.existsSync(path.join(base, ".git"))) return;
+  for (const b of git(base, ["for-each-ref", "--format=%(refname:short)", "refs/heads/kept/"], { ok: true })?.split("\n").filter(Boolean) || []) {
+    const id = b.slice(5).replace(/-\w{4}$/, "");
+    if (!tasks.some((t) => (t.id === id || t.from === b) && stateOf(t, log).st !== "done") && !busy.has(id)) { git(base, ["branch", "-D", b], { ok: true }); say(`dropped the PC-only branch ${b}`); }
+  }
 };
 const clean = (t) => { fs.rmSync(path.join(cfg.home, "runs", `${t.id}.json`), { force: true }); if (t.report) fs.rmSync(path.join(repDir(), t.id), { recursive: true, force: true }); try { rmWork(work(t.id)); git(path.join(cfg.home, "repo"), ["worktree", "prune"], { ok: true }); } catch {} };
 
@@ -735,6 +746,7 @@ const loop = async () => {
       if (Date.now() - beat > 30 * MIN) { beat = Date.now(); wakeAt(beat + 35 * MIN); } // if this process dies, the job starts it again and the cut-off task goes on
       await takeReports(say);
       const s = (last = q.pull()), now = Date.now(); s.tasks.push(...localTasks(s)); s.tasks.push(...followUps(s.tasks, s.log, now, s.dropped));
+      sweepKept(s.tasks, s.log, live, say);
       const g = guardOf(s.paused, s.tasks, s.log);
       if (g?.over) { q.push(`pause for ${g.id} lifted: it ended`, (d) => { if (read(path.join(d, "pause")).trim() === s.paused) fs.rmSync(path.join(d, "pause"), { force: true }); }); say(`pause for ${g.id} lifted`); s.paused = ""; }
       if (g && !g.over) fs.writeFileSync(guardF(), `${g.id}: ${g.why}`);
@@ -784,13 +796,13 @@ const loop = async () => {
       if (o.out === "signin") { row.out = "held"; row.why = "the PC's Claude is signed out"; row.until = Date.now() + 60 * MIN; fs.writeFileSync(path.join(cfg.home, "signed-out"), row.why); }
       else fs.rmSync(path.join(cfg.home, "signed-out"), { force: true });
       if (e.t.kind === "drill" && o.out === "signin") { row.out = "failed"; delete row.until; fs.rmSync(path.join(cfg.home, "signed-out"), { force: true }); }
-      if (/^(?:failed|needs)$/.test(row.out) && !row.pr) { const b = keep(e.t); if (b) row.kept = b; }
+      if (/^(?:failed|needs)$/.test(row.out) && !row.pr) { const b = keep(e.t); if (b) { row.kept = b; if (e.t.local || e.t.report) row.pc = 1; } }
       if (row.until) fs.writeFileSync(holdF(), String(row.until));
       q.push(`${row.id} ${row.out}`, (d) => {
         fs.appendFileSync(path.join(d, "log.jsonl"), `${hide(JSON.stringify(row))}\n`);
         if (found?.trim()) { fs.mkdirSync(path.join(d, "found"), { recursive: true }); fs.writeFileSync(path.join(d, "found", `${row.id}.md`), hide(found)); }
       });
-      say(`end ${row.id} ${row.out} ${short(row.why, 200)}`);
+      say(`end ${row.id} ${row.out} ${short(row.why, 200)}${row.kept ? ` kept ${row.kept}${row.pc ? " (only on the PC, never pushed)" : ""}` : ""}`);
       if (row.out !== "held") clean(e.t); // a held one keeps its chat and copy
     }
   } catch (e) { say(`error ${e.stack || e.message}`); fs.writeFileSync(path.join(cfg.home, "error.txt"), short(e.message)); wakeAt(Date.now() + 10 * MIN); throw e; }
@@ -847,9 +859,9 @@ export const status = ({ tasks, log, paused, seen, now, feed: f, hold = 0, holdW
     const s = stateOf(t, log), e = tm[t.id];
     if (t.ask) S.need.push(`not answered yet: ${t.ask} (${t.id})`);
     if (t.kind === "talk") { if (!t.ask) S.talk.push(name(t)); }
-    else if (s.st === "needs") s.ask ? S.need.push(`${name(t)}: ${s.ask.q} [${s.ask.options.join(" | ")}]`) : S.fail.push(`${name(t)} stopped: ${s.why}${s.kept ? ` (work kept: from: ${s.kept})` : ""}`);
+    else if (s.st === "needs") s.ask ? S.need.push(`${name(t)}: ${s.ask.q} [${s.ask.options.join(" | ")}]`) : S.fail.push(`${name(t)} stopped: ${s.why}${s.kept ? ` (work kept: from: ${s.kept}${s.pc ? ", only on the PC" : ""})` : ""}`);
     else if (s.st === "failed" && repairable(t, s, log) && !/^weekly guard/.test(pw[t.id] || "")) S.now.push(`${name(t)}: repairing itself, starts ${pw[t.id] ? `when free (${pw[t.id]})` : "next"} (it failed: ${short(s.why, 160)})`);
-    else if (s.st === "failed") S.fail.push(`${name(t)} failed: ${s.why} (${at(s.t)}, ${usd(s)}${s.kept ? `, work kept: from: ${s.kept}` : ""})${repairable(t, s, log) ? ` (no repair yet: ${pw[t.id]})` : s.rep ? " (after its one repair)" : ""}`);
+    else if (s.st === "failed") S.fail.push(`${name(t)} failed: ${s.why} (${at(s.t)}, ${usd(s)}${s.kept ? `, work kept: from: ${s.kept}${s.pc ? ", only on the PC" : ""}` : ""})${repairable(t, s, log) ? ` (no repair yet: ${pw[t.id]})` : s.rep ? " (after its one repair)" : ""}`);
     else if (s.st === "running" && lost && far(t)) S.now.push(`${name(t)}: not moving: ${s.rep ? "repairing itself " : ""}since ${at(s.at)}, far past its limit, no outcome and no word from the PC since ${at(moved)}: is the PC on and its watcher running?`);
     else if (s.st === "running" && stuck) S.now.push(`${name(t)}: ${s.rep ? "repairing itself " : ""}since ${at(s.at)}, no word from the PC since ${at(moved)} (stalled, see above)`);
     else if (s.st === "running") S.now.push(`${name(t)}: ${s.rep ? "repairing itself " : ""}since ${at(s.at)}, done ~${at(e.end)}${e.late ? ` (was due ${at(e.late)})` : ""}${now - s.at > Math.max(10, t.min * 3) * 2 * MIN ? ": NO OUTCOME, far past its limit: is the PC's script running?" : ""}`);
