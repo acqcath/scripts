@@ -47,7 +47,7 @@ Alex reads little and only wants to decide. `?` means: is anything off, is anyth
 - One route: a PR from `task/…` (the runner's) or `system/…` (the dg chat's: the runner, the PC job, the check, the build) with a title
   starting `fix: `, `add: ` or `tidy: `. Open it with `gh api repos/acqcath/scripts/pulls -f title= -f head= -f base=main -f body=` (`gh pr` is refused). Start the check: `gh api -X POST repos/acqcath/scripts/actions/workflows/degoog-release.yml/dispatches
   -f ref=main -f 'inputs[pr]=N'`. It answers on the PR: "Released vN" or "**Not released.**" with why. A fix or an addition needs a test
-  that fails on main.
+  that fails on main, except a fix that only adds or changes tests (they must pass).
 - `.github/` is the one thing that check may not change itself (GitHub gives it no right to): the dg chat runs `sh check.sh`, merges by
   hand, and only when Alex asked for that change.
 - Never skip a refusal with another route. A rule that keeps getting in the way is changed at its source, by a release.

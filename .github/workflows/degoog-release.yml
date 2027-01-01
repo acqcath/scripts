@@ -4,7 +4,7 @@
 # It builds the pull request on main as it is now, runs every check, gives it the next version number and
 # puts it on main. One at a time. It costs no tokens and nobody can skip it.
 #   Title: "fix: ..." / "add: ..." must bring a test that FAILS on main and passes on the branch; "tidy: ..." (removals,
-#   docs, renames) needs none.   A report fixed by it: "<id>": "next" in files/fixed.json (the number is filled in here).
+#   docs, renames) needs none, nor does a "fix: " that only adds or changes tests.   A report fixed by it: "<id>": "next" in files/fixed.json (the number is filled in here).
 #   Result: merged = the PR gets "Released vNNN" and closes; refused = it stays open with the reason as a comment.
 #   task/... may not change the release machinery (LOCKED below); system/... may; .github changes never go through here.
 # Started on request, from main only: this file never comes from the branch it judges (and GitHub has blocked
@@ -69,6 +69,8 @@ jobs:
           sh pscheck.sh >"$log" 2>&1 || die "A .ps1 file does not parse."
           sh check.sh "$v" 2>&1 | tee "$log" || die "The release check failed."
           cd ../..
+          # a "fix: " that only adds or changes tests has nothing that could fail on main (Alex, 2027-01-01): passing here is its proof
+          case "$TITLE" in "fix: "*) git diff --cached --name-status "$base" -- . $(sed 's|^|:!|' degoog/wip/gen.list) | grep -qvE $'^[AM]\tdegoog/wip/test/[^/]+\\.test\\.js$' || { test=; echo "test-only fix: passes here, no proof on main needed"; };; esac
           if [ -n "$test" ]; then
             [ -n "$tests" ] || die 'A "fix" or "add" needs a new or changed test in degoog/wip/test/.'
             git worktree add -q "$RUNNER_TEMP/old" "$base"
