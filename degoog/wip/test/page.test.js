@@ -137,7 +137,7 @@ test("page: meaning switcher at the top on every tab; after a tap the same row w
   // ⚑ 1797708227452: the row is on top of everything (above the answer box), not inside the results under it
   expect(row && row === a.document.getElementById("results-main").firstElementChild).toBe(true);
   expect(row.nextElementSibling.id).toBe("at-a-glance");
-  expect([...row.children].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["general-purpose programming language", true], ["genus of reptiles", false], ["family of snakes", false]]);
+  expect([...row.querySelectorAll("a.ct-mean-a, span.ct-mean-a")].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["general-purpose programming language", true], ["genus of reptiles", false], ["family of snakes", false]]);
   expect(new URL(row.querySelector("a").href, "https://degoog.local").searchParams.get("q")).toBe("python genus of reptiles");
   store["ct-mean"] = a.win.sessionStorage.getItem("ct-mean");
   // News tab, same search: the row is there too (same data, asked on that tab)
@@ -147,11 +147,11 @@ test("page: meaning switcher at the top on every tab; after a tap the same row w
   // pill back to the plain search; the Images tab of that search shows the same row
   const s2 = await run("python family of snakes", { res, session: store });
   const r2 = s2.document.querySelector("#results-main > .ct-mean");
-  expect([...r2.children].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["general-purpose programming language", false], ["genus of reptiles", false], ["family of snakes", true]]);
+  expect([...r2.querySelectorAll("a.ct-mean-a, span.ct-mean-a")].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["general-purpose programming language", false], ["genus of reptiles", false], ["family of snakes", true]]);
   expect(new URL(r2.querySelector("a").href, "https://degoog.local").searchParams.get("q")).toBe("python");
-  // a search with one meaning: no row
+  // a search with one meaning (task 370): the row is still there, with only its pill to type in
   const one = await run("python", { res, engines: 40, bridge: { kp: { data: { kp: { alts: alts.slice(0, 1) } }, delay: 5 } } });
-  expect(one.document.querySelectorAll(".ct-mean").length).toBe(0);
+  expect([...one.document.querySelectorAll(".ct-mean > *")].map((c) => c.className)).toEqual(["ct-mean-a ct-mean-in"]);
   expect(a.errors.concat(n.errors, s2.errors, one.errors)).toEqual([]);
 });
 
@@ -213,7 +213,7 @@ test("page: task 344.5: a tapped pill switches in place: the row stays, the tapp
   a.fire([...document.getElementById("results-list").children]); // the pass before the paint
   const r2 = main.firstElementChild;
   expect(r2.classList.contains("ct-mean")).toBe(true);
-  expect([...r2.children].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["general-purpose programming language", false], ["genus of reptiles", true], ["family of snakes", false]]);
+  expect([...r2.querySelectorAll("a.ct-mean-a, span.ct-mean-a")].map((c) => [c.textContent, c.classList.contains("ct-mean-cur")])).toEqual([["general-purpose programming language", false], ["genus of reptiles", true], ["family of snakes", false]]);
   // open in a new tab is still a plain link
   r2.querySelector("a.ct-mean-a").dispatchEvent(new win.MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }));
   expect(seen).toEqual([true, false]);
@@ -225,7 +225,7 @@ test("page: task 344.5: a tapped pill switches in place: the row stays, the tapp
   expect(seen).toEqual([true, false, true]);
   expect(pops[1].query).toBe("kalimba site:reddit.com");
   a.fire([...document.getElementById("results-list").children]);
-  expect(document.querySelectorAll(".ct-mean").length).toBe(0);
+  expect(document.querySelectorAll(".ct-mean a, .ct-mean span").length).toBe(0); // task 370: only the pill to type in stays
   expect(a.errors).toEqual([]);
 });
 // Task 355: the every-control check (test/headless/controls.cjs) holds degoog's picture and video preview to the loading rule
@@ -2066,4 +2066,52 @@ test("pills: room kept while loading goes when the results land without any", as
     const a = await run("zorbel", { res, engines: 40, bridge, pre: held });
     expect(a.document.querySelectorAll(".ct-mean-hold").length).toBe(0);
   }
+});
+
+// Task 370 (reports 1798734236603, 1798734078823): every search has the pill row, first a pill to type in, then the
+// meanings, then the searches people type next that earn a pill. Fails up to v630 (one meaning = no row, no input).
+test("pills 370: a one-meaning search has the row, the type-in pill first, then earned next searches", async () => {
+  const res = Array.from({ length: 8 }, (_, i) => ({ title: `Zorbel counter guide ${i}`, url: `https://site${i}.example.com/z`, snippet: "How the zorbel counter works, with a price list.", sources: ["bing"] }));
+  const nx = ["zorbel counter price", "zorbel counter repair", "zorbel counter repairs", "zorbel counter for", "zorbel counter 2026", "zorbel counter manual pdf", "other search"];
+  const a = await run("zorbel counter", { res, engines: 40, bridge: { kp: { data: { kp: { alts: [{ label: "Zorbel counter", desc: "device" }] } }, delay: 5 }, fix: { data: { fix: null, words: [], nx }, delay: 5 } } });
+  const rows = a.document.querySelectorAll("#results-main > .ct-mean");
+  expect(rows.length).toBe(1);
+  const kids = [...rows[0].children];
+  expect(kids[0].tagName).toBe("INPUT");
+  // "price" is on every result already, "repairs" = "repair", "for" and "2026" add nothing: left out
+  expect(kids.slice(1).map((c) => [c.textContent, new URL(c.href, "https://degoog.local").searchParams.get("q")])).toEqual([["repair", "zorbel counter repair"], ["manual pdf", "zorbel counter manual pdf"]]);
+  expect(a.errors).toEqual([]);
+});
+test("pills 370: no candidates at all = the row with only the pill to type in; loading keeps its place", async () => {
+  const res = Array.from({ length: 4 }, (_, i) => ({ title: `Qwib ${i}`, url: `https://q${i}.example.com/`, snippet: "Qwib.", sources: ["bing"] }));
+  for (const bridge of [{}, { fix: { data: { fix: null, words: [], nx: [] }, delay: 5 } }]) {
+    const a = await run("qwib", { res, engines: 40, bridge });
+    const row = a.document.querySelector("#results-main > .ct-mean");
+    expect(row && row === a.document.getElementById("results-main").firstElementChild).toBe(true);
+    expect([...row.children].map((c) => c.className)).toEqual(["ct-mean-a ct-mean-in"]);
+    expect(a.errors).toEqual([]);
+  }
+  // while a new search loads (a tapped pill, goSearch) the row with its input is already up
+  const b = await run("qwib", { res, engines: 40 });
+  const inp = b.document.querySelector(".ct-mean-in");
+  b.document.getElementById("results-list").replaceChildren(Object.assign(b.document.createElement("div"), { className: "skeleton-results" }));
+  b.fire([...b.document.getElementById("results-list").children]);
+  expect(b.document.querySelector("#results-main > .ct-mean .ct-mean-in")).toBe(inp);
+});
+test("pills 370: typing in the first pill searches the search with those words added", async () => {
+  const res = Array.from({ length: 4 }, (_, i) => ({ title: `Qwib ${i}`, url: `https://q${i}.example.com/`, snippet: "Qwib.", sources: ["bing"] }));
+  const a = await run("qwib tower", { res, engines: 40 });
+  const { win, document } = a;
+  const pops = []; win.addEventListener("popstate", (e) => pops.push(e.state));
+  const inp = document.querySelector(".ct-mean .ct-mean-in");
+  expect(inp.getAttribute("aria-label")).toBe("Add words to this search");
+  inp.value = "  opening   hours ";
+  inp.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  expect(pops).toEqual([{ degoog: true, query: "qwib tower opening hours", type: "web", page: 1 }]);
+  expect(new URL(win.location.href).searchParams.get("q")).toBe("qwib tower opening hours");
+  expect(inp.value).toBe("");
+  // nothing typed: nothing happens
+  inp.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  expect(pops.length).toBe(1);
+  expect(a.errors).toEqual([]);
 });

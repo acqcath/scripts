@@ -168,3 +168,32 @@ export const qaAbout = (question, text) => {
   const n = ws.filter((w) => hay.has(w)).length;
   return n >= (ws.length >= 3 ? 2 : 1);
 };
+
+// ----- Task 370 (reports 1798734236603, 1798734078823): pills on every search. After the meanings, what people
+// really search next: the suggestion engines' searches that start with this one (server/07 nextOf: the list the typo
+// check already fetched, no new request), in their order (best first). A pill runs that search; it is never a meaning.
+// Earned, never filler: a suggestion adds a word that says something (not only words like "the", "of", a number, and
+// it doesn't end on one: a cut-off search); its words aren't already the page's (in half of the shown results or more:
+// its results would mostly be these); and it doesn't mean the same as a pill before it (the same words in any order,
+// plurals folded, or a meaning pill's own words). None earned = none: the row keeps only the pill to type in.
+export const NEXT_MAX = 6;
+export const nextPills = (q, sugs, texts, taken) => {
+  const s = String(q || "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (!s || !Array.isArray(sugs)) return [];
+  const qw = meanWords(s), docs = (texts || []).map((t) => meanWords(t));
+  const seen = (taken || []).map((t) => meanWords(t)).filter((w) => w.size);
+  const out = [];
+  for (const raw of sugs) {
+    const full = String(raw || "").trim().toLowerCase().replace(/\s+/g, " ");
+    if (!full.startsWith(`${s} `) || full.length > 100) continue;
+    const rest = full.slice(s.length + 1), last = rest.split(" ").pop();
+    const w = new Set([...meanWords(rest)].filter((x) => !qw.has(x)));
+    if (!w.size || MEAN_STOP.has(last)) continue;
+    if (seen.some((o) => [...w].every((x) => o.has(x)))) continue;
+    if (docs.length && docs.filter((d) => [...w].every((x) => d.has(x))).length * 2 >= docs.length) continue;
+    seen.push(w);
+    out.push({ text: rest, q: full, next: true, title: full });
+    if (out.length >= NEXT_MAX) break;
+  }
+  return out;
+};

@@ -248,8 +248,8 @@ export const routes = [
       if (u.searchParams.get("keep")) { keep(q); keepOnce(q); _fix.clear(); _fixRun.clear(); }
       if (u.searchParams.get("acc")) { accept(u.searchParams.get("acc").slice(0, 200), q); _fix.clear(); _fixRun.clear(); }
       const { fix, words, dym, via } = await check(q);
-      // no related searches row: no suggestions fetch here
-      return jsonOut({ fix, words, dym, via });
+      // no related searches row, no suggestions fetch of its own: the pills' next searches (task 370) are the list check() fetched
+      return jsonOut({ fix, words, dym, via, nx: await nextOf(fix || q).catch(() => []) });
     },
   },
   {
