@@ -237,10 +237,10 @@ test("task 291: a real game still gets the whole card, also after a moment in an
 // refused (409 = busy loading, or the connection closed: the adopted Basalt's log pipe had died with the old watcher) and was
 // never asked again. Now the wanted state is kept until /health shows it. The C# rule runs here as JavaScript.
 const wake = (call) => {
-  const cs = watcher.slice(watcher.indexOf("public static class WakeRule"), watcher.indexOf("// Task 291 (ShareX"));
+  const cs = watcher.slice(watcher.indexOf("public static class WakeRule"), watcher.indexOf("public static class GameRule"));
   if (!cs.includes("Next(")) return null; // before task 296 there was no rule: one ask, never again
   const js = cs.replace(/public const int/, "const").replace(/public static int (\w+)\(([^)]*)\)/g, (m, n, a) => `function ${n}(${a.replace(/\b(int|bool) /g, "")})`)
-    .replace(/^public static class WakeRule \{/, "").replace(/\}\s*$/, "").replace(/\/\/.*$/gm, "");
+    .replace(/\/\/.*$/gm, "").replace(/^public static class WakeRule \{/, "").replace(/\}\s*$/, "");
   return new Function(`${js}; return [${call}];`)();
 };
 test("task 296: a refused wake is asked again until /health says awake and loaded; still paused after a few = Basalt starts fresh", () => {
