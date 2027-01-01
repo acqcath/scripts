@@ -188,7 +188,7 @@ if (DEPS) {
 }
 if (CTRL) CTRL(chromium, out);
 else (async () => {
-  const browser = await chromium.launch(process.env.CT_CHROME ? { executablePath: process.env.CT_CHROME, args: ["--no-sandbox"] } : {});
+  const browser = await require("../chromeopts.cjs").launch(chromium, process.env.CT_CHROME);
   const rows = [];
   const SAME = !!process.env.CT_SAME, diffs = [];
   for (const width of SAME ? (process.env.CT_W ? process.env.CT_W.split("|").map(Number) : [390, 1280, 1920]) : process.env.CT_W ? process.env.CT_W.split("|").map(Number) : [390, 1280]) {

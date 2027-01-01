@@ -246,3 +246,53 @@ test("task oneapp-pages: the chat app's page read drops menus by one rule (nearl
   const card = `<article><p>${words.slice(0, 700)}</p></article>`;
   expect(S.pageAll(`<html><body>${card}<main><p>${words}</p><p>${words}</p><p>${words}</p><p>${words}</p></main></body></html>`).length).toBeGreaterThan(2500);
 });
+
+// Task oneapp-short: the app's AI answers short and plain (bench: 24 everyday questions, words 3988 -> 1753 on Qwen, 7222 -> 1897
+// on Qwen Thinking, needed facts kept). One system prompt for both entries, given once, only to a row that has none.
+test("task oneapp-short: both entries get the short-answers system prompt once; a row with his own prompt, or one he cleared, is left alone", () => {
+  const seed = (ps.match(/\n\$chatSeed = @'\n([\s\S]*?)\n'@\n/) || ["", ""])[1];
+  const sp = (seed.match(/\nSHORT = '''([\s\S]*?)'''\n/) || ["", ""])[1];
+  expect(sp.replace(/[^A-Za-z]/g, "").length).toBeLessThanOrEqual(600);
+  expect(sp).toMatch(/safety warning/); // warnings and steps are never what gets cut
+  expect(sp).toMatch(/the answer is the first line/);
+  const fs = require("fs"), os = require("os");
+  const d = fs.mkdtempSync(join(os.tmpdir(), "ctshort-"));
+  const db = join(d, "webui.db").replace(/\\/g, "/");
+  const py = (code) => {
+    const r = Bun.spawnSync([python(), "-I", "-c", code], { stdout: "pipe", stderr: "pipe" });
+    if (r.exitCode !== 0) throw new Error(r.stderr.toString());
+    return r.stdout.toString().replace(/\r\n/g, "\n").trim();
+  };
+  const run = () => py(seed.replace("/app/backend/data/webui.db", db));
+  const sys = () => JSON.parse(py(`import sqlite3,json
+c=sqlite3.connect(${JSON.stringify(db)})
+print(json.dumps({r[0]:json.loads(r[1]).get("system") for r in c.execute("select id,params from model")}))`));
+  const sql = (q) => py(`import sqlite3
+c=sqlite3.connect(${JSON.stringify(db)})
+c.execute(${JSON.stringify(q)}); c.commit()`);
+  try {
+    py(`import sqlite3
+c=sqlite3.connect(${JSON.stringify(db)})
+c.execute("create table user (id,role,created_at)"); c.execute("insert into user values ('u1','admin',1)")
+c.execute("create table model (id,user_id,base_model_id,name,params,meta,updated_at,created_at,is_active,version_id)")
+c.execute("create table access_grant (id,resource_type,resource_id,principal_type,principal_id,permission,created_at)")
+c.commit()`);
+    expect(run()).toBe("added 2");
+    expect(sys()).toEqual({ qwen4: sp, "qwen4-think": sp }); // a new install: both
+    // his own edit, and a prompt he cleared, stay
+    sql(`update model set params='{"reasoning_effort": "none", "system": "Be rude."}' where id='qwen4'`);
+    sql(`update model set params='{"reasoning_effort": "low", "system": ""}' where id='qwen4-think'`);
+    expect(run()).toBe("added 0");
+    expect(sys()).toEqual({ qwen4: "Be rude.", "qwen4-think": "" });
+    // rows made before this task (no system, no mark): get it once; then left alone
+    sql(`update model set params='{"reasoning_effort": "low", "temperature": 1.0}', meta='{"capabilities": {"vision": true}}' where id='qwen4-think'`);
+    expect(run()).toBe("added 0");
+    expect(sys()["qwen4-think"]).toBe(sp);
+    expect(JSON.parse(py(`import sqlite3
+c=sqlite3.connect(${JSON.stringify(db)})
+print(c.execute("select params from model where id='qwen4-think'").fetchone()[0])`)).temperature).toBe(1.0); // his other settings stay
+    sql(`update model set params='{"reasoning_effort": "low"}' where id='qwen4-think'`);
+    run();
+    expect(sys()["qwen4-think"] == null).toBe(true); // cleared after the once: stays cleared
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
+});
