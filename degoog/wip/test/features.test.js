@@ -21,6 +21,7 @@ test("features: every Where file exists and holds its name", () => {
   const bad = [];
   for (const r of refs("Where")) {
     const p = join(W, r.file);
+    if (r.file.startsWith("../../cleanup/") && !existsSync(join(W, "../../cleanup"))) continue; // task worktrees check out only /degoog/
     if (!existsSync(p)) { bad.push(`${r.file}: missing`); continue; }
     if (r.text && !readFileSync(p, "utf8").includes(r.text)) bad.push(`${r.file}: no "${r.text}"`);
   }
