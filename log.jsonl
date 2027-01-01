@@ -743,3 +743,4 @@
 {"t":1798771414649,"k":"start","id":"362.1","h":"1da7acb7a7","m":"sonnet","auto":1,"fu":"362"}
 {"t":1798772945363,"k":"end","id":"362.1","h":"1da7acb7a7","cost":0.1329,"turns":16,"refused":[],"did":"Tests about files above degoog/wip (cleanup/shrink-disk.ps1) now skip through a small helper when a sparse task worktree lacks that folder, so the full run is clean there. A new test for the helper fails on main, where the helper doesn't exist.","more":[],"say":[],"out":"done","v":"v626","pr":1428,"worked":true,"auto":1,"fu":"362","min":25.5,"est":60}
 {"t":1798772949256,"k":"start","id":"367","h":"775bddbc39","m":"opus"}
+{"t":1798773018390,"k":"pc","id":"pc","busy":false,"ver":"v626"}
