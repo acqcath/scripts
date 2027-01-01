@@ -765,3 +765,5 @@
 {"t":1798779986120,"k":"start","id":"oneapp-quick","h":"11363ae6ef","m":"sonnet"}
 {"t":1798780006738,"k":"end","id":"368","h":"999ee308b9","cost":2.5811,"turns":82,"refused":[],"out":"held","why":"You've hit your 5-hour limit · resets 1:10am (America/New_York)","min":12.7,"est":180,"claude":true,"until":1798783860000}
 {"t":1798780219227,"k":"end","id":"oneapp-quick","h":"11363ae6ef","out":"done","did":"first words with 20,000 letters of tools: 1134 ms the first time, then 89 and 34 ms; without: 118 ms","cost":0,"turns":0,"reps":["4294967296"],"min":3.9,"est":14}
+{"t":1798783861295,"k":"start","id":"368","h":"999ee308b9","m":"opus"}
+{"t":1798783861295,"k":"start","id":"372","h":"0937d9a096","m":"opus"}
