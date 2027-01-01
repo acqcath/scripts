@@ -43,7 +43,12 @@ else if (a.startsWith("ps -q")) console.log("c1");
   const bun = process.execPath;
   let pm, wsl;
   if (WIN) {
-    pm = path.join(d, "podman.cmd"); fs.writeFileSync(pm, `@"${bun}" "${fake}" %*\r\n`);
+    if (bare) {
+      // task 358.1: a .cmd is not an Application for Get-Command podman.exe, so the PC's case was skipped here; compile the fake into a real podman.exe
+      pm = path.join(d, "podman.exe");
+      const b = spawnSync(bun, ["build", "--compile", fake, "--outfile", pm], { encoding: "utf8", timeout: 80000 });
+      if (b.status !== 0) throw new Error("compile podman.exe: " + b.stderr);
+    } else { pm = path.join(d, "podman.cmd"); fs.writeFileSync(pm, `@"${bun}" "${fake}" %*\r\n`); }
     wsl = path.join(d, "wsl.cmd"); fs.writeFileSync(wsl, `@"${bun}" "${fake}" wsl %*\r\n`);
   } else {
     pm = path.join(d, bare ? "podman.exe" : "podman"); fs.writeFileSync(pm, `#!/bin/sh\nexec "${bun}" "${fake}" "$@"\n`); fs.chmodSync(pm, 0o755);
@@ -95,7 +100,7 @@ test.skipIf(!have)("healthy podman: nothing is stopped or restarted, the contain
 
 // v586: every test named its podman, so none saw that without CT_PODMAN the script's own podman.exe function called itself without end
 // (2026-12-30 20:31: "failed: podman (not answering)" while podman answered, and nothing was started). Windows can't fake an .exe.
-test.skipIf(!have || WIN)("podman.exe found on PATH, as on the PC: the containers start", () => {
+test.skipIf(!have)("podman.exe found on PATH, as on the PC: the containers start", () => {
   const { r, log, txt } = run("healthy", true);
   expect(r.error?.code).toBeUndefined();
   expect(log).not.toContain("wsl --shutdown");
