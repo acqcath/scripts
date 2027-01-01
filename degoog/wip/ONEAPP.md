@@ -29,6 +29,10 @@ chat page) goes once it is not needed. The app = Open WebUI (`files/chatapp.ps1`
 Not wanted (Alex, 2027-01-01): a second model for photo edits (he only asked what the 35B can do: it sees pictures, it can't make or
 retouch them), 3D models.
 
+Fine-tuning (Alex wants it, 2027-01-01; for one steady tone and format in write-ups, not his own voice): a small add-on trained on the PC,
+switchable, each version kept beside the last and used only if it beats the written rules on the same 12 write-ups. Trained on his own
+writing and on the 35B's answers he liked, never on Claude's (its terms forbid it). Needs Basalt v0.12.0 to load it.
+
 ## Measured
 - Voices, 24 sentences said and heard back: Supertonic 3 no word wrong at 8 steps, a quarter of real time on 2 slow cores; 2 changed or
   dropped 8 words; Kokoro four times slower; Pocket TTS misread numbers. Kokoro in sherpa-onnx 2.x leaves out words it has no entry for.
