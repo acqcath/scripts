@@ -25,7 +25,7 @@ const fs = require("fs"), path = require("path");
 const W = path.join(__dirname, "..", "..");
 const { render, ctx } = require("../render.js");
 const CODE = fs.readFileSync(process.env.CT_CTRL_PAGE || path.join(W, "files/ct-page.js"), "utf8");
-const CSS = fs.readFileSync(path.join(W, "files/custom.css"), "utf8");
+const CSS = fs.readFileSync(path.join(W, "files/custom.css"), "utf8") + (process.env.CT_CTRL_XCSS || ""); // CT_CTRL_XCSS: rules added after ours (a test makes one control small on purpose)
 const PSL = fs.readFileSync(path.join(W, "psl.enc"), "utf8").trim();
 const TPL = fs.readFileSync(path.join(W, "test/fixtures/result.html"), "utf8");
 const IMG = fs.readFileSync(path.join(W, "test/fixtures/image-card.html"), "utf8");
@@ -40,6 +40,10 @@ const EXCUSE = {
   // a tap that does nothing is tried once more as a long press (a fact's value copies on a long press, page/09l)
   longpress: "a long-press control: a tap does nothing by design",
 };
+// Task 371: the page wears degoog's own compiled theme CSS (as run.cjs does, task 363). Without it the gear had no size, so the
+// report button (⚑, sized and placed from the gear) was 0 px high and off the screen at 320 and 390 px: never listed, never pressed.
+// CT_CTRL_BASECSS=0 = the bare page as before (to count what it missed).
+const BASECSS = process.env.CT_CTRL_BASECSS === "0" ? "" : require("zlib").gunzipSync(fs.readFileSync(path.join(W, "test/fixtures/degoog-theme.css.gz"))).toString("utf8");
 const TABS = ["web", "images", "videos", "forums", "news", "science"];
 const ALTS = [{ label: "Python", desc: "general-purpose programming language" }, { label: "Python", desc: "genus of reptiles" }, { label: "Pythonidae", desc: "family of snakes" }];
 const DICT = { w: "ephemeral", ipa: "/ɪˈfɛm(ə)ɹəl/", au: "", syn: ["transient", "fleeting"], pos: [{ p: "Adjective", d: [{ t: "Lasting a short time.", ex: "Fame is ephemeral." }, { t: "Existing one day only.", ex: "" }, { t: "(botany) Short-lived.", ex: "" }] }, { p: "Noun", d: [{ t: "A short-lived thing.", ex: "" }] }] };
@@ -52,7 +56,7 @@ const GLF = {
 // [search, tabs]: the pill row (python) and no row (airpods) on every tab; each other kind of top box on Web
 const CASES = (process.env.CT_CTRL_CASES ? process.env.CT_CTRL_CASES.split("|") : ["python", "how to reset airpods", "golden gate bridge", "best mechanical keyboard", "why is the sky blue", "ephemeral def", "synonyms for ephemeral", "5 mi in km", "pithon", "reset airpods reddit"])
   .map((q) => [q, /^(python|how to reset airpods)$/.test(q) ? (process.env.CT_CTRL_TABS ? process.env.CT_CTRL_TABS.split("|") : TABS) : ["web"]]);
-const WIDTHS = process.env.CT_W ? process.env.CT_W.split("|").map(Number) : [390, 1280];
+const WIDTHS = process.env.CT_W ? process.env.CT_W.split("|").map(Number) : [320, 390, 1280];
 const STUB_KIND = { "golden gate bridge": "The suspension bridge in San Francisco." };
 const rows = (q, ty) => Array.from({ length: 12 }, (_, i) => ({ title: `${q} ${ty === "web" ? "" : ty + " "}result ${i}: ${["a guide", "the docs", "a forum thread", "the news", "a paper", "a video"][i % 6]} - Site ${i % 9}`,
   url: `https://www.site${i % 9}-${["docs", "blog", "wiki"][i % 3]}.com/${q.replace(/\W+/g, "-")}-${ty}-${i}`, snippet: `Answers about ${q}, number ${i}. Written for people who want the long version.${STUB_KIND[q] && i < 5 ? " " + STUB_KIND[q] : ""}`,
@@ -141,7 +145,7 @@ setTimeout(() => {
   search(q0, t0, null);
 }, ${DG_MS});
 `;
-const page = () => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><style>/* degoog's own: tabs are pressable, loading shapes have a size */.results-tab{cursor:pointer;display:inline-block;padding:8px 10px}.image-card,.video-card{cursor:pointer}#media-preview-panel{display:none;position:fixed;left:0;right:0;bottom:0;max-height:70vh;overflow:auto;background:#fff;z-index:50}#media-preview-panel.open{display:block}.media-preview-nav,.media-preview-close{min-width:36px;min-height:36px}.media-preview-img{max-width:100%;max-height:200px}.media-preview-more-item{width:60px;height:60px}.media-preview-more-img{width:100%;height:100%}.skeleton-card{padding:8px 0}.skeleton-line{height:14px;margin:6px 0;background:#e4e4e4}.skeleton-image-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.skeleton-image{height:110px;background:#e4e4e4}</style><style id="degoog-custom-css">${CSS}</style>
+const page = () => `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">${BASECSS ? `<style id="ct-basecss">${BASECSS}/* its icons are a font the stub lacks: the gear had no size, so the report button set from it had none either */.fa-solid{display:inline-block;width:1em;height:1em}</style>` : ""}<style>/* degoog's own: tabs are pressable, loading shapes have a size */.results-tab{cursor:pointer;display:inline-block;padding:8px 10px}.image-card,.video-card{cursor:pointer}#media-preview-panel{display:none;position:fixed;left:0;right:0;bottom:0;max-height:70vh;overflow:auto;background:#fff;z-index:50}#media-preview-panel.open{display:block}.media-preview-nav,.media-preview-close{min-width:36px;min-height:36px}.media-preview-img{max-width:100%;max-height:200px}.media-preview-more-item{width:60px;height:60px}.media-preview-more-img{width:100%;height:100%}.skeleton-card{padding:8px 0}.skeleton-line{height:14px;margin:6px 0;background:#e4e4e4}.skeleton-image-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.skeleton-image{height:110px;background:#e4e4e4}</style><style id="degoog-custom-css">${CSS}</style>
 <script>window.CT_PSL=${JSON.stringify(PSL)};localStorage.setItem("ct-sites-auto", ${JSON.stringify(JSON.stringify({ auto: [], seo: false, ai: { on: true } }))});</script></head>
 <body class="has-results"><div id="app"><div id="results-page"><div id="results-header"></div><div id="results-tabs"></div><div id="results-meta"></div><div id="results-layout"><div id="results-main"><div id="at-a-glance"></div><div id="slot-above-results"></div><div id="results-list"></div><div id="pagination"></div></div><div id="sidebar-col"><div id="results-sidebar"></div></div><div id="media-preview-panel"></div></div></div></div>
 <script type="module">${FAKE.replace(/<\/script/gi, "<\\/script")}</script><script type="module">const __PLUGIN_ID__="clean-titles";\n${CODE.replace(/<\/script/gi, "<\\/script")}\n</script></body></html>`;
@@ -151,7 +155,7 @@ const PROBE = () => {
   // what our page code made (mk -> createElement), apart from the stub's own degoog markup, which has no degoog CSS here
   const OURS = new WeakSet(), ce = Document.prototype.createElement;
   Document.prototype.createElement = function (...a) { const e = ce.apply(this, a); OURS.add(e); return e; };
-  const vis = (e) => { if (!e || !e.getClientRects().length) return false; const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && Number(s.opacity) > 0.05 && !e.closest("[aria-hidden=true],[hidden]"); };
+  const vis = (e, clear) => { if (!e || !e.getClientRects().length) return false; const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && (clear || Number(s.opacity) > 0.05) && !e.closest("[aria-hidden=true],[hidden]"); };
   const STATE = /^(active|ct-mean-cur|ct-copied|ct-on|ct-open|open|is-active|selected|ct-cur)$/;
   const SEL = 'a[href],button,input:not([type=hidden]),select,textarea,summary,[role=button],[role=link],[role=tab],[role=switch],[tabindex]:not([tabindex="-1"]),[onclick],[contenteditable=true]';
   const press = (e) => !e.disabled && (e.matches(SEL) || (getComputedStyle(e).cursor === "pointer" && (!e.parentElement || getComputedStyle(e.parentElement).cursor !== "pointer")));
@@ -166,9 +170,27 @@ const PROBE = () => {
   const marked = (e) => e.classList.contains("active") || e.classList.contains("ct-mean-cur") || e.getAttribute("aria-current") === "true" || e.getAttribute("aria-selected") === "true";
   window.__ct = {
     vis, kind, SEL,
+    // task 371: every pressable thing a finger can land on, found by touching the drawn page (a point every 6 px, the whole
+    // page down), not by asking for it: the kinds the list from find() lacks are the ones the check never presses
+    hits() {
+      const out = new Map(), H = document.documentElement.scrollHeight, VH = innerHeight, VW = innerWidth;
+      for (let y0 = 0; y0 < H; y0 += VH) {
+        scrollTo(0, y0);
+        for (let y = 3; y < VH; y += 6) for (let x = 3; x < VW; x += 6) {
+          const h = document.elementFromPoint(x, y), l = h && h.closest("label"), e = h && ((l && l.control) || h.closest(SEL) || (getComputedStyle(h).cursor === "pointer" ? h : null));
+          if (e && !e.matches(SEL) && e.parentElement && getComputedStyle(e.parentElement).cursor === "pointer") continue; // a part of a pressable box (a card's picture), not a control of its own
+          if (e && e !== document.body && !out.has(e)) out.set(e, kind(e));
+        }
+      }
+      scrollTo(0, 0);
+      return [...out.values()];
+    },
     find() {
       const root = document.getElementById("results-page"), out = [], seen = new Map();
-      const all = [...root.querySelectorAll("*")].filter((e) => press(e) && vis(e));
+      // a field drawn clear over the thing that shows it (the converter's unit picker: a select at opacity 0 is what the finger
+      // lands on) is a control too, when the point at its middle is it (task 371: it was never listed)
+      const touched = (e) => { if (!e.matches("select,input,textarea,button") || !vis(e, true)) return false; const r = e.getBoundingClientRect(); return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === e; };
+      const all = [...root.querySelectorAll("*")].filter((e) => press(e) && (vis(e) || touched(e)));
       // a link or button inside a pressable box is a control of its own; only a pointer-cursor box inside one is not
       const top = all.filter((e) => e.matches(SEL) || !all.some((o) => o !== e && o.contains(e) && o.matches(SEL)));
       for (const e of top) {
@@ -298,6 +320,21 @@ async function main(chromium, outdir) {
   // list each page's controls (one page per case/tab/width), then a press job per control kind not yet pressed there
   const presses = [], seenK = new Set();
   const runPool = async (items, fn) => { let n = 0; await Promise.all(Array.from({ length: PAR }, async () => { while (n < items.length) { const it = items[n++]; try { await fn(it); } catch (e) { results.push({ ...it, err: String(e).split("\n")[0].slice(0, 160) }); } } })); };
+  // CT_CTRL_MISS=1 (task 371): what the check never presses: the kinds a finger can land on that find() doesn't list, per width and tab
+  if (process.env.CT_CTRL_MISS) {
+    let hit = 0, miss = 0; const lines = [];
+    await runPool(jobs, async (j) => {
+      const { c, p } = await open(j.width, j.q, j.tab);
+      const { list, hits } = await p.evaluate(() => ({ list: window.__ct.find().map((x) => x.k), hits: window.__ct.hits() }));
+      await c.close();
+      const have = new Set(list), kinds = [...new Set(hits)], lost = kinds.filter((k) => !have.has(k));
+      hit += kinds.length; miss += lost.length;
+      lines.push(`${j.width} ${j.tab} "${j.q}": ${kinds.length} kinds to touch, ${lost.length} missed${lost.length ? ": " + lost.join(" , ") : ""}`);
+    });
+    for (const l of lines.sort()) console.log(l);
+    console.log(`controls: ${miss} of ${hit} touchable kinds missed on ${jobs.length} pages`);
+    process.exit(0);
+  }
   // CT_CTRL_SIZE=1: only list every control's tap size on each page, no presses
   if (process.env.CT_CTRL_SIZE) {
     const small = new Map(), all = new Map();

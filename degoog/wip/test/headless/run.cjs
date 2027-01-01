@@ -66,6 +66,7 @@ const CASES = process.env.CT_CASES ? process.env.CT_CASES.split("|") : ["react u
 // folds) on that markup; Images and Videos draw their own cards from templates the stub doesn't have, so they'd only be
 // checking made-up markup and are left out.
 const TABS = process.env.CT_TABS ? process.env.CT_TABS.split("|") : ["web", "forums", "news", "science"];
+const TEAM_Q = /^(?:the )?(?:(?:arizona|atlanta|baltimore|buffalo|carolina|chicago|cincinnati|cleveland|dallas|denver|detroit|green bay|houston|indianapolis|jacksonville|kansas city|las vegas|los angeles|miami|minnesota|new england|new orleans|new york|philadelphia|pittsburgh|san francisco|seattle|tampa bay|tennessee|washington) )?(?:cardinals|falcons|ravens|bills|panthers|bears|bengals|browns|cowboys|broncos|lions|packers|texans|colts|jaguars|chiefs|raiders|chargers|rams|dolphins|vikings|patriots|saints|giants|jets|eagles|steelers|49ers|seahawks|buccaneers|titans|commanders|bucs)(?: (?:score|schedule|game|roster|standings))?$/i; // the searches that name a team
 const REC = STUB ? stubRec(CASES) : JSON.parse(zlib.gunzipSync(fs.readFileSync(RECF)));
 const AI_CASE = /^(why|.* vs .*|best laptop)/;
 // Knowledge card data for the card cases (bridge answer; for a named thing it also comes with the results, v140)
@@ -94,7 +95,10 @@ const page = (q) => {
   const vis = REC.searches.some((x) => x.type === "images" && x.q === q) ? `localStorage.setItem("ct-visual", ${JSON.stringify(JSON.stringify({ [qh(q)]: Date.now() }))});` : "";
   // v160 ⚑: the card's data with the results (inline.js __ctKPW), so the card goes in on top in the pass that draws them
   const kd = KPD(q).kp, kpw = kd && kd.title && /^(golden gate bridge|taylor swift|bohemian rhapsody)$/.test(q) ? `window.__ctKPW=new Map([[${JSON.stringify(q.toLowerCase())},${JSON.stringify(kd)}]]);` : "";
-  const boot = `<script>window.CT_PSL=${JSON.stringify(PSL)};window.__cls=0;window.__ctTEAMW=new Map([[${JSON.stringify(q.toLowerCase())},"NFL · Steelers"]]);${ai}${vis}${kpw}</script>`;
+  // Task 371: the server names a team only for a search about one (server/11 ctTeam, from teamNow's lists): the score card's
+  // spot is held for those searches only, so every other search is seen as he sees it (it was set for every search)
+  const TEAMW = (x) => (TEAM_Q.test(x.trim()) ? `window.__ctTEAMW=new Map([[${JSON.stringify(x.trim().toLowerCase())},"NFL · Steelers"]]);` : "");
+  const boot = `<script>window.CT_PSL=${JSON.stringify(PSL)};window.__cls=0;${TEAMW(q)}${ai}${vis}${kpw}</script>`;
   const mod = `<script type="module">const __PLUGIN_ID__="clean-titles";\n${CODE.replace(/<\/script/gi, "<\\/script")}\n</script>`;
   return h.replace("</body>", () => `${boot}${mod}</body>`);
 };
@@ -432,6 +436,7 @@ else (async () => {
         }
         return out;
       });
+      if (process.env.CT_TEAMCARD) console.log(`TEAMCARD ${q} ${tab} ${width}: ${await p.evaluate(() => [...document.querySelectorAll(".ct-ans")].some((a) => /NFL/.test(a.textContent)))}`);
       if (glued.length) { console.log("GLUED", q, tab, width, JSON.stringify(glued.slice(0, 4))); errors.push(`words glued: ${glued[0]}`); }
       if (process.env.CT_WIDE) console.log(q, width, await p.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => { const b = e.getBoundingClientRect(); if (!(b.right > innerWidth + 0.5 && b.width > 0)) return false; for (let x = e.parentElement; x; x = x.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(x).overflowX)) return false; return true; }).slice(0, 5).map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`)));
       if (process.env.CT_HEADER) console.log(width, await p.evaluate(() => { const t0 = document.getElementById("ct-tools"); const t = t0; window.__d = t0 && [getComputedStyle(t0.parentElement).display, getComputedStyle(t0).display, t0.parentElement.id, getComputedStyle(t0).marginLeft]; console.log(JSON.stringify(window.__d)), tabs = document.getElementById("results-tabs"), bar = document.getElementById("results-search-bar"), g = document.getElementById("nav-settings-results"); const R = (e) => e ? (({ left, right, top, bottom }) => [left, right, top, bottom].map(Math.round))(e.getBoundingClientRect()) : null; return { tools: R(t), ml: t && getComputedStyle(t).marginLeft, tabs: R(tabs), tw: tabs && tabs.style.getPropertyValue("--ct-tabs-w"), d: window.__d, bar: R(bar), gear: R(g) }; }));
