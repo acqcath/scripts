@@ -240,6 +240,19 @@ export const routes = [
     },
   },
   {
+    // Task 373: the pill you type in. Body {q: the search, t: what was typed, p: [[pill text, its search], ...]} ->
+    // {k: "p", i} (that pill) | {k: "q", q} (the search meant) | {k: "add"} (the model busy or slow: add the words), ms
+    method: "post",
+    path: "/pick",
+    async handler(req) {
+      const b = await bodyOf(req);
+      const q = String(b.q || "").trim().slice(0, 200), t = String(b.t || "").trim().slice(0, 200);
+      const p = (Array.isArray(b.p) ? b.p : []).slice(0, 16).filter((x) => Array.isArray(x)).map((x) => [String(x[0] || "").slice(0, 100), String(x[1] || "").slice(0, 200)]);
+      if (!q || !t) return jsonOut({ k: "add", ms: 0 });
+      return jsonOut(await pickAsk(q, t, p));
+    },
+  },
+  {
     method: "get",
     path: "/fix",
     async handler(req) {

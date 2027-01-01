@@ -56,13 +56,13 @@ export const visChatName = () => { basState().catch(() => {}); return BSTATE.s =
 // one ask's body: thinking off (Alex: none for degoog), greedy, so a second ask writes the same words
 const bBody = (messages, maxTokens, stream) => JSON.stringify({ model: BMODEL, messages, max_tokens: maxTokens, stream, enable_thinking: false, reasoning_effort: "none", temperature: 0, ...(stream ? { stream_options: { include_usage: true } } : {}) });
 // whole answer (cards, facts, the background) -> text or null; meta gets gen/toks
-export const visChat = async (messages, maxTokens = 300, ms = 60000, meta = null) => {
+export const visChat = async (messages, maxTokens = 300, ms = 60000, meta = null, pri = 2) => {
   if ((await basState()) === "game") return null;
   const end = Date.now() + ms;
-  if (!(await lineTake(2, Date.now(), AbortSignal.timeout(ms)))) return null; // task r20261231: a background ask, behind the box
+  if (!(await lineTake(pri, Date.now(), AbortSignal.timeout(ms)))) return null; // task r20261231: a background ask, behind the box (task 373: pri -1 = a typed pill, first in line)
   try {
     const t0 = Date.now();
-    const r = await fetch(BAS + "/v1/chat/completions", { method: "POST", headers: bHead(), body: bBody(messages, maxTokens, false), signal: AbortSignal.timeout(Math.max(1000, end - Date.now())) });
+    const r = await fetch(BAS + "/v1/chat/completions", { method: "POST", headers: bHead(), body: bBody(messages, maxTokens, false), signal: AbortSignal.timeout(Math.max(pri < 0 ? 1 : 1000, end - Date.now())) }); // a typed pill (pri < 0): its slot is given back at its own 0.7 s
     if (!r.ok) return null;
     const j = await r.json(), t = String(j?.choices?.[0]?.message?.content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
     if (meta) { meta.gen = Date.now() - t0; if (j.usage) meta.toks = j.usage.completion_tokens; }
