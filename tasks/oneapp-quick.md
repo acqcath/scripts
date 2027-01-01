@@ -1,7 +1,7 @@
 title: run: the 35B's quick mode: which word-picking settings get more right, and what holds Windows' memory
 area: chatapp
 min: 14
-after: oneapp-pc
+after: 1app
 ---
 Part of the one app (branch system/one-app, PR 1430). "Qwen" (thinking off) runs on the server's own defaults, which are the thinking ones; the maker publishes others for thinking off (temperature 0.7, top_p 0.8, top_k 20, presence_penalty 1.5). Made-up questions with known answers, one at a time, nothing stopped or changed. Also: what Windows' memory is promised to (this setup's programs by name, all others as one number), and how long 20,000 letters of tool descriptions delay the first words, the first time and after.
 ```sh
