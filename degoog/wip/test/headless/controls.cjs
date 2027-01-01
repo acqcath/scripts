@@ -300,14 +300,17 @@ async function main(chromium, outdir) {
   const runPool = async (items, fn) => { let n = 0; await Promise.all(Array.from({ length: PAR }, async () => { while (n < items.length) { const it = items[n++]; try { await fn(it); } catch (e) { results.push({ ...it, err: String(e).split("\n")[0].slice(0, 160) }); } } })); };
   // CT_CTRL_SIZE=1: only list every control's tap size on each page, no presses
   if (process.env.CT_CTRL_SIZE) {
-    const small = new Map();
+    const small = new Map(), all = new Map();
     await runPool(jobs, async (j) => {
       const { c, p } = await open(j.width, j.q, j.tab);
       const list = await p.evaluate(() => { window.__ctSize = 1; return window.__ct.find(); });
       await c.close();
+      // CT_CTRL_ALL=1 (task 363): every control's smallest tap size per width and kind, for the per-report check
+      if (process.env.CT_CTRL_ALL) for (const x of list) { const k = `${j.width} ${x.k}`, o = all.get(k); if (!o || Math.min(x.w, x.h) < o[0]) all.set(k, [Math.min(x.w, x.h), `${j.width} ${j.tab} ${x.k} "${x.text}" ${x.w}x${x.h}`]); }
       for (const x of list) if (Math.min(x.w, x.h) < x.need) small.set(`${j.width} ${x.k}`, `${j.width} ${j.tab} ${x.k} "${x.text}" ${x.w}x${x.h}`);
     });
     for (const l of [...small.values()].sort()) console.log(`SMALL ${l}`);
+    for (const [, l] of [...all.values()].sort()) console.log(`SIZE ${l}`);
     console.log(`controls: ${small.size} kinds too small to tap on ${jobs.length} pages`);
     process.exit(small.size ? 1 : 0);
   }
