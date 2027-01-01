@@ -2273,3 +2273,21 @@ test("task 368: the gate: no = no AI box, late = no AI box and none later, yes =
     a.win.close();
   }
 });
+
+// Task r1798833545840: a site icon that fails to load was a blank outlined square next to the site name (news tab on a phone)
+test("page: a site icon that fails to load shows the site's letter on a grey square", async () => {
+  const res = [
+    { title: "Kalimba tines one", url: "https://tines.example.com/a", snippet: "First story.", sources: ["bing"], favicon: "/api/proxy/favicon?domain=tines.example.com&sig=aa" },
+    { title: "Lone story", url: "https://lone.example.org/c", snippet: "Second story.", sources: ["bing"], favicon: "/api/proxy/favicon?domain=lone.example.org&sig=cc" },
+  ];
+  const { items, win, errors } = await run("kalimba tines", { res, type: "news" });
+  expect(errors).toEqual([]);
+  const lone = items.find((el) => el.querySelector(".result-cite").textContent.includes("lone.example.org"));
+  const ok = items.find((el) => el !== lone);
+  const im = lone.querySelector("img.result-favicon");
+  expect(im).toBeTruthy();
+  for (let i = 0; i < 3; i++) im.dispatchEvent(new win.Event("error")); // the page retries twice before the icon counts as failed
+  expect(lone.querySelector("img.result-favicon")).toBeNull();
+  expect(lone.querySelector(".result-favicon-fallback")?.textContent).toBe("L");
+  expect(ok.querySelector("img.result-favicon")).toBeTruthy(); // an icon that loaded stays
+});
