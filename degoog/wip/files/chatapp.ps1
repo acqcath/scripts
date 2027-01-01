@@ -158,6 +158,10 @@ rows = [
   ('qwen4', None, 'Qwen', {"reasoning_effort": "none"}, 'Answers at once, no thinking (as the AI box does).'),
   ('qwen4-think', 'qwen4', 'Qwen Thinking', {"reasoning_effort": "low", "temperature": 1.0, "top_p": 0.95, "top_k": 20, "max_tokens": 16000}, 'Thinks first, then answers: for maths, logic and code.'),
 ]
+# task oneapp-short: short, plain answers (35B wrote 2.8x the words of the model people picked); bench 24 made-up everyday questions
+# with and without it: Qwen 3988 -> 1753 words, Qwen Thinking 7222 -> 1897, every needed fact kept; the 40 sums/code/letter questions
+# (normal 607 vs 608 right of 640, thinking 80 vs 61-68 of 80). Given once to a row with no system prompt; his own edit stays.
+SHORT = '''Be brief: as few words as you can, only what is needed. For facts, choices and how-to, the answer is the first line. For sums, puzzles, counting and what code prints, first go through the items one at a time (each list item, each letter, each step) in short lines, never skipping one, then end with the last line "Answer: ...". Use plain everyday words and short sentences. No greeting, no praise, no repeating the question, no closing summary, no offer of more help. Never cut a safety warning or a step the task needs. For code, give the code and at most one line about it.'''
 n = 0
 # task 338: the entry added by task 316 under its old name gets the new name and description once; a name he chose stays
 for r in c.execute("select meta from model where id='qwen4-think' and name='Qwen, think harder'").fetchall():
@@ -169,11 +173,20 @@ for i, b, name, params, d in rows:
         ex = c.execute("select meta from model where id=?", (i,)).fetchone()
         # task 330: Basalt reads pictures now; a row made before that gets the picture button once (his other edits stay)
         m = json.loads(ex[0] or '{}'); cp = m.get("capabilities") or {}
+        ch = False
         if "vision" not in cp:
-            cp["vision"] = True; m["capabilities"] = cp
+            cp["vision"] = True; m["capabilities"] = cp; ch = True
+        # task oneapp-short: a row that has no system prompt gets the short-answers one, once; his own edit (or clearing it) stays
+        pj = json.loads(c.execute("select params from model where id=?", (i,)).fetchone()[0] or '{}')
+        if not m.get("short_seeded"):
+            m["short_seeded"] = True; ch = True
+            if not (pj.get("system") or '').strip():
+                pj["system"] = SHORT
+                c.execute("update model set params=? where id=?", (json.dumps(pj), i))
+        if ch:
             c.execute("update model set meta=?, updated_at=? where id=?", (json.dumps(m), now, i))
         continue
-    m = dict(meta); m["description"] = d
+    m = dict(meta); m["description"] = d; m["short_seeded"] = True; params = dict(params); params["system"] = SHORT
     c.execute("insert into model (id,user_id,base_model_id,name,params,meta,updated_at,created_at,is_active,version_id) values (?,?,?,?,?,?,?,?,1,?)",
               (i, u[0], b, name, json.dumps(params), json.dumps(m), now, now, str(uuid.uuid4())))
     c.execute("insert into access_grant (id,resource_type,resource_id,principal_type,principal_id,permission,created_at) values (?,?,?,?,?,?,?)",
