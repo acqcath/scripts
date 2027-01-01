@@ -78,6 +78,8 @@
 
 /* The app cuts names to 12 or 14 letters. YouTube's answers hold the full ones: channel id to name, used on the watch page. */
 const cleanNames = new Map();
+/* Live now. The app never reads it from YouTube's lists: a live video stood there with no length, no date and no word why. */
+const cleanLive = new Set();
 
 /* Languages: a video keeps its original voice and English, never another dub. Captions list only English; a video without any
    gets YouTube's own English translation of its captions. */
@@ -85,6 +87,16 @@ const cleanNames = new Map();
   const real = window.fetch, en = s => /^en\b/i.test(s || '');
   window.fetch = async function (u) {
     const r = await real.apply(window, arguments);
+    if (r.ok && /youtubei%2Fv1%2F(search|browse|next)/.test(u?.url || u)) r.clone().text().then(t => {
+      if (!/_STYLE(_TYPE)?_LIVE/.test(t)) return;
+      let live = false; // JSON.parse hands over the inside of a thing before the thing itself, so a live mark belongs to the next video that closes.
+      JSON.parse(t, (k, v) => {
+        if (/^(BADGE_STYLE_TYPE_LIVE_NOW|THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE)$/.test(v)) live = true;
+        const id = v && typeof v === 'object' && (v.thumbnailOverlays ? v.videoId : v.contentId);
+        if (id) { if (live) cleanLive.add(id); live = false; }
+        return v;
+      });
+    }).catch(() => {});
     if (!r.ok || !String(u?.url || u).includes('youtubei%2Fv1%2Fplayer')) return r;
     try {
       const j = await r.clone().json(), s = j.streamingData, c = j.captions?.playerCaptionsTracklistRenderer, all = c?.captionTracks || [];
@@ -442,6 +454,13 @@ const cleanSide = (() => {
     });
     document.querySelectorAll('.recommended .thumbnail-details .bold:not([title])').forEach(b => { b.title = b.textContent.trim(); });
     const sub = $('.video-meta .author .group > button:not(.circle)'); if (sub && sub.title !== sub.textContent.trim()) sub.title = sub.textContent.trim();
+    if (cleanLive.size) document.querySelectorAll('main a.thumbnail[href*="/watch/"]').forEach(a => {
+      const live = cleanLive.has(a.pathname.split('/')[2]), on = a.querySelector('.clean-live');
+      if (live === !!on) return;
+      if (!live) { on.remove(); return; }
+      const b = document.createElement('div'); b.className = 'absolute right bottom small-margin white-text small-text thumbnail-corner clean-live'; b.textContent = 'LIVE'; a.append(b);
+      const n = [...a.closest('article, .recommended-item')?.querySelectorAll('.author-details span, .details p') || []].find(e => /\d[KMB]?\s*•\s*$/.test(e.textContent)); if (n) n.firstChild.data = n.textContent.replace(/\s*•\s*$/, ' watching');
+    });
     // Emoji pictures come from youtube.com, which refuses them here (broken images). Their text is the emoji itself.
     document.querySelectorAll('.comment-info img[src*="/s/gaming/emoji/"], .description img[src*="/s/gaming/emoji/"]').forEach(i => i.replaceWith(i.alt));
     // The app never reads a playlist's length in lists and writes 0 on all of them.
