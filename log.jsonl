@@ -796,3 +796,4 @@
 {"t":1798823001550,"k":"start","id":"oneapp-short","h":"7959b4022e","m":"sonnet"}
 {"t":1798823034775,"k":"end","id":"oneapp-short","h":"7959b4022e","cost":0.0814,"turns":8,"refused":[],"did":"Nothing changed: the comparison the task needs can't be run, because the 48 questions it points to aren't in the file.","more":[],"say":[],"out":"needs","why":"found/oneapp-quick.md has no 48 questions. It holds a RAM list and a run of \"40 questions, rounds 4\" with scores only. Please put the 48 questions with their expected answers in found/, or say which file holds them.","worked":true,"min":0.6,"est":40}
 {"t":1798823041268,"k":"start","id":"pause-seats","h":"118bd36347","m":"sonnet"}
+{"t":1798824046319,"k":"pc","id":"pc","busy":false,"ver":"v639"}
