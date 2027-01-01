@@ -1,5 +1,5 @@
-// clean-titles v627
-const CT_VER = "v627";
+// clean-titles v628
+const CT_VER = "v628";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -9899,7 +9899,8 @@ const onlyPass = () => {
   const d = CT.onlyLine(q, rows.map((x) => siteOf(rowHost(x))));
   if (!d) return;
   const a = mk("a", "ct-only", `Only ${d} results`);
-  a.append(mk("span", "ct-chev", " ›"));
+  // the line is a flex box: a space inside the chevron would be dropped, so the gap comes from its CSS (task 363)
+  a.append(mk("span", "ct-chev", "›"));
   const u = new URL(location.href);
   u.searchParams.set("q", CT.onlyQuery(q, d));
   u.searchParams.delete("page");

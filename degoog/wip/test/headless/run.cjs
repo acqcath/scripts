@@ -46,6 +46,7 @@ const CODE = fs.readFileSync(path.join(W, "files/ct-page.js"), "utf8");
 const CSS = fs.readFileSync(path.join(W, "files/custom.css"), "utf8");
 const PSL = fs.readFileSync(path.join(W, "psl.enc"), "utf8").trim();
 const HDR = fs.readFileSync(path.join(W, "test/fixtures/header.html"), "utf8");
+const BASECSS = process.env.CT_BASECSS === "0" ? "" : process.env.CT_BASECSS ? fs.readFileSync(process.env.CT_BASECSS, "utf8") : STUB ? zlib.gunzipSync(fs.readFileSync(path.join(W, "test/fixtures/degoog-theme.css.gz"))).toString("utf8") : "";
 const out = process.argv[2] || ".";
 // Pictures (thumbnails, favicons) answer with a real 200x120 PNG: this sandbox can't reach the user's image proxy,
 // and a failing picture makes degoog's own onerror hide its frame, which is a shift this check isn't about
@@ -82,7 +83,11 @@ const page = (q) => {
   h = h.replace(/<style id="degoog-custom-css">[\s\S]*?<\/style>/, () => `<style id="degoog-custom-css">${CSS}</style>`);
   // CT_BASECSS=<file>: degoog's real compiled CSS (npx sass --load-path=<degoog>/src/styles <degoog>/src/styles/style.scss)
   // under ours, so the stub page lays out like degoog (gaps, the phone column), not as bare HTML
-  if (process.env.CT_BASECSS) h = h.replace("<head>", () => `<head><style id="ct-basecss">${fs.readFileSync(process.env.CT_BASECSS, "utf8")}</style>`);
+  // Task 363: without CT_BASECSS the stub gets degoog's own compiled theme CSS, as the PC's degoog served it
+  // (test/fixtures/degoog-theme.css.gz = /public/themes/degoog-theme/style.css of degoog 1.2.0), so sizes, taps and
+  // gaps are the real ones (the gap under the pills passed its test for weeks on bare HTML while 44 px stood on the
+  // screen). CT_BASECSS=0 = bare HTML as before. Its fonts aren't kept (350-530 KB each): text falls back to Arial.
+  if (BASECSS) h = h.replace("<head>", () => `<head><style id="ct-basecss">${BASECSS}</style>`);
   const ai = AI_CASE.test(q) ? `localStorage.setItem("ct-sites-auto", ${JSON.stringify(JSON.stringify({ auto: [], seo: false, ai: { on: true } }))});` : "";
   // A search the user opened the Images tab for (recorded image results exist for it): the images row case
   const qh = (x) => { let h = 2166136261; for (const c of x) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); };
@@ -182,7 +187,7 @@ else (async () => {
   const browser = await chromium.launch(process.env.CT_CHROME ? { executablePath: process.env.CT_CHROME, args: ["--no-sandbox"] } : {});
   const rows = [];
   const SAME = !!process.env.CT_SAME, diffs = [];
-  for (const width of SAME ? (process.env.CT_W ? process.env.CT_W.split("|").map(Number) : [390, 1280, 1920]) : [390, 1280]) {
+  for (const width of SAME ? (process.env.CT_W ? process.env.CT_W.split("|").map(Number) : [390, 1280, 1920]) : process.env.CT_W ? process.env.CT_W.split("|").map(Number) : [390, 1280]) {
     for (const tab of TABS) for (const q of CASES) {
       const phone = SAME && width < 768 ? { isMobile: true, hasTouch: true, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" } : {};
       const ctxB = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 1, ...phone });
@@ -404,6 +409,28 @@ else (async () => {
       });
       if (blank && blank.px > 8) errors.push(`top box: ${blank.px}px blank (box ${blank.h}px)`);
       if (tbo.length) { console.log("tb-overlap", q, tab, width, JSON.stringify(tbo.slice(0, 4))); errors.push(`top box fact overlap: ${tbo[0]}`); }
+      // Task 363: words glued together on the drawn page. A space at the edge of a flex or grid item is dropped (the item
+      // is blockified), so "Only reddit.com results" + " ›" drew "results›". Every flex/grid box in the results page:
+      // two neighbours on one line whose text has a space between them in the markup must be drawn apart.
+      const glued = await p.evaluate(() => {
+        const out = [], root = document.getElementById("results-page") || document.body;
+        const edge = (n, end) => { if (n.nodeType === 3) return n.data; const w = document.createTreeWalker(n, NodeFilter.SHOW_TEXT); let t = "", x; while ((x = w.nextNode())) if (x.data.trim()) { if (!end) return x.data; t = x.data; } return t; };
+        const box = (n, end) => { const r = document.createRange(); r.selectNodeContents(n); const l = [...r.getClientRects()].filter((b) => b.width > 0.5); return l.length ? l[end ? l.length - 1 : 0] : null; };
+        for (const c of root.querySelectorAll("*")) {
+          const d = getComputedStyle(c);
+          if (!/flex|grid/.test(d.display) || /column/.test(d.flexDirection) && /flex/.test(d.display)) continue;
+          const kids = [...c.childNodes].filter((n) => n.nodeType === 3 ? n.data.trim() : n.nodeType === 1 && n.getClientRects().length && getComputedStyle(n).visibility !== "hidden");
+          for (let i = 1; i < kids.length; i++) {
+            const ta = edge(kids[i - 1], true), tb = edge(kids[i], false);
+            if (!ta.trim() || !tb.trim() || !(/\s$/.test(ta) || /^\s/.test(tb))) continue;
+            const a = box(kids[i - 1], true), b = box(kids[i], false);
+            if (!a || !b || Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) < 2 || b.left < a.left) continue;
+            if (b.left - a.right < 1.5) out.push(`"${ta.trim().slice(-20)}|${tb.trim().slice(0, 12)}" in ${c.tagName.toLowerCase()}.${String(c.className).trim().split(/\s+/)[0]} (${(b.left - a.right).toFixed(1)} px apart)`);
+          }
+        }
+        return out;
+      });
+      if (glued.length) { console.log("GLUED", q, tab, width, JSON.stringify(glued.slice(0, 4))); errors.push(`words glued: ${glued[0]}`); }
       if (process.env.CT_WIDE) console.log(q, width, await p.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => { const b = e.getBoundingClientRect(); if (!(b.right > innerWidth + 0.5 && b.width > 0)) return false; for (let x = e.parentElement; x; x = x.parentElement) if (/auto|scroll|hidden|clip/.test(getComputedStyle(x).overflowX)) return false; return true; }).slice(0, 5).map((e) => `${e.tagName}.${e.className} ${Math.round(e.getBoundingClientRect().right)}`)));
       if (process.env.CT_HEADER) console.log(width, await p.evaluate(() => { const t0 = document.getElementById("ct-tools"); const t = t0; window.__d = t0 && [getComputedStyle(t0.parentElement).display, getComputedStyle(t0).display, t0.parentElement.id, getComputedStyle(t0).marginLeft]; console.log(JSON.stringify(window.__d)), tabs = document.getElementById("results-tabs"), bar = document.getElementById("results-search-bar"), g = document.getElementById("nav-settings-results"); const R = (e) => e ? (({ left, right, top, bottom }) => [left, right, top, bottom].map(Math.round))(e.getBoundingClientRect()) : null; return { tools: R(t), ml: t && getComputedStyle(t).marginLeft, tabs: R(tabs), tw: tabs && tabs.style.getPropertyValue("--ct-tabs-w"), d: window.__d, bar: R(bar), gear: R(g) }; }));
       // CT_AUDIT=1: geometry of every block the page shows (left text edge vs the result titles, vertical gaps
