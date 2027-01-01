@@ -819,3 +819,4 @@
 {"t":1798832754219,"k":"end","id":"podman-restart","h":"6a9abd8c8f","out":"done","did":"RESULT: degoog is up","cost":0,"turns":0,"min":3,"est":12}
 {"t":1798832758830,"k":"start","id":"362.2","h":"320fea5ef9","m":"sonnet","auto":1,"fu":"362"}
 {"t":1798833209862,"k":"end","id":"362.2","h":"320fea5ef9","cost":0.0684,"turns":7,"refused":[],"did":"test/pcjob.test.js now cuts the WakeRule code off at the real code line \"public static class GameRule\" instead of the comment text \"// Task 291 (ShareX\", and it strips comments before trimming the closing brace. All 24 pcjob tests pass. I didn't run the full suite or show the test failing without the change.","more":[],"say":[],"out":"done","v":"v645","pr":1449,"worked":true,"auto":1,"fu":"362","min":7.5,"est":60}
+{"t":1798833214154,"k":"pc","id":"pc","busy":false,"ver":"v645"}
