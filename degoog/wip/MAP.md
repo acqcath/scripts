@@ -105,7 +105,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `islandOf` :621
   - `kpRun` :627
 
-## server/04-pages.js (598 lines)
+## server/04-pages.js (625 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
   - `archSave` :8
   - `archFind` :10
@@ -126,47 +126,51 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `attrDec` :184
   - `scriptText` :185
   - `readPart` :204
-  - `pageAll` :233
-  - `privateIp` :251
-  - `publicUrl` :252
-  - `_setLookup` :268
-  - `pageOf` :270
-- **Blocked sites: never fight a block, skip it and read the other results instead** :272
-  - `pgWords` :287
-  - `pageBlocked` :288
-  - `pbNew` :299
-  - `hostBlocked` :301
-  - `hostSkip` :302
-  - `hostMark` :303
-  - `blkStatus` :314
-  - `_blkReset` :315
-  - `qvFor` :316
-  - `ldNum` :341
-  - `metaTag` :342
-  - `ldImg` :343
-  - `ldOffers` :345
-  - `productFrom` :357
-  - `nameKey` :375
-  - `pgUrl` :382
-  - `listPrice` :383
-  - `shopPrice` :387
-  - `productMerge` :401
-  - `pageHtml` :427
-  - `productFor` :449
-  - `ldFor` :462
-  - `recipeRow` :466
-  - `recipeList` :477
-  - `filmRating` :483
-  - `filmRatings` :493
-  - `productRun` :495
-  - `starLine` :547
-  - `starsFor` :553
-- **Glance card source for software: a top result that IS a repo (packages and papers were cut)** :565
-  - `srcKind` :568
-  - `ago` :574
-  - `num` :575
-  - `srcCard` :576
-  - `srcFor` :583
+  - `cutRoles` :237
+  - `linkOnly` :248
+  - `isMenu` :252
+  - `cutMenus` :253
+  - `pageAll` :259
+  - `privateIp` :278
+  - `publicUrl` :279
+  - `_setLookup` :295
+  - `pageOf` :297
+- **Blocked sites: never fight a block, skip it and read the other results instead** :299
+  - `pgWords` :314
+  - `pageBlocked` :315
+  - `pbNew` :326
+  - `hostBlocked` :328
+  - `hostSkip` :329
+  - `hostMark` :330
+  - `blkStatus` :341
+  - `_blkReset` :342
+  - `qvFor` :343
+  - `ldNum` :368
+  - `metaTag` :369
+  - `ldImg` :370
+  - `ldOffers` :372
+  - `productFrom` :384
+  - `nameKey` :402
+  - `pgUrl` :409
+  - `listPrice` :410
+  - `shopPrice` :414
+  - `productMerge` :428
+  - `pageHtml` :454
+  - `productFor` :476
+  - `ldFor` :489
+  - `recipeRow` :493
+  - `recipeList` :504
+  - `filmRating` :510
+  - `filmRatings` :520
+  - `productRun` :522
+  - `starLine` :574
+  - `starsFor` :580
+- **Glance card source for software: a top result that IS a repo (packages and papers were cut)** :592
+  - `srcKind` :595
+  - `ago` :601
+  - `num` :602
+  - `srcCard` :603
+  - `srcFor` :610
 
 ## server/05-cal.js (130 lines)
   - `calSparql` :12

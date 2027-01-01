@@ -219,3 +219,30 @@ test("nothing the chat shows can send anything out: pictures, pages and site ico
   expect(page["form-action"]).toBe("'none'");
   for (const p of [app, page]) for (const [k, v] of Object.entries(p)) expect([k, v]).toEqual([k, v.replace(/https?:\/\/|\*/g, "")]); // no host by hand: only $chatLibs
 });
+
+test("task oneapp-pages: the chat app's page read drops menus by one rule (nearly all short links), keeps the page's own lists, tables and code", () => {
+  const words = "The quibble engine folds every zorbel into two smaller quibbles, and each of those keeps folding until nothing is left to fold. ".repeat(6);
+  const links = (n, cls) => `<ul${cls || ""}>${Array.from({ length: n }, (_, i) => `<li><a href="/x${i}">Lang${i}</a></li>`).join("")}</ul>`;
+  const real = `<h1>Hippocampus</h1><p>${words}</p><pre>zorbel --fold 2</pre><table><tr><th>Part</th><th>Size</th></tr><tr><td>Head</td><td>3 cm</td></tr></table><p>${words}</p>`;
+  const page = (inner) => `<html><head><title>t</title></head><body><main>${inner}</main></body></html>`;
+  const menuPages = [
+    page(`${links(12)}${real}`), // a language list inside the main part
+    page(`<div role="navigation"><a href="/i">index</a> | <a href="/m">modules</a> <div><a href="/n">next</a></div></div>${real}`),
+    page(`<div class="sidebar"><div class="toc"><ul><li><a href="#a">Intro</a><ul><li><a href="#b">Setup</a></li><li><a href="#c">Use</a></li></ul></li><li><a href="#d">Notes</a></li><li><a href="#e">More</a></li></ul></div></div>${real}`),
+    page(`<table><tr><td><a href="/1">One</a></td><td><a href="/2">Two</a></td><td><a href="/3">Three</a></td><td><a href="/4">Four</a></td><td><a href="/5">Five</a></td><td><a href="/6">Six</a></td></tr></table>${real}`),
+  ];
+  for (const h of menuPages) {
+    const t = S.pageAll(h);
+    expect(t).not.toMatch(/Lang\d|index|modules|Intro|Setup|Notes|One\b|Six/);
+    expect(t).toContain("# Hippocampus");
+    expect(t).toContain("zorbel --fold 2");
+    expect(t).toContain("Head | 3 cm");
+  }
+  // a page's own link list, each link with its words, stays
+  const own = page(`<h1>Reading</h1><p>${words}</p><ul>${Array.from({ length: 5 }, (_, i) => `<li><a href="/r${i}">Guide ${i}</a>: how the folding of zorbel number ${i} works in practice</li>`).join("")}</ul>`);
+  const t = S.pageAll(own);
+  for (let i = 0; i < 5; i++) expect(t).toContain(`Guide ${i} : how the folding`);
+  // a lone card inside a big page does not stand for the page
+  const card = `<article><p>${words.slice(0, 700)}</p></article>`;
+  expect(S.pageAll(`<html><body>${card}<main><p>${words}</p><p>${words}</p><p>${words}</p><p>${words}</p></main></body></html>`).length).toBeGreaterThan(2500);
+});
