@@ -693,7 +693,13 @@ export const relWords = (q) => {
   return [...new Set([...t.filter((w) => (/[#+.]/.test(w) || (/\p{L}/u.test(w) ? w.length >= 3 && !REL_STOP.has(w) : w.length >= 4))), ...joined])];
 };
 export const relIdent = (q) => { const t = relToks(qPlus(q)); return t.length > 0 && t.every((w) => /\d/.test(w)); };
-const relHit = (w, t) => t === w || (w.length >= 4 && t.length >= 4 && (t.startsWith(w) || w.startsWith(t)));
+// (task 372, ⚑ "how does this happen": "collapsibly" folded 78 "Collapsible ..." videos): a word of 6+ letters and its
+// other ending are the same word: -bly/-ble, -ically/-ical, -ily/-y, -ly/(none). A rule about endings, not a word list.
+// [stem, prefix ok]: a -ble/-ical stem also starts longer words ("collapsibly" / "collapsibles"); a bare -ly/-ily stem
+// only matches whole ("supply" is no "support")
+const relEnd = (w) => w.length < 6 ? null : /ically$/.test(w) ? [w.slice(0, -2), true] : /bly$/.test(w) ? [`${w.slice(0, -1)}e`, true] : /ily$/.test(w) ? [`${w.slice(0, -3)}y`, false] : /ly$/.test(w) ? [w.slice(0, -2), false] : null;
+const relEndHit = (w, t) => { const e = relEnd(w); return !!e && e[0].length >= 4 && (e[0] === t || relEnd(t)?.[0] === e[0] || (e[1] && t.length > e[0].length && t.startsWith(e[0]))); };
+const relHit = (w, t) => t === w || (w.length >= 4 && t.length >= 4 && (t.startsWith(w) || w.startsWith(t) || relEndHit(w, t) || relEndHit(t, w)));
 export const matchShare = (words, text) => {
   if (!words.length) return 1;
   const toks = [...new Set(relToks(text))];

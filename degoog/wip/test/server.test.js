@@ -1961,3 +1961,28 @@ test("server: task 287: Wikipedia's block and score lines leave the lists once, 
   await srv._sitesIdle();
   expect(lists.domainBlockList).toBe("pinterest.com\nwikipedia.org");
 });
+
+// Task 372 (⚑ 1798759459613): one engine's page of filler (names nothing of the search while the others do) is
+// off-topic for everyone; a search whose scored results all failed is asked again in other words
+test("server 372: one engine's filler page is ctRel -1; results another engine sent too stay; all-failed searches reword", async () => {
+  const srv = await import("../files/index.js");
+  const mk = (i, t, pos) => ({ url: `https://x${i}.example.com/p`, title: t, snippet: "", ctRel: 0.5, ctPos: pos });
+  const rs = [mk(0, "Foldable desk", { brave: 0 }), mk(1, "Foldably built chair", { youtube: 0 }), ...Array.from({ length: 6 }, (_, i) => mk(i + 2, `Cheap flights ${i}`, { bing: i })), mk(9, "Foldable bed", { bing: 7, brave: 1 })];
+  const result = { results: rs };
+  expect(srv.fillerFold(result, "foldably")).toBe(0); // bing named the search once (the shared bed): not filler
+  rs.pop();
+  expect(srv.fillerFold(result, "foldably")).toBe(6);
+  expect(rs.filter((r) => r.ctRel === -1).map((r) => r.title)).toEqual(Array.from({ length: 6 }, (_, i) => `Cheap flights ${i}`));
+  // every engine off the typed word (all name only the corrected one): nothing is marked
+  const rs2 = Array.from({ length: 8 }, (_, i) => mk(i, `Collapsible ${i}`, i < 6 ? { bing: i } : { brave: i }));
+  expect(srv.fillerFold({ results: rs2 }, "qzxcollapse")).toBe(0);
+  expect(srv.rewordQ("snake plant repotting tips")).toBe("snake plant repotting");
+  expect(srv.rewordQ("the best snake plant pots")).toBe("best snake plant pots");
+  expect(srv.rewordQ("foldably")).toBe("");
+  const asked = [];
+  const hs = async (p) => { asked.push([p.query, p.type]); return { results: [] }; };
+  const ev0 = srv.EVAL.res; srv.EVAL.res = { rel: { fold: 0.02 } };
+  await srv.widen({ ctAi: 1, results: [{ url: "https://a.com/1", ctRel: 0 }, { url: "https://b.com/2", ctRel: 0.01 }] }, "snake plant repotting tips", { type: "web" }, hs, async () => {});
+  srv.EVAL.res = ev0;
+  expect(asked).toEqual([["snake plant repotting tips", "news"], ["snake plant repotting", "web"]]);
+});
