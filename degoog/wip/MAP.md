@@ -952,7 +952,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `_thFetch` :128
   - `_thReset` :130
 
-## server/18-meta.js (294 lines)
+## server/18-meta.js (316 lines)
   - `mtText` :14
   - `mtVidKey` :19
   - `mtTitleKey` :24
@@ -985,15 +985,16 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `mtCount` :170
   - `MT_SPWEB` :180
   - `mtGsp` :181
-  - `mtWrap` :189
-  - `mtHook` :219
-  - `mtApply` :227
-  - `mtStatus` :238
-  - `mtType` :241
-  - `mtVideoSite` :245
-  - `mtIsVideo` :251
-  - `mtVideosOnly` :252
-  - `mtFill` :270
+  - `spBlocked` :190
+  - `mtWrap` :205
+  - `mtHook` :241
+  - `mtApply` :249
+  - `mtStatus` :260
+  - `mtType` :263
+  - `mtVideoSite` :267
+  - `mtIsVideo` :273
+  - `mtVideosOnly` :274
+  - `mtFill` :292
 
 ## server/19-same.js (84 lines)
 - **Sameness (Alex 2026-12-10): same input -> same page, by function, never a frozen page** :2
