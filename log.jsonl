@@ -802,3 +802,4 @@
 {"t":1798824699698,"k":"pc","id":"pc","busy":false,"ver":"v640"}
 {"t":1798825373212,"k":"pc","id":"pc","busy":false,"ver":"v641"}
 {"t":1798827585700,"k":"end","id":"oneapp-short","h":"0ce47f68e2","cost":0.7888,"turns":53,"refused":["Bash {\"command\":\"mkdir -p /c/Users/Alex/AppData/Local/Temp/s_short && cd /c/Users/Alex/AppData/Local/Temp/s_short && ca…"],"did":"Both chat-app entries (Qwen, Qwen Thinking) now carry one 437-letter short-and-plain system prompt, added once to rows with no system prompt. It is in the $chatSeed code in chatapp.ps1, with a test and a FEATURES.md line.","more":[],"say":[],"see":"Chat-app answers come out much shorter and lead with the answer. Try asking Qwen \"Why is the sea salty?\" or \"Renting or buying a home?\".","out":"done","v":"v642","pr":1447,"worked":true,"reps":["4294967296"],"min":58.6,"est":40}
+{"t":1798827591418,"k":"pc","id":"pc","busy":false,"ver":"v642"}
