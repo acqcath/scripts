@@ -1085,7 +1085,8 @@ export const fixWith = async (result, query, params, t0 = Date.now()) => {
   if (!result || !q || q.startsWith("!") || Number((params && params.page) || 1) > 1) return;
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), Math.max(0, t0 + FIX_WAIT_MS - Date.now())); if (t.unref) t.unref(); });
   const j = await Promise.race([check(q).catch(() => null), cap]);
-  if (j) result.ctFix = { q: norm(q), j: { fix: j.fix || null, words: j.words || [], dym: j.dym || null, via: j.via || "" } };
+  // the pills' next searches ride along (task 370): the list check() just fetched, read from its cache
+  if (j) result.ctFix = { q: norm(q), j: { fix: j.fix || null, words: j.words || [], dym: j.dym || null, via: j.via || "", nx: await nextOf(j.fix || q).catch(() => []) } };
 };
 // (sameness): the product / repo / JSON-LD card's data per search (PRDB: the latest per search, at most 500).
 // prodWith keeps its run here; the page's own /product ask (when the run missed the results) gets that same run

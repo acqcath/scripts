@@ -242,6 +242,8 @@ else (async () => {
         if (/^(golden gate bridge|taylor swift|bohemian rhapsody)$/.test(q)) delete fx.sports; // the card cases: the card is the first thing under the tabs
         // CT_FIX=1: the server corrected the search ("Showing results for"), with related searches
         if (process.env.CT_FIX) fx.fix = { fix: q, related: ["one related search", "another related search", "a third one"] };
+        // CT_NX=1 (task 370): the typo answer carries the searches people type next, for the pills after the meanings
+        if (process.env.CT_NX) fx.fix = { ...(fx.fix || { fix: null, words: [] }), nx: [`${q} price`, `${q} near me`, `${q} history`, `${q} vs`] };
         const m = /!cleantitles bridge (\w+)/.exec(body);
         if (u.pathname === "/api/command" && m && fx[m[1]]) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ html: JSON.stringify(fx[m[1]]).replace(/&/g, "&amp;").replace(/</g, "&lt;") }) });
         return r.fulfill({ status: 404, body: "" }); // bridge, commands, fonts: unavailable

@@ -1148,6 +1148,13 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-mean-a:hover { background: var(--bg-light); }
 .ct-mean-cur { color: var(--text-primary) !important; border-color: transparent; font-weight: 500; }
 @media (pointer: coarse) { .ct-mean-a { min-height: 44px; border-radius: 22px; padding: 0 14px; } }
+/* task 370: the first pill, to type words that are added to the search; one fixed width, so the row never shifts while typing */
+.ct-mean-in { box-sizing: border-box; width: 96px; height: 32px; margin: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; -webkit-appearance: none; appearance: none; outline: none; }
+.ct-mean-in::placeholder { color: var(--text-secondary); opacity: 1; }
+.ct-mean-in::-webkit-search-cancel-button { display: none; }
+.ct-mean-in:focus { border-color: var(--text-secondary); }
+@media (pointer: coarse) { .ct-mean-in { height: 44px; font-size: 16px; } }
+
 
 /* Site icons are back (user, 2026-11-23): a 16px icon in a fixed box before the site name, from degoog's own
  favicon proxy (your server asks, cached; the browser never contacts the site), a letter tile when a site has none.

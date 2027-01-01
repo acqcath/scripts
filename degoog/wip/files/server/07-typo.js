@@ -765,6 +765,16 @@ const check0 = async (q) => {
   return r;
 };
 export const _typoCheck = (q) => check(q); // tests
+// Task 370: the searches people type next that start with this one, for the pills after the meanings (page nextPills).
+// Only what the typo check already fetched for it (its cache or its run in flight): never a request of its own.
+export const nextOf = async (q) => {
+  const key = norm(q);
+  if (!key) return [];
+  if (_sugMock) return (_sugMock(key) || []).slice(0, 12);
+  const hit = _sug.get(key), run = _sugRun.get(key);
+  const s = hit ? hit.s : run ? await run.catch(() => []) : [];
+  return s.map(norm).filter((x) => x.startsWith(`${key} `)).slice(0, 12);
+};
 
 // ===== keyboard slips the web knows (an app name with one stray key, and the results were pages about
 // something else entirely) =====

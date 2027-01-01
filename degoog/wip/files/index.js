@@ -8420,6 +8420,16 @@ const check0 = async (q) => {
   return r;
 };
 export const _typoCheck = (q) => check(q); // tests
+// Task 370: the searches people type next that start with this one, for the pills after the meanings (page nextPills).
+// Only what the typo check already fetched for it (its cache or its run in flight): never a request of its own.
+export const nextOf = async (q) => {
+  const key = norm(q);
+  if (!key) return [];
+  if (_sugMock) return (_sugMock(key) || []).slice(0, 12);
+  const hit = _sug.get(key), run = _sugRun.get(key);
+  const s = hit ? hit.s : run ? await run.catch(() => []) : [];
+  return s.map(norm).filter((x) => x.startsWith(`${key} `)).slice(0, 12);
+};
 
 // ===== keyboard slips the web knows (an app name with one stray key, and the results were pages about
 // something else entirely) =====
@@ -12553,7 +12563,8 @@ export const fixWith = async (result, query, params, t0 = Date.now()) => {
   if (!result || !q || q.startsWith("!") || Number((params && params.page) || 1) > 1) return;
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), Math.max(0, t0 + FIX_WAIT_MS - Date.now())); if (t.unref) t.unref(); });
   const j = await Promise.race([check(q).catch(() => null), cap]);
-  if (j) result.ctFix = { q: norm(q), j: { fix: j.fix || null, words: j.words || [], dym: j.dym || null, via: j.via || "" } };
+  // the pills' next searches ride along (task 370): the list check() just fetched, read from its cache
+  if (j) result.ctFix = { q: norm(q), j: { fix: j.fix || null, words: j.words || [], dym: j.dym || null, via: j.via || "", nx: await nextOf(j.fix || q).catch(() => []) } };
 };
 // (sameness): the product / repo / JSON-LD card's data per search (PRDB: the latest per search, at most 500).
 // prodWith keeps its run here; the page's own /product ask (when the run missed the results) gets that same run
@@ -13038,8 +13049,8 @@ export const routes = [
       if (u.searchParams.get("keep")) { keep(q); keepOnce(q); _fix.clear(); _fixRun.clear(); }
       if (u.searchParams.get("acc")) { accept(u.searchParams.get("acc").slice(0, 200), q); _fix.clear(); _fixRun.clear(); }
       const { fix, words, dym, via } = await check(q);
-      // no related searches row: no suggestions fetch here
-      return jsonOut({ fix, words, dym, via });
+      // no related searches row, no suggestions fetch of its own: the pills' next searches (task 370) are the list check() fetched
+      return jsonOut({ fix, words, dym, via, nx: await nextOf(fix || q).catch(() => []) });
     },
   },
   {

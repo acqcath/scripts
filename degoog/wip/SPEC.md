@@ -122,7 +122,14 @@ No reason = remove it or find the right value; counts follow what is actually wo
 "it should always be pill at the top that ucan scroll thru. its the disambiguation thing and it shouldnt repeat any where else just at the top right beow tabs just like i aleways been saying" / "will the pills be bad since some things have only one meaning and others have many. so it ight shift things down" / "btw the disambgiuation is for the whole search right not just the snippet" /
 "i feele like the mercury thing can just default to first meaning if all are popular. and thing for all meanings should just be gone."
 - ONLY a sideways-scrolling pill row right under the tabs, above any box, on every tab; never inside the box or anywhere else.
-  Same order and same pill on every tab, and a pill stays on across tabs, reloads and devices. One-meaning searches have no row.
+  Same order and same pill on every tab, and a pill stays on across tabs, reloads and devices.
+- Task 370 (Alex's reports 1798734236603 "a first pill to type in" and 1798734078823 "pills on everything"): every search has the row,
+  on every tab, one-meaning searches too. First a pill to type in (what is typed is added to the search); then the meanings, where there
+  are several, by the rules below; then what people really search next (the suggestion engines' searches that start with his search,
+  the list the typo check already fetched: no new request), best first. A suggestion pill runs that search; it never becomes a meaning.
+  Being there is fixed, what is in it is earned: a suggestion that adds no real word, ends cut off, is mostly what the page shows already
+  (its words in half the shown results) or means the same as a pill before it is left out. Few good ones = a short row, never filler.
+  The row (with its pill to type in) is up from the first paint, so nothing under it moves when the other pills land.
 - No "All" pill: the first meaning (most of the top results, ties = the Wikipedia main article) is on by default and its card shows.
   Task 218 (Alex): "the first meaning is on by default and pills are ordered by their share of the results"; the share counts the results
   the pills filter (the plain name's Web, Images and Videos), and the order may not change after it is shown.
@@ -150,7 +157,7 @@ The rule put to him, and his answers:
 - Everything above the results stays put: search bar, tabs, pills.
 - "Only the area below changes. It shows the grey loading shapes, then the results." -> "completely agree"
 - Going back to something just opened is instant.
-- A brand-new search: room for the pill row is kept only when pills are likely, by the guess the loading shapes already make (page/07 predTop) -> "yeah agree. also wdym if its likely doesnt that add latency tryna calc". So the guess stays a read of what this device saved: no request, no wait.
+- (Replaced by task 370: the row is on every search, so it is always there from the first paint.) A brand-new search: room for the pill row is kept only when pills are likely, by the guess the loading shapes already make (page/07 predTop) -> "yeah agree. also wdym if its likely doesnt that add latency tryna calc". So the guess stays a read of what this device saved: no request, no wait.
 - "can we make sure absolutely everything is unfieid via tests"
 
 How: pills, tabs, the Only line, dictionary words, the "Search <site>" box and the Tools fields all switch in place through degoog's own search start (page/01 goSearch); open in a new tab still works. The top box belongs to the area below the pills. Real page changes kept: an archived copy (another site) and "Search instead" (its address carries ct_keep, which degoog's own start drops).

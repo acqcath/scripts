@@ -283,7 +283,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `seoListSchedule` :200
   - `seoListStatus` :212
 
-## server/07-typo.js (1134 lines)
+## server/07-typo.js (1144 lines)
 - **Typo fixing and related searches, without Google** :2
   - `fit` :11
   - `isFunc` :14
@@ -339,34 +339,35 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `forceFix` :689
   - `check0` :718
   - `_typoCheck` :767
-  - `keyNear` :778
-  - `slipCands` :779
-  - `knownW` :792
-  - `sugFor` :794
-  - `webSlip` :795
-  - `slipFix` :815
-- **What you meant, read from the results** :829
-  - `keepOnce` :839
-  - `MW` :840
-  - `nearMeant` :841
-  - `meantCommon` :847
-  - `meantDocs` :849
-  - `meantFrom` :855
-- **The reading the results agree on** :872
-  - `readMeant` :881
-  - `readAs` :917
-- **Google's own correction (Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :918
-  - `gspOk` :930
-  - `gspFrom` :945
-  - `gspPut` :962
-  - `gspGet` :973
-  - `_gspClear` :974
-  - `gspWhy` :976
-  - `gspBacked` :979
-  - `meantAll` :1020
-  - `unseenRead` :1041
-  - `usedBy` :1054
-  - `meantSwap` :1061
+  - `nextOf` :770
+  - `keyNear` :788
+  - `slipCands` :789
+  - `knownW` :802
+  - `sugFor` :804
+  - `webSlip` :805
+  - `slipFix` :825
+- **What you meant, read from the results** :839
+  - `keepOnce` :849
+  - `MW` :850
+  - `nearMeant` :851
+  - `meantCommon` :857
+  - `meantDocs` :859
+  - `meantFrom` :865
+- **The reading the results agree on** :882
+  - `readMeant` :891
+  - `readAs` :927
+- **Google's own correction (Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe)** :928
+  - `gspOk` :940
+  - `gspFrom` :955
+  - `gspPut` :972
+  - `gspGet` :983
+  - `_gspClear` :984
+  - `gspWhy` :986
+  - `gspBacked` :989
+  - `meantAll` :1030
+  - `unseenRead` :1051
+  - `usedBy` :1064
+  - `meantSwap` :1071
 
 ## server/08-vision.js (425 lines)
   - `_setVis` :6
@@ -668,7 +669,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwPoll` :902
   - `aiwStatus` :912
 
-## server/11-rank.js (1154 lines)
+## server/11-rank.js (1155 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
   - `cell` :3
   - `resText` :4
@@ -764,11 +765,11 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `globalThis.__ctQ` :1059
   - `globalThis.__ctPre` :1062
   - `fixWith` :1083
-  - `prbPut` :1095
-  - `prodBundle` :1096
-  - `prodWith` :1101
-  - `relBundle` :1115
-  - `rankPart` :1121
+  - `prbPut` :1096
+  - `prodBundle` :1097
+  - `prodWith` :1102
+  - `relBundle` :1116
+  - `rankPart` :1122
 
 ## server/12-feed.js (170 lines)
 - **Status feed** :2
@@ -1534,36 +1535,37 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `tmBody` :70
   - `tmOf` :93
 
-## page/10-panels.js (434 lines)
+## page/10-panels.js (461 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :67
   - `starsWanted` :68
   - `starsPass` :70
   - `meantQ` :107
-  - `meanRow` :110
-  - `meanTop` :121
-  - `meanKept` :122
-  - `meanOwn` :124
-  - `meanBox` :131
-  - `meanDraw` :140
-  - `meanHold` :149
-  - `meanRoom` :158
-  - `meanAt` :160
-  - `meanPass` :161
-- **Glance card (replaces the knowledge and product panels)** :200
-  - `kpWanted` :208
-  - `kpAny` :215
-  - `glIcon` :224
-  - `glanceCard` :231
-  - `glanceOn` :255
-  - `cardWhy` :262
-  - `kpPass` :263
-  - `prodAbout` :328
-  - `prodCard` :340
-  - `prodEarly` :342
-  - `productPass` :350
-  - `sideRow` :398
+  - `meanInput` :114
+  - `meanRow` :131
+  - `meanTop` :143
+  - `meanKept` :144
+  - `meanNext` :146
+  - `meanOwn` :151
+  - `meanBox` :158
+  - `meanDraw` :167
+  - `meanShow` :176
+  - `meanAt` :188
+  - `meanPass` :189
+- **Glance card (replaces the knowledge and product panels)** :227
+  - `kpWanted` :235
+  - `kpAny` :242
+  - `glIcon` :251
+  - `glanceCard` :258
+  - `glanceOn` :282
+  - `cardWhy` :289
+  - `kpPass` :290
+  - `prodAbout` :355
+  - `prodCard` :367
+  - `prodEarly` :369
+  - `productPass` :377
+  - `sideRow` :425
 
 ## page/11-init.js (217 lines)
   - `tabKind` :2
@@ -1850,7 +1852,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `factKind` :345
   - `factRows` :352
 
-## answers/09-meaning.js (171 lines)
+## answers/09-meaning.js (200 lines)
   - `meanFold` :9
   - `meanWords` :10
   - `prim` :13
@@ -1867,6 +1869,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `answer` :151
   - `qaStem` :163
   - `qaAbout` :164
+  - `nextPills` :180
 
 ## answers/10-expect.js (28 lines)
 - **Right expectations before anything loads** :2
@@ -2086,7 +2089,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 
 ## demo.js (217 lines)
 
-## custom.css (1485 lines)
+## custom.css (1492 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :30
 - Lines a description may use (every tab, results and answer blocks) :31
@@ -2191,49 +2194,50 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - Quick view :1127
 - Meaning switcher :1140
 - the glance card's meanings :1146
-- Site icons are back (user, 2026-11-23) :1152
-- Menu lines are tap targets :1155
-- ===== Vertical rhythm (one scale, by how things belong together) ===== :1158
-- Line breaks, the middle ground :1171
-- Phones :1182
-- Image/video preview :1187
-- Preview (every tab with one, phone and PC) :1191
-- PC :1196
-- Image AI :1200
-- CJK opening bracket first in a title or snippet :1207
-- Loading placeholders in the shape of what comes (script :1211
-- ("the thing that shows up right before image :1214
-- v237 ⚑ "loading screens not unified across all tabs" :1222
-- (Alex :1239
-- "Fixed" note (page/06 fixedNote) :1247
-- The tab row and the Tools fields under it always sit above the results for taps :1258
-- copies of one video stack under the first :1261
-- (the user :1266
-- Settings page :1271
-- ===== v210 (Alex 2026-12-07 :1276
-- Top box :1279
-- Listen / Watch service icons (favicons from the results), 24 px, 6 px apart :1287
-- Facts :1296
-- Meaning chips :1305
-- Box headings ("More from <site>", Discussions, Videos :1312
-- (Google-style left; re-landed v261) :1318
-- (SPEC :1326
-- ===== v229 (SPEC :1338
-- headings :1345
-- titles :1347
-- the name line :1350
-- body :1353
-- meta :1356
-- ===== The AI answer box (SPEC :1359
-- a card that is not the AI answer never shows an AI box (no switch) :1366
-- the arrow looks 32 px but its touch area is 44 x 44 :1415
-- (SPEC :1420
-- (a) ⚑ "the more toggle is too big and attention-grabbing :1423
-- (e) ⚑ "AI request failed" on a site :1438
-- (a) the quiet Show more has no fill :1442
-- the picture card (SPEC :1451
-- ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1460
-- (SPEC :1475
+- task 370 :1151
+- Site icons are back (user, 2026-11-23) :1159
+- Menu lines are tap targets :1162
+- ===== Vertical rhythm (one scale, by how things belong together) ===== :1165
+- Line breaks, the middle ground :1178
+- Phones :1189
+- Image/video preview :1194
+- Preview (every tab with one, phone and PC) :1198
+- PC :1203
+- Image AI :1207
+- CJK opening bracket first in a title or snippet :1214
+- Loading placeholders in the shape of what comes (script :1218
+- ("the thing that shows up right before image :1221
+- v237 ⚑ "loading screens not unified across all tabs" :1229
+- (Alex :1246
+- "Fixed" note (page/06 fixedNote) :1254
+- The tab row and the Tools fields under it always sit above the results for taps :1265
+- copies of one video stack under the first :1268
+- (the user :1273
+- Settings page :1278
+- ===== v210 (Alex 2026-12-07 :1283
+- Top box :1286
+- Listen / Watch service icons (favicons from the results), 24 px, 6 px apart :1294
+- Facts :1303
+- Meaning chips :1312
+- Box headings ("More from <site>", Discussions, Videos :1319
+- (Google-style left; re-landed v261) :1325
+- (SPEC :1333
+- ===== v229 (SPEC :1345
+- headings :1352
+- titles :1354
+- the name line :1357
+- body :1360
+- meta :1363
+- ===== The AI answer box (SPEC :1366
+- a card that is not the AI answer never shows an AI box (no switch) :1373
+- the arrow looks 32 px but its touch area is 44 x 44 :1422
+- (SPEC :1427
+- (a) ⚑ "the more toggle is too big and attention-grabbing :1430
+- (e) ⚑ "AI request failed" on a site :1445
+- (a) the quiet Show more has no fill :1449
+- the picture card (SPEC :1458
+- ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1467
+- (SPEC :1482
 
 ## vision/app.py (187 lines)
   - `give_back` :21

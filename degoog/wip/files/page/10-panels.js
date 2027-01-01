@@ -107,11 +107,33 @@ const starsPass = () => {
 const meantQ = (q = curQ()) => { try { const m = globalThis.__ctMEANT; return m && m.to && m.q === lower(q) && !new URL(location.href).searchParams.has("ct_keep") ? m.to : q; } catch { return q; } };
 let meanKey = "";
 const MEAN_KEY = "ct-mean";
+// Task 370 (reports 1798734236603, 1798734078823): the row is on every search, every tab: first the pill to type in
+// (what is typed is added to the search on screen), then the meanings, then the searches people type next (CT.nextPills).
+// One input per page, moved from row to row, so typing in it while results land is never lost.
+let meanIn = null;
+const meanInput = () => {
+  if (meanIn) return meanIn;
+  const i = mk("input", "ct-mean-a ct-mean-in");
+  i.type = "search"; i.enterKeyHint = "search"; i.autocomplete = "off"; i.spellcheck = false;
+  i.placeholder = "+ Add"; i.setAttribute("aria-label", "Add words to this search");
+  i.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter" || e.isComposing) return;
+    const v = i.value.trim().replace(/\s+/g, " ");
+    e.preventDefault();
+    if (!v) return;
+    const to = goTo(`${curQ()} ${v}`);
+    i.value = "";
+    i.blur();
+    if (!goSearch(to)) location.href = to;
+  });
+  return (meanIn = i);
+};
 const meanRow = (chips) => {
   const row = mk("nav", "ct-mean");
   row.setAttribute("aria-label", "Meanings");
-  for (const c of chips) {
-    const a = mk(c.cur ? "span" : "a", `ct-mean-a${c.cur ? " ct-mean-cur" : ""}`, c.text);
+  row.append(meanInput());
+  for (const c of chips || []) {
+    const a = mk(c.cur ? "span" : "a", `ct-mean-a${c.cur ? " ct-mean-cur" : ""}${c.next ? " ct-mean-nx" : ""}`, c.text);
     if (c.cur) a.setAttribute("aria-current", "true"); else a.href = goTo(c.q);
     if (c.title) a.title = c.title;
     row.append(a);
@@ -120,6 +142,11 @@ const meanRow = (chips) => {
 };
 const meanTop = (list, el) => { const m = list.firstElementChild; if (m && m.classList.contains("ct-mean")) m.after(el); else list.prepend(el); };
 const meanKept = (q) => { try { const st = JSON.parse(sessionStorage.getItem(MEAN_KEY) || "null"); return (st && st.base && CT.meaningRow(st.chips, st.base, q)) || null; } catch { return null; } };
+// the pills after the meanings: this search's next searches (the typo answer's nx), earned against the shown results
+const meanNext = (key, q, chips, rows) => {
+  const f = ready("fix", key);
+  return CT.nextPills(q, f && f.nx, rows.map((x) => x.textContent || ""), (chips || []).filter((c) => !c.other).map((c) => c.text));
+};
 // This search's own row from its meanings (kp.alts + the /embed shares kp.ms); kept for the pills' searches and tabs
 const meanOwn = (q, kp, rows) => {
   const ch = kp && kp.alts ? CT.meanOther(CT.meaningSwitch(q, kp.alts, rows.map((x) => x.textContent || ""), kp.ms), kp.oth) : null; // + the Other pill
@@ -138,55 +165,55 @@ const meanBox = () => {
 // ("the pill row should always be on top of everything"): the row goes above the answer box and
 // the typo line too (#results-main's first box), not into the results list under them
 const meanDraw = (row) => {
-  document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
-  if (!row) return;
-  const main = document.getElementById("results-main"), list = document.getElementById("results-list"), r = row.nodeType ? row : meanRow(row);
+  const r = row ? (row.nodeType ? row : meanRow(row)) : null;
+  document.querySelectorAll(".ct-mean").forEach((x) => { if (x !== r) x.remove(); });
+  if (!r || r.isConnected) return;
+  const main = document.getElementById("results-main"), list = document.getElementById("results-list");
   if (main && list && main.contains(list)) main.prepend(r); else if (list) list.prepend(r);
+};
+// the same pills already up: left as they are (a redraw would only flash them)
+let meanSig = "";
+const meanShow = (chips) => {
+  const sig = JSON.stringify((chips || []).map((c) => [c.text, c.q, !!c.cur]));
+  const up = document.querySelector(".ct-mean:not(.ct-mean-hold)");
+  if (up && sig === meanSig && up.contains(meanInput())) return;
+  meanSig = sig;
+  meanDraw(chips || []);
 };
 // while a search is loading, room for a row only when this device's last searches of the kind had one (the
 // skeleton's own guess, page/07 predTop: a read of what is saved here, no request, no wait): the row's height, empty
-let meanHoldKey = "";
-const meanHold = (key, list) => {
-  // no results and nothing loading (an error, "no results"): no room kept
-  if (!list.querySelector(".skeleton-results, .skeleton-image-grid")) { if (document.querySelector(".ct-mean-hold")) meanDraw(null); return; }
-  const q = curQ().toLowerCase();
-  const likely = SKC && SKC.key === key ? SKC.h > 0 : SKP && SKP.q === q && SKP.ty === curType() && SKP.pm === 1; // a copy was up: as it was
-  if (meanHoldKey === key) return;
-  meanHoldKey = key;
-  meanDraw(likely ? meanRoom() : null);
-};
-const meanRoom = () => { const h = mk("nav", "ct-mean ct-mean-hold"); h.setAttribute("aria-hidden", "true"); h.style.visibility = "hidden"; h.append(mk("span", "ct-mean-a", " ")); return h; };
-// a press loading other words decides the row with its loading screen, by meanHold's rule (the old row stayed, then went)
-const meanAt = (q, ty) => { if (SHOW.mean !== false && !meanKept(q)) meanDraw(CT.predPick((predGet()[predK(CT.predClass(q), ty)] || {}).m) === 1 ? meanRoom() : null); };
+// While a search is loading the row is already there with its pill to type in (task 370: every search has it, so
+// its place is kept from the first paint and nothing under it moves when the other pills land in it)
+// a tapped meaning keeps its row where it is (its pill is marked by the tap); the last search's next searches go
+const meanAt = (q, ty) => { if (SHOW.mean === false) return; if (!meanKept(q)) meanShow([]); else document.querySelectorAll(".ct-mean .ct-mean-nx").forEach((x) => x.remove()); };
 const meanPass = () => {
   if (SHOW.mean !== false) meanBox();
   const key = searchId(), list = document.getElementById("results-list");
-  const hold = document.querySelector(".ct-mean-hold");
-  if (!list || SHOW.mean === false || meanKey === key || (drawnFor === key && !hold)) return;
+  if (!list || SHOW.mean === false || meanKey === key) return;
   const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((x) => x.style.display !== "none");
   const q = meantQ();
-  let row = meanKept(q);
+  let chips = meanKept(q);
   // (Alex: "the pills shouldnt disappear while loading"): a search the kept row belongs to (a tapped pill, a
   // tab, a reload) shows it at once, before the first paint, the tapped pill marked; never another search's row
+  // drawn with the loading shapes (the same frame as them, so it is never a screen of its own); nothing loading and no
+  // results (degoog not started yet, "no results", an error): another search's row goes, none is drawn
   if (!rows.length) {
-    if (row) { meanKey = key; meanDraw(row); } else meanHold(key, list);
+    if (meanKey === key) return;
+    if (list.querySelector(".skeleton-results, .skeleton-image-grid")) meanShow(chips || []);
+    else if (document.querySelector(".ct-mean")) { meanSig = ""; meanDraw(null); }
     return;
   }
-  if (!row) {
-    const d = ready("kp", key);
-    if (d === undefined) {
-      // still waiting: the next pass before paint tries again. Room is for loading only: it goes when the results land ("mercury"
-      // and "iphone 16 vs pixel 9" kept a blank row for good), except when the pills are asked for and 9 of the last 10 such
-      // searches had them: then they may still land in it, for 1.5 s, moving nothing
-      const e = early.get("kp");
-      if (hold && !(e && e.key === key && SKP && SKP.pm === 1)) hold.remove();
-      else if (hold && !hold.ctT) hold.ctT = setTimeout(() => { if (hold.isConnected) hold.remove(); }, 1500);
-      return;
-    }
-    row = meanOwn(q, d && d.kp, rows);
+  if (!chips) {
+    const e = early.get("kp"), d = e && e.key === key ? ready("kp", key) : null;
+    // the meanings still coming (they normally come with the results): the next searches show meanwhile, in the row's
+    // own place (nothing under it moves), and the meanings' answer runs this pass again (page/04 ask)
+    if (d === undefined) { meanShow(meanNext(key, curQ(), [], rows)); return; }
+    chips = meanOwn(q, d && d.kp, rows) || [];
   }
-  meanKey = key;
-  meanDraw(row);
+  // drawn once per search when the next searches are in hand (they never reshuffle under a finger); until then the row
+  // has what is known, and the typo answer's arrival (page/04 ask) runs this pass again
+  if (ready("fix", key) !== undefined) meanKey = key;
+  meanShow([...chips, ...meanNext(key, curQ(), chips, rows)]);
 };
 // A pill switches in place (page/01 goSearch, the one path for pills, tabs' neighbours, filters and Tools): marked in
 // the same frame as the tap; the row itself stays where it is

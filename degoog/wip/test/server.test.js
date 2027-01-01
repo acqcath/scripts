@@ -1629,7 +1629,7 @@ import { fixWith } from "../files/index.js";
 test("server: fixWith puts the typo answer on page-1 results of any tab, normalized", async () => {
   const a = { results: [] };
   await fixWith(a, "  Ab  \"x\" ", { type: "images" }); // a quoted search: skipped by the checker, answered at once
-  expect(a.ctFix).toEqual({ q: 'ab "x"', j: { fix: null, words: [], dym: null, via: "" } });
+  expect(a.ctFix).toEqual({ q: 'ab "x"', j: { fix: null, words: [], dym: null, via: "", nx: [] } }); // nx: the pills' next searches (task 370)
   const b = { results: [] };
   await fixWith(b, "ab \"x\"", { type: "images", page: 2 });
   expect(b.ctFix).toBeUndefined();
