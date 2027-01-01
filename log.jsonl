@@ -786,3 +786,4 @@
 {"t":1798819907435,"k":"pc","id":"pc","busy":false,"ver":"v635"}
 {"t":1798819907435,"k":"start","id":"375","h":"c574841626","m":"sonnet"}
 {"t":1798820273043,"k":"end","id":"oneapp-pages","h":"e5303f68b0","cost":0.1971,"turns":3,"refused":[],"did":"The chat app's page read (`pageAll`) now drops menus by one rule: role=\"navigation\" and similar blocks, plus lists or tables of 4+ items that are nearly all short links. A page's own lists, tables, code and link lists with descriptions stay, and a lone article card no longer stands for a much bigger page. ONEAPP.md came over from system/one-app-next unchanged.","more":[],"say":[],"see":"Ask the chat app about the Hippocampus page on Wikipedia: the answer should start at the article, not the language list.","out":"done","v":"v636","pr":1439,"worked":true,"min":524.8,"est":30}
+{"t":1798820277184,"k":"pc","id":"pc","busy":false,"ver":"v636"}
