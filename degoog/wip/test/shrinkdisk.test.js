@@ -9,11 +9,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { absentAboveWip } from "./sparse.js";
 
 const SCRIPT = path.join(import.meta.dir, "..", "..", "..", "cleanup", "shrink-disk.ps1");
 const WIN = process.platform === "win32";
 const ps = WIN ? "powershell.exe" : "pwsh";
-const have = spawnSync(ps, ["-NoProfile", "-Command", "1"], { encoding: "utf8" }).status === 0;
+// a task worktree checks out only /degoog/, so cleanup/ is absent there: these tests then skip instead of failing
+const present = !absentAboveWip(path.join(import.meta.dir, ".."), "../../cleanup/x") && fs.existsSync(SCRIPT);
+const have = present && spawnSync(ps, ["-NoProfile", "-Command", "1"], { encoding: "utf8" }).status === 0;
 const J = JSON.stringify;
 
 // degoog and Materialious stand-ins: answer only while the fake machine runs
@@ -72,7 +75,7 @@ if (who === "start") fs.writeFileSync(st, "degoog"); // podman-start.ps1 brings 
   return r;
 }
 
-test("task 353: cleanup/shrink-disk.ps1 exists and PowerShell parses it", () => {
+test.skipIf(!present)("task 353: cleanup/shrink-disk.ps1 exists and PowerShell parses it", () => {
   expect(fs.existsSync(SCRIPT)).toBe(true);
   if (!have) return;
   const r = spawnSync(ps, ["-NoProfile", "-NonInteractive", "-Command", `$t=$null;$e=$null;[void][Management.Automation.Language.Parser]::ParseFile(${J(SCRIPT)},[ref]$t,[ref]$e);$e.Count`], { encoding: "utf8" });
@@ -129,3 +132,14 @@ test.skipIf(!have)("task 353: nothing is stopped when too little to gain, withou
   expect(dry.out).toMatch(/compact vdisk/);
   expect(dry.out).toMatch(/DONE: dry run, nothing changed/);
 }, 90000);
+
+test("task 362.1: files above wip count as absent when the sparse checkout lacks their folder", () => {
+  const d = fs.mkdtempSync(path.join(os.tmpdir(), "ct-sparse-"));
+  const wip = path.join(d, "degoog", "wip");
+  fs.mkdirSync(wip, { recursive: true });
+  expect(absentAboveWip(wip, "../../cleanup/shrink-disk.ps1")).toBe(true);
+  expect(absentAboveWip(wip, "test/x.js")).toBe(false);
+  fs.mkdirSync(path.join(d, "cleanup"));
+  expect(absentAboveWip(wip, "../../cleanup/shrink-disk.ps1")).toBe(false);
+  fs.rmSync(d, { recursive: true, force: true });
+});

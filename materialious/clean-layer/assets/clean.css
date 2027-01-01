@@ -305,3 +305,6 @@ html[data-watch] .video-placeholder { block-size: auto !important; min-block-siz
 html[data-watch] .video-placeholder + .space { display: none; }
 
 .thumbnail-corner.clean-live { background: #d20f39 !important; color: #fff !important; font-weight: 600; }
+
+/* Every list slid in from 64 px to the right while it faded. It stands where it belongs at once. */
+#main-content .page.active { animation: none !important; }
