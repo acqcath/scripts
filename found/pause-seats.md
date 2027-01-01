@@ -1,0 +1,1 @@
+The full suite passed (824 pass, 0 fail) and the new test fails on main. In the test, the chat process has none of the runner's CTR_* settings, so it must be given them by file.
