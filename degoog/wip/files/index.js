@@ -11020,7 +11020,7 @@ const aiwSearchSelf = async (q, ms) => {
   const r = await fetch(`${selfUrl("/api/search")}?q=${encodeURIComponent(q)}`, { signal: AbortSignal.timeout(ms) });
   if (!r.ok) return [];
   const j = await r.json();
-  return (Array.isArray(j && j.results) ? j.results : []).filter((x) => x && !x.ctMiss).map((x) => ({ t: stripT(x.title || ""), s: stripT(x.snippet || x.content || ""), u: String(x.url || "") }));
+  return aiUse(Array.isArray(j && j.results) ? j.results : []).map((x) => ({ t: stripT(x.title || ""), s: stripT(x.snippet || x.content || ""), u: String(x.url || "") }));
 };
 let aiwSearch = aiwSearchSelf;
 export const _setAiwSearch = (f, ms) => { aiwSearch = f || aiwSearchSelf; if (ms) AIW_TOOL_MS = ms; else AIW_TOOL_MS = 4000; }; // tests
@@ -11319,6 +11319,8 @@ export const aiwYield = (gate) => {
 };
 const aiwRun = async (job) => {
   if (job.after) { let t; await Promise.race([job.after, new Promise((r) => { t = setTimeout(r, AIW_GATE_MS); })]); clearTimeout(t); job.after = null; }
+  // the results hook's answer reads the results as ranked by now (task 367: without those folded as off topic)
+  if (job.pick) { const p = job.pick; job.pick = null; let rs = null; try { rs = resIn({ r: p() }); } catch {} if (rs && rs.map((r) => r.u).join(" ") !== job.rs0.map((r) => r.u).join(" ")) { const sp = aiwSplit(job.q, rs); job.rs = sp.rs; job.rs0 = sp.rs; job.many = sp.name; job.hay = aiwHay(job.q, sp.rs, ""); } }
   let meta;
   // the first answer of a person's search gets the follow-ups' tools too (open up to 2 results, then search),
   // used only when the previews don't hold what was asked: an answer they cover streams as before (only a reply that
@@ -11446,7 +11448,7 @@ export const aiwJob = (b) => {
   const sp = aiwSplit(q, resIn(b || {})), rs = sp.rs; // the model gets only the results about the searched one
   // a card follow-up is checked against the card + results with only the question's own words besides (no base)
   const hay = card ? aiwHay(q, [card, ...resIn(b || {})], f) : aiwHay(q, rs, f ? `${f} ${String((b && b.base) || "")}` : "");
-  const job = { tbl: false, tb0: null, key, q, q0: String((b && b.q) || "").trim().slice(0, 300), rs0: card ? resIn(b || {}) : rs, f, h, card, many: card ? "" : sp.name, base: card ? "" : String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay, raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q), after: b && b.after && typeof b.after.then === "function" ? b.after : null };
+  const job = { tbl: false, tb0: null, key, q, q0: String((b && b.q) || "").trim().slice(0, 300), rs0: card ? resIn(b || {}) : rs, f, h, card, many: card ? "" : sp.name, base: card ? "" : String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay, raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q), after: b && b.after && typeof b.after.then === "function" ? b.after : null, pick: !f && !card && b && typeof b.pick === "function" ? b.pick : null };
   if (f) { job.tb0 = aiwShape(f, q, card ? [card, ...rs] : rs); job.tbl = !!job.tb0; } // never the first answer
   AIW.set(key, job);
   aiwRun(job).catch(() => { job.done = true; if (!job.shown.trim()) { job.fail = true; AIW.delete(key); } aiwWake(job); });
@@ -11658,7 +11660,11 @@ globalThis.__ctResults = async (result, query, params, hs) => {
       {
         const after = new Promise((res) => RKGATE.set(result, res));
         try { aiwYield(after); } catch {} // older answers' asks step aside for this ranking
-        aiwJob({ q: gq, r: result.results.filter((r) => !r.ctMiss).slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })), after });
+        // task 367: the results are picked again once the gate opens (ranking done), so the answer reads the ranked list
+        // without what the reranker folded as off topic (Bing alone answered "steam deck battery life hours" with 10
+        // pages about Steam; the page folded them, the answer was written from them)
+        const top = (rs) => rs.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url }));
+        aiwJob({ q: gq, r: top(result.results.filter((r) => !r.ctMiss)), pick: () => top(aiUse(result.results)), after });
       }
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
@@ -11753,6 +11759,11 @@ export const relaxQ = (q) => {
 // on topic = above the eval's fold line (server/13 foldLine, the page's FOLD: at or below it a result is folded);
 // no eval yet = every scored result counts as on topic, as the page folds none by the AI then
 const aiOnTopic = (s) => { const f = foldLine(); return f == null || s > f; };
+// what an AI answer may read (task 367): a result the page folds as not about the search (scored at or below the fold
+// line, or lacking what the search insists on) never reaches the model, the first answer, a follow-up's search and the chat
+// app's search alike. Bing answers some 4+ word searches with pages about one word only ("snake plant repotting tips" ->
+// snake games, the same for a plain browser from this address); the reranker scores those ~0. Unscored results stay.
+export const aiUse = (rs) => (Array.isArray(rs) ? rs : []).filter((r) => r && !r.ctMiss && !(typeof r.ctRel === "number" && !aiOnTopic(r.ctRel)));
 export const widen = async (result, query, params, hs, rank = rankPart) => {
   const type = mtType(params);
   if (!hs || !result || !result.ctAi || type !== "web" || Number((params && params.page) || 1) > 1 || !Array.isArray(result.results)) return;

@@ -192,7 +192,11 @@ globalThis.__ctResults = async (result, query, params, hs) => {
       {
         const after = new Promise((res) => RKGATE.set(result, res));
         try { aiwYield(after); } catch {} // older answers' asks step aside for this ranking
-        aiwJob({ q: gq, r: result.results.filter((r) => !r.ctMiss).slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })), after });
+        // task 367: the results are picked again once the gate opens (ranking done), so the answer reads the ranked list
+        // without what the reranker folded as off topic (Bing alone answered "steam deck battery life hours" with 10
+        // pages about Steam; the page folded them, the answer was written from them)
+        const top = (rs) => rs.slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url }));
+        aiwJob({ q: gq, r: top(result.results.filter((r) => !r.ctMiss)), pick: () => top(aiUse(result.results)), after });
       }
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
@@ -287,6 +291,11 @@ export const relaxQ = (q) => {
 // on topic = above the eval's fold line (server/13 foldLine, the page's FOLD: at or below it a result is folded);
 // no eval yet = every scored result counts as on topic, as the page folds none by the AI then
 const aiOnTopic = (s) => { const f = foldLine(); return f == null || s > f; };
+// what an AI answer may read (task 367): a result the page folds as not about the search (scored at or below the fold
+// line, or lacking what the search insists on) never reaches the model, the first answer, a follow-up's search and the chat
+// app's search alike. Bing answers some 4+ word searches with pages about one word only ("snake plant repotting tips" ->
+// snake games, the same for a plain browser from this address); the reranker scores those ~0. Unscored results stay.
+export const aiUse = (rs) => (Array.isArray(rs) ? rs : []).filter((r) => r && !r.ctMiss && !(typeof r.ctRel === "number" && !aiOnTopic(r.ctRel)));
 export const widen = async (result, query, params, hs, rank = rankPart) => {
   const type = mtType(params);
   if (!hs || !result || !result.ctAi || type !== "web" || Number((params && params.page) || 1) > 1 || !Array.isArray(result.results)) return;
