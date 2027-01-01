@@ -26,7 +26,8 @@ chat page) goes once it is not needed. The app = Open WebUI (`files/chatapp.ps1`
    rebuild from the log. Always-on rules under 2 KB, each kept only if answers are better with it than without. It must beat a
    straight copy on his real asks or it is not used.
 5. The task runner's chats (`runner.js chat()`) move from Claude to the winner of 3.
-6. Photo touch-ups inside the app (its brush): needs a picture model that fits next to or in place of the 35B for a moment.
+Not wanted (Alex, 2027-01-01): a second model for photo edits (he only asked what the 35B can do: it sees pictures, it can't make or
+retouch them), 3D models.
 
 ## Measured
 - Voices, 24 sentences said and heard back: Supertonic 3 no word wrong at 8 steps, a quarter of real time on 2 slow cores; 2 changed or
