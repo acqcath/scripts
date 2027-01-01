@@ -18,6 +18,8 @@ chat page) goes once it is not needed. The app = Open WebUI (`files/chatapp.ps1`
    rights for the helper; no direct internet for it, only the model and degoog; it opens only links that came from a search or that
    he pasted; undo copies its account can't delete; it asks before installs, admin changes, sending or posting. It stays off until
    planted fake secrets fail to get out. Same paste: a bigger page file, only if the memory numbers say it helps.
+   Built 2027-01-01, OFF, not run (files/wall/, FEATURES.md 33): Open Terminal 0.19.4 behind wallguard.py, the admin paste wall.ps1, the leak
+   test. Still to do on the PC: run `wall.ps1 -Mode Check`, then Apply, then `bun leaktest.js run`; then point Open WebUI at the guard.
 3. Coding: the app's own agent, Qwen Code and Hermes on past real jobs from this repo, OpenCode as the baseline, three tries each,
    judged by the repo's tests. The winner stays inside the app; the others, OpenCode and Basalt's chat page are deleted.
 4. Memory (off until then). Waits for his export of old chats. Shaped for Qwen, not copied: an untouched log of everything said; Qwen

@@ -609,7 +609,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (913 lines)
+## server/11-aiw.js (916 lines)
 - **The AI answer, streamed and checked (SPEC.md AI answer)** :2
   - `aiwS` :32
   - `aiwTally` :37
@@ -652,35 +652,35 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiwSearchSelf` :461
   - `_setAiwSearch` :470
   - `owuiSearch` :474
-  - `aiwOpens` :481
-  - `aiwPageText` :484
-  - `owuiPages` :493
-  - `_setAiwRead` :502
-  - `aiwReadAll` :505
-  - `aiwCalls` :515
-  - `aiwTok` :516
-  - `aiwIsName` :519
-  - `aiwSq` :531
-  - `aiwSearchAll` :560
-- **a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups)** :572
-  - `aiwList` :585
-  - `aiwNamed` :588
-  - `aiwShape` :590
-  - `aiwTblSay` :615
-  - `aiwTblParse` :622
-  - `aiwCw` :630
-  - `aiwCell` :633
-  - `aiwTblMake` :646
-  - `aiwTblEnd` :667
-  - `aiwMsgs` :683
-  - `aiwAsk` :702
-  - `aiwFresh` :743
-  - `aiwYield` :753
-  - `aiwRun` :764
-  - `aiwCard` :876
-  - `aiwJob` :882
-  - `aiwPoll` :902
-  - `aiwStatus` :912
+  - `aiwOpens` :483
+  - `aiwPageText` :486
+  - `owuiPages` :495
+  - `_setAiwRead` :505
+  - `aiwReadAll` :508
+  - `aiwCalls` :518
+  - `aiwTok` :519
+  - `aiwIsName` :522
+  - `aiwSq` :534
+  - `aiwSearchAll` :563
+- **a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups)** :575
+  - `aiwList` :588
+  - `aiwNamed` :591
+  - `aiwShape` :593
+  - `aiwTblSay` :618
+  - `aiwTblParse` :625
+  - `aiwCw` :633
+  - `aiwCell` :636
+  - `aiwTblMake` :649
+  - `aiwTblEnd` :670
+  - `aiwMsgs` :686
+  - `aiwAsk` :705
+  - `aiwFresh` :746
+  - `aiwYield` :756
+  - `aiwRun` :767
+  - `aiwCard` :879
+  - `aiwJob` :885
+  - `aiwPoll` :905
+  - `aiwStatus` :915
 
 ## server/11-rank.js (1192 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
@@ -786,6 +786,15 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `prodWith` :1139
   - `relBundle` :1153
   - `rankPart` :1159
+
+## server/11b-wall.js (45 lines)
+  - `wallGate` :9
+  - `wallRead` :19
+  - `wallOn` :21
+  - `_setWall` :30
+  - `wallSeen` :33
+  - `wallLinkOk` :34
+  - `wallQueryOk` :38
 
 ## server/12-feed.js (170 lines)
 - **Status feed** :2

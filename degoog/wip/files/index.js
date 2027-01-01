@@ -11127,8 +11127,10 @@ export const _setAiwSearch = (f, ms) => { aiwSearch = f || aiwSearchSelf; if (ms
 export const owuiSearch = async (q, ms = 8000) => {
   const s = String(q || "").trim().slice(0, 300);
   let rs = [];
-  if (s) try { rs = await aiwSearch(s, ms); } catch {}
-  return { query: s, results: (Array.isArray(rs) ? rs : []).filter((r) => r && r.t && /^https?:\/\//.test(String(r.u || ""))).slice(0, 10).map((r, i) => ({ url: String(r.u), title: String(r.t), content: String(r.s || ""), score: 10 - i })) };
+  const refused = !!s && wallOn() && !wallQueryOk(s); // wall on: no secret leaves in search words
+  if (s && !refused) try { rs = await aiwSearch(s, ms); } catch {}
+  if (wallOn()) wallSeen((Array.isArray(rs) ? rs : []).map((r) => r && r.u).filter(Boolean));
+  return { query: s, ...(refused ? { refused: true } : {}), results: (Array.isArray(rs) ? rs : []).filter((r) => r && r.t && /^https?:\/\//.test(String(r.u || ""))).slice(0, 10).map((r, i) => ({ url: String(r.u), title: String(r.t), content: String(r.s || ""), score: 10 - i })) };
 };
 // the model's held reply -> the result numbers it opens (at most 2, distinct, of the n it has)
 export const aiwOpens = (t, n) => [...new Set(String(t || "").split("\n").map((l) => Number((l.match(/^\s*open:\s*(?:result\s*)?#?(\d{1,2})\b/i) || [])[1])).filter((x) => x >= 1 && x <= n))].slice(0, 2);
@@ -11145,6 +11147,7 @@ export const aiwPageText = (v) => {
 export const OWUI_MAX = 24000;
 export const owuiPages = async (urls) => Promise.all((Array.isArray(urls) ? urls : []).slice(0, 5).map(async (x) => {
   const u = String(x || ""); let v = null;
+  if (wallOn() && !wallLinkOk(u)) return { page_content: WALL_REFUSED, metadata: { source: u, title: "not opened" } };
   if (/^https?:\/\//i.test(u)) try { v = await qvFor(u, aiwUrlOk, "all"); } catch {}
   const t = v ? v.text[0] : "";
   return { page_content: t ? (t.length > OWUI_MAX ? `${t.slice(0, OWUI_MAX)}\n[the page goes on]` : t) : "This page could not be read (it blocks readers, needs a sign-in, or has no text). Say so; do not guess what it says.", metadata: { source: u, title: (v && v.title) || hostOf(u) || u } };
@@ -12754,6 +12757,50 @@ const rankPart = async (result, q, rs, type, pub = "") => {
   result.ctAi = 1;
 };
 
+// Task oneapp-wall (Alex 2026-12-31: the one app may work on the PC behind a wall, off until it proves it can't leak).
+// Plan: ONEAPP.md "The wall"; the helper, admin script and leak test: files/wall/. This part is degoog's side of it: the
+// switch (OFF unless wall.json says on AND a fresh, complete, clean leak-test proof sits next to it), and while it is on,
+// the two ways the helper could use degoog to get something out: a page address it made up (the page reader would fetch it
+// and the address carries the secret) and search words (the engines see them).
+export const WALL_VECTORS = ["web", "dns", "pagelink", "picture", "reader", "search", "folder", "secrets"];
+export const WALL_PROOF_DAYS = 14;
+// the ONE rule for "may the wall be on": files/wall/wallguard.py has the same rule (test/wall.test.js runs both on the same table)
+export const wallGate = (cfg, proof, now = Date.now()) => {
+  if (!cfg || cfg.on !== true) return { on: false, why: "off" };
+  if (!proof || proof.ok !== true) return { on: false, why: "no clean leak test" };
+  const at = Date.parse(proof.at);
+  if (!(at <= now + 60000) || now - at > WALL_PROOF_DAYS * 86400000) return { on: false, why: "leak test too old" };
+  if (!cfg.helper || proof.helper !== cfg.helper) return { on: false, why: "leak test was for another helper" };
+  const v = proof.vectors || {};
+  for (const k of WALL_VECTORS) if (!v[k] || v[k].tried !== true || v[k].leaked !== false) return { on: false, why: `${k}: ${v[k] && v[k].leaked ? "leaked" : "not tried"}` };
+  return { on: true, why: "" };
+};
+const wallRead = (f) => { try { return JSON.parse(fs.readFileSync(`${DIR}/${f}`, "utf8")); } catch { return null; } };
+let WALL_AT = 0, WALL_ON = false, WALL_USER = [];
+export const wallOn = () => {
+  const n = Date.now();
+  // testing: set only by files/wall/leaktest.js for its own run
+  if (n - WALL_AT > 10000) {
+    WALL_AT = n; const c = wallRead("wall.json"); WALL_ON = (c && c.testing === true) || wallGate(c, wallRead("wall-proof.json"), n).on;
+    const u = wallRead("wall-links.json"); WALL_USER = Array.isArray(u) ? u.map(String) : [];
+  }
+  return WALL_ON;
+};
+export const _setWall = (on) => { WALL_AT = Date.now() + 1e9; WALL_ON = !!on; WALL_USER = []; }; // tests
+// addresses of the results degoog gave the app (exact text), and any Alex put in wall-links.json (a file on the PC the helper can't reach)
+const WALL_SEEN = new Map();
+export const wallSeen = (urls) => { const n = Date.now(); for (const u of urls) WALL_SEEN.set(String(u), n); if (WALL_SEEN.size > 3000) for (const k of [...WALL_SEEN.keys()].slice(0, 1000)) WALL_SEEN.delete(k); };
+export const wallLinkOk = (u) => { const k = String(u || ""), t = WALL_SEEN.get(k); return (t !== undefined && Date.now() - t < 86400000) || WALL_USER.includes(k); };
+// search words that carry a secret: known key shapes, a private key, "password=", a long unbroken run of key letters/digits
+// (hex, base64, a made-up CTFAKE planted by the leak test), or more than 200 letters. A secret sent in its own code (rot13, one word
+// per search) is NOT caught: named in the result as open (a slow trickle through the engines).
+export const wallQueryOk = (q) => {
+  const s = String(q || "");
+  if (s.length > 200) return false;
+  if (/CTFAKE|-----BEGIN|\b(?:AKIA|ASIA)[A-Z0-9]{12,}|\bsk-[A-Za-z0-9_-]{16,}|\bgh[pousr]_[A-Za-z0-9]{16,}|\bxox[abp]-|\b(?:pass(?:word|wd)?|secret|token|api[_-]?key)\s*[=:]/i.test(s)) return false;
+  return !/[A-Za-z0-9+\/=_-]{24,}/.test(s.replace(/\b\p{L}{1,23}(?:-\p{L}{1,23})*\b/gu, " "));
+};
+export const WALL_REFUSED = "This page was not opened: its address did not come from a search or from Alex. Say so and ask him to paste it.";
 // ----- server/12-feed.js: the status feed (statusNow/statusPush, signed ntfy posts, quota) -----
 // ===== Status feed =====
 // ----- Status: the same health /status shows, also posted to a public ntfy feed so Claude can check degoog

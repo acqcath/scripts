@@ -1,0 +1,10 @@
+{
+  "on": false,
+  "helper": "open-terminal 0.19.4",
+  "wheel": "open_terminal-0.19.4-py3-none-any.whl",
+  "sha256": "e460cadc9b13610cdcd0aae104e6ce87875950274a94b3e78ea367dc288c79b1",
+  "account": "ctwall",
+  "guard_port": 18110,
+  "helper_port": 18111,
+  "allowed_out": [["127.0.0.1", 18095], ["127.0.0.1", 4444]]
+}
