@@ -1,5 +1,26 @@
 # The one app: what is decided, what is in, what is left
 
+## Handoff (2027-01-01, 12:20 PM ET): read this, then memory /areas/local-ai.md and DG.md
+Do next, in this order:
+1. `bun degoog/runner.js status --peek`; read how these ended (log.jsonl and found/ on branch `queue`): oneapp-short, oneapp-coding,
+   oneapp-trace, oneapp-writeup, engine-retest, push-retry, oneapp-wall.1. Standing still = `bun degoog/runner.js wake`.
+2. Tell Alex: which coding helper won, why his speed (about 230) is under the 353.8 someone lists for his card (likely the kind of text:
+   code is written faster), and if Basalt v0.12.0 goes in (fine-tuning needs it).
+3. The wall is built (v639: files/wall/, server/11b-wall.js), off, its admin script never run. Read wall.ps1 line by line and fix it
+   BEFORE he sees any paste. Known hole: Windows' own DNS service does a program's lookups, past any per-account firewall rule. If the leak
+   test shows that, the helper moves into a sealed WSL or Hyper-V box without network instead. Not proven = no paste.
+4. His Claude export is what the fine-tuning trains from (Alex, 2027-01-01). Task oneapp-export (queue) turns the zip in Downloads into
+   four private files in %LOCALAPPDATA%\clean-titles\oneapp-train: asks, corrections, passages maybe his own (unchecked), and 12 real
+   write-up asks kept back as the test. Only counts leave the PC. Claude's replies are never trained on: the 35B writes the answers
+   under the write-up rules (oneapp-writeup) and code picks them. "NO EXPORT" = he has not downloaded it yet; change "run 1" in the task
+   to run it again. Memory (below) starts from the same files.
+5. Fine-tuning: first the dry run oneapp-finetune.task.md, added around 2 AM ET (the 35B is off while it runs; a daytime start is
+   wrong). It works = the 35B writes answers to the write-up asks, then the real training, judged on the 12 kept back. It doesn't = stop.
+He was told: report at 2:45 PM ET; fine-tuning trial 2 to 8 AM. OpenWhispr: he may uninstall it, nothing here needs it.
+Traps: `pause --for` while two tasks hold the seats blocks everything (pause-seats fixes it). New app entries (Qwen, Qwen Thinking) are only
+added at an install, once an account exists. Open WebUI settings change only in chatapp.ps1's list. He reads only bold text.
+Not tested yet: an overnight job (Automations) on the PC, the app's pages on his iPhone by me.
+
 Alex, 2026-12-31: one app like ChatGPT, open anywhere (iPhone first), on the PC's own 35B, replacing Claude; private, as much power
 on the PC as possible, never a leak, never anything both irreversible and harmful; set up for him; the rest (OpenCode, Basalt's own
 chat page) goes once it is not needed. The app = Open WebUI (`files/chatapp.ps1`, FEATURES.md 29). Nothing personal in this file.
@@ -12,8 +33,7 @@ chat page) goes once it is not needed. The app = Open WebUI (`files/chatapp.ps1`
 ## Left, in order
 1. Done 2027-01-01, nothing changed: quick mode's settings were a tie on the PC (160 asks each: as now 155 right, the maker's 158, without
    its penalty 156, cooler 157). Context 131072 instead of 65536: 5% slower when measured (found/318), worth it only if the coding
-   test needs it. A long page's text starts with its menus (Wikipedia's languages, python.org's navigation) and is cut at 24,000
-   letters: drop those in `pageAll`.
+   test needs it. Pages without menus: done (v636).
 2. The wall, before the app may touch the PC (one admin paste from him, with a restart): a second Windows account without admin
    rights for the helper; no direct internet for it, only the model and degoog; it opens only links that came from a search or that
    he pasted; undo copies its account can't delete; it asks before installs, admin changes, sending or posting. It stays off until
@@ -28,6 +48,10 @@ chat page) goes once it is not needed. The app = Open WebUI (`files/chatapp.ps1`
 5. The task runner's chats (`runner.js chat()`) move from Claude to the winner of 3.
 Not wanted (Alex, 2027-01-01): a second model for photo edits (he only asked what the 35B can do: it sees pictures, it can't make or
 retouch them), 3D models.
+
+Fine-tuning (Alex wants it, 2027-01-01; for one steady tone and format in write-ups, not his own voice): a small add-on trained on the PC,
+switchable, each version kept beside the last and used only if it beats the written rules on the same 12 write-ups. Trained on his own
+writing and on the 35B's answers he liked. Needs Basalt v0.12.0 to load it.
 
 ## Measured
 - Voices, 24 sentences said and heard back: Supertonic 3 no word wrong at 8 steps, a quarter of real time on 2 slow cores; 2 changed or

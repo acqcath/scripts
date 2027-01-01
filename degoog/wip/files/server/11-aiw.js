@@ -567,8 +567,10 @@ export const _setAiwSearch = (f, ms) => { aiwSearch = f || aiwSearchSelf; if (ms
 export const owuiSearch = async (q, ms = 8000) => {
   const s = String(q || "").trim().slice(0, 300);
   let rs = [];
-  if (s) try { rs = await aiwSearch(s, ms); } catch {}
-  return { query: s, results: (Array.isArray(rs) ? rs : []).filter((r) => r && r.t && /^https?:\/\//.test(String(r.u || ""))).slice(0, 10).map((r, i) => ({ url: String(r.u), title: String(r.t), content: String(r.s || ""), score: 10 - i })) };
+  const refused = !!s && wallOn() && !wallQueryOk(s); // wall on: no secret leaves in search words
+  if (s && !refused) try { rs = await aiwSearch(s, ms); } catch {}
+  if (wallOn()) wallSeen((Array.isArray(rs) ? rs : []).map((r) => r && r.u).filter(Boolean));
+  return { query: s, ...(refused ? { refused: true } : {}), results: (Array.isArray(rs) ? rs : []).filter((r) => r && r.t && /^https?:\/\//.test(String(r.u || ""))).slice(0, 10).map((r, i) => ({ url: String(r.u), title: String(r.t), content: String(r.s || ""), score: 10 - i })) };
 };
 // the model's held reply -> the result numbers it opens (at most 2, distinct, of the n it has)
 export const aiwOpens = (t, n) => [...new Set(String(t || "").split("\n").map((l) => Number((l.match(/^\s*open:\s*(?:result\s*)?#?(\d{1,2})\b/i) || [])[1])).filter((x) => x >= 1 && x <= n))].slice(0, 2);
@@ -585,6 +587,7 @@ export const aiwPageText = (v) => {
 export const OWUI_MAX = 24000;
 export const owuiPages = async (urls) => Promise.all((Array.isArray(urls) ? urls : []).slice(0, 5).map(async (x) => {
   const u = String(x || ""); let v = null;
+  if (wallOn() && !wallLinkOk(u)) return { page_content: WALL_REFUSED, metadata: { source: u, title: "not opened" } };
   if (/^https?:\/\//i.test(u)) try { v = await qvFor(u, aiwUrlOk, "all"); } catch {}
   const t = v ? v.text[0] : "";
   return { page_content: t ? (t.length > OWUI_MAX ? `${t.slice(0, OWUI_MAX)}\n[the page goes on]` : t) : "This page could not be read (it blocks readers, needs a sign-in, or has no text). Say so; do not guess what it says.", metadata: { source: u, title: (v && v.title) || hostOf(u) || u } };
