@@ -4,6 +4,7 @@ import { test, expect } from "bun:test";
 import { readFileSync, readdirSync, existsSync } from "fs";
 import { join, dirname } from "path";
 import { fileURLToPath } from "url";
+import { absentAboveWip } from "./sparse.js";
 
 const W = join(dirname(fileURLToPath(import.meta.url)), "..");
 const doc = readFileSync(join(W, "FEATURES.md"), "utf8");
@@ -21,6 +22,7 @@ test("features: every Where file exists and holds its name", () => {
   const bad = [];
   for (const r of refs("Where")) {
     const p = join(W, r.file);
+    if (absentAboveWip(W, r.file)) continue;
     if (!existsSync(p)) { bad.push(`${r.file}: missing`); continue; }
     if (r.text && !readFileSync(p, "utf8").includes(r.text)) bad.push(`${r.file}: no "${r.text}"`);
   }
