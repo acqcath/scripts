@@ -7,6 +7,8 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { findChrome } from "./findchrome.js";
+import { createRequire } from "node:module";
+const launchChrome = createRequire(import.meta.url)("./chromeopts.cjs").launch;
 const W = path.join(import.meta.dir, "..");
 const tmp = process.env.TMPDIR || os.tmpdir();
 const pwDir = [process.env.CT_PW, path.join(W, "node_modules/playwright-core"), path.join(tmp, "ct-pw/node_modules/playwright-core"), "/tmp/ct-pw/node_modules/playwright-core", "/usr/lib/node_modules/playwright-core", "/opt/node22/lib/node_modules/playwright-core"].find((d) => d && fs.existsSync(d));
@@ -33,7 +35,7 @@ test("the send arrow takes taps over 44 x 44 px, never from the text field (AI b
   expect(pwDir ? "playwright-core" : "no playwright-core (set CT_PW)").toBe("playwright-core");
   expect(chrome ? "chrome" : "no Chrome (set CT_CHROME)").toBe("chrome");
   const { chromium } = await import(pwDir);
-  const browser = await chromium.launch({ executablePath: chrome, args: ["--no-sandbox"] });
+  const browser = await launchChrome(chromium, chrome);
   try {
     for (const w of [320, 393, 430]) {
       const ctx = await browser.newContext({ viewport: { width: w, height: 800 }, hasTouch: true, isMobile: true });

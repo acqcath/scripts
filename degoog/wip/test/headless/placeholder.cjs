@@ -57,7 +57,7 @@ const page = () => {
 <script type="module">${fake}</script><script type="module">const __PLUGIN_ID__="clean-titles";\n${CODE.replace(/<\/script/gi, "<\\/script")}\n</script></body></html>`;
 };
 (async () => {
-  const b = await chromium.launch(process.env.CT_CHROME ? { executablePath: process.env.CT_CHROME } : {});
+  const b = await require("../chromeopts.cjs").launch(chromium, process.env.CT_CHROME);
   let bad = 0;
   for (const width of [390, 1280]) {
     const c = await b.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 1 });

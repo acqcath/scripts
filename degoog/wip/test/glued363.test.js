@@ -11,6 +11,8 @@ import path from "node:path";
 import os from "node:os";
 import zlib from "node:zlib";
 import { findChrome } from "./findchrome.js";
+import { createRequire } from "node:module";
+const launchChrome = createRequire(import.meta.url)("./chromeopts.cjs").launch;
 const W = path.join(import.meta.dir, "..");
 const tmp = process.env.TMPDIR || os.tmpdir();
 const pwDir = [process.env.CT_PW, path.join(W, "node_modules/playwright-core"), path.join(tmp, "ct-pw/node_modules/playwright-core"), "/tmp/ct-pw/node_modules/playwright-core", "/usr/lib/node_modules/playwright-core", "/opt/node22/lib/node_modules/playwright-core"].find((d) => d && fs.existsSync(d));
@@ -24,7 +26,7 @@ test("task 363: 'Only reddit.com results ›' keeps its space before the chevron
   expect(m ? "found" : "no Only-line chevron in files/ct-page.js").toBe("found");
   const html = `<!doctype html><meta name="viewport" content="width=device-width"><style>${BASE}</style><style>${CSS}</style><body class="has-results"><div id="results-page"><div id="results-layout"><div id="results-main"><div id="results-list"><a class="ct-only" href="/search?q=x">Only reddit.com results<span class="ct-chev">${m[1]}</span></a></div></div></div></div></body>`;
   const { chromium } = await import(pwDir);
-  const browser = await chromium.launch({ executablePath: findChrome(), args: ["--no-sandbox"] }), gaps = [];
+  const browser = await launchChrome(chromium, findChrome()), gaps = [];
   try {
     for (const w of [320, 390, 768, 1280]) {
       const p = await browser.newPage({ viewport: { width: w, height: 600 } });

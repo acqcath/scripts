@@ -85,7 +85,7 @@ const one = async (browser, vw, vh, phone) => {
   return res;
 };
 (async () => {
-  const browser = await chromium.launch({ executablePath: process.env.CT_CHROME || undefined, args: ["--no-sandbox"] });
+  const browser = await require("../chromeopts.cjs").launch(chromium, process.env.CT_CHROME);
   let bad = 0;
   for (const [vw, vh, phone] of [[390, 844, true], [1280, 800, false]]) {
     const r = await one(browser, vw, vh, phone);
