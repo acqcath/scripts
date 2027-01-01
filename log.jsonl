@@ -758,3 +758,4 @@
 {"t":1798779245156,"k":"start","id":"368","h":"999ee308b9","m":"opus"}
 {"t":1798779824918,"k":"end","id":"371","h":"6e299b21f0","cost":1.1309,"turns":68,"refused":[],"did":"The controls check's page now wears degoog's theme CSS and gives the icon font a size, so ⚑ is listed, measured and pressed at 320, 390 and 1280 px. The test page now shows the NFL card only on team searches.","more":[],"say":[],"out":"done","v":"v632","pr":1435,"worked":true,"min":67.7,"est":45}
 {"t":1798779828936,"k":"start","id":"1app","h":"758db9170e","m":"sonnet"}
+{"t":1798779850179,"k":"end","id":"1app","h":"758db9170e","out":"done","did":"pythonw 1,035 MB","cost":0,"turns":0,"min":0.4,"est":12}
