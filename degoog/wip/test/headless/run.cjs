@@ -89,7 +89,7 @@ const page = (q) => {
   // gaps are the real ones (the gap under the pills passed its test for weeks on bare HTML while 44 px stood on the
   // screen). CT_BASECSS=0 = bare HTML as before. Its fonts aren't kept (350-530 KB each): text falls back to Arial.
   if (BASECSS) h = h.replace("<head>", () => `<head><style id="ct-basecss">${BASECSS}</style>`);
-  const ai = AI_CASE.test(q) ? `localStorage.setItem("ct-sites-auto", ${JSON.stringify(JSON.stringify({ auto: [], seo: false, ai: { on: true } }))});` : "";
+  const ai = AI_CASE.test(q) || process.env.CT_AIW ? `localStorage.setItem("ct-sites-auto", ${JSON.stringify(JSON.stringify({ auto: [], seo: false, ai: { on: true } }))});` : "";
   // A search the user opened the Images tab for (recorded image results exist for it): the images row case
   const qh = (x) => { let h = 2166136261; for (const c of x) h = Math.imul(h ^ c.codePointAt(0), 16777619); return (h >>> 0).toString(36); };
   const vis = REC.searches.some((x) => x.type === "images" && x.q === q) ? `localStorage.setItem("ct-visual", ${JSON.stringify(JSON.stringify({ [qh(q)]: Date.now() }))});` : "";
@@ -213,7 +213,7 @@ else (async () => {
       p.on("pageerror", (e) => errors.push(String(e)));
       p.on("console", (m) => { if (m.type() === "error" && /clean-titles/.test(m.text())) errors.push(m.text()); if (/redraw loop/.test(m.text())) { console.log(`FAIL ${q} ${tab} ${width}: ${m.text()}`); process.exit(1); } });
       // CT_SAME's slow-network reload: pictures and side answers come late and in a scrambled order
-      let lag = 0, nth = 0;
+      let lag = 0, nth = 0, aiwN = 0;
       await p.route("**/*", async (r) => {
         const u = new URL(r.request().url());
         if (lag && u.pathname !== "/search") await new Promise((res) => setTimeout(res, [900, 50, 600, 0, 300][nth++ % 5]));
@@ -243,12 +243,19 @@ else (async () => {
           steps: "Resetting clears the pairing so they connect again like new.\n1. Put both AirPods in the case and close the lid for 30 seconds\n2. Open the lid and keep the case near your iPhone\n3. On the iPhone open Settings, then Bluetooth\n4. Tap the info button next to your AirPods\n5. Tap Forget This Device and confirm\n6. Hold the button on the back of the case for about 15 seconds\n7. Wait for the light to flash amber, then white\n8. Open the lid next to the iPhone and follow the setup steps",
         };
         fx.aiw = { t: AIWT[/^(?:how to|react useeffect)/i.test(q) ? "steps" : /^(?:how tall|when was|is )/i.test(q) ? "short" : "medium"], d: 1, x: 0 };
+        // task 368: the gate says yes from the search words (the box is drawn with the results); CT_AIW=<file.json>
+        // {search: answer text}: that answer instead, streamed 25 characters at a time (half-written link marks included)
+        fx.aiwg = { g: 1 };
+        const AIWF = process.env.CT_AIW ? JSON.parse(fs.readFileSync(process.env.CT_AIW, "utf8")) : null;
+        if (AIWF && AIWF[q] === null) fx.aiwg = { g: 0 }; // null: the gate says no
+        if (AIWF && AIWF[q] != null) { fx.aiw = { t: AIWF[q], d: 1, x: 0, s: "medium" }; delete fx.sports; delete fx.glance; } // no card takes its place
         if (/^(golden gate bridge|taylor swift|bohemian rhapsody)$/.test(q)) delete fx.sports; // the card cases: the card is the first thing under the tabs
         // CT_FIX=1: the server corrected the search ("Showing results for"), with related searches
         if (process.env.CT_FIX) fx.fix = { fix: q, related: ["one related search", "another related search", "a third one"] };
         // CT_NX=1 (task 370): the typo answer carries the searches people type next, for the pills after the meanings
         if (process.env.CT_NX) fx.fix = { ...(fx.fix || { fix: null, words: [] }), nx: [`${q} price`, `${q} near me`, `${q} history`, `${q} vs`] };
         const m = /!cleantitles bridge (\w+)/.exec(body);
+        if (u.pathname === "/api/command" && m && m[1] === "aiw" && process.env.CT_AIW && fx.aiw) { const t = fx.aiw.t, k = (aiwN = (aiwN || 0) + 1), end = Math.min(t.length, 25 * k); await new Promise((x) => setTimeout(x, 120)); return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ html: JSON.stringify({ ...fx.aiw, t: t.slice(0, end), d: end >= t.length ? 1 : 0 }).replace(/&/g, "&amp;").replace(/</g, "&lt;") }) }); }
         if (u.pathname === "/api/command" && m && fx[m[1]]) return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ html: JSON.stringify(fx[m[1]]).replace(/&/g, "&amp;").replace(/</g, "&lt;") }) });
         return r.fulfill({ status: 404, body: "" }); // bridge, commands, fonts: unavailable
       });
@@ -270,7 +277,7 @@ else (async () => {
         const t = document.getElementById("results-tabs");
         if (t) t.innerHTML = ["Web", "Images", "Videos", "Forums", "News", "Science"].map((x, k) => { const type = k ? `tab:engine:${x.toLowerCase()}` : "web"; return `<div class="results-tab degoog-tab${(k ? x.toLowerCase() : "web") === tab ? " active" : ""}" data-type="${type}">${x}</div>`; }).join("") + '<div class="tools-wrap" id="tools-bar" style="display:none"></div>';
       }, { hdr: HDR, q, tab });
-      const n = await p.evaluate(async ([html, more]) => {
+      const n = await p.evaluate(async ([html, more, aiw]) => {
         document.querySelectorAll("#results-page, #search-results, .results-page").forEach((e) => { e.style.display = ""; e.hidden = false; });
         document.body.classList.add("has-results");
         // Fonts settle first (they 404 here; the browser would otherwise swap to the fallback mid-check and every
@@ -283,11 +290,14 @@ else (async () => {
         if (more) { const s0 = document.createElement("div"); s0.className = "degoog-infinite"; document.getElementById("results-list").after(s0); }
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         window.__shifts = [];
+        // CT_AIW (task 368): from the results' insert on, every 25 ms, the first result's top (in the layout: the results'
+        // own fade-in slide, ctEnter, is a transform and left out) and the AI box's height
+        if (aiw) { window.__aiwS = []; const iv = setInterval(() => { const f = document.querySelector("#results-list .result-item:not([style*=none])"), b = document.querySelector("#at-a-glance .ct-aiw"); const ty = (e) => { let y = 0; for (let x = e; x; x = x.parentElement) { const t = getComputedStyle(x).transform; if (t && t !== "none") y += new DOMMatrix(t).m42; } return y; }; window.__aiwS.push([f ? Math.round(f.getBoundingClientRect().top + scrollY - ty(f)) : -1, b ? Math.round(b.getBoundingClientRect().height) : 0, b ? b.textContent.length : 0]); if (window.__aiwS.length > 400) clearInterval(iv); }, 25); }
         const t0 = performance.now();
         const name = (n) => !n ? "?" : n.nodeType !== 1 ? `#text in ${name(n.parentElement)}` : `${n.tagName.toLowerCase()}${n.id ? "#" + n.id : ""}${n.className && typeof n.className === "string" ? "." + n.className.trim().split(/\s+/).join(".") : ""}`;
         new PerformanceObserver((l) => { for (const e of l.getEntries()) { window.__cls += e.value; window.__shifts.push(`${Math.round(e.startTime - t0)}ms ${e.value.toFixed(5)} ${e.sources.map((s) => `${name(s.node)} ${s.previousRect.y}->${s.currentRect.y} h${s.previousRect.height}->${s.currentRect.height}`).join(" | ")}`); } }).observe({ type: "layout-shift" });
         return document.querySelectorAll("#results-list .result-item").length;
-      }, [html, !!html2]);
+      }, [html, !!html2, !!process.env.CT_AIW]);
       return { n, more: !!html2 };
       };
       const { n } = await load();
@@ -322,6 +332,14 @@ else (async () => {
         const sb = document.getElementById("results-sidebar");
         if (sb) { const a = document.createElement("div"); a.className = "sidebar-accordion degoog-accordion open"; a.setAttribute("data-slot-order", "0"); a.innerHTML = '<div class="degoog-accordion-body"><div class="wiki-card"><div class="wiki-overview"><a class="wiki-title" href="#">Wiki</a><p class="wiki-desc">desc</p><p class="wiki-extract">Some long extract text that would take room.</p></div></div></div>'; sb.prepend(a); }
       });
+      // CT_AIW (task 368): from the results' first paint until the streamed answer is done, the first result's top and
+      // the AI box's height, every 50 ms: nothing below the box may move ("AIWMOVE ... moved 0")
+      if (process.env.CT_AIW) console.log("AIWMOVE", q, width, JSON.stringify(await p.evaluate(async (open) => {
+        await new Promise((r) => setTimeout(r, 6000));
+        const S = window.__aiwS.filter((x) => x[0] >= 0), tops = S.map((x) => x[0]), hs = S.map((x) => x[1]);
+        const links = [...document.querySelectorAll("#at-a-glance .ct-aiw a")].map((a) => `${a.textContent} -> ${a.getAttribute("href")}`);
+        return { n: S.length, moved: Math.max(...tops) - Math.min(...tops), top: [Math.min(...tops), Math.max(...tops)], box: [Math.min(...hs), Math.max(...hs)], chars: [S[0] && S[0][2], S[S.length - 1][2]], steps: S.map((x, i) => (i && (x[0] !== S[i - 1][0] || x[1] !== S[i - 1][1]) ? `${i * 25}ms top ${S[i - 1][0]}->${x[0]} box ${S[i - 1][1]}->${x[1]}` : "")).filter(Boolean).slice(0, 8), links, raw: /\]\(|\[\d/.test(document.querySelector("#at-a-glance")?.textContent || ""), opened: open && !!document.querySelector(".ct-aiw-more:not([hidden])") && (document.querySelector(".ct-aiw-more").click(), true) };
+      }, !!process.env.CT_AIW_OPEN)));
       await p.waitForTimeout(1500);
       // Endless scroll, the way degoog does it (infinite-scroll.tsx): its sentinel under the list shows a "more results"
       // placeholder, then the next page goes in with one insertAdjacentHTML. Measured: the page passes for that page

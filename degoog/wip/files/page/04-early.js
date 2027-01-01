@@ -208,6 +208,7 @@ const fixWith = (e) => { try { const w = globalThis.__ctFIXW, n = String(JSON.pa
 // People also ask likewise (server/12 qsWith, inline.js __ctQSW): results that land before the page's own
 // ask answers still have the box in the pass that draws them
 const qsWith = (e) => { try { const w = globalThis.__ctQSW, n = String(JSON.parse(e.sig).q || "").trim().toLowerCase(); return w && w.has(n) ? w.get(n) : undefined; } catch { return undefined; } };
+const GATEMEM = new Map(); // task 368: the gate per search words, for this tab (a reload knows it at first paint)
 const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? (FIXMEM.get(e.sig) ?? fixWith(e)) : e.data === undefined && route === "qs" ? qsWith(e) : route === "kp" ? (kpWith(e) || e.data) : e.data) : undefined; };
 let earlyFor = "";
 const earlyStart = () => {
@@ -297,6 +298,14 @@ const earlyStart = () => {
     };
     const pic = SHOW.img !== false && !shaped(q) && (CT.visualQ(q) || visualSeen.has(qHash(q)));
     if (pic) imgGo();
+    // task 368: the AI box's gate (server/11-aiw.js aiwGate), asked now next to the engines; only an answer in hand
+    // when the results are drawn counts (page/09n-place.js aiGate): the results never wait for it
+    if (q && !q.startsWith("!") && !bangFor(q)) { // asked with the AI off too: it also decides the no-card box
+      const e = { key, data: undefined }, k = q.trim().toLowerCase();
+      early.set("aiwg", e);
+      if (GATEMEM.has(k)) e.data = GATEMEM.get(k);
+      else bridge("aiwg", { q }).then((j) => { e.data = j && (j.g === 0 || j.g === 1) ? j.g : null; if (e.data !== null) GATEMEM.set(k, e.data); }, () => { e.data = null; });
+    }
     if (!shaped(q)) {
       const e = { key, data: undefined };
       early.set("needs", e);

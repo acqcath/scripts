@@ -51,6 +51,19 @@ const aiwBlocks = (t) => {
 // Draws t; words past the first `old` fade in one after another
 const aiwDraw = (el, t, old = 0) => {
   let c = 0;
+  // task 368 (SPEC.md Sourced, invisibly: the one exception): the server sends a link as [words](address), the address
+  // its own code put there (a page or result the model read, by number); drawn as a link in the text's own size and
+  // weight, opened the way a result is. Anything else in that shape (not http/https) and a half-written mark at the end
+  // ("[words", "[words](") show their words only: the brackets are never seen.
+  const linked = (s, into) => {
+    const re = /\[([^\][\n]{1,80})\]\(([^)\s]*)\)/g;
+    let at = 0;
+    for (let m; (m = re.exec(s));) {
+      words(s.slice(at, m.index), into); at = re.lastIndex;
+      if (/^https?:\/\/[^\s"<>]+$/i.test(m[2])) { const l = mk("a", "ct-aiw-a"); l.href = m[2]; l.rel = "noopener"; words(m[1], l); into.append(l); } else words(m[1], into);
+    }
+    words(s.slice(at).replace(/\[([^\][\n]*)(?:\]\(?[^)\s]*)?$/, "$1"), into);
+  };
   const words = (s, into) => {
     for (const part of s.split(/(\s+)/)) {
       if (!part) continue;
@@ -61,10 +74,13 @@ const aiwDraw = (el, t, old = 0) => {
       into.append(w);
     }
   };
+  // steps are numbered after the check (task 368): a step it cut never leaves "2, 4"; a list the model starts again at 1
+  // starts at 1, any other number goes on from the last step (a sentence between steps 2 and 3 doesn't restart at 1)
+  let k = 0;
   const nodes = aiwBlocks(t).map((b) => {
-    if (b.k === "p") { const p = mk("p", "ct-aiw-p"); words(b.items[0], p); return p; }
+    if (b.k === "p") { const p = mk("p", "ct-aiw-p"); linked(b.items[0], p); return p; }
     const l = mk(b.k, `ct-aiw-${b.k}`);
-    b.items.forEach((it, i) => { const li = mk("li", ""); if (b.n) li.value = b.n[i]; words(it, li); l.append(li); });
+    b.items.forEach((it, i) => { const li = mk("li", ""); if (b.n) li.value = k = b.n[i] === 1 ? 1 : k + 1; linked(it, li); l.append(li); });
     return l;
   });
   el.replaceChildren(...nodes);
@@ -106,6 +122,9 @@ const aiwFit = (w) => {
   } catch {}
   const v = `${Math.max(0, Math.round(cut))}px`;
   if (tx.style.getPropertyValue("--ct-aiw-cut") !== v) tx.style.setProperty("--ct-aiw-cut", v);
+  // one line above Show more (a short answer on a phone): that line stays readable, not faded whole (task 368 third try)
+  const f = cut < 2 * AIW_LH ? "4px" : "28px";
+  if (tx.style.getPropertyValue("--ct-aiw-fade") !== f) tx.style.setProperty("--ct-aiw-fade", f);
 };
 // the AI box says it is AI at once: "✦ AI answer" (15 px, 600, link blue, the ✦ 20 px), never a small ✦
 // before the first word

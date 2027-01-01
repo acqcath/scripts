@@ -340,6 +340,10 @@ export const hostMark = (h, blocked, now = Date.now()) => {
 };
 export const blkStatus = (now = Date.now()) => ({ pr: { alt: `${PBP.prod2}/${PBP.prod}`, altP: `${PBP.prodP2}/${PBP.prodP}`, base: `${PBP.base2}/${PBP.base}` }, hosts: [...BLK.values()].filter((b) => now < b.until).length, blocked: `${PB.blocked}/${PB.fetched}`, skipped: PB.skipped, alt: `${PB.prod2}/${PB.prod}`, altP: `${PB.prodP2}/${PB.prodP}`, base: `${PB.base2}/${PB.base}` });
 export const _blkReset = () => { BLK.clear(); PROD_H.clear(); for (const k in PB) PB[k] = 0; for (const k in PBP) PBP[k] = 0; };
+// task 368: addresses a read found gone (http 404 or 410): the AI answer never links them (11-aiw aiwLinkTo)
+const _qvGone = new Map();
+export const qvGone = (u) => _qvGone.has(String(u || ""));
+export const qvGoneAdd = (u) => { _qvGone.delete(u); _qvGone.set(u, 1); if (_qvGone.size > 5000) _qvGone.delete(_qvGone.keys().next().value); };
 export const qvFor = async (u, check = publicUrl, n = 4) => {
   const key = createHash("sha256").update(`qv\n${n === 4 ? "" : `${n}\n`}${u}`).digest("hex").slice(0, 24);
   const hit = _qv.get(key);
@@ -355,6 +359,7 @@ export const qvFor = async (u, check = publicUrl, n = 4) => {
     hostMark(h, bl);
     if (bl) why("qv", `site blocks servers (http ${r.status})`);
     else if (r.status === 200 && r.text) { v = n === "all" ? pageOf(r.text) : qvFrom(r.text, at, n); why("qv", v ? `ok (${v.kind})` : "page has nothing to show"); }
+    if (r.status === 404 || r.status === 410) qvGoneAdd(u);
     else why("qv", r.status >= 300 && r.status < 400 ? "redirect without address" : r.status ? `page http ${r.status}` : "no answer");
     break;
   }

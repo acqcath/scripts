@@ -2,6 +2,7 @@
 // the page. Every check here fails on v281 (no /aiw, no streamed chat, no sentence check).
 import { test, expect } from "bun:test";
 const S = await import("../files/index.js");
+S._setAiwReadMs(1); // task 368: first answers read their top pages first; here the addresses are made up, so no wait for them
 
 const rs = [
   { t: "Golden Gate Bridge history", s: "The Golden Gate Bridge opened in 1937. Chief engineer Joseph Strauss led the work.", u: "https://a.example.com/ggb" },

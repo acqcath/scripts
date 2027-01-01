@@ -184,6 +184,7 @@
     if (route === "prefs") return null;
     if (route === "aiw" && P.ai && !(P.bridge && P.bridge.aiw)) return { t: P.ai, d: 1, x: 0, s: "short" };
     if (route === "needs") return P.bridge && P.bridge.needs ? val(P.bridge.needs) : needs({});
+    if (route === "aiwg" && !(P.bridge && P.bridge.aiwg)) return { g: 1 }; // task 368: the gate says yes (the packs show the page as it was)
     return P.bridge && route in P.bridge ? val(P.bridge[route]) : null;
   };
   window.fetch = async (input, init) => {

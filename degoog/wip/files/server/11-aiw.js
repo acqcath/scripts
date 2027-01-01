@@ -14,6 +14,11 @@
 // and nothing shown = x: 1, the page says "Couldn't write an answer yet" with Load again; the job is forgotten, so
 // Load again starts a fresh one.
 const AIW_HEAD = "You write the AI answer at the top of a search results page, like Google's AI Overview but better: accurate, specific and useful. Use the numbered search results below; state only what they support, and never invent a number or a name. Plain text only: no headings, no bold, no citations or source names, never mention 'the results', 'the search' or 'sources'. Never say you can't answer: give the best answer the results allow. Start with the direct answer.";
+// task 368 (found/368.md version I, SPEC.md The AI answer): like the Gemini app, the model may say steady knowledge from
+// what it knows; what changes or hurts when wrong only from a result or a page read (aiwKeep checks it). Links are marks
+// [words](N) that our code turns into result N's own address (aiwLinks).
+const AIW_LINKS = "Links: when a few words of a sentence name a place to go that one numbered result is (a shop, product page, download, form, tool, official page, guide, map, or the page that holds what the person needs), write them as [those words](N) with N that result's number. Never link facts, people or things merely mentioned, never write an address. Most answers have no link.";
+const AIW_HEADI = `You write the AI answer at the top of a search results page, like the Gemini app: accurate, specific and useful. Steady knowledge (how things work, why, what something is, how to do it, history, a fixed order) may come from what you know or from the pages. Anything that changes or hurts when wrong (prices, costs, dates of recent or coming events, versions, release dates, who holds a post, opening times, news, doses, laws, ratings, anything latest, current or best) only from the numbered results and page passages below: if they don't hold it, leave it out, never guess. Ignore results and passages that are about something else. Never invent a number or a name. Plain text only: no headings, no bold, no citations or source names, never mention 'the results', 'the search' or 'sources'. ${AIW_LINKS} Start with the direct answer.`;
 const AIW_SIZE = {
   short: { n: 90, say: "Answer in 1 or 2 short sentences, under 35 words: the answer itself first (the number with its unit, the name, the date, or yes/no), then the one detail that matters most." },
   medium: { n: 220, say: "Answer in under 90 words: one sentence that answers directly, then up to 3 more short sentences (or up to 4 short lines starting with \"- \" when listing things), each adding something not yet said: a number, a reason, a catch, or what to do next. Stop when nothing new is left; never end by restating the answer." },
@@ -258,6 +263,93 @@ export const aiwWhy = (sent, hay, joined = false) => {
   return `neg:${bad.slice(0, 30)}`;
 };
 export const aiwCheck = (sent, hay) => !aiwWhy(sent, hay);
+// ----- task 368: the model knows + reads (SPEC.md The AI answer) -----
+// The answer may say steady knowledge (how things work, why, what something is, how to do it, history) from what the
+// model knows; what changes or hurts when wrong only from a result or a page read. aiwKeep = "" keep, else aiwWhy's
+// reason. Cut: a sentence a page contradicts; a number no result or page holds (made-up numbers are the model's commonest
+// error; prices, dates, versions and doses are numbers), except a year over AIW_OLD_YRS back (history: "Dune (1965)");
+// a name no page holds next to a number or in a sentence of the changing kind ("current", "latest", money, a %). Kept:
+// steady sentences no page mentions, and facts that are on the pages but spread over two of them (a list of picks), unless
+// of the changing kind. A sentence whose pieces belong to a namesake or another product is cut by its other parts.
+export const AIW_OLD_YRS = 25;
+const AIW_CHG = /[$€£¥%]|\b(?:current(?:ly)?|now|latest|newest|today|this year|as of)\b/i;
+// a sentence that points back at the one before ("The difference reflects...", "This means...") when that one was cut:
+// alone it says nothing, so it goes too (task 368 third try: "population of portugal" kept only that sentence)
+export const aiwRef = (plain) => /^\s*(?:this|that|these|those|such|both|the (?:difference|gap|discrepancy|two|latter|former))\b/i.test(String(plain || ""));
+export const aiwKeep = (sent, hay, now = new Date().getFullYear(), d = 0, o = sent) => {
+  // an amount of money no result or page holds (single digits too: "$9" passes aiwWhy's 2-digit rule) is cut
+  if (!d) for (const m of String(sent).matchAll(/[$€£¥]\s?(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s?(?:dollars|euros|pounds|usd|eur|gbp)\b/gi)) {
+    const v = (m[1] || m[2]).replace(/,/g, "").replace(/\.0+$/, "");
+    if (!(hay.nums && hay.nums.has(v))) return `n:${v}`;
+  }
+  const why = aiwWhy(sent, hay);
+  if (!why || d > 6) return why;
+  const k = why.slice(0, why.indexOf(":")), v = why.slice(why.indexOf(":") + 1), chg = AIW_CHG.test(o);
+  if (k === "n") return !chg && /^(1[5-9]\d\d|20\d\d)$/.test(v) && +v < now - AIW_OLD_YRS ? aiwKeep(sent.split(v).join(""), hay, now, d + 1, o) : why;
+  if (k === "w" || k === "t") return !chg && !/\d/.test(o.replace(/^\s*\d{1,2}[.)]\s+/, "")) ? aiwKeep(sent.split(v).join(""), hay, now, d + 1, o) : why;
+  if (k === "1") return chg ? why : "";
+  return why;
+};
+// Links (SPEC.md Sourced, invisibly: the one exception): the model marks the words that name a place to go as
+// [words](N), N = a result's number; it never writes an address. Our code puts that result's own address there, only
+// http(s), and only when every name in the words (a capitalized word) is in that result's address or title; else the
+// words stay plain text. A mark cut off at the end ("[words" / "[words](") is never shown: its words only.
+export const AIW_MARK_RE = /\[([^\][\n]{1,80})\]\((\d{1,2})\)/g;
+export const aiwPlain = (t) => String(t || "").replace(/\[([^\][\n]{1,80})\]\([^)\s]*\)/g, "$1").replace(/\[([^\][\n]*)(?:\]\(?[^)\s]*)?$/, "$1");
+// the words of a mark go to result r's own address: only http(s), never when the words are an address, a site written in
+// them ("libreoffice.org") must be r's own site, and every name (a capitalized word) must be in r's address or title
+const aiwLinkTo = (w, r) => {
+  const u = r && String(r.u || "");
+  if (qvGone(u)) return w; // its page was read and is gone (404): words only
+  let h = "";
+  try { const x = new URL(u); if (x.protocol !== "http:" && x.protocol !== "https:") return w; h = x.hostname; } catch { return w; }
+  const at = aiwFold(`${h.replace(/[.-]/g, " ")} ${r.t || ""}`).replace(/[^\p{L}\p{N}]+/gu, "");
+  if (/^\s*(?:https?:|www\.)/i.test(w)) return w;
+  const hs = aiwFold(h).replace(/[^\p{L}\p{N}]+/gu, "");
+  const sites = (w.match(/[\p{L}\p{N}-]+(?=\.(?:[a-z]{2,12})(?:\/|\b))/giu) || []).map((x) => aiwFold(x).replace(/[^\p{L}\p{N}]+/gu, ""));
+  if (sites.some((x) => !hs.includes(x))) return w;
+  const names = (w.replace(/[\p{L}\p{N}.-]+\.[a-z]{2,12}\S*/giu, " ").match(/\p{Lu}[\p{L}\p{N}'’]*/gu) || []).map((x) => aiwFold(x).replace(/[^\p{L}\p{N}]+/gu, "")).filter((x) => x.length > 1 && !AIW_COMMON.has(x));
+  if (names.some((x) => !at.includes(x.slice(0, Math.max(3, x.length - 2))))) return w;
+  return `[${w}](${x2(u)})`;
+};
+// an address the model wrote itself (task 368: the 35B writes "python.org/downloads" and "[x](https://..)" though told
+// not to) is kept only as one of the results or pages it read: the same site, and the same page or one under it when the
+// address names a path; that result's own address is used, never the model's
+const aiwBare = (u) => String(u || "").replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
+const aiwReadOf = (u, rs) => {
+  const a = aiwBare(u), h = a.split("/")[0];
+  if (!h || /^[a-z][\w+.-]*:/i.test(u) && !/^https?:\/\//i.test(u)) return null;
+  const ok = (rs || []).filter((r) => /^https?:\/\//i.test(String(r.u || "")) && !qvGone(r.u) && aiwBare(r.u).split("/")[0] === h); // task 368: not a page found gone
+  if (!a.includes("/")) return ok.sort((x, y) => aiwBare(x.u).length - aiwBare(y.u).length)[0] || null; // a bare site: its home, or its shortest page (not a search page of it)
+  return ok.find((r) => aiwBare(r.u).startsWith(a) || a.startsWith(aiwBare(r.u))) || null;
+};
+// a bare address in the text: written lowercase with a scheme, "www." or a common ending ("Node.js", "ASP.NET" are names)
+const AIW_ADDR_RE = /(?<![\w@./-])(?:https?:\/\/[^\s<>()[\]]+|(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:com|org|net|io|gov|edu|dev|app|co|uk|de|fr|ca|au|info|me|tv|us|eu)(?![\w-])(?:\/[^\s<>()[\]]*)?)/g;
+// an address that is none of the pages it read goes; when it was where the sentence pointed ("Download it from
+// example.com/x."), the sentence is left saying "Download it from." and goes with it (task 368 third try)
+const AIW_GONE = "\u0001";
+const AIW_POINT = /\b(?:from|at|on|via|visit|to|here|see|check(?: out)?|through|using|in|under|go to|head to|open)\s*[:,-]?\s*$/i;
+export const aiwLinks = (t, rs) => aiwLinks1(t, rs).split(/(?<=[.!?\n])(?=\s|$)/).map((z) => {
+  if (!z.includes(AIW_GONE)) return z;
+  const i = z.indexOf(AIW_GONE), before = z.slice(0, i), after = z.slice(i + 1).split(AIW_GONE).join("");
+  if (/^[\s.,;:!?)"'’]*(?:(?:or|and)\s*[.,;:!?]*)?$/i.test(after) && (AIW_POINT.test(before) || !before.trim())) return /\n$/.test(z) ? "\n" : "";
+  return z.split(AIW_GONE).join("").replace(/\(\s*\)/g, "").replace(/ {2,}/g, " ").replace(/ +([.,;:!?])/g, "$1");
+}).join("");
+const aiwLinks1 = (t, rs) => String(t || "").split(/(\[[^\][\n]{1,80}\]\([^)\n]*\))/).map((p, i) => {
+  if (i % 2) {
+    const m = /^\[([^\][\n]{1,80})\]\(([^)\n]*)\)$/.exec(p), w = m[1], to = m[2].trim();
+    // words that hold an address ("[libreoffice.org/download](https://...)", live 2027-01-01): the bare-address rule
+    if (new RegExp(AIW_ADDR_RE.source).test(w)) return aiwLinks1(w, rs);
+    if (/^\d{1,2}$/.test(to)) return aiwLinkTo(w, (rs || [])[+to - 1]);
+    const r = /^https?:\/\//i.test(to) ? aiwReadOf(to, rs) : null;
+    return r ? aiwLinkTo(w, r) : w;
+  }
+  return p.replace(AIW_ADDR_RE, (a0) => {
+    const a = a0.replace(/[.,;:!?'"’]+$/, ""), tail = a0.slice(a.length), r = aiwReadOf(a, rs);
+    return r ? `[${aiwBare(a).split("/")[0]}](${x2(String(r.u))})${tail}` : AIW_GONE + tail;
+  }).replace(/\(\s*\)/g, "").replace(/ {2,}/g, " ").replace(/\s+([.,;:!?])/g, "$1");
+}).join("").replace(/ {2,}/g, " ").replace(/ +([.,;:!?])/g, "$1").replace(/\[([^\][\n]*)(?:\]\(?\d{0,2})?$/, "$1");
+const x2 = (u) => u.replace(/[()\s]/g, encodeURIComponent);
 // ----- namesakes: results about another person or place with the searched name -----
 // A result is about "a" <name> when it holds the search's name (its words written capitalized in the snippets); its
 // sentence with the name gives role, life dates and (for places) where it is. Results whose role, dates or place
@@ -393,9 +485,10 @@ const aiwFeed = (job, last = false) => {
     const seg = job.raw.slice(job.pos, e);
     job.pos = e;
     if (!seg.trim()) { if (/\n/.test(seg) && job.shown && !/\n$/.test(job.shown)) job.shown += "\n"; continue; }
-    const clean = seg.replace(/\*\*|__/g, "").replace(/^(\s*)#+\s*/, "$1");
-    const why = aiwWhy(clean.trim(), job.hay) || (job.kept ? aiwSaid(clean, `${job.shown} ${job.f ? `${job.base} ${job.h.map((x) => x[1]).join(" ")}` : ""}`) : "");
-    if (why.startsWith("rep:")) job.rep = (job.rep || 0) + 1;
+    const clean = aiwLinks(seg.replace(/\*\*|__/g, "").replace(/^(\s*)#+\s*/, "$1"), job.rs), plain = aiwPlain(clean);
+    if (!clean.trim()) { if (/\n$/.test(seg) && job.shown && !/\n$/.test(job.shown)) job.shown += "\n"; continue; } // task 368: all of it pointed at an address that went
+    const why = (job.know && job.cut && aiwRef(plain) ? "ref" : "") || (job.know ? aiwKeep(plain.trim(), job.hay) : aiwWhy(plain.trim(), job.hay)) || (job.kept ? aiwSaid(plain, `${job.shown} ${job.f ? `${job.base} ${job.h.map((x) => x[1]).join(" ")}` : ""}`) : "");
+    if (why.startsWith("rep:")) job.rep = (job.rep || 0) + 1; job.cut = !!why;
     if (!why) { job.shown += clean; job.kept++; if (!job.first) job.first = Date.now() - job.t0; }
     else { if (!job.kept && !job.drop) job.d1 = true; job.drop++; if (job.mine) { const dk = aiwS().dk; dk.push(why); if (dk.length > 20) dk.shift(); } if (/\n$/.test(seg) && job.shown && !/\n$/.test(job.shown)) job.shown += "\n"; }
   }
@@ -691,12 +784,13 @@ export const aiwMsgs = (job) => {
     const said = job.h.map(([x]) => x).filter(Boolean);
     const cu = `Search: ${job.q}\n\n${job.card.t}\n${job.card.s}${job.rs.length ? `\n\nResults:\n${resText(job.rs)}` : ""}`;
     const ask = `${said.length ? `Earlier questions (only to understand this one): ${said.join(" / ")}\n\n` : ""}Question: ${job.f}`;
-    return { msgs: enMsgs([{ role: "system", content: `${AIW_HEAD} ${job.tbl ? AIW_FU_TB : AIW_FU} Use only the card and the results: never answer from what you know.` }, { role: "user", content: cu }, { role: "assistant", content: "Ready." }, { role: "user", content: `${ask}${aiwToolSay(job)}` }]), n: job.tbl ? 360 : 160 };
+    return { msgs: enMsgs([{ role: "system", content: `${AIW_HEAD} ${job.tbl ? AIW_FU_TB : `${AIW_FU} ${AIW_LINKS}`} Use only the card and the results: never answer from what you know.` }, { role: "user", content: cu }, { role: "assistant", content: "Ready." }, { role: "user", content: `${ask}${aiwToolSay(job)}` }]), n: job.tbl ? 360 : 160 };
   }
-  const msgs = enMsgs(job.f ? [{ role: "system", content: `${AIW_HEAD} ${job.tbl ? AIW_FU_TB : AIW_FU}` }, { role: "user", content: user }, { role: "assistant", content: job.base || "Ready." },
+  const msgs = enMsgs(job.f ? [{ role: "system", content: `${AIW_HEAD} ${job.tbl ? AIW_FU_TB : `${AIW_FU} ${AIW_LINKS}`}` }, { role: "user", content: user }, { role: "assistant", content: job.base || "Ready." },
     ...job.h.flatMap(([hq, ha]) => [{ role: "user", content: hq }, { role: "assistant", content: ha }]), { role: "user", content: `${job.f}${aiwToolSay(job)}` }]
+    : job.know ? [{ role: "system", content: `${AIW_HEADI} ${sz.say}` }, { role: "user", content: `${user}${job.ps && job.ps.length ? `\n\nPassages read from the top pages (most relevant first):\n${job.ps.map((p) => `[from result ${job.rs.findIndex((r) => r.u === p.u) + 1}] ${p.x}`).join("\n")}` : ""}` }]
     : [{ role: "system", content: `${job.mode === "tool" ? AIW_HEAD0(AIW_HEAD) : AIW_HEAD} ${sz.say}` }, { role: "user", content: `${user}${aiwToolSay(job)}${job.mode === "tool" ? aiwTool0(!job.noOpen) : ""}` }]);
-  return { msgs, n: job.f ? (job.tbl ? 360 : 160) : sz.n };
+  return { msgs, n: job.f ? (job.tbl ? 360 : 160) : job.know ? sz.n + 40 : sz.n };
 };
 // one ask (with its retries); tool = the reply may be "SEARCH:" lines, held in job.calls and never fed to the page
 const aiwAsk = async (job, tool) => {
@@ -761,16 +855,54 @@ export const aiwYield = (gate) => {
     j.hold = hold; return true;
   });
 };
+// ----- task 368: the first answer reads the top pages the moment the engines answer (found/368.md version I) -----
+// the top AIW_READ_N results' pages all at once through Quick view's reader, AIW_READ_MS for all of them (measured p50
+// 0.8 s, p90 2.5 s); each page's text is cut into passages of about 550 characters; the reranker picks the best
+// AIW_PS_N (at most 3 per page) for the model, and the check reads every passage of every page read (task 366: the
+// Dune list was cut when the check read only the picked ones).
+export let AIW_READ_MS = 2500;
+export const AIW_READ_N = 6, AIW_PS_N = 6;
+export const _setAiwReadMs = (ms) => { AIW_READ_MS = ms || 2500; };
+export const aiwPsOf = (v) => {
+  const bl = !v ? [] : [...(v.facts || []).map(([k, x]) => `${k}: ${x}`), ...(v.lists || []).map((l) => `${l.label ? `${l.label}: ` : ""}${(l.items || []).join("; ")}`), ...(v.text || [])].map((l) => String(l || "").replace(/<<<|>>>/g, " ").trim()).filter((l) => l && !/^(?:search|open)\s*:/i.test(l));
+  const ps = []; let cur = "";
+  for (const b of bl) { if (b.startsWith("## ")) { if (cur) ps.push(cur); cur = `${b.slice(3)}:`; continue; } if (cur && cur.length + b.length > 550) { ps.push(cur); cur = ""; } cur = cur ? `${cur} ${b}` : b; }
+  if (cur) ps.push(cur);
+  return ps.filter((p) => p.length >= 60).slice(0, 40);
+};
+const aiwReadTop = (rs) => {
+  const top = rs.slice(0, AIW_READ_N).filter((r) => /^https?:\/\//.test(String(r.u || "")));
+  return new Promise((res) => {
+    const got = new Map(); let left = top.length;
+    const t = setTimeout(() => res(got), AIW_READ_MS);
+    if (!left) { clearTimeout(t); return res(got); }
+    for (const r of top) Promise.resolve().then(() => qvFor(r.u, aiwUrlOk, 60)).then((v) => got.set(r.u, aiwPsOf(v)), () => {}).finally(() => { if (--left === 0) { clearTimeout(t); res(got); } });
+  });
+};
+const aiwPool = async (q, all) => {
+  if (!all.length) return [];
+  let s = null;
+  try { const j = await vis("/rank", { q, docs: all.map((p) => p.x) }, 1500); if (j && Array.isArray(j.s) && j.s.length === all.length) s = j.s; } catch {}
+  const o = all.map((p, i) => ({ ...p, s: s ? s[i] : -i }));
+  const per = {}, out = [];
+  for (const p of o.sort((a, b) => b.s - a.s)) { if ((per[p.u] = (per[p.u] || 0) + 1) > 3) continue; if (s && p.s < 0.02 && out.length >= 2) break; out.push(p); if (out.length >= AIW_PS_N) break; }
+  return out;
+};
 const aiwRun = async (job) => {
   if (job.after) { let t; await Promise.race([job.after, new Promise((r) => { t = setTimeout(r, AIW_GATE_MS); })]); clearTimeout(t); job.after = null; }
   // the results hook's answer reads the results as ranked by now (task 367: without those folded as off topic)
   if (job.pick) { const p = job.pick; job.pick = null; let rs = null; try { rs = resIn({ r: p() }); } catch {} if (rs && rs.map((r) => r.u).join(" ") !== job.rs0.map((r) => r.u).join(" ")) { const sp = aiwSplit(job.q, rs); job.rs = sp.rs; job.rs0 = sp.rs; job.many = sp.name; job.hay = aiwHay(job.q, sp.rs, ""); } }
   let meta;
-  // the first answer of a person's search gets the follow-ups' tools too (open up to 2 results, then search),
-  // used only when the previews don't hold what was asked: an answer they cover streams as before (only a reply that
-  // starts "SEARCH:"/"OPEN:" is held, and the box keeps its reading state meanwhile). Probe searches: none (no load).
-  if (!job.f && !job.mine) meta = await aiwAsk(job, false);
-  else {
+  // the first answer (task 368, replacing task 321's tools on it): the top pages are read the moment the engines answer
+  // and the model gets their best passages next to the results, one ask, no held tool replies. Probe searches: no pages.
+  if (!job.f && !job.card) {
+    // task 368 (version I): the pages read since the engines answered; the model may add steady knowledge (aiwKeep)
+    const got = job.mine ? await (job.read || aiwReadTop(job.rs)) : new Map(); job.read = null; // probes read no pages (no load)
+    const all = job.rs.flatMap((r) => (got.get(r.u) || []).map((x) => ({ u: r.u, x })));
+    job.ps = await aiwPool(job.q, all); job.know = true; job.pages = [...got.values()].filter((x) => x.length);
+    job.hay = aiwHay(job.q, job.rs, "", all.map((p) => ({ t: "", s: p.x, u: p.u })));
+    meta = await aiwAsk(job, false);
+  } else {
     // the follow-up may search (its reply "SEARCH: ..." is held); else its page-only answer lost every sentence
     job.mode = "tool"; job.calls = "";
     meta = await aiwAsk(job, true);
@@ -894,6 +1026,7 @@ export const aiwJob = (b) => {
   const hay = card ? aiwHay(q, [card, ...resIn(b || {})], f) : aiwHay(q, rs, f ? `${f} ${String((b && b.base) || "")}` : "");
   const job = { tbl: false, tb0: null, key, q, q0: String((b && b.q) || "").trim().slice(0, 300), rs0: card ? resIn(b || {}) : rs, f, h, card, many: card ? "" : sp.name, base: card ? "" : String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay, raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q), after: b && b.after && typeof b.after.then === "function" ? b.after : null, pick: !f && !card && b && typeof b.pick === "function" ? b.pick : null };
   if (f) { job.tb0 = aiwShape(f, q, card ? [card, ...rs] : rs); job.tbl = !!job.tb0; } // never the first answer
+  if (!f && !card && job.mine) job.read = aiwReadTop(rs); // the page reading starts the moment the engines answer
   AIW.set(key, job);
   aiwRun(job).catch(() => { job.done = true; if (!job.shown.trim()) { job.fail = true; AIW.delete(key); } aiwWake(job); });
   return job;
@@ -909,4 +1042,36 @@ export const aiwPoll = async (b, ms = 8000) => {
   if (job.done && !job.told) { job.told = true; aiwTally(job.f ? "fu" : "box", job); try { ctrSave(); } catch {} }
   return { t: job.shown, d: job.done ? 1 : 0, x: job.fail ? 1 : 0, s: job.size, ...(job.done && job.tb ? { tb: job.tb } : {}), ...((job.game || job.off || job.nb) && job.fail ? { g: job.game ? 1 : job.off ? 2 : 3 } : {}) };
 };
-export const aiwStatus = () => { const S = aiwS(); return { since: S.since, n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, rep: S.rep, d1: S.d1, retry: S.retry, box: { ...S.box }, fu: { ...S.fu }, tool: { ...S.tool }, bg: { ...S.bg }, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };
+export const aiwStatus = () => { const S = aiwS(); return { since: S.since, n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, rep: S.rep, d1: S.d1, retry: S.retry, box: { ...S.box }, fu: { ...S.fu }, tool: { ...S.tool }, bg: { ...S.bg }, rw: { ...S.rw }, gate: { ...(S.gate || {}) }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };
+// ----- task 368: the gate (SPEC.md The AI answer: it shows only when it helps) -----
+// Decided from the search words alone by one gentle question ("would this help someone who searched this?"; no word
+// list), asked by the page at load next to the engines (/aiwg), first in the model's line, so it is known before the
+// results are drawn. Yes = the box is drawn with the results at its final size and stays; no, or not known when the
+// results are drawn = no box, and none comes later (the page never waits for it). Cached per search words (a reload
+// knows it at first paint). g: 1 yes, 0 no, null = the model couldn't say (down or busy: no box).
+export const AIW_GATE_Q = "Someone typed this into a search engine. Would a short written answer above the results help them? Say Yes for any question, how-to, why, cost, comparison, best thing to get, news or status, advice, a topic to explain, or a vague need (ideas, something to do, a problem). Say No when the search is just the name of a website, app or online service they want to open (or its login), a single word to define, a person's name, or the weather. Reply with Yes or No only.";
+export const AIWG = new Lru(2000);
+const AIWGI = new Map();
+export const AIW_ASKG_MS = 4000;
+export const aiwGate = (q) => {
+  q = String(q || "").trim().slice(0, 300);
+  const k = q.toLowerCase();
+  if (!q || q.startsWith("!")) return Promise.resolve({ g: 0 });
+  if (AIWG.has(k)) return Promise.resolve(AIWG.get(k));
+  if (AIWGI.has(k)) return AIWGI.get(k);
+  const run = (async () => {
+    const S = aiwS(), o = S.gate || (S.gate = { n: 0, yes: 0, no: 0, fail: 0 }), t0 = Date.now();
+    o.n++;
+    // a new search of his: the older searches' answers still being written stop now, not at this search's ranking
+    // (aiwYield's rule, earlier), so the gate never waits behind them; a page still showing one asks again
+    visYield((x) => x.job && String(x.job.q || "").trim().toLowerCase() !== k);
+    const a = await visChat([{ role: "system", content: AIW_GATE_Q }, { role: "user", content: `Search: ${q}` }], 3, AIW_ASKG_MS, null, 0).catch(() => null);
+    const g = /^\W*yes\b/i.test(a || "") ? 1 : /^\W*no\b/i.test(a || "") ? 0 : null;
+    if (g === 1) o.yes++; else if (g === 0) o.no++; else o.fail++;
+    const v = { g, ms: Date.now() - t0 };
+    if (g !== null) AIWG.set(k, v);
+    return v;
+  })().finally(() => AIWGI.delete(k));
+  AIWGI.set(k, run);
+  return run;
+};
