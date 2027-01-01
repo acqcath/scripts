@@ -811,3 +811,4 @@
 {"t":1798828802337,"k":"start","id":"oneapp-trace","h":"0d61a01c0b","m":"sonnet"}
 {"t":1798829785750,"k":"end","id":"368","h":"7de3651511","cost":9.8321,"turns":205,"refused":[],"did":"I fixed the report (⚑) box so that clicking a picture or result while it's open works again, instead of being swallowed. I kept the earlier version I work as it was. I checked the failing control check locally in the press order GitHub used, and all 766 tests pass.","more":[],"say":[],"see":"With ⚑ open and nothing typed, clicking a picture closes the box and opens the picture. Try \"python\" on Images.","out":"done","v":"v644","pr":1446,"worked":true,"min":118.9,"est":90}
 {"t":1798829789323,"k":"start","id":"oneapp-coding","h":"ba118b0241","m":"sonnet"}
+{"t":1798830047568,"k":"pc","id":"pc","busy":false,"ver":"v644"}
