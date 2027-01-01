@@ -102,6 +102,28 @@ test("flag: ⚑ box saves; no count, no send link", async () => {
   ta3.focus();
   box3.querySelector(".ct-flag-x").dispatchEvent(new win.PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
   expect(document.getElementById("ct-flagbox")).toBe(null);
+  // task 368 (controls check on GitHub): a click outside with a mouse closes the box and, nothing typed or picked,
+  // also does what it was aimed at (it only took the focus off the note before); a half-written report only closes
+  const pic = document.createElement("div"); pic.className = "ct-test-pic"; document.body.append(pic);
+  const outClick = async (type) => {
+    await new Promise((r) => setTimeout(r, 40)); // the box listens from the next turn
+    const pd = new win.PointerEvent("pointerdown", { bubbles: true, cancelable: true, pointerType: type });
+    if (pd.pointerType !== type) Object.defineProperty(pd, "pointerType", { value: type }); // happy-dom drops it
+    pic.dispatchEvent(pd);
+    const ck = new win.MouseEvent("click", { bubbles: true, cancelable: true }); let got = false;
+    pic.addEventListener("click", () => { got = true; }, { once: true });
+    pic.dispatchEvent(ck);
+    return { prevented: ck.defaultPrevented, got, open: !!document.getElementById("ct-flagbox") };
+  };
+  await new Promise((r) => setTimeout(r, 650)); // the × tap's own click is eaten for 600 ms (and no draft from above)
+  win.sessionStorage.clear();
+  flag.click(); document.querySelector("#ct-flagbox textarea").focus();
+  expect(await outClick("mouse")).toEqual({ prevented: false, got: true, open: false });
+  flag.click(); const ta4 = document.querySelector("#ct-flagbox textarea"); ta4.focus(); ta4.value = "half a note";
+  expect(await outClick("mouse")).toEqual({ prevented: true, got: false, open: false });
+  // a finger while typing: the keyboard's Done, nothing under it reacts, as before
+  flag.click(); document.querySelector("#ct-flagbox textarea").focus();
+  expect((await outClick("touch")).got).toBe(false);
   await win.happyDOM.close();
 });
 
