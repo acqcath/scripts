@@ -1049,9 +1049,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
  lead "[12] [inches] =" (amount edited in place, unit = a native picker under its own word), the answer in value size
  (tap = the other unit's picker; ⇅ swaps), the rule line. Fixed rows: 24 + 28 + 48 + 18 px, editing moves nothing. */
 .ct-ans-label.ct-cv-head { height: 24px; overflow: hidden; } /* the hover copy mark must not grow the row */
-.ct-cv-lead { display: flex; align-items: center; gap: 6px; height: 28px; margin-top: 6px; font-size: 16px; line-height: 24px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; }
+.ct-cv-lead { display: flex; align-items: center; gap: 6px; height: 28px; margin: 6px 0 0 -2px; padding-left: 2px; font-size: 16px; line-height: 24px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; }
 .ct-cv-n { flex: none; min-width: 2ch; max-width: 12ch; height: 26px; padding: 0 2px; border: 0; border-bottom: 1px dashed var(--text-secondary); border-radius: 0; background: transparent; color: var(--text-primary); font: inherit; font-variant-numeric: tabular-nums; outline: none; field-sizing: content; }
-.ct-cv-nl { flex: none; display: flex; align-self: stretch; align-items: center; padding-right: 6px; margin-right: -6px; cursor: text; } /* the 6 px gap after the amount is its tap area too */
+.ct-cv-nl { flex: none; display: flex; align-self: stretch; align-items: center; padding: 0 6px 0 2px; margin: 0 -6px 0 -2px; cursor: text; } /* the 6 px gap after the amount and 2 px before it are its tap area too (task 371: with degoog's own CSS a one-digit amount was 17 px + 6 = 23 px across; the negative margins keep every pixel where it was) */
 .ct-cv-n:focus { border-bottom: 1px solid var(--text-link); }
 .ct-cv-n.ct-cv-bad { border-bottom-color: var(--ct-bad); }
 .ct-cv-pick { position: relative; display: inline-flex; align-items: center; min-width: 0; cursor: pointer; }
