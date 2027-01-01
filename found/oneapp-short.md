@@ -1,0 +1,1 @@
+queue/found/oneapp-quick.md is a timing and RAM report with no question text, so the "score no lower" check has nothing to score against. I also got no answer from http://127.0.0.1:8080/v1/models, so the 35B may not be running from this worktree. I didn't check the Basalt port further.
