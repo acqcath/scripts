@@ -1,5 +1,5 @@
-// clean-titles v645
-const CT_VER = "v645";
+// clean-titles v646
+const CT_VER = "v646";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -5476,6 +5476,20 @@ const hang = (box) => {
   n.data = n.data.slice(1);
   box.insertBefore(sp, n);
 };
+// A site icon that fails to load (degoog's own swap to a letter doesn't always happen) is a blank outlined square next to
+// the site name, on every tab: the site's letter on the same grey square as degoog's own
+const favGuard = (el, site) => {
+  const fi = el.querySelector("img.result-favicon");
+  if (!fi || fi.dataset.ctFg) return;
+  fi.dataset.ctFg = "1";
+  const letter = () => {
+    if (!fi.isConnected) return;
+    const s = mk("span", "result-favicon result-favicon-fallback", ((site || hostOf(resultUrl(el)) || "").replace(/^www\./, "")[0] || "").toUpperCase());
+    fi.replaceWith(s);
+  };
+  if (fi.complete && fi.getAttribute("src") && !fi.naturalWidth) letter();
+  else fi.addEventListener("error", letter, { once: true });
+};
 const row = (el) => {
   const a = el.querySelector("a.result-title");
   if (!a) return;
@@ -5504,6 +5518,7 @@ const row = (el) => {
       else { const im = mk("img", "result-favicon favicon-hires"); im.alt = ""; im.src = pubFav; fi.replaceWith(im); }
     }
   }
+  favGuard(el, site);
   const fn = u ? forumName(u, site) : "";
   if (fn) {
     site = fn;

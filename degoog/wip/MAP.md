@@ -1215,7 +1215,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `readQuery` :346
   - `junk` :359
 
-## page/02-list.js (717 lines)
+## page/02-list.js (732 lines)
 - **List pass (Web tab): dedupe -> site prefs -> 2 per site with folds, planned by core.js before paint** :2
   - `PSL` :6
   - `saveSites` :15
@@ -1246,12 +1246,13 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `newsPic` :527
   - `picKey` :546
   - `hang` :558
-  - `row` :569
-- **Reply counts on forum rows (server/23-cc)** :672
-  - `comPut` :676
-  - `ccWant` :691
-  - `ccAsk` :696
-  - `aiImg` :716
+  - `favGuard` :571
+  - `row` :583
+- **Reply counts on forum rows (server/23-cc)** :687
+  - `comPut` :691
+  - `ccWant` :706
+  - `ccAsk` :711
+  - `aiImg` :731
 
 ## page/03-images.js (510 lines)
 - **Image AI (ct-vision on the PC's GPU, through this plugin's server)** :5
