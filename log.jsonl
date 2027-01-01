@@ -798,3 +798,4 @@
 {"t":1798823041268,"k":"start","id":"pause-seats","h":"118bd36347","m":"sonnet"}
 {"t":1798824046319,"k":"pc","id":"pc","busy":false,"ver":"v639"}
 {"t":1798824062903,"k":"end","id":"pause-seats","h":"118bd36347","cost":0.7771,"turns":53,"refused":[],"did":"I fixed release() in degoog/runner.js and added a test to runner.test.js. The change was refused because a task may not edit runner.js or its test.","more":[],"say":[],"out":"needs","why":"Run this fix as a system task, which may edit the locked files. The finished change is in the pause-seats worktree: in degoog/runner.js, release() parks a task that waits under another task's pause so it holds no seat, and plan() takes an `idle` list. The test is \"tasks that only wait to release un…","worked":true,"min":17,"est":25,"kept":"kept/pause-seats-118b"}
+{"t":1798824072230,"k":"start","id":"oneapp-short","h":"0ce47f68e2","m":"sonnet"}
