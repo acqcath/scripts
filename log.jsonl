@@ -763,3 +763,4 @@
 {"t":1798779921182,"k":"pc","id":"pc","busy":false,"ver":"v632"}
 {"t":1798779982797,"k":"end","id":"372","h":"0937d9a096","cost":0.8554,"turns":24,"refused":[],"out":"held","why":"You've hit your 5-hour limit · resets 1:10am (America/New_York)","reps":["1798759459613"],"min":2.1,"est":90,"claude":true,"until":1798783860000}
 {"t":1798779986120,"k":"start","id":"oneapp-quick","h":"11363ae6ef","m":"sonnet"}
+{"t":1798780006738,"k":"end","id":"368","h":"999ee308b9","cost":2.5811,"turns":82,"refused":[],"out":"held","why":"You've hit your 5-hour limit · resets 1:10am (America/New_York)","min":12.7,"est":180,"claude":true,"until":1798783860000}
