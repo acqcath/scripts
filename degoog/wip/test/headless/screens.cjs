@@ -84,7 +84,7 @@ const count = (fr, t0, load) => {
   return runs;
 };
 (async () => {
-  const b = await chromium.launch({ executablePath: process.env.CT_CHROME });
+  const b = await require("../chromeopts.cjs").launch(chromium, process.env.CT_CHROME);
   const out = [];
   for (const width of [390, 1280]) {
     const c = await b.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 1 });

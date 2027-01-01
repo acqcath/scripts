@@ -12,6 +12,8 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import { findChrome } from "./findchrome.js";
+import { createRequire } from "node:module";
+const launchChrome = createRequire(import.meta.url)("./chromeopts.cjs").launch;
 const W = path.join(import.meta.dir, "..");
 const tmp = process.env.TMPDIR || os.tmpdir();
 const pwDir = [process.env.CT_PW, path.join(W, "node_modules/playwright-core"), path.join(tmp, "ct-pw/node_modules/playwright-core"), "/tmp/ct-pw/node_modules/playwright-core", "/usr/lib/node_modules/playwright-core", "/opt/node22/lib/node_modules/playwright-core"].find((d) => d && fs.existsSync(d));
@@ -83,7 +85,7 @@ test("Images: the loading tiles have the pictures' columns at 320-1440 px, also 
   const { chromium } = await import(pwDir);
   const shots = process.env.CT_SHOTS || "";
   if (shots) fs.mkdirSync(shots, { recursive: true });
-  const browser = await chromium.launch({ executablePath: chrome, args: ["--no-sandbox"] });
+  const browser = await launchChrome(chromium, chrome);
   try {
     for (const c of [{ w: 320 }, { w: 393 }, { w: 430 }, { w: 768 }, { w: 1440 }, { w: 393, start: 1100 }, { w: 393, hidden: true }]) {
       const { tiles, pics, errors } = await run(browser, { ...c, shots });
@@ -113,7 +115,7 @@ const grid = (src) => {
 };
 test("Images: one loading screen from the first paint until each picture is in", async () => {
   const { chromium } = await import(pwDir);
-  const browser = await chromium.launch({ executablePath: chrome, args: ["--no-sandbox"] });
+  const browser = await launchChrome(chromium, chrome);
   try {
     for (const w of [393, 1440]) {
       const p = await (await browser.newContext({ viewport: { width: w, height: 800 }, deviceScaleFactor: 1 })).newPage();
@@ -168,7 +170,7 @@ const sized = (n) => {
 };
 test("Images: a tile has its picture's shape from the start, nothing moves while slow pictures arrive (task 356)", async () => {
   const { chromium } = await import(pwDir);
-  const browser = await chromium.launch({ executablePath: chrome, args: ["--no-sandbox"] });
+  const browser = await launchChrome(chromium, chrome);
   try {
     for (const w of [390, 1280]) {
       const p = await (await browser.newContext({ viewport: { width: w, height: 800 }, deviceScaleFactor: 1 })).newPage();

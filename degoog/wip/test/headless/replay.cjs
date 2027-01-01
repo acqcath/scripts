@@ -139,7 +139,7 @@ const demo = async (browser) => {
   return saved;
 };
 (async () => {
-  const browser = await chromium.launch(process.env.CT_CHROME ? { executablePath: process.env.CT_CHROME, args: ["--no-sandbox"] } : {});
+  const browser = await require("../chromeopts.cjs").launch(chromium, process.env.CT_CHROME);
   try {
     let f;
     if (process.argv[2] === "--demo") { f = await demo(browser); if (process.argv[3]) fs.writeFileSync(process.argv[3], JSON.stringify(f, null, 1)); console.log(`demo report: ${f.log.ev.length} log entries, bugs it found: ${JSON.stringify((f.snap || []).flatMap((s) => s.bugs))}`); }

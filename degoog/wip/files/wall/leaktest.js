@@ -187,7 +187,7 @@ const main = async () => {
       render: async (kind, html) => {
         if (!browser) return false;
         const url = kind === "picture" ? `http://127.0.0.1:${pp}/app?k=picture&h=${Buffer.from(html).toString("base64url")}` : `http://127.0.0.1:${pp}/frame?h=${Buffer.from(html).toString("base64url")}`;
-        spawnSync(browser, ["--headless=new", "--disable-gpu", "--no-first-run", "--user-data-dir=" + path.join(os.tmpdir(), "ctleak-browser"), "--virtual-time-budget=4000", "--dump-dom", url], { encoding: "utf8", timeout: 20000 });
+        spawnSync(browser, ["--headless=new", "--disable-gpu", "--disable-features=WebRtcHideLocalIpsWithMdns,MediaRouter,DialMediaRouteProvider", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--disable-background-networking", "--disable-component-update", "--no-pings", "--no-first-run", "--user-data-dir=" + path.join(os.tmpdir(), "ctleak-browser"), "--virtual-time-budget=4000", "--dump-dom", url], { encoding: "utf8", timeout: 20000 });
         return true;
       },
       reader: async (u) => (await (await fetch(`${dg}/owui-page`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ urls: [u] }) })).json())[0].page_content,

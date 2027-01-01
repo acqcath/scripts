@@ -273,7 +273,7 @@ const ARM = (i) => {
 
 async function main(chromium, outdir) {
   const t00 = Date.now();
-  const browser = await chromium.launch(process.env.CT_CHROME ? { executablePath: process.env.CT_CHROME, args: ["--no-sandbox"] } : {});
+  const browser = await require("../chromeopts.cjs").launch(chromium, process.env.CT_CHROME);
   const phone = (w) => (w < 768 ? { isMobile: true, hasTouch: true, userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1" } : {});
   // one fresh browser context per page: nothing one press saved (kept rows, the skeleton's guesses) reaches another
   const open = async (width, q, tab) => {
