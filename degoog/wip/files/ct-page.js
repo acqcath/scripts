@@ -1,5 +1,5 @@
-// clean-titles v643
-const CT_VER = "v643";
+// clean-titles v644
+const CT_VER = "v644";
 const CT = (() => {
 // clean-titles core: pure functions (no DOM), shared by the page script and the tests.
 // Everything here runs synchronously before first paint, so it only uses data already in the page.
@@ -6343,6 +6343,7 @@ const fixWith = (e) => { try { const w = globalThis.__ctFIXW, n = String(JSON.pa
 // People also ask likewise (server/12 qsWith, inline.js __ctQSW): results that land before the page's own
 // ask answers still have the box in the pass that draws them
 const qsWith = (e) => { try { const w = globalThis.__ctQSW, n = String(JSON.parse(e.sig).q || "").trim().toLowerCase(); return w && w.has(n) ? w.get(n) : undefined; } catch { return undefined; } };
+const GATEMEM = new Map(); // task 368: the gate per search words, for this tab (a reload knows it at first paint)
 const ready = (route, key) => { const e = early.get(route); return e && e.key === key ? (e.data === undefined && route === "fix" ? (FIXMEM.get(e.sig) ?? fixWith(e)) : e.data === undefined && route === "qs" ? qsWith(e) : route === "kp" ? (kpWith(e) || e.data) : e.data) : undefined; };
 let earlyFor = "";
 const earlyStart = () => {
@@ -6432,6 +6433,14 @@ const earlyStart = () => {
     };
     const pic = SHOW.img !== false && !shaped(q) && (CT.visualQ(q) || visualSeen.has(qHash(q)));
     if (pic) imgGo();
+    // task 368: the AI box's gate (server/11-aiw.js aiwGate), asked now next to the engines; only an answer in hand
+    // when the results are drawn counts (page/09n-place.js aiGate): the results never wait for it
+    if (q && !q.startsWith("!") && !bangFor(q)) { // asked with the AI off too: it also decides the no-card box
+      const e = { key, data: undefined }, k = q.trim().toLowerCase();
+      early.set("aiwg", e);
+      if (GATEMEM.has(k)) e.data = GATEMEM.get(k);
+      else bridge("aiwg", { q }).then((j) => { e.data = j && (j.g === 0 || j.g === 1) ? j.g : null; if (e.data !== null) GATEMEM.set(k, e.data); }, () => { e.data = null; });
+    }
     if (!shaped(q)) {
       const e = { key, data: undefined };
       early.set("needs", e);
@@ -7045,7 +7054,7 @@ const flagCtx = () => {
   try {
     const key = searchId(), fx = ready("fix", key);
     if (fx) { if (fx.fix) why.searched = fx.fix; if (fx.dym) why.dym = fx.dym; if (fx.via) why.fixVia = fx.via; } else why.fix = fx === null ? "none" : "not in hand";
-    why.ai = { on: !!AI_ON.on, wanted: !!aiVal };
+    why.ai = { on: !!AI_ON.on, wanted: !!aiVal, gate: ready("aiwg", searchId()) ?? "late" };
     const rows = [...document.querySelectorAll("#results-list > .result-item")];
     why.scored = `${rows.filter((r) => typeof info(r)?.ai === "number").length}/${rows.length}`;
     const kd = ready("kp", key); why.kp = kd === undefined ? "not in hand" : kd && kd.kp ? (kd.kp.title ? "card" : "meanings only") : "none";
@@ -7408,8 +7417,18 @@ const flagBox = (btn) => {
   // A tap outside while typing only puts the keyboard away (the box stays); otherwise it closes the box
   // A tap outside the box while typing is the keyboard's Done: handled where the finger goes down, so the
   // keyboard goes away at once and nothing under the finger (a link, a result) reacts; the box stays open
-  const outDown = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || e.target.closest?.("#ct-flagbox") || !typing()) return; e.preventDefault(); t.blur(); flagEat = performance.now(); };
-  const outside = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || e.target.closest?.("#ct-flagbox") || btn.contains(e.target)) return; e.preventDefault(); e.stopPropagation(); if (typing()) { t.blur(); return; } close(); };
+  // With a mouse there is no keyboard to put away (the note has focus from the start on a PC). A tap or click outside
+  // (not the keyboard's Done) closes the box, and when nothing is typed or picked it also does what it was aimed at (a
+  // result, a picture: before, it only closed the box or took the focus off the note; found by the controls check)
+  let downType = "";
+  const outDown = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || e.target.closest?.("#ct-flagbox")) return; downType = e.pointerType || ""; if (!typing() || downType === "mouse") return; e.preventDefault(); t.blur(); flagEat = performance.now(); };
+  const outside = (e) => {
+    const b = document.getElementById("ct-flagbox"); if (!b || e.target.closest?.("#ct-flagbox") || btn.contains(e.target)) return;
+    const mouse = downType === "mouse"; downType = "";
+    if (!mouse && typing()) { e.preventDefault(); e.stopPropagation(); t.blur(); return; }
+    if (t.value.trim() || flagPicked(chips)) { e.preventDefault(); e.stopPropagation(); } // a half-written report: the tap only closes it (the draft is kept)
+    close();
+  };
   const place = () => {
     const b = document.getElementById("ct-flagbox");
     if (!b) return;
@@ -7528,7 +7547,8 @@ const flagBox = (btn) => {
   // No overlay: the results stay scrollable behind the box (a report is about them). A tap outside only closes the
   // box; it doesn't also follow a link, so a half-typed note isn't lost by accident.
   document.body.append(box); recBox(box);
-  setTimeout(() => { document.addEventListener("click", outside, true); document.addEventListener("pointerdown", outDown, true); });
+  // only while this box is still up: one closed in the same turn (sent at once) left them on for good, acting on later boxes
+  setTimeout(() => { if (!box.isConnected) return; document.addEventListener("click", outside, true); document.addEventListener("pointerdown", outDown, true); });
   place();
   addEventListener("keydown", esc); addEventListener("resize", place); addEventListener("scroll", place, { passive: true });
   document.addEventListener("touchmove", still, { capture: true, passive: false });
@@ -9571,6 +9591,19 @@ const aiwBlocks = (t) => {
 // Draws t; words past the first `old` fade in one after another
 const aiwDraw = (el, t, old = 0) => {
   let c = 0;
+  // task 368 (SPEC.md Sourced, invisibly: the one exception): the server sends a link as [words](address), the address
+  // its own code put there (a page or result the model read, by number); drawn as a link in the text's own size and
+  // weight, opened the way a result is. Anything else in that shape (not http/https) and a half-written mark at the end
+  // ("[words", "[words](") show their words only: the brackets are never seen.
+  const linked = (s, into) => {
+    const re = /\[([^\][\n]{1,80})\]\(([^)\s]*)\)/g;
+    let at = 0;
+    for (let m; (m = re.exec(s));) {
+      words(s.slice(at, m.index), into); at = re.lastIndex;
+      if (/^https?:\/\/[^\s"<>]+$/i.test(m[2])) { const l = mk("a", "ct-aiw-a"); l.href = m[2]; l.rel = "noopener"; words(m[1], l); into.append(l); } else words(m[1], into);
+    }
+    words(s.slice(at).replace(/\[([^\][\n]*)(?:\]\(?[^)\s]*)?$/, "$1"), into);
+  };
   const words = (s, into) => {
     for (const part of s.split(/(\s+)/)) {
       if (!part) continue;
@@ -9581,10 +9614,13 @@ const aiwDraw = (el, t, old = 0) => {
       into.append(w);
     }
   };
+  // steps are numbered after the check (task 368): a step it cut never leaves "2, 4"; a list the model starts again at 1
+  // starts at 1, any other number goes on from the last step (a sentence between steps 2 and 3 doesn't restart at 1)
+  let k = 0;
   const nodes = aiwBlocks(t).map((b) => {
-    if (b.k === "p") { const p = mk("p", "ct-aiw-p"); words(b.items[0], p); return p; }
+    if (b.k === "p") { const p = mk("p", "ct-aiw-p"); linked(b.items[0], p); return p; }
     const l = mk(b.k, `ct-aiw-${b.k}`);
-    b.items.forEach((it, i) => { const li = mk("li", ""); if (b.n) li.value = b.n[i]; words(it, li); l.append(li); });
+    b.items.forEach((it, i) => { const li = mk("li", ""); if (b.n) li.value = k = b.n[i] === 1 ? 1 : k + 1; linked(it, li); l.append(li); });
     return l;
   });
   el.replaceChildren(...nodes);
@@ -9626,6 +9662,9 @@ const aiwFit = (w) => {
   } catch {}
   const v = `${Math.max(0, Math.round(cut))}px`;
   if (tx.style.getPropertyValue("--ct-aiw-cut") !== v) tx.style.setProperty("--ct-aiw-cut", v);
+  // one line above Show more (a short answer on a phone): that line stays readable, not faded whole (task 368 third try)
+  const f = cut < 2 * AIW_LH ? "4px" : "28px";
+  if (tx.style.getPropertyValue("--ct-aiw-fade") !== f) tx.style.setProperty("--ct-aiw-fade", f);
 };
 // the AI box says it is AI at once: "✦ AI answer" (15 px, 600, link blue, the ✦ 20 px), never a small ✦
 // before the first word
@@ -9851,6 +9890,9 @@ const endOf = (el) => {
   for (let x = n.nextElementSibling; x && (x.classList.contains("ct-fold") || x.classList.contains("ct-grouped") || x.classList.contains("result-item") && (x.hidden || x.style.display === "none")); x = x.nextElementSibling) n = x;
   return n;
 };
+// task 368 (SPEC.md The AI answer): the AI box only when the gate said yes by the time the results are drawn; no, or not
+// known yet = no box, and none comes later (this pass runs once per search with the results)
+const aiGate = (key) => ready("aiwg", key) === 1;
 const ansPass = () => {
   const g = document.getElementById("at-a-glance");
   if (!g) return;
@@ -9862,7 +9904,7 @@ const ansPass = () => {
     ansVal = webTab && page <= 1 && SHOW.ans !== false ? CT.answer(q, Date.now(), { fx: FX }) : null;
     // a card that is not worth the box (CT.cardUseful) is never drawn: the AI answer has it, before paint
     if (ansVal && CT.cardUseful(ansVal, q, { off: liveOff })) ansVal = null;
-    aiVal = webTab && page <= 1 && !ansVal && aiWanted(q);
+    aiVal = webTab && page <= 1 && !ansVal && aiWanted(q) && aiGate(key); // reserved at first paint only when the gate is known
     g.querySelectorAll(".ct-ans, .ct-ai").forEach((x) => x.remove());
     document.querySelectorAll("#results-list > .ct-ans").forEach((x) => x.remove());
   }
@@ -9909,8 +9951,10 @@ const ansPass = () => {
     // answers above don't cover gets the top box (one fixed size), opened on loading lines, then the at-a-glance facts
     // for the format that fits the search (gone v349); no facts -> the AI's answer; no AI -> this line.
     if (!ansVal && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && page <= 1
-      && !(aiVal && SHOW.kp !== false && prodEarly(key)) && !cmdShown(g))
+      && !(aiVal && SHOW.kp !== false && prodEarly(key)) && !cmdShown(g) && aiGate(key))
       ansVal = { kind: "nosnip", label: "At a glance", value: "No quick answer in these results", detail: "" };
+    // task 368: no card and the gate said yes by now: the AI spot is drawn in this pass, with the results
+    if (!ansVal && !aiVal && webTab && page <= 1 && aiWanted(q) && aiGate(key)) aiVal = true;
   }
   // An answer or snippet found in the results pass takes the AI spot (same pass, before paint: nothing moves)
   if (ansVal && aiVal) { aiVal = false; g.querySelectorAll(".ct-ai").forEach((x) => x.remove()); }

@@ -101,7 +101,7 @@ const flagCtx = () => {
   try {
     const key = searchId(), fx = ready("fix", key);
     if (fx) { if (fx.fix) why.searched = fx.fix; if (fx.dym) why.dym = fx.dym; if (fx.via) why.fixVia = fx.via; } else why.fix = fx === null ? "none" : "not in hand";
-    why.ai = { on: !!AI_ON.on, wanted: !!aiVal };
+    why.ai = { on: !!AI_ON.on, wanted: !!aiVal, gate: ready("aiwg", searchId()) ?? "late" };
     const rows = [...document.querySelectorAll("#results-list > .result-item")];
     why.scored = `${rows.filter((r) => typeof info(r)?.ai === "number").length}/${rows.length}`;
     const kd = ready("kp", key); why.kp = kd === undefined ? "not in hand" : kd && kd.kp ? (kd.kp.title ? "card" : "meanings only") : "none";
@@ -464,8 +464,18 @@ const flagBox = (btn) => {
   // A tap outside while typing only puts the keyboard away (the box stays); otherwise it closes the box
   // A tap outside the box while typing is the keyboard's Done: handled where the finger goes down, so the
   // keyboard goes away at once and nothing under the finger (a link, a result) reacts; the box stays open
-  const outDown = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || e.target.closest?.("#ct-flagbox") || !typing()) return; e.preventDefault(); t.blur(); flagEat = performance.now(); };
-  const outside = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || e.target.closest?.("#ct-flagbox") || btn.contains(e.target)) return; e.preventDefault(); e.stopPropagation(); if (typing()) { t.blur(); return; } close(); };
+  // With a mouse there is no keyboard to put away (the note has focus from the start on a PC). A tap or click outside
+  // (not the keyboard's Done) closes the box, and when nothing is typed or picked it also does what it was aimed at (a
+  // result, a picture: before, it only closed the box or took the focus off the note; found by the controls check)
+  let downType = "";
+  const outDown = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || e.target.closest?.("#ct-flagbox")) return; downType = e.pointerType || ""; if (!typing() || downType === "mouse") return; e.preventDefault(); t.blur(); flagEat = performance.now(); };
+  const outside = (e) => {
+    const b = document.getElementById("ct-flagbox"); if (!b || e.target.closest?.("#ct-flagbox") || btn.contains(e.target)) return;
+    const mouse = downType === "mouse"; downType = "";
+    if (!mouse && typing()) { e.preventDefault(); e.stopPropagation(); t.blur(); return; }
+    if (t.value.trim() || flagPicked(chips)) { e.preventDefault(); e.stopPropagation(); } // a half-written report: the tap only closes it (the draft is kept)
+    close();
+  };
   const place = () => {
     const b = document.getElementById("ct-flagbox");
     if (!b) return;
@@ -584,7 +594,8 @@ const flagBox = (btn) => {
   // No overlay: the results stay scrollable behind the box (a report is about them). A tap outside only closes the
   // box; it doesn't also follow a link, so a half-typed note isn't lost by accident.
   document.body.append(box); recBox(box);
-  setTimeout(() => { document.addEventListener("click", outside, true); document.addEventListener("pointerdown", outDown, true); });
+  // only while this box is still up: one closed in the same turn (sent at once) left them on for good, acting on later boxes
+  setTimeout(() => { if (!box.isConnected) return; document.addEventListener("click", outside, true); document.addEventListener("pointerdown", outDown, true); });
   place();
   addEventListener("keydown", esc); addEventListener("resize", place); addEventListener("scroll", place, { passive: true });
   document.addEventListener("touchmove", still, { capture: true, passive: false });

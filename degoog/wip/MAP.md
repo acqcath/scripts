@@ -105,7 +105,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `islandOf` :621
   - `kpRun` :627
 
-## server/04-pages.js (625 lines)
+## server/04-pages.js (630 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
   - `archSave` :8
   - `archFind` :10
@@ -144,33 +144,35 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `hostMark` :330
   - `blkStatus` :341
   - `_blkReset` :342
-  - `qvFor` :343
-  - `ldNum` :368
-  - `metaTag` :369
-  - `ldImg` :370
-  - `ldOffers` :372
-  - `productFrom` :384
-  - `nameKey` :402
-  - `pgUrl` :409
-  - `listPrice` :410
-  - `shopPrice` :414
-  - `productMerge` :428
-  - `pageHtml` :454
-  - `productFor` :476
-  - `ldFor` :489
-  - `recipeRow` :493
-  - `recipeList` :504
-  - `filmRating` :510
-  - `filmRatings` :520
-  - `productRun` :522
-  - `starLine` :574
-  - `starsFor` :580
-- **Glance card source for software: a top result that IS a repo (packages and papers were cut)** :592
-  - `srcKind` :595
-  - `ago` :601
-  - `num` :602
-  - `srcCard` :603
-  - `srcFor` :610
+  - `qvGone` :345
+  - `qvGoneAdd` :346
+  - `qvFor` :347
+  - `ldNum` :373
+  - `metaTag` :374
+  - `ldImg` :375
+  - `ldOffers` :377
+  - `productFrom` :389
+  - `nameKey` :407
+  - `pgUrl` :414
+  - `listPrice` :415
+  - `shopPrice` :419
+  - `productMerge` :433
+  - `pageHtml` :459
+  - `productFor` :481
+  - `ldFor` :494
+  - `recipeRow` :498
+  - `recipeList` :509
+  - `filmRating` :515
+  - `filmRatings` :525
+  - `productRun` :527
+  - `starLine` :579
+  - `starsFor` :585
+- **Glance card source for software: a top result that IS a repo (packages and papers were cut)** :597
+  - `srcKind` :600
+  - `ago` :606
+  - `num` :607
+  - `srcCard` :608
+  - `srcFor` :615
 
 ## server/05-cal.js (130 lines)
   - `calSparql` :12
@@ -373,7 +375,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `usedBy` :1070
   - `meantSwap` :1077
 
-## server/08-vision.js (425 lines)
+## server/08-vision.js (426 lines)
   - `_setVis` :6
   - `vis` :7
   - `visDown` :17
@@ -384,44 +386,44 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `visChatName` :55
   - `bBody` :57
   - `visChat` :59
-  - `visChatReady` :73
-  - `linePump` :94
-  - `lineTake` :103
-  - `lineGive` :110
-  - `lineStatus` :111
-  - `_lineReset` :112
-  - `visYield` :114
-  - `visChatStream` :117
-  - `embFor` :177
-  - `f16` :194
-  - `dot` :202
-  - `ctxWalk` :208
-  - `ctxFor` :216
-  - `meanTexts` :243
-  - `meanPlace` :259
-  - `meanNewOf` :271
-  - `meanSort` :281
-  - `meanAt` :298
-  - `meanShares` :312
-  - `meanDef` :314
-  - `meanRows` :321
-  - `meanHost` :329
-  - `meanScores` :333
-  - `meanOtherLead` :350
-  - `meanNear` :358
-  - `bodyOf` :365
-  - `selfUrl` :369
-  - `qOf` :371
-  - `jsonOut` :372
-  - `stripT` :379
-  - `sentences` :380
-  - `doiPrefixOf` :384
-  - `doihLoad` :390
-  - `doihSave` :391
-  - `doiLanding` :392
-  - `doiHostAsk` :398
-  - `favFor` :412
-  - `doiNames` :416
+  - `visChatReady` :74
+  - `linePump` :95
+  - `lineTake` :104
+  - `lineGive` :111
+  - `lineStatus` :112
+  - `_lineReset` :113
+  - `visYield` :115
+  - `visChatStream` :118
+  - `embFor` :178
+  - `f16` :195
+  - `dot` :203
+  - `ctxWalk` :209
+  - `ctxFor` :217
+  - `meanTexts` :244
+  - `meanPlace` :260
+  - `meanNewOf` :272
+  - `meanSort` :282
+  - `meanAt` :299
+  - `meanShares` :313
+  - `meanDef` :315
+  - `meanRows` :322
+  - `meanHost` :330
+  - `meanScores` :334
+  - `meanOtherLead` :351
+  - `meanNear` :359
+  - `bodyOf` :366
+  - `selfUrl` :370
+  - `qOf` :372
+  - `jsonOut` :373
+  - `stripT` :380
+  - `sentences` :381
+  - `doiPrefixOf` :385
+  - `doihLoad` :391
+  - `doihSave` :392
+  - `doiLanding` :393
+  - `doiHostAsk` :399
+  - `favFor` :413
+  - `doiNames` :417
 
 ## server/08a-ai.js (42 lines)
 - **AI ask: English-only rule, own client (AICL), ct-vision fallback** :2
@@ -609,78 +611,92 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (916 lines)
+## server/11-aiw.js (1081 lines)
 - **The AI answer, streamed and checked (SPEC.md AI answer)** :2
-  - `aiwS` :32
-  - `aiwTally` :37
-  - `numIn` :44
-  - `aiwWs` :55
-  - `aiwWsHas` :57
-  - `aiwNegAt` :58
-  - `aiwHasNeg` :59
-  - `aiwClauses` :60
-  - `aiwStem` :61
-  - `aiwOpp` :90
-  - `aiwTitles` :92
-  - `aiwSents` :105
-  - `aiwNear` :116
-  - `aiwQty` :135
-  - `aiwDiffs` :139
-  - `aiwWhy` :151
-  - `aiwCheck` :260
-  - `aiwWho` :282
-  - `aiwClash` :296
-  - `aiwSplit` :305
-  - `aiwHay` :332
-  - `aiwCut` :346
-- **the AI answer never says the same thing twice** :360
-  - `aiwSaidWs` :374
-  - `aiwSaidSt` :376
-  - `aiwSaid` :378
-  - `aiwFeed` :389
-  - `aiwWake` :403
-  - `aiwOwn` :407
-- **a follow-up may search the web (Gemini's way: the model calls search as a tool)** :416
-  - `aiwTool` :431
-  - `aiwTool0` :436
-  - `AIW_HEAD0` :438
-  - `aiwMust` :440
-  - `aiwPageSay` :443
-  - `aiwToolSay` :453
-  - `aiwToolSay0` :454
-  - `aiwToolQ` :460
-  - `aiwSearchSelf` :461
-  - `_setAiwSearch` :470
-  - `owuiSearch` :474
-  - `aiwOpens` :483
-  - `aiwPageText` :486
-  - `owuiPages` :495
-  - `_setAiwRead` :505
-  - `aiwReadAll` :508
-  - `aiwCalls` :518
-  - `aiwTok` :519
-  - `aiwIsName` :522
-  - `aiwSq` :534
-  - `aiwSearchAll` :563
-- **a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups)** :575
-  - `aiwList` :588
-  - `aiwNamed` :591
-  - `aiwShape` :593
-  - `aiwTblSay` :618
-  - `aiwTblParse` :625
-  - `aiwCw` :633
-  - `aiwCell` :636
-  - `aiwTblMake` :649
-  - `aiwTblEnd` :670
-  - `aiwMsgs` :686
-  - `aiwAsk` :705
-  - `aiwFresh` :746
-  - `aiwYield` :756
-  - `aiwRun` :767
-  - `aiwCard` :879
-  - `aiwJob` :885
-  - `aiwPoll` :905
-  - `aiwStatus` :915
+  - `aiwS` :37
+  - `aiwTally` :42
+  - `numIn` :49
+  - `aiwWs` :60
+  - `aiwWsHas` :62
+  - `aiwNegAt` :63
+  - `aiwHasNeg` :64
+  - `aiwClauses` :65
+  - `aiwStem` :66
+  - `aiwOpp` :95
+  - `aiwTitles` :97
+  - `aiwSents` :110
+  - `aiwNear` :121
+  - `aiwQty` :140
+  - `aiwDiffs` :144
+  - `aiwWhy` :156
+  - `aiwCheck` :265
+  - `aiwRef` :278
+  - `aiwKeep` :279
+  - `aiwPlain` :298
+  - `aiwLinkTo` :301
+  - `aiwBare` :318
+  - `aiwReadOf` :319
+  - `aiwLinks` :332
+  - `aiwLinks1` :338
+  - `x2` :352
+  - `aiwWho` :374
+  - `aiwClash` :388
+  - `aiwSplit` :397
+  - `aiwHay` :424
+  - `aiwCut` :438
+- **the AI answer never says the same thing twice** :452
+  - `aiwSaidWs` :466
+  - `aiwSaidSt` :468
+  - `aiwSaid` :470
+  - `aiwFeed` :481
+  - `aiwWake` :496
+  - `aiwOwn` :500
+- **a follow-up may search the web (Gemini's way: the model calls search as a tool)** :509
+  - `aiwTool` :524
+  - `aiwTool0` :529
+  - `AIW_HEAD0` :531
+  - `aiwMust` :533
+  - `aiwPageSay` :536
+  - `aiwToolSay` :546
+  - `aiwToolSay0` :547
+  - `aiwToolQ` :553
+  - `aiwSearchSelf` :554
+  - `_setAiwSearch` :563
+  - `owuiSearch` :567
+  - `aiwOpens` :576
+  - `aiwPageText` :579
+  - `owuiPages` :588
+  - `_setAiwRead` :598
+  - `aiwReadAll` :601
+  - `aiwCalls` :611
+  - `aiwTok` :612
+  - `aiwIsName` :615
+  - `aiwSq` :627
+  - `aiwSearchAll` :656
+- **a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups)** :668
+  - `aiwList` :681
+  - `aiwNamed` :684
+  - `aiwShape` :686
+  - `aiwTblSay` :711
+  - `aiwTblParse` :718
+  - `aiwCw` :726
+  - `aiwCell` :729
+  - `aiwTblMake` :742
+  - `aiwTblEnd` :763
+  - `aiwMsgs` :779
+  - `aiwAsk` :799
+  - `aiwFresh` :840
+  - `aiwYield` :850
+  - `_setAiwReadMs` :868
+  - `aiwPsOf` :869
+  - `aiwReadTop` :876
+  - `aiwPool` :885
+  - `aiwRun` :894
+  - `aiwCard` :1011
+  - `aiwJob` :1017
+  - `aiwPoll` :1038
+  - `aiwStatus` :1048
+  - `aiwGate` :1059
 
 ## server/11-rank.js (1192 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
@@ -818,7 +834,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :167
   - `globalThis.__ctStatusSoon` :168
 
-## server/12-routes.js (764 lines)
+## server/12-routes.js (770 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `qsFor` :19
@@ -830,58 +846,59 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - route `/fixednews` :140
   - route `/vis` :151
   - route `/status` :163
-  - route `/needs` :174
-  - route `/seen` :187
-  - route `/aiw` :195
-  - route `/owui` :201
-  - route `/owui-page` :207
-  - route `/speed` :213
-  - route `/cut` :219
-  - route `/rank` :225
-  - route `/near` :235
-  - route `/pick` :246
-  - route `/fix` :257
-  - route `/qs` :270
-  - route `/relay` :279
-  - route `/boot` :299
-  - route `/sites` :311
-  - route `/why` :329
-  - route `/wd` :334
-  - route `/product` :343
-  - route `/qv` :359
-  - route `/qvs` :367
-  - route `/arch` :376
-  - route `/rel` :385
-  - route `/ch` :394
-  - route `/cc` :402
-  - route `/kp` :410
-  - route `/ctx` :419
-  - route `/sports` :430
-  - route `/wx` :439
-  - route `/food` :448
-  - route `/cal` :460
-  - route `/cst` :469
-  - route `/dict` :478
-  - route `/dicta` :487
-  - route `/fxh` :496
-  - route `/stk` :509
-  - route `/cmu` :517
-  - route `/eol` :525
-  - route `/aiimg` :535
-  - route `/seo` :545
-  - route `/history` :556
-  - route `/gallery` :562
-  - route `/import` :572
-  - route `/delete` :578
-  - route `/refind` :584
-  - route `/rec` :590
-  - route `/prefs` :595
-  - route `/spd` :601
-  - route `/rkp` :607
-  - route `/perf` :613
-  - route `/learn` :629
-  - route `/yt` :642
-  - route `/hd` :652
+  - route `/aiwg` :174
+  - route `/needs` :180
+  - route `/seen` :193
+  - route `/aiw` :201
+  - route `/owui` :207
+  - route `/owui-page` :213
+  - route `/speed` :219
+  - route `/cut` :225
+  - route `/rank` :231
+  - route `/near` :241
+  - route `/pick` :252
+  - route `/fix` :263
+  - route `/qs` :276
+  - route `/relay` :285
+  - route `/boot` :305
+  - route `/sites` :317
+  - route `/why` :335
+  - route `/wd` :340
+  - route `/product` :349
+  - route `/qv` :365
+  - route `/qvs` :373
+  - route `/arch` :382
+  - route `/rel` :391
+  - route `/ch` :400
+  - route `/cc` :408
+  - route `/kp` :416
+  - route `/ctx` :425
+  - route `/sports` :436
+  - route `/wx` :445
+  - route `/food` :454
+  - route `/cal` :466
+  - route `/cst` :475
+  - route `/dict` :484
+  - route `/dicta` :493
+  - route `/fxh` :502
+  - route `/stk` :515
+  - route `/cmu` :523
+  - route `/eol` :531
+  - route `/aiimg` :541
+  - route `/seo` :551
+  - route `/history` :562
+  - route `/gallery` :568
+  - route `/import` :578
+  - route `/delete` :584
+  - route `/refind` :590
+  - route `/rec` :596
+  - route `/prefs` :601
+  - route `/spd` :607
+  - route `/rkp` :613
+  - route `/perf` :619
+  - route `/learn` :635
+  - route `/yt` :648
+  - route `/hd` :658
 
 ## server/13-eval.js (218 lines)
   - `_evalUrls` :23
@@ -1270,7 +1287,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `handle` :480
   - `scan` :489
 
-## page/04-early.js (449 lines)
+## page/04-early.js (458 lines)
   - `bangFor` :7
   - `markDrawn` :28
 - **Speed, measured where Alex waits** :36
@@ -1288,12 +1305,12 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `kpWith` :203
   - `fixWith` :207
   - `qsWith` :210
-  - `ready` :211
-  - `earlyStart` :213
-  - `nearWord` :324
-  - `lower` :335
-  - `wordsOf` :336
-  - `extras` :338
+  - `ready` :212
+  - `earlyStart` :214
+  - `nearWord` :333
+  - `lower` :344
+  - `wordsOf` :345
+  - `extras` :347
 
 ## page/05-sites-tools.js (362 lines)
 - **Site choices, People also ask, and search Tools** :2
@@ -1311,7 +1328,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `tabSee` :303
   - `tools` :309
 
-## page/06-flag.js (733 lines)
+## page/06-flag.js (744 lines)
   - `flagPage` :9
   - `flagTop` :27
   - `flagGlance` :42
@@ -1332,26 +1349,26 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `shotSend` :424
   - `curType` :436
   - `flagBox` :438
-  - `flagPick` :605
-  - `flagPicked` :606
-  - `flagCatOf` :607
-  - `flagRefused` :608
-- **Outbox: what you sent never fails because degoog is restarting for an update** :623
-  - `outStored` :629
-  - `outAll` :630
-  - `outSave` :631
-  - `outAdd` :633
-  - `outDrop` :638
-  - `post` :644
-  - `outFlush` :651
-  - `outNow` :670
-  - `flagPlace` :674
-  - `flagBtn` :689
-- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :706
-  - `fixedNote` :710
-  - `globalThis.__ctSnap` :730
-  - `globalThis.__ctLog` :731
-  - `globalThis.__ctRecBugs` :732
+  - `flagPick` :616
+  - `flagPicked` :617
+  - `flagCatOf` :618
+  - `flagRefused` :619
+- **Outbox: what you sent never fails because degoog is restarting for an update** :634
+  - `outStored` :640
+  - `outAll` :641
+  - `outSave` :642
+  - `outAdd` :644
+  - `outDrop` :649
+  - `post` :655
+  - `outFlush` :662
+  - `outNow` :681
+  - `flagPlace` :685
+  - `flagBtn` :700
+- **"Fixed" note: the first time degoog is opened anywhere after a release fixed your report** :717
+  - `fixedNote` :721
+  - `globalThis.__ctSnap` :741
+  - `globalThis.__ctLog` :742
+  - `globalThis.__ctRecBugs` :743
 
 ## page/07-layout.js (335 lines)
 - **Space between the parts of the page** :2
@@ -1508,32 +1525,33 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `litUp` :210
   - `aiOpen` :250
 
-## page/09m-ai-answer.js (321 lines)
+## page/09m-ai-answer.js (340 lines)
 - **The AI answer box (SPEC.md AI answer)** :2
   - `aiwRun` :21
   - `aiwBlocks` :37
   - `aiwDraw` :52
-  - `aiwTable` :77
-  - `aiwWords` :91
-  - `aiwFit` :92
-  - `aiwHead` :112
-  - `askForm` :113
-  - `aiwBox` :122
-  - `aiwAsk` :144
-  - `aiwOffT` :172
-  - `aiwFail` :173
-  - `aiwOn` :185
-  - `aiwFollow` :234
-- **the facts box's "Ask a follow-up" (SPEC.md The card, The AI answer)** :247
-  - `factsAsk` :253
-  - `factsFollow` :264
+  - `aiwTable` :93
+  - `aiwWords` :107
+  - `aiwFit` :108
+  - `aiwHead` :131
+  - `askForm` :132
+  - `aiwBox` :141
+  - `aiwAsk` :163
+  - `aiwOffT` :191
+  - `aiwFail` :192
+  - `aiwOn` :204
+  - `aiwFollow` :253
+- **the facts box's "Ask a follow-up" (SPEC.md The card, The AI answer)** :266
+  - `factsAsk` :272
+  - `factsFollow` :283
 
-## page/09n-place.js (109 lines)
+## page/09n-place.js (114 lines)
   - `fitAll` :3
   - `endOf` :9
-  - `ansPass` :14
-  - `within` :97
-  - `ansCopy` :99
+  - `aiGate` :16
+  - `ansPass` :17
+  - `within` :102
+  - `ansCopy` :104
 
 ## page/09o-only.js (29 lines)
   - `onlyPass` :6
@@ -2119,9 +2137,9 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `decode` :9
   - `call` :11
 
-## demo.js (217 lines)
+## demo.js (218 lines)
 
-## custom.css (1492 lines)
+## custom.css (1495 lines)
 - Catppuccin Mocha colors :1
 - DESCRIPTION SIZE :30
 - Lines a description may use (every tab, results and answer blocks) :31
@@ -2262,14 +2280,15 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - meta :1363
 - ===== The AI answer box (SPEC :1366
 - a card that is not the AI answer never shows an AI box (no switch) :1373
-- the arrow looks 32 px but its touch area is 44 x 44 :1422
-- (SPEC :1427
-- (a) ⚑ "the more toggle is too big and attention-grabbing :1430
-- (e) ⚑ "AI request failed" on a site :1445
-- (a) the quiet Show more has no fill :1449
-- the picture card (SPEC :1458
-- ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1467
-- (SPEC :1482
+- task 368 :1385
+- the arrow looks 32 px but its touch area is 44 x 44 :1425
+- (SPEC :1430
+- (a) ⚑ "the more toggle is too big and attention-grabbing :1433
+- (e) ⚑ "AI request failed" on a site :1448
+- (a) the quiet Show more has no fill :1452
+- the picture card (SPEC :1461
+- ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC :1470
+- (SPEC :1485
 
 ## vision/app.py (187 lines)
   - `give_back` :21

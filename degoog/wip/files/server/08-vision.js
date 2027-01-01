@@ -59,7 +59,8 @@ const bBody = (messages, maxTokens, stream) => JSON.stringify({ model: BMODEL, m
 export const visChat = async (messages, maxTokens = 300, ms = 60000, meta = null, pri = 2) => {
   if ((await basState()) === "game") return null;
   const end = Date.now() + ms;
-  if (!(await lineTake(pri, Date.now(), AbortSignal.timeout(ms)))) return null; // task r20261231: a background ask, behind the box (task 373: pri -1 = a typed pill, first in line)
+  if (pri === 0) for (const o of RUN) if (o.pri > 0 && !o.pre) { o.pre = true; o.ac.abort(); } // task 368: the gate goes first (background asks again later)
+  if (!(await lineTake(pri, Date.now(), AbortSignal.timeout(ms)))) return null; // task r20261231: a background ask, behind the box (task 373: pri -1 = a typed pill, first in line; task 368: the gate is pri 0)
   try {
     const t0 = Date.now();
     const r = await fetch(BAS + "/v1/chat/completions", { method: "POST", headers: bHead(), body: bBody(messages, maxTokens, false), signal: AbortSignal.timeout(Math.max(pri < 0 ? 1 : 1000, end - Date.now())) }); // a typed pill (pri < 0): its slot is given back at its own 0.7 s
