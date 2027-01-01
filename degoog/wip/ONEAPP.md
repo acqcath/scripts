@@ -10,8 +10,10 @@ chat page) goes once it is not needed. The app = Open WebUI (`files/chatapp.ps1`
 - Overnight jobs: the app's own automations, one at a time.
 
 ## Left, in order
-1. Quick mode's word-picking settings: the PC test decides (`$chatSeed`, row `qwen4`; change an existing row only if it still equals the
-   old seed). Context 131072 instead of 65536: 5% slower when measured (found/318), worth it only if the coding test needs it.
+1. Done 2027-01-01, nothing changed: quick mode's settings were a tie on the PC (160 asks each: as now 155 right, the maker's 158, without
+   its penalty 156, cooler 157). Context 131072 instead of 65536: 5% slower when measured (found/318), worth it only if the coding
+   test needs it. A long page's text starts with its menus (Wikipedia's languages, python.org's navigation) and is cut at 24,000
+   letters: drop those in `pageAll`.
 2. The wall, before the app may touch the PC (one admin paste from him, with a restart): a second Windows account without admin
    rights for the helper; no direct internet for it, only the model and degoog; it opens only links that came from a search or that
    he pasted; undo copies its account can't delete; it asks before installs, admin changes, sending or posting. It stays off until
@@ -32,3 +34,5 @@ chat page) goes once it is not needed. The app = Open WebUI (`files/chatapp.ps1`
 - Tool descriptions sent with every ask: 13 tools, about 20,000 letters (25 and more before the unused ones went off).
 - Open WebUI v0.14.3: a setting in its database beats the environment unless ENABLE_PERSISTENT_CONFIG is false; recordings arrive
   chunked without a length; source icons come from Google unless the page policy blocks them.
+- On the PC (found/1app, found/oneapp-quick): a sentence is said in 0.6 s and heard in 0.2 s, 4.9 s for the first after a rest; first words
+  1.1 s with the tools' descriptions the first time, then under 0.1 s. Windows had promised 52.4 of 57.1 GB; it grows its page file itself.
