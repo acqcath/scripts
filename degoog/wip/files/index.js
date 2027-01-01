@@ -7900,11 +7900,12 @@ const down = { bing: { until: 0, n: 0 }, ddg: { until: 0, n: 0 } };
 export const bingBackoff = (n) => Math.min(60000 * 2 ** Math.max(0, n - 1), 3600000);
 const SUG_BUDGET = 2000;
 let _sugMock = null; // tests: (q) -> the engines' suggestions
-export const _typoSug = (f) => { _sugMock = f; _sug.clear(); _fix.clear(); };
+const _sugAsked = new Set(); // tests: the keys asked (a mock answers only what was asked, like the cache)
+export const _typoSug = (f) => { _sugMock = f; _sug.clear(); _fix.clear(); _sugAsked.clear(); };
 const suggestions = (q) => {
   const key = norm(q);
   if (!key) return Promise.resolve([]);
-  if (_sugMock) return Promise.resolve(_sugMock(key));
+  if (_sugMock) { _sugAsked.add(key); return Promise.resolve(_sugMock(key)); }
   const hit = _sug.get(key);
   if (hit && Date.now() - hit.t < (hit.s.length ? 86400000 : 600000)) return Promise.resolve(hit.s);
   if (_sugRun.has(key)) return _sugRun.get(key);
@@ -8447,6 +8448,9 @@ const check0 = async (q) => {
     }
   }
   if (r.fix === qn) r.fix = null;
+  // Task 375: a rewritten search's own suggestions (the pills' next searches) are asked now, in the background: the
+  // one added request, only here; the results don't wait for it (nextOf waits at most what fixWith allows)
+  if (r.fix) suggestions(r.fix).catch(() => {});
   // Only kept when Bing answered, so a slow moment never sticks
   if (sl.length) { _fix.set(qn, r); }
   return r;
@@ -8454,12 +8458,14 @@ const check0 = async (q) => {
 export const _typoCheck = (q) => check(q); // tests
 // Task 370: the searches people type next that start with this one, for the pills after the meanings (page nextPills).
 // Only what the typo check already fetched for it (its cache or its run in flight): never a request of its own.
-export const nextOf = async (q) => {
+export const nextOf = async (q, ms = 0) => {
   const key = norm(q);
   if (!key) return [];
-  if (_sugMock) return (_sugMock(key) || []).slice(0, 12);
+  if (_sugMock) return _sugAsked.has(key) ? ((await Promise.race([_sugMock(key), new Promise((r) => setTimeout(() => r([]), ms > 0 ? ms : 1e9).unref())])) || []).slice(0, 12) : [];
   const hit = _sug.get(key), run = _sugRun.get(key);
-  const s = hit ? hit.s : run ? await run.catch(() => []) : [];
+  // ms: the most to wait for a run in flight (0 = as long as it takes, the page's own /fix ask)
+  const wait = run && ms > 0 ? Promise.race([run, new Promise((r) => { const t = setTimeout(() => r([]), ms); if (t.unref) t.unref(); })]) : run;
+  const s = hit ? hit.s : run ? await wait.catch(() => []) : [];
   return s.map(norm).filter((x) => x.startsWith(`${key} `)).slice(0, 12);
 };
 
@@ -12682,7 +12688,7 @@ export const fixWith = async (result, query, params, t0 = Date.now()) => {
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), Math.max(0, t0 + FIX_WAIT_MS - Date.now())); if (t.unref) t.unref(); });
   const j = await Promise.race([check(q).catch(() => null), cap]);
   // the pills' next searches ride along (task 370): the list check() just fetched, read from its cache
-  if (j) result.ctFix = { q: norm(q), j: { fix: j.fix || null, words: j.words || [], dym: j.dym || null, via: j.via || "", nx: await nextOf(j.fix || q).catch(() => []) } };
+  if (j) result.ctFix = { q: norm(q), j: { fix: j.fix || null, words: j.words || [], dym: j.dym || null, via: j.via || "", nx: await nextOf(j.fix || q, Math.max(1, t0 + FIX_WAIT_MS - Date.now())).catch(() => []) } };
 };
 // (sameness): the product / repo / JSON-LD card's data per search (PRDB: the latest per search, at most 500).
 // prodWith keeps its run here; the page's own /product ask (when the run missed the results) gets that same run
