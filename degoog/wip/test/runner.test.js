@@ -607,6 +607,34 @@ test("runner: a stopped task's work is kept on a branch, and the next try goes o
   expect(sh(`git -C ${T}/remote.git show ${prs.at(-1).head}:degoog/wip/files/core.js`)).toBe(`${half}\nsecond half`);
 }, 60000);
 
+// task 374: 368 stopped for a question with 23 min of work; a report's task saved nothing and the copy was deleted
+test("runner: a report task that stops keeps its work as a branch on the PC only, a second try goes on from it, and a drop removes it", async () => {
+  reset(); verdict = () => "Released v900 (abc)."; const E = { CTR_ENGINE: PODMAN }, repo = `${T}/home/repo`;
+  const rt = (id, act, x = "") => { fs.writeFileSync(`${T}/${id}.md`, `title: fix: the box stays put
+area: ${id}
+min: 10
+report: 1801
+talked: keep the box still
+${x}
+---
+ACT ${act}
+Done when: it stays.
+`); return cmd(["add", `${T}/${id}.md`]); };
+  fs.writeFileSync(`${T}/rep.json`, JSON.stringify({ ids: "1801", prompt: "ACT half\nprivate zebra 1801" }));
+  await rt("rk1", "half"); await cmd(["run"], E);
+  const b = ends("rk1")[0].kept; expect(ends("rk1")[0].out).toBe("needs"); expect(b).toMatch(/^kept\/rk1-\w{4}$/);
+  const half = sh(`git -C ${repo} show ${b}:degoog/wip/files/core.js`); expect(half).toMatch(/^changed /);
+  expect(sh(`git -C ${T}/remote.git branch --list 'kept/*'`)).not.toContain("rk1"); expect(sh(`git -C ${T}/remote.git log -p --all`)).not.toContain(half.trim());
+  expect(fs.readFileSync(`${T}/home/runner.log`, "utf8")).toContain(`kept ${b} (only on the PC, never pushed)`);
+  await rt("rk2", "goon", `from: ${b}`); await cmd(["run"], E); expect(ends("rk2")[0].out).toBe("done");
+  expect(sh(`git -C ${T}/remote.git show ${prs.at(-1).head}:degoog/wip/files/core.js`)).toBe(`${half}
+second half`);
+  expect(sh(`git -C ${T}/remote.git branch --list 'kept/rk*'`)).toBe("");
+  await cmd(["drop", "rk1"]); await cmd(["run"], E); expect(sh(`git -C ${repo} branch --list 'kept/rk*'`)).toBe(""); // done: rk2 is done, rk1 dropped
+  await rt("rk3", "half"); await cmd(["run"], E); expect(sh(`git -C ${repo} branch --list 'kept/rk3*'`)).not.toBe("");
+  await cmd(["drop", "rk3"]); await cmd(["run"], E); expect(sh(`git -C ${repo} branch --list 'kept/rk*'`)).toBe("");
+}, 120000);
+
 test("runner: a copy whose history was cut short still joins what was released meanwhile", async () => {
   reset(); verdict = () => "Released v900 (abc)."; await add("cut1", "cut"); await cmd(["run"], { CTR_HOME: `${T}/homecut`, CTR_REPO: `file://${T}/remote.git` });
   expect(ends("cut1")[0]).toMatchObject({ out: "done" }); expect(sh(`git -C ${T}/remote.git show ${prs.at(-1).head}:degoog/wip/new.txt`)).toBe("n");
