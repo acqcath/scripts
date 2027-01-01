@@ -56,10 +56,11 @@ export const visChatName = () => { basState().catch(() => {}); return BSTATE.s =
 // one ask's body: thinking off (Alex: none for degoog), greedy, so a second ask writes the same words
 const bBody = (messages, maxTokens, stream) => JSON.stringify({ model: BMODEL, messages, max_tokens: maxTokens, stream, enable_thinking: false, reasoning_effort: "none", temperature: 0, ...(stream ? { stream_options: { include_usage: true } } : {}) });
 // whole answer (cards, facts, the background) -> text or null; meta gets gen/toks
-export const visChat = async (messages, maxTokens = 300, ms = 60000, meta = null) => {
+export const visChat = async (messages, maxTokens = 300, ms = 60000, meta = null, pri = 2) => {
   if ((await basState()) === "game") return null;
   const end = Date.now() + ms;
-  if (!(await lineTake(2, Date.now(), AbortSignal.timeout(ms)))) return null; // task r20261231: a background ask, behind the box
+  if (pri === 0) for (const o of RUN) if (o.pri > 0 && !o.pre) { o.pre = true; o.ac.abort(); } // task 368: the gate goes first (background asks again later)
+  if (!(await lineTake(pri, Date.now(), AbortSignal.timeout(ms)))) return null; // task r20261231: a background ask, behind the box (task 368: the gate is pri 0)
   try {
     const t0 = Date.now();
     const r = await fetch(BAS + "/v1/chat/completions", { method: "POST", headers: bHead(), body: bBody(messages, maxTokens, false), signal: AbortSignal.timeout(Math.max(1000, end - Date.now())) });

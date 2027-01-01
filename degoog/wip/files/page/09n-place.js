@@ -11,6 +11,9 @@ const endOf = (el) => {
   for (let x = n.nextElementSibling; x && (x.classList.contains("ct-fold") || x.classList.contains("ct-grouped") || x.classList.contains("result-item") && (x.hidden || x.style.display === "none")); x = x.nextElementSibling) n = x;
   return n;
 };
+// task 368 (SPEC.md The AI answer): the AI box only when the gate said yes by the time the results are drawn; no, or not
+// known yet = no box, and none comes later (this pass runs once per search with the results)
+const aiGate = (key) => ready("aiwg", key) === 1;
 const ansPass = () => {
   const g = document.getElementById("at-a-glance");
   if (!g) return;
@@ -22,7 +25,7 @@ const ansPass = () => {
     ansVal = webTab && page <= 1 && SHOW.ans !== false ? CT.answer(q, Date.now(), { fx: FX }) : null;
     // a card that is not worth the box (CT.cardUseful) is never drawn: the AI answer has it, before paint
     if (ansVal && CT.cardUseful(ansVal, q, { off: liveOff })) ansVal = null;
-    aiVal = webTab && page <= 1 && !ansVal && aiWanted(q);
+    aiVal = webTab && page <= 1 && !ansVal && aiWanted(q) && aiGate(key); // reserved at first paint only when the gate is known
     g.querySelectorAll(".ct-ans, .ct-ai").forEach((x) => x.remove());
     document.querySelectorAll("#results-list > .ct-ans").forEach((x) => x.remove());
   }
@@ -69,8 +72,10 @@ const ansPass = () => {
     // answers above don't cover gets the top box (one fixed size), opened on loading lines, then the at-a-glance facts
     // for the format that fits the search (gone v349); no facts -> the AI's answer; no AI -> this line.
     if (!ansVal && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && page <= 1
-      && !(aiVal && SHOW.kp !== false && prodEarly(key)) && !cmdShown(g))
+      && !(aiVal && SHOW.kp !== false && prodEarly(key)) && !cmdShown(g) && aiGate(key))
       ansVal = { kind: "nosnip", label: "At a glance", value: "No quick answer in these results", detail: "" };
+    // task 368: no card and the gate said yes by now: the AI spot is drawn in this pass, with the results
+    if (!ansVal && !aiVal && webTab && page <= 1 && aiWanted(q) && aiGate(key)) aiVal = true;
   }
   // An answer or snippet found in the results pass takes the AI spot (same pass, before paint: nothing moves)
   if (ansVal && aiVal) { aiVal = false; g.querySelectorAll(".ct-ai").forEach((x) => x.remove()); }

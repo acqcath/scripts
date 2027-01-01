@@ -1382,6 +1382,9 @@ img.ct-ld { opacity: 0 !important; }
 .ct-aiw-text.ct-aiw-wait > .ct-ai-line:last-child { width: 62%; }
 .ct-aiw-p { margin: 0 0 10px; }
 .ct-aiw-p:last-child { margin-bottom: 0; }
+/* task 368: the few words that name a place to go, linked in the text's own size and weight (link blue, underlined) */
+.ct-aiw-a { color: var(--text-link); text-decoration: underline; font: inherit; }
+.ct-aiw-a:visited { color: var(--text-link-visited); }
 /* a follow-up's checked table, in the compare rows' look; columns share the box's width, words wrap (no sideways scroll) */
 .ct-aiw-tb { display: grid; grid-template-columns: fit-content(34%) repeat(var(--ct-tb-n, 3), minmax(0, 1fr)); column-gap: 12px; font-size: var(--ct-b); line-height: 22px; margin: 2px 0 4px; }
 .ct-aiw-tb.ct-aiw-tb2 { grid-template-columns: minmax(0, 1fr) fit-content(34%) minmax(0, 1fr); column-gap: 16px; }

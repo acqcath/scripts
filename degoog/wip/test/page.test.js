@@ -68,7 +68,7 @@ const run = async (q, opts = {}) => {
       return new win.Response(JSON.stringify({ html: cmd.html }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
     if (m && opts.calls) opts.calls.push({ route: m[1], params: new URLSearchParams(query.replace(/^!cleantitles bridge \w+ ?/, "")) });
-    const a = m && opts.bridge && opts.bridge[m[1]];
+    const a = (m && opts.bridge && opts.bridge[m[1]]) || (m && m[1] === "aiwg" && !(opts.bridge && "aiwg" in opts.bridge) ? { data: { g: 1 } } : null); // task 368: the gate says yes unless a test answers it
     if (!a) return new win.Response("{}", { status: 404 });
     await new Promise((r) => setTimeout(r, a.delay || 0));
     let bd = {}; try { bd = JSON.parse(new URLSearchParams(query.replace(/^!cleantitles bridge \w+ ?/, "")).get("__body") || "{}"); } catch {}
@@ -2114,4 +2114,36 @@ test("pills 370: typing in the first pill searches the search with those words a
   inp.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   expect(pops.length).toBe(1);
   expect(a.errors).toEqual([]);
+});
+// Task 368: the AI answer's links (the server's [words](address)) are drawn as links in the text; anything not http(s)
+// and a half-written mark show their words only; steps are numbered after the check; the gate decides the box from the
+// search words, and only an answer in hand when the results are drawn counts (no, or late = no box, none later)
+test("task 368: AI answer links, half marks, javascript:, steps numbered after the check", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Brindle Editor guide ${i + 1}`, url: `https://br${i}.example.com/g-${i}`, snippet: "Brindle Editor is a free video editor." }));
+  const needs = { n: { f: { video: 0, image: 0, text: 1 }, n: {}, b: { forums: 0, news: 0, papers: 0, info: 0, answer: 0.1, web: 0.5 }, ms: 5, cut: 9 } };
+  const shapes = [
+    ["Get it from the [Brindle download page](https://br1.example.com/g-1) for free.", (b) => { const a = b.querySelector("a.ct-aiw-a"); expect(a.getAttribute("href")).toBe("https://br1.example.com/g-1"); expect(a.textContent).toBe("Brindle download page"); expect(b.textContent).toBe("Get it from the Brindle download page for free."); }],
+    ["Open [this](javascript:alert(1)) now.", (b) => { expect(b.querySelector("a")).toBe(null); expect(b.textContent).not.toMatch(/javascript|\[|\]/); }],
+    ["Get it from the [Brindle download", (b) => { expect(b.querySelector("a")).toBe(null); expect(b.textContent).toBe("Get it from the Brindle download"); }],
+    ["Get it from the [Brindle download](", (b) => { expect(b.textContent).toBe("Get it from the Brindle download"); }],
+    ["Steps:\n1. Open it.\n2. Pick a clip.\n4. Export.", (b) => { expect([...b.querySelectorAll(".ct-aiw-ol > li")].map((l) => l.value)).toEqual([1, 2, 3]); }],
+  ];
+  for (const [t, check] of shapes) {
+    const a = await run("how to use brindle editor", { res, engines: 40, bridge: { needs: { data: needs, delay: 5 }, aiw: { data: { t, d: 1, x: 0, s: "steps" }, delay: 5 } } });
+    await new Promise((x) => setTimeout(x, 30));
+    expect(a.errors).toEqual([]);
+    check(a.document.querySelector("#at-a-glance .ct-aiw-text"));
+    a.win.close();
+  }
+});
+test("task 368: the gate: no = no AI box, late = no AI box and none later, yes = the box with the results", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Quillmoss tube ${i + 1}`, url: `https://qt${i}.example.com/p-${i}`, snippet: "Quillmoss tube videos." }));
+  const aiw = { data: { t: "Quillmoss tube is a video site.", d: 1, x: 0, s: "short" }, delay: 5 };
+  for (const [gate, want] of [[{ data: { g: 0 }, delay: 1 }, 0], [{ data: { g: 1 }, delay: 400 }, 0], [{ data: { g: 1 }, delay: 1 }, 1]]) {
+    const a = await run("quillmoss tube", { res, engines: 40, bridge: { aiwg: gate, aiw } });
+    await new Promise((x) => setTimeout(x, 600));
+    expect(a.errors).toEqual([]);
+    expect([gate.delay, gate.data.g, a.document.querySelectorAll("#at-a-glance .ct-aiw").length]).toEqual([gate.delay, gate.data.g, want]);
+    a.win.close();
+  }
 });

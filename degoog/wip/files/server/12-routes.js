@@ -169,6 +169,12 @@ export const routes = [
     },
   },
   {
+    // task 368: the AI box's gate, asked by the page at load next to the engines (server/11-aiw.js aiwGate)
+    method: "get",
+    path: "/aiwg",
+    async handler(req) { return jsonOut(await aiwGate(qOf(new URL(req.url).searchParams))); },
+  },
+  {
     // What this search needs: {n: {f, n, b, ms, cut}} (null when the AI is off); one batched GPU pass, cached per search
     method: "get",
     path: "/needs",

@@ -171,6 +171,9 @@ the snippet (same slot, checked values, same pieces, same look), never adds a pa
 The boards for the card, the meanings row and the AI answer were approved: "Approve, build it".
 
 ### When it shows
+- Task 368 (Alex 2026-12-31, replacing "there should always be a box"): "When it shows: only when the answer gives him something the results or another box don't already say at a glance. Questions, how-to, why, comparisons, best x and vague needs: yes. A site's name, a search to get somewhere, a thing the facts box already covers: no box. Knowing something is not enough of a reason." / "i dont like when things go from point a to b to c": nothing shown may move.
+  One gentle question to the model on the search words alone ("would this help someone who searched this?"; no word list), asked at page load next to the engines. Yes by the time the results are drawn = the AI box is drawn with them at its final size and stays; no, or not known yet = no box, and none comes later. "Couldn't write an answer yet" only when the model itself is down.
+  Earlier (kept for the cards): "there should always be a box..." (below).
 - "there should always be a box. the ai answers can be improved. the snippets can be improved. some of the snippets should not be there at all to be honest or it just shows up at ocmpletely cwrong tiomes and thats what we need to fo cous on. if the snippets are terrible then it should be ai. the default should be ai in the background, but it should always try to prioritize a snippet first. but that means we need to do proactive stufff to make sure the snippet is just good in general"
   Always a box: a card when it is right AND good, else the AI answer, prepared in the background by default. Cards that show at
   the wrong time or are too weak go to the AI; weak card kinds may be cut. The PC's card exam (fixed public searches per kind)
@@ -270,7 +273,7 @@ searches; without one it is the same look without the left part.
 
 ## 6. The AI answer
 "idk why the AI thing is 4 lines" / "2, 5, 6 or 6 lines what the fuck kinda schizo phrase is this. really be logical here"
-- Three sizes, named by what the question needs, reserved at first paint from the search words: Short (facts: how tall, when,
+- Three sizes, named by what the question needs, sized from the search words and drawn with the results when the gate says yes (task 368): Short (facts: how tall, when,
   who, yes/no, define) = 2 lines; Medium (why, explain, what is, product overview, best x) = 5 lines; Steps (how to, lists) = 8
   numbered lines. Then the follow-up field. Text past the size = Show more on your tap; it never closes or grows by itself.
   Compare uses the compare rows, not a size.
@@ -293,6 +296,8 @@ searches; without one it is the same look without the left part.
   Every sentence is checked against the results before it shows (names and numbers must appear in the results; a sentence that
   says the opposite of its result goes); a sentence that fails is dropped, never shown then removed. No site icons, no source line,
   no citations, no tap-to-see.
+  The one exception (task 368, Alex 2026-12-31): "Linked: the words in the sentence that name a place to go: a shop, product page, download, form, tool, official page, guide, map or the page that holds what he needs. Not linked: facts, people, things merely mentioned. No numbers, icons, source list or bare addresses. Most answers have no link." The model marks the words with the number of a result or page it read; our code puts that one's own address there (unknown number, a name that is in neither its address nor its title, or not http/https = plain text). Link blue, underlined, same size and weight, opens as a result does.
+- What the model may say from its own knowledge (task 368, like the Gemini app): steady knowledge (how things work, why, what something is, how to do it, a book order) may come from what it knows or from the pages; what changes or hurts when wrong (prices, dates, versions, who holds a post, opening times, news, doses, laws, anything "latest" or "best") only from a result or page read. The check cuts a sentence a page contradicts and an unbacked one of the changing kind; steady knowledge no page mentions stays. Off-topic pages are ignored, not summarised.
 - Never fails: "dont do top results best passage that seeems likea terrible fallback opion . instaed how baout we just have the model never fail or try repeating or have a load oagain or all of the above and the laoad again is the albsolut lowest fallback. but the model should really never fail man". The model stays loaded; box requests jump ahead of background model jobs;
   input is trimmed to fit; no first words in time = retry at once; cut off mid-answer = continue from the words shown; every route
   failed = "Couldn't write an answer yet." with Load again in the same slot, and it fills itself when the model is back. No
