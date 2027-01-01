@@ -790,3 +790,4 @@
 {"t":1798820277184,"k":"start","id":"oneapp-wall","h":"d6a07a8ce1","m":"sonnet"}
 {"t":1798822289766,"k":"pc","id":"pc","busy":false,"ver":"v637"}
 {"t":1798822647325,"k":"end","id":"375","h":"c574841626","cost":0.3928,"turns":11,"refused":[],"did":"A search the typo check rewrote now gets its rewritten words' suggestions fetched in the background, so its pill row shows the earned next-search pills, and the results wait no longer than the existing 300 ms cap for them.","more":[],"say":[],"see":"Search \"teh news\": next-search pills like \"the news today\" now show next to the type-in pill. Before, only \"+ Add\" appeared.","out":"done","v":"v638","pr":1440,"worked":true,"min":45.7,"est":30}
+{"t":1798822651186,"k":"start","id":"368","h":"7de3651511","m":"opus"}
