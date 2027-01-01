@@ -806,3 +806,4 @@
 {"t":1798827591418,"k":"start","id":"no-firewall-ask","h":"ee39fccc9c","m":"sonnet"}
 {"t":1798828762160,"k":"end","id":"no-firewall-ask","h":"ee39fccc9c","cost":0.3138,"turns":26,"refused":[],"did":"The test browser's launches now all go through one shared options file (test/chromeopts.cjs). It turns off mDNS, device discovery and background network, and removes WebRTC from every page.","more":[],"say":[],"out":"done","v":"v643","pr":1448,"worked":true,"min":19.5,"est":30}
 {"t":1798828769597,"k":"pc","id":"pc","busy":false,"ver":"v643"}
+{"t":1798828769597,"k":"start","id":"oneapp-export","h":"9ec59453b1","m":"sonnet"}
