@@ -8,13 +8,30 @@
 # is made here: the first visit makes his (task 352: no password page, Tailscale's header signs him in). The key goes in by a file deleted at once, never on a command line or in this
 # installer's output. A new pin = a new container, his data kept. No Basalt key on this PC (no model) = nothing to set up.
 $chatImg = 'ghcr.io/open-webui/open-webui:v0.14.3'
+# One app for everything (Alex 2026-12-31: "one app on anywhere", set up for him). This list is its ONE source: with
+# ENABLE_PERSISTENT_CONFIG false the app never takes a setting from its database, so a change here always arrives (before, a
+# setting counted only on the very first start) and nothing set twice can drift. His own look and chats are his account's, not
+# these. Pages open through degoog (/owui-page). Titles are the one extra ask per chat (tags and follow-ups asked the 35B
+# twice more after every answer). Long chats: older messages are summed up at 48000 tokens (the 35B holds 65536). Memory is off
+# until the one shaped for Qwen is in (his words: a plan for how it starts first), so nothing has to be cleaned out of it.
+# Calendar and notes are off (he uses Apple's). IFRAME_CSP: a page the 35B draws (graphs, models, animations) may load code,
+# styles and fonts from three public libraries' hosts and nothing else, and can send nothing out.
+$chatLibs = 'https://cdn.jsdelivr.net/npm/ https://cdnjs.cloudflare.com/ajax/libs/ https://unpkg.com/'
 $chatEnv = [ordered]@{
+  ENABLE_PERSISTENT_CONFIG = 'false'
   OPENAI_API_BASE_URL = 'http://192.168.127.254:18095/v1'; ENABLE_OLLAMA_API = 'false'; ENABLE_OPENAI_API = 'true'
   ENABLE_WEB_SEARCH = 'true'; WEB_SEARCH_ENGINE = 'searxng'; SEARXNG_QUERY_URL = 'http://degoog:4444/api/plugin/clean-titles/owui'
   WEB_SEARCH_RESULT_COUNT = '6'; BYPASS_WEB_SEARCH_WEB_LOADER = 'true'; BYPASS_WEB_SEARCH_EMBEDDING_AND_RETRIEVAL = 'true'
-  ENABLE_MEMORIES = 'true'
+  WEB_LOADER_ENGINE = 'external'; EXTERNAL_WEB_LOADER_URL = 'http://degoog:4444/api/plugin/clean-titles/owui-page'; EXTERNAL_WEB_LOADER_API_KEY = 'none'
+  ENABLE_MEMORIES = 'false'; ENABLE_CALENDAR = 'false'; ENABLE_NOTES = 'false'; ENABLE_AUTOMATIONS = 'true'; AUTOMATION_MAX_CONCURRENT = '1'
   ENABLE_CODE_INTERPRETER = 'true'; CODE_INTERPRETER_ENGINE = 'pyodide'; ENABLE_CODE_EXECUTION = 'true'; CODE_EXECUTION_ENGINE = 'pyodide'
-  DEFAULT_MODEL_METADATA = '{"defaultFeatureIds":["web_search","code_interpreter"]}'
+  DEFAULT_MODELS = 'qwen4'; DEFAULT_MODEL_METADATA = '{"defaultFeatureIds":["web_search","code_interpreter"],"builtinTools":{"visualizations":true,"canvas":false,"knowledge":false,"users":false,"memory":false,"notes":false,"channels":false,"calendar":false,"tasks":false,"tools":false,"models":false,"skills":false,"subagents":false,"notifications":false,"image_generation":false,"video_generation":false}}'; DEFAULT_PROMPT_SUGGESTIONS = '[]'
+  ENABLE_TITLE_GENERATION = 'true'; ENABLE_TAGS_GENERATION = 'false'; ENABLE_FOLLOW_UP_GENERATION = 'false'; ENABLE_AUTOCOMPLETE_GENERATION = 'false'
+  ENABLE_CONTEXT_COMPACTION = 'true'; CONTEXT_COMPACTION_TOKEN_THRESHOLD = '48000'
+  ENABLE_ARTIFACTS = 'true'; WHISPER_LANGUAGE = 'en'
+  IFRAME_CSP = "default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob: $chatLibs; style-src 'unsafe-inline' $chatLibs; font-src data: $chatLibs; img-src data: blob:; media-src data: blob:; worker-src blob:; connect-src 'none'; form-action 'none'"
+  CONTENT_SECURITY_POLICY = "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: $chatLibs; style-src 'self' 'unsafe-inline' $chatLibs; font-src 'self' data: $chatLibs; img-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' data: blob:; frame-src 'self' data: blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+  REFERRER_POLICY = 'no-referrer'; ENABLE_TOOLS = 'false'
   WEBUI_AUTH = 'true'; OFFLINE_MODE = 'true'; HF_HUB_OFFLINE = '1'; ENABLE_VERSION_UPDATE_CHECK = 'false'; ENABLE_COMMUNITY_SHARING = 'false'; ENABLE_TETHER = 'false'
   ANONYMIZED_TELEMETRY = 'false'; DO_NOT_TRACK = 'true'; SCARF_NO_ANALYTICS = 'true'; ENABLE_OTEL = 'false'
 }

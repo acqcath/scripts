@@ -105,7 +105,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `islandOf` :621
   - `kpRun` :627
 
-## server/04-pages.js (578 lines)
+## server/04-pages.js (598 lines)
 - **Archived copy (spec 10): asked only when you tap "Open archived copy" in a result's menu** :2
   - `archSave` :8
   - `archFind` :10
@@ -126,45 +126,47 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `attrDec` :184
   - `scriptText` :185
   - `readPart` :204
-  - `privateIp` :232
-  - `publicUrl` :233
-  - `_setLookup` :249
-- **Blocked sites: never fight a block, skip it and read the other results instead** :252
-  - `pgWords` :267
-  - `pageBlocked` :268
-  - `pbNew` :279
-  - `hostBlocked` :281
-  - `hostSkip` :282
-  - `hostMark` :283
-  - `blkStatus` :294
-  - `_blkReset` :295
-  - `qvFor` :296
-  - `ldNum` :321
-  - `metaTag` :322
-  - `ldImg` :323
-  - `ldOffers` :325
-  - `productFrom` :337
-  - `nameKey` :355
-  - `pgUrl` :362
-  - `listPrice` :363
-  - `shopPrice` :367
-  - `productMerge` :381
-  - `pageHtml` :407
-  - `productFor` :429
-  - `ldFor` :442
-  - `recipeRow` :446
-  - `recipeList` :457
-  - `filmRating` :463
-  - `filmRatings` :473
-  - `productRun` :475
-  - `starLine` :527
-  - `starsFor` :533
-- **Glance card source for software: a top result that IS a repo (packages and papers were cut)** :545
-  - `srcKind` :548
-  - `ago` :554
-  - `num` :555
-  - `srcCard` :556
-  - `srcFor` :563
+  - `pageAll` :233
+  - `privateIp` :251
+  - `publicUrl` :252
+  - `_setLookup` :268
+  - `pageOf` :270
+- **Blocked sites: never fight a block, skip it and read the other results instead** :272
+  - `pgWords` :287
+  - `pageBlocked` :288
+  - `pbNew` :299
+  - `hostBlocked` :301
+  - `hostSkip` :302
+  - `hostMark` :303
+  - `blkStatus` :314
+  - `_blkReset` :315
+  - `qvFor` :316
+  - `ldNum` :341
+  - `metaTag` :342
+  - `ldImg` :343
+  - `ldOffers` :345
+  - `productFrom` :357
+  - `nameKey` :375
+  - `pgUrl` :382
+  - `listPrice` :383
+  - `shopPrice` :387
+  - `productMerge` :401
+  - `pageHtml` :427
+  - `productFor` :449
+  - `ldFor` :462
+  - `recipeRow` :466
+  - `recipeList` :477
+  - `filmRating` :483
+  - `filmRatings` :493
+  - `productRun` :495
+  - `starLine` :547
+  - `starsFor` :553
+- **Glance card source for software: a top result that IS a repo (packages and papers were cut)** :565
+  - `srcKind` :568
+  - `ago` :574
+  - `num` :575
+  - `srcCard` :576
+  - `srcFor` :583
 
 ## server/05-cal.js (130 lines)
   - `calSparql` :12
@@ -593,7 +595,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
 - **M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on)** :517
   - `proveFrom` :529
 
-## server/11-aiw.js (901 lines)
+## server/11-aiw.js (911 lines)
 - **The AI answer, streamed and checked (SPEC.md AI answer)** :2
   - `aiwS` :32
   - `aiwTally` :37
@@ -638,32 +640,33 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `owuiSearch` :474
   - `aiwOpens` :481
   - `aiwPageText` :484
-  - `_setAiwRead` :492
-  - `aiwReadAll` :495
-  - `aiwCalls` :505
-  - `aiwTok` :506
-  - `aiwIsName` :509
-  - `aiwSq` :521
-  - `aiwSearchAll` :550
-- **a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups)** :562
-  - `aiwList` :575
-  - `aiwNamed` :578
-  - `aiwShape` :580
-  - `aiwTblSay` :605
-  - `aiwTblParse` :612
-  - `aiwCw` :620
-  - `aiwCell` :623
-  - `aiwTblMake` :636
-  - `aiwTblEnd` :657
-  - `aiwMsgs` :673
-  - `aiwAsk` :692
-  - `aiwFresh` :733
-  - `aiwYield` :743
-  - `aiwRun` :754
-  - `aiwCard` :864
-  - `aiwJob` :870
-  - `aiwPoll` :890
-  - `aiwStatus` :900
+  - `owuiPages` :493
+  - `_setAiwRead` :502
+  - `aiwReadAll` :505
+  - `aiwCalls` :515
+  - `aiwTok` :516
+  - `aiwIsName` :519
+  - `aiwSq` :531
+  - `aiwSearchAll` :560
+- **a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups)** :572
+  - `aiwList` :585
+  - `aiwNamed` :588
+  - `aiwShape` :590
+  - `aiwTblSay` :615
+  - `aiwTblParse` :622
+  - `aiwCw` :630
+  - `aiwCell` :633
+  - `aiwTblMake` :646
+  - `aiwTblEnd` :667
+  - `aiwMsgs` :683
+  - `aiwAsk` :702
+  - `aiwFresh` :743
+  - `aiwYield` :753
+  - `aiwRun` :764
+  - `aiwCard` :874
+  - `aiwJob` :880
+  - `aiwPoll` :900
+  - `aiwStatus` :910
 
 ## server/11-rank.js (1145 lines)
 - **Results as ai-summary's model reads them (used by /aiw and the samples probe)** :2
@@ -788,7 +791,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :167
   - `globalThis.__ctStatusSoon` :168
 
-## server/12-routes.js (745 lines)
+## server/12-routes.js (751 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `qsFor` :19
@@ -804,52 +807,53 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - route `/seen` :187
   - route `/aiw` :195
   - route `/owui` :201
-  - route `/speed` :207
-  - route `/cut` :213
-  - route `/rank` :219
-  - route `/near` :229
-  - route `/fix` :238
-  - route `/qs` :251
-  - route `/relay` :260
-  - route `/boot` :280
-  - route `/sites` :292
-  - route `/why` :310
-  - route `/wd` :315
-  - route `/product` :324
-  - route `/qv` :340
-  - route `/qvs` :348
-  - route `/arch` :357
-  - route `/rel` :366
-  - route `/ch` :375
-  - route `/cc` :383
-  - route `/kp` :391
-  - route `/ctx` :400
-  - route `/sports` :411
-  - route `/wx` :420
-  - route `/food` :429
-  - route `/cal` :441
-  - route `/cst` :450
-  - route `/dict` :459
-  - route `/dicta` :468
-  - route `/fxh` :477
-  - route `/stk` :490
-  - route `/cmu` :498
-  - route `/eol` :506
-  - route `/aiimg` :516
-  - route `/seo` :526
-  - route `/history` :537
-  - route `/gallery` :543
-  - route `/import` :553
-  - route `/delete` :559
-  - route `/refind` :565
-  - route `/rec` :571
-  - route `/prefs` :576
-  - route `/spd` :582
-  - route `/rkp` :588
-  - route `/perf` :594
-  - route `/learn` :610
-  - route `/yt` :623
-  - route `/hd` :633
+  - route `/owui-page` :207
+  - route `/speed` :213
+  - route `/cut` :219
+  - route `/rank` :225
+  - route `/near` :235
+  - route `/fix` :244
+  - route `/qs` :257
+  - route `/relay` :266
+  - route `/boot` :286
+  - route `/sites` :298
+  - route `/why` :316
+  - route `/wd` :321
+  - route `/product` :330
+  - route `/qv` :346
+  - route `/qvs` :354
+  - route `/arch` :363
+  - route `/rel` :372
+  - route `/ch` :381
+  - route `/cc` :389
+  - route `/kp` :397
+  - route `/ctx` :406
+  - route `/sports` :417
+  - route `/wx` :426
+  - route `/food` :435
+  - route `/cal` :447
+  - route `/cst` :456
+  - route `/dict` :465
+  - route `/dicta` :474
+  - route `/fxh` :483
+  - route `/stk` :496
+  - route `/cmu` :504
+  - route `/eol` :512
+  - route `/aiimg` :522
+  - route `/seo` :532
+  - route `/history` :543
+  - route `/gallery` :549
+  - route `/import` :559
+  - route `/delete` :565
+  - route `/refind` :571
+  - route `/rec` :577
+  - route `/prefs` :582
+  - route `/spd` :588
+  - route `/rkp` :594
+  - route `/perf` :600
+  - route `/learn` :616
+  - route `/yt` :629
+  - route `/hd` :639
 
 ## server/13-eval.js (218 lines)
   - `_evalUrls` :23
