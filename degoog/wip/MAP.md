@@ -426,6 +426,15 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `aiClSet` :17
   - `aiSummaryAsk` :25
 
+## server/08b-pick.js (50 lines)
+  - `pickPrompt` :10
+  - `pickWs` :22
+  - `pickParse` :25
+  - `pickAsk` :36
+  - `pickPct` :46
+  - `pickStatus` :48
+  - `_pickReset` :49
+
 ## server/09a-flags.js (200 lines)
 - **⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row** :3
   - `flagsFile` :7
@@ -796,7 +805,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :167
   - `globalThis.__ctStatusSoon` :168
 
-## server/12-routes.js (751 lines)
+## server/12-routes.js (764 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `qsFor` :19
@@ -817,48 +826,49 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - route `/cut` :219
   - route `/rank` :225
   - route `/near` :235
-  - route `/fix` :244
-  - route `/qs` :257
-  - route `/relay` :266
-  - route `/boot` :286
-  - route `/sites` :298
-  - route `/why` :316
-  - route `/wd` :321
-  - route `/product` :330
-  - route `/qv` :346
-  - route `/qvs` :354
-  - route `/arch` :363
-  - route `/rel` :372
-  - route `/ch` :381
-  - route `/cc` :389
-  - route `/kp` :397
-  - route `/ctx` :406
-  - route `/sports` :417
-  - route `/wx` :426
-  - route `/food` :435
-  - route `/cal` :447
-  - route `/cst` :456
-  - route `/dict` :465
-  - route `/dicta` :474
-  - route `/fxh` :483
-  - route `/stk` :496
-  - route `/cmu` :504
-  - route `/eol` :512
-  - route `/aiimg` :522
-  - route `/seo` :532
-  - route `/history` :543
-  - route `/gallery` :549
-  - route `/import` :559
-  - route `/delete` :565
-  - route `/refind` :571
-  - route `/rec` :577
-  - route `/prefs` :582
-  - route `/spd` :588
-  - route `/rkp` :594
-  - route `/perf` :600
-  - route `/learn` :616
-  - route `/yt` :629
-  - route `/hd` :639
+  - route `/pick` :246
+  - route `/fix` :257
+  - route `/qs` :270
+  - route `/relay` :279
+  - route `/boot` :299
+  - route `/sites` :311
+  - route `/why` :329
+  - route `/wd` :334
+  - route `/product` :343
+  - route `/qv` :359
+  - route `/qvs` :367
+  - route `/arch` :376
+  - route `/rel` :385
+  - route `/ch` :394
+  - route `/cc` :402
+  - route `/kp` :410
+  - route `/ctx` :419
+  - route `/sports` :430
+  - route `/wx` :439
+  - route `/food` :448
+  - route `/cal` :460
+  - route `/cst` :469
+  - route `/dict` :478
+  - route `/dicta` :487
+  - route `/fxh` :496
+  - route `/stk` :509
+  - route `/cmu` :517
+  - route `/eol` :525
+  - route `/aiimg` :535
+  - route `/seo` :545
+  - route `/history` :556
+  - route `/gallery` :562
+  - route `/import` :572
+  - route `/delete` :578
+  - route `/refind` :584
+  - route `/rec` :590
+  - route `/prefs` :595
+  - route `/spd` :601
+  - route `/rkp` :607
+  - route `/perf` :613
+  - route `/learn` :629
+  - route `/yt` :642
+  - route `/hd` :652
 
 ## server/13-eval.js (218 lines)
   - `_evalUrls` :23
@@ -1539,37 +1549,38 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `tmBody` :70
   - `tmOf` :93
 
-## page/10-panels.js (461 lines)
+## page/10-panels.js (487 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :67
   - `starsWanted` :68
   - `starsPass` :70
   - `meantQ` :107
-  - `meanInput` :114
-  - `meanRow` :131
-  - `meanTop` :143
-  - `meanKept` :144
-  - `meanNext` :146
-  - `meanOwn` :151
-  - `meanBox` :158
-  - `meanDraw` :167
-  - `meanShow` :176
-  - `meanAt` :188
-  - `meanPass` :189
-- **Glance card (replaces the knowledge and product panels)** :227
-  - `kpWanted` :235
-  - `kpAny` :242
-  - `glIcon` :251
-  - `glanceCard` :258
-  - `glanceOn` :282
-  - `cardWhy` :289
-  - `kpPass` :290
-  - `prodAbout` :355
-  - `prodCard` :367
-  - `prodEarly` :369
-  - `productPass` :377
-  - `sideRow` :425
+  - `meanPick` :120
+  - `meanInput` :143
+  - `meanRow` :157
+  - `meanTop` :169
+  - `meanKept` :170
+  - `meanNext` :172
+  - `meanOwn` :177
+  - `meanBox` :184
+  - `meanDraw` :193
+  - `meanShow` :202
+  - `meanAt` :214
+  - `meanPass` :215
+- **Glance card (replaces the knowledge and product panels)** :253
+  - `kpWanted` :261
+  - `kpAny` :268
+  - `glIcon` :277
+  - `glanceCard` :284
+  - `glanceOn` :308
+  - `cardWhy` :315
+  - `kpPass` :316
+  - `prodAbout` :381
+  - `prodCard` :393
+  - `prodEarly` :395
+  - `productPass` :403
+  - `sideRow` :451
 
 ## page/11-init.js (217 lines)
   - `tabKind` :2
@@ -1858,7 +1869,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `factKind` :345
   - `factRows` :352
 
-## answers/09-meaning.js (200 lines)
+## answers/09-meaning.js (216 lines)
   - `meanFold` :9
   - `meanWords` :10
   - `prim` :13
@@ -1875,7 +1886,9 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `answer` :151
   - `qaStem` :163
   - `qaAbout` :164
-  - `nextPills` :180
+  - `pickKey` :183
+  - `pickPlain` :184
+  - `nextPills` :196
 
 ## answers/10-expect.js (28 lines)
 - **Right expectations before anything loads** :2

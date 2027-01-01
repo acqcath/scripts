@@ -8859,13 +8859,13 @@ export const visChatName = () => { basState().catch(() => {}); return BSTATE.s =
 // one ask's body: thinking off (Alex: none for degoog), greedy, so a second ask writes the same words
 const bBody = (messages, maxTokens, stream) => JSON.stringify({ model: BMODEL, messages, max_tokens: maxTokens, stream, enable_thinking: false, reasoning_effort: "none", temperature: 0, ...(stream ? { stream_options: { include_usage: true } } : {}) });
 // whole answer (cards, facts, the background) -> text or null; meta gets gen/toks
-export const visChat = async (messages, maxTokens = 300, ms = 60000, meta = null) => {
+export const visChat = async (messages, maxTokens = 300, ms = 60000, meta = null, pri = 2) => {
   if ((await basState()) === "game") return null;
   const end = Date.now() + ms;
-  if (!(await lineTake(2, Date.now(), AbortSignal.timeout(ms)))) return null; // task r20261231: a background ask, behind the box
+  if (!(await lineTake(pri, Date.now(), AbortSignal.timeout(ms)))) return null; // task r20261231: a background ask, behind the box (task 373: pri -1 = a typed pill, first in line)
   try {
     const t0 = Date.now();
-    const r = await fetch(BAS + "/v1/chat/completions", { method: "POST", headers: bHead(), body: bBody(messages, maxTokens, false), signal: AbortSignal.timeout(Math.max(1000, end - Date.now())) });
+    const r = await fetch(BAS + "/v1/chat/completions", { method: "POST", headers: bHead(), body: bBody(messages, maxTokens, false), signal: AbortSignal.timeout(Math.max(pri < 0 ? 1 : 1000, end - Date.now())) }); // a typed pill (pri < 0): its slot is given back at its own 0.7 s
     if (!r.ok) return null;
     const j = await r.json(), t = String(j?.choices?.[0]?.message?.content || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
     if (meta) { meta.gen = Date.now() - t0; if (j.usage) meta.toks = j.usage.completion_tokens; }
@@ -9266,6 +9266,55 @@ export const aiSummaryAsk = async (messages, maxTokens = 1500) => {
     return out || null;
   } catch { return null; } finally { clearTimeout(t); }
 };
+// ----- server/08b-pick.js: the pill you type in (task 373): which pill, or which search, the typed words mean -----
+// Task 373 (report 1798734236603: "a first pill where i can type anything and ai will try to decipher which pill i most
+// likely want or do a diff search entirely"). The page sends the search, what was typed and the pills on screen; the PC's
+// own model (Basalt, first in our line) answers with a pill's number or the search meant, written out in full. Nothing
+// else is shown. No answer in PICK_MS (busy, slow, paused for a game, down) = {k: "add"}: the page adds the words to the
+// search, as task 370 did. Nothing is kept: the words live only for this ask.
+export const PICK_MS = 700;
+const PICK = { ms: [], n: 0, pill: 0, q: 0, add: 0 };
+const NL = String.fromCharCode(10);
+export const pickPrompt = (q, t, pills) => [{ role: "user", content: [
+  `A person searched: "${q}".`,
+  pills.length ? ["Under the search are buttons:", ...pills.map((p, i) => `${i + 1}. ${p[0]}`)].join(NL) : "There are no buttons under the search.",
+  `They typed this in a box next to the buttons: "${t}"`,
+  "",
+  "Pick one:",
+  ...(pills.length ? ["A) If what they typed names, describes or misspells one of the buttons, reply with that button's number only."] : []),
+  `${pills.length ? "B) Else, if" : "A) If"} the typed words ask about something that is not ${q} (a question or a search of their own), reply with a new search made of the typed words alone, every spelling mistake fixed.`,
+  `${pills.length ? "C" : "B"}) Else (the typed words narrow "${q}" down), reply with "${q}" and their words as one search, every spelling mistake fixed.`,
+  "Reply with the number or the search only, nothing else.",
+].join(NL) }];
+// word sets, so "Mercury  planet" = "mercury planet" and "planets" = "planet"
+const pickWs = (s) => [...new Set(String(s || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => w.replace(/(?<=\p{L}{3})s$/u, "")))].sort().join(" ");
+// the model's words -> {k: "p", i} (0-based) | {k: "q", q} | null (nothing usable). A search that is a pill's own words,
+// its search, or this search with them is that pill.
+export const pickParse = (txt, q, t, pills) => {
+  let s = String(txt || "").split(NL).map((x) => x.trim()).find(Boolean) || "";
+  s = s.replace(/[*_`]+/g, "").replace(/^(?:[a-c]\)\s*)?(?:(?:new )?search|button|answer)?\s*:?\s*/i, "").replace(/^["'“‘]+|["'”’.]+$/g, "").trim();
+  const n = /^#?(\d{1,2})$/.exec(s);
+  if (n) { const i = Number(n[1]) - 1; return i >= 0 && i < pills.length ? { k: "p", i } : null; }
+  if (!s || s.length > 200 || /[<>{}]/.test(s)) return null;
+  const w = pickWs(s);
+  const i = pills.findIndex((p) => w === pickWs(p[1]) || w === pickWs(p[0]) || w === pickWs(`${q} ${p[0]}`));
+  return i >= 0 ? { k: "p", i } : { k: "q", q: s };
+};
+// -> {k, i?, q?, ms}; never waits more than PICK_MS for the model
+export const pickAsk = async (q, t, pills) => {
+  const t0 = Date.now();
+  let timer;
+  const slow = new Promise((r) => { timer = setTimeout(() => r(null), PICK_MS); });
+  const txt = await Promise.race([visChat(pickPrompt(q, t, pills), 40, PICK_MS, null, -1).catch(() => null), slow]);
+  clearTimeout(timer);
+  const out = { ...(pickParse(txt, q, t, pills) || { k: "add" }), ms: Date.now() - t0 };
+  PICK.n++; PICK[out.k === "p" ? "pill" : out.k]++; PICK.ms.push(out.ms); if (PICK.ms.length > 200) PICK.ms.shift();
+  return out;
+};
+const pickPct = (a, p) => { if (!a.length) return null; const s = [...a].sort((x, y) => x - y); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+// feed status `pick`: asks, outcomes and the wait [p50, p90] ms
+export const pickStatus = () => ({ n: PICK.n, pill: PICK.pill, q: PICK.q, add: PICK.add, ms: [pickPct(PICK.ms, 0.5), pickPct(PICK.ms, 0.9)] });
+export const _pickReset = () => { PICK.ms = []; PICK.n = PICK.pill = PICK.q = PICK.add = 0; }; // tests
 // ----- server/09a-flags.js: ⚑ flags: storage, prompt, sending, fixed once -----
 // The reports a release fixed, {flag id: version}: files/fixed.json, built in by build.py (CT_FIXED)
 // ===== ⚑ Flags: "what's wrong with these results?" from the ⚑ in the tab row =====
@@ -12695,7 +12744,7 @@ const statusNow = async () => {
   let ai = false;
   try { const r = await fetch(VIS + "/health", { signal: AbortSignal.timeout(1500) }); ai = r.ok; } catch {}
   const i = flagIssue();
-  const st = ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), eval: evalStatus(), blk: blkStatus(), probe: probeStatus(), prog: progStatus(), rk: rkStatus(), dict: { ...DICTN }, site: { ...SITEQ }, minus: { ...MINUSQ }, not: { ...NOTQ }, exact: { ...EXACTQ }, mdrop: { ...MDROP }, qa: { ...QAN }, meta: mtStatus(), cc: ccStatus(), fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, bs: flagBrainstorm(readFlags().list, typeof CT_FIXED === "object" ? CT_FIXED : null), job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const n = needsRead(); return { ...(n.lanes.length ? { lanes: n.lanes } : {}), ...(n.at ? { at: n.at } : {}) }; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, nat: natCards(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, model: visChatName() || "" }, spd: spdStatus() });
+  const st = ({ ver, pageMissing: PAGE_MISSING, pers: persStatus(), seo: seoStatus(), eval: evalStatus(), blk: blkStatus(), probe: probeStatus(), prog: progStatus(), rk: rkStatus(), dict: { ...DICTN }, site: { ...SITEQ }, minus: { ...MINUSQ }, not: { ...NOTQ }, exact: { ...EXACTQ }, mdrop: { ...MDROP }, qa: { ...QAN }, meta: mtStatus(), cc: ccStatus(), fill: fillStatus(), ai, aiMs: Date.now() - t0, flags: flagOpen().length, bs: flagBrainstorm(readFlags().list, typeof CT_FIXED === "object" ? CT_FIXED : null), job: { prompt: FLAG_JOB.prompt ? new Date(FLAG_JOB.prompt).toISOString() : "", sent: FLAG_JOB.sent ? new Date(FLAG_JOB.sent).toISOString() : "", ...(FLAG_JOB.cost !== null ? { cost: FLAG_JOB.cost } : {}), ...(FLAG_JOB.chars ? { chars: FLAG_JOB.chars } : {}), ...(FLAG_JOB.why ? { failed: `${new Date(FLAG_JOB.whyAt).toISOString()} ${FLAG_JOB.why}` } : {}), ...(() => { const n = needsRead(); return { ...(n.lanes.length ? { lanes: n.lanes } : {}), ...(n.at ? { at: n.at } : {}) }; })() }, ...(() => { const n = needsRead(); return { ...(n.pc.length ? { needsPc: n.pc } : {}) }; })(), timing: installTiming(), issue: i ? i.text.split("\n").slice(0, 3).join(" | ").slice(0, 300) : "", up: Math.round(process.uptime()), ...(STATUS_ERR.why ? { post: `${new Date(STATUS_ERR.at).toISOString()} ${STATUS_ERR.why}` } : {}), eng: engStatus(), lead: leadStatus(), ...(hedgeStatus() ? { hedge: hedgeStatus() } : {}), typo: { ...MEANT }, nat: natCards(), speed: { hook: median(SPEED.hook), rank: median(SPEED.rank), gpu: median(SPEED.gpu), queue: median(SPEED.queue), kp: median(SPEED.kp), prod: median(SPEED.prod), n: SPEED.hook.length, model: visChatName() || "" }, spd: spdStatus(), pick: pickStatus() });
   // here, not where the post is made: a post ntfy refuses (its daily limit) must not stop the tasks that wait for a number (2026-12-23)
   try { waitsCheck(st); } catch {}
   return st;
@@ -13080,6 +13129,19 @@ export const routes = [
       const b = await bodyOf(req);
       const j = await vis("/near", { url: String(b.u || ""), urls: Array.isArray(b.us) ? b.us.slice(0, 300).map(String) : [], budget: 1 }, 1800);
       return jsonOut(j && Array.isArray(j.sim) ? { sim: j.sim } : { sim: null });
+    },
+  },
+  {
+    // Task 373: the pill you type in. Body {q: the search, t: what was typed, p: [[pill text, its search], ...]} ->
+    // {k: "p", i} (that pill) | {k: "q", q} (the search meant) | {k: "add"} (the model busy or slow: add the words), ms
+    method: "post",
+    path: "/pick",
+    async handler(req) {
+      const b = await bodyOf(req);
+      const q = String(b.q || "").trim().slice(0, 200), t = String(b.t || "").trim().slice(0, 200);
+      const p = (Array.isArray(b.p) ? b.p : []).slice(0, 16).filter((x) => Array.isArray(x)).map((x) => [String(x[0] || "").slice(0, 100), String(x[1] || "").slice(0, 200)]);
+      if (!q || !t) return jsonOut({ k: "add", ms: 0 });
+      return jsonOut(await pickAsk(q, t, p));
     },
   },
   {
