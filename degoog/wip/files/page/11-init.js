@@ -1,6 +1,6 @@
 // ----- page/11-init.js: tab row repair, init (the one observer pass), load timing, DuckDuckGo once -----
 const tabKind = (t) => { const d = t.dataset.type || ""; return d.startsWith("tab:engine:") ? d.slice(11) : d.startsWith("tab:") ? d.slice(4) : d; };
-// Task 344.6: every link of ours to another search (the Only line, a dictionary word, the corrected words, any added
+// every link of ours to another search (the Only line, a dictionary word, the corrected words, any added
 // later) switches in place through goSearch; added last, so a control's own handler (a pill marks itself) goes first.
 // Its address decides, never its class: another page, another site or a ct_ field (Search instead) stays a real link.
 onClick("a[href]", (e, a) => { if (a.closest('[id^="ct-"], [class^="ct-"], [class*=" ct-"]')) goSearch(a.href, e); });
@@ -38,7 +38,7 @@ const PASS_MS = new Map();
 let passFor = "", BATCHES = 0;
 const passReset = () => { const id = searchId(); if (id !== passFor) { passFor = id; PASS_MS.clear(); BATCHES = 0; } BATCHES++; };
 globalThis.__ctPass = () => ({ batches: BATCHES, ms: Object.fromEntries(PASS_MS) }); // read by test/headless/run.cjs
-// One entrance for everything, on every tab (v133; v128 covered only our blocks, so Web's results slid in, other tabs'
+// One entrance for everything, on every tab (covered only our blocks, so Web's results slid in, other tabs'
 // results and every picture card just appeared): each result, card and block of ours rises 6 px and fades in once,
 // the first time it appears (custom.css ctEnter, one duration and curve for the whole page). What arrives together
 // settles top to bottom, 20 ms apart, the 9th and later together, so a page is in place within ~0.4 s and nothing
@@ -47,7 +47,7 @@ globalThis.__ctPass = () => ({ batches: BATCHES, ms: Object.fromEntries(PASS_MS)
 // stays steady by request; skeletons and grids (containers) never animate.
 const ENTERED = new WeakSet();
 const ENTER_SEL = "#results-list > *, #results-list :is(.image-card, .video-card), #at-a-glance > *, #sidebar-col > *";
-// v258 (task 50, ⚑ 1796781129661: "everything disappeared for a sec and only web showed ... then it resolved"): degoog
+// ("everything disappeared for a sec and only web showed ... then it resolved"): degoog
 // redraws a search's results as NEW elements (a retry or a page's results drawn again, a result whose data changed,
 // glance/sidebar panels drawn again), and each new element faded in from nothing, so the whole page went blank under
 // the tab row for ~0.4 s although nothing had changed. What this search already showed is never faded in again: it's
@@ -82,7 +82,7 @@ const enterPass = () => {
 const safe = (name, fn) => { const t = performance.now(); try { fn(); } catch (e) { console.error(`clean-titles ${name}:`, e); } PASS_MS.set(name, (PASS_MS.get(name) || 0) + performance.now() - t); };
 // A tab tapped while degoog's first search is still starting is ignored by degoog (it has no current search yet), so the
 // page seemed stuck until it finished loading. The tap is kept and repeated until degoog takes it (its tab turns
-// task 179: degoog shows the x (#results-search-clear-btn, hidden in its template) only after you type or delete, so a
+// degoog shows the x (#results-search-clear-btn, hidden in its template) only after you type or delete, so a
 // results page whose box already holds the search had no x. It is shown whenever the box holds text, from the first
 // paint, and re-checked on every input; an empty box is left to degoog. A tap empties the box and puts the cursor in it.
 const clearX = () => {
@@ -104,12 +104,12 @@ const tabRescue = () => {
   document.addEventListener("click", (e) => {
     const tab = e.target && e.target.closest ? e.target.closest("#results-tabs .results-tab") : null;
     if (!tab || repeating) return; // our own repeated taps never start another rescue
-    // task 344.5: the tapped tab is marked in the next frame, not when degoog's search gets going; so "taken" is
+    // the tapped tab is marked in the next frame, not when degoog's search gets going; so "taken" is
     // degoog's own new history entry for it (SG moves), not the underline
     const was = tab.classList.contains("active"), sg0 = SG;
     if (!was && tab.style.display !== "none") for (const t of tab.parentElement.querySelectorAll(".results-tab")) t.classList.toggle("active", t === tab);
     if (was) return;
-    loadingNow(tab.dataset.type, sg0, 12500); // task 344.6: the tab's loading in the next frame, as every search start
+    loadingNow(tab.dataset.type, sg0, 12500); // the tab's loading in the next frame, as every search start
     const id = ++rescueId;
     const t0 = Date.now();
     const tick = () => {

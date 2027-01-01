@@ -1,4 +1,4 @@
-// ----- server/05-cst.js: physical constants (task 336): NIST's CODATA listing, looked up live when searched -----
+// ----- server/05-cst.js: physical constants: NIST's CODATA listing, looked up live when searched -----
 // Alex 2026-12-29: no fact tables in the code; the box names its source; source down = no box. answers/12c-calc.js
 // cstQuery maps the search's words to NIST's own name of the quantity; this reads that one line of NIST's complete
 // listing (a plain text table, the same file for every constant: nothing of the search goes out) and cstAnswer draws

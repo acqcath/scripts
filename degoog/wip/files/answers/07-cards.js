@@ -51,7 +51,7 @@ export const cmuAnswer = (c, course, fces) => {
   return { kind: "cmu", label: "CMU Courses", title: `${c.id} ${course.name}`, href: `https://cmucourses.com/course/${c.id}`, parts, sem: agg ? agg.sem : "", profs, prof: !!c.prof, copy: "" };
 };
 
-// ----- Sports card (Round 5 5.1.3, task 85) from the server's ESPN game ({state pre|in|post, detail, date, away, home,
+// ----- Sports card (Round 5 5.1.3) from the server's ESPN game ({state pre|in|post, detail, date, away, home,
 // league, week, tv, play, poss, last, next, rec, stand}) -----
 // Two views, one frame (head + meta right, one piece, facts): "game" = a live game, one that started in the last 24 h
 // (tonight / last night) or one starting in the next 16 h (today): the two scores in value size, records under the
@@ -87,7 +87,7 @@ export const sportsAnswer = (g, now = Date.now()) => {
   return { kind: "sports", mode: "game", label: [g.league, g.week].filter(Boolean).join(" · "), live: g.state === "in", status, teams, showScore: g.state !== "pre", lines, play: g.state === "in" ? String(g.play || "") : "", poss: g.state === "in" ? String(g.poss || "") : "", copy: g.state === "pre" ? "" : `${g.away.abbr} ${g.away.score} – ${g.home.score} ${g.home.abbr}` };
 };
 
-// ----- Weather card (Round 5 5.1.2, task 85) from the server's /wx ({place, at, now, hours, days}, °C) -----
+// ----- Weather card (Round 5 5.1.2) from the server's /wx ({place, at, now, hours, days}, °C) -----
 // Condition words and icon by WMO code (Open-Meteo's weather_code)
 export const wxCond = (code, day = 1) => {
   const c = Number(code);
@@ -147,7 +147,7 @@ export const wxAnswer = (w, { f = true, now = Date.now() } = {}) => {
   };
 };
 
-// ----- Stock / index / crypto card (Round 5 5.1.1, task 85) from the server's /stk (Yahoo chart, resolved there) -----
+// ----- Stock / index / crypto card (Round 5 5.1.1) from the server's /stk (Yahoo chart, resolved there) -----
 // Which searches: "$AAPL", "<name or ticker> stock [price|quote]", "<name> share price", "stock price <name>", an index
 // by name ("dow", "s&p 500", "nasdaq"), a coin with a price word ("bitcoin price", "eth usd"). Only these words go to
 // this server (V5); "stocks" (plural) and kinds of stock ("penny stock", "best stock") are lists, not one answer, and
@@ -166,7 +166,7 @@ export const stkQuery = (q) => {
   m = /^(.+?)\s+(?:stock|stock price|stock quote|stock price today|stock today|stock now|share price|share price today|shares price|stock value|ticker)$/i.exec(s) || /^(?:stock price|share price|stock quote)\s+(?:of\s+|for\s+)?(.+)$/i.exec(s);
   if (!m) return null;
   const n = m[1].replace(/^the\s+/i, "").trim();
-  if (!n || n.split(" ").length > 4 || STK_NOT.test(n) || /^(?:chicken|beef|vegetable|veggie|veg|fish|bone|bones|soup|ham|turkey|pork|dashi|taking|take|took|rolling|laughing|live|out of|in|car|card|paper|blank|film|lumber|feed|rootstock|seed)$/i.test(n) || // task 240: broth and idioms
+  if (!n || n.split(" ").length > 4 || STK_NOT.test(n) || /^(?:chicken|beef|vegetable|veggie|veg|fish|bone|bones|soup|ham|turkey|pork|dashi|taking|take|took|rolling|laughing|live|out of|in|car|card|paper|blank|film|lumber|feed|rootstock|seed)$/i.test(n) || // broth and idioms
       !/^[$a-z0-9][a-z0-9 .&'’-]*$/i.test(n)) return null;
   return { p: n };
 };
@@ -198,13 +198,13 @@ export const stkAnswer = (s, { r = "1d", rs = null, now = Date.now() } = {}) => 
   const c = stkChg(price, base);
   const crypto = s.kind === "crypto" || s.type === "crypto", index = s.kind === "index" || s.type === "index";
   const tz = crypto ? "" : s.tz;
-  const pt = s.t || (!crypto && !s.open && s.sess && s.sess[1]) || 0; // the price's own time, never the time it was fetched (task 155)
+  const pt = s.t || (!crypto && !s.open && s.sess && s.sess[1]) || 0; // the price's own time, never the time it was fetched
   let meta = !pt ? "Price time unknown" : crypto || s.open ? `As of ${stkWhen(pt, crypto ? "" : tz, false)}` : `At close: ${stkWhen(pt, tz, true)}`;
   if (!crypto && !s.open && s.ext && Number.isFinite(s.ext.price)) { const e = stkChg(s.ext.price, s.price); meta += ` · ${s.ext.label} ${stkNum(s.ext.price)} ${e.t}`; }
   const stale = Number.isFinite(s.at) && now - s.at > 3600000;
   const src = `${s.delay > 0 ? `Delayed ${s.delay} min` : "Yahoo Finance"}${stale ? ` · as of ${stkWhen(s.at, "", false)}` : ""}`;
   const sub = crypto ? (s.tick || "") : index ? "Index" : [s.tick, s.exch].filter(Boolean).join(" · ");
-  const facts = [["Open", stkNum(s.openPx)], ["High", stkNum(s.hi)], ["Low", stkNum(s.lo)], ["Prev close", r === "1d" && !crypto ? "" : stkNum(s.prev)], ["Volume", stkVol(s.vol)]].filter((f) => f[1]); // task 349: on 1D the chart's dashed line names it
+  const facts = [["Open", stkNum(s.openPx)], ["High", stkNum(s.hi)], ["Low", stkNum(s.lo)], ["Prev close", r === "1d" && !crypto ? "" : stkNum(s.prev)], ["Volume", stkVol(s.vol)]].filter((f) => f[1]); // on 1D the chart's dashed line names it
   const w52 = Array.isArray(s.w52) && s.w52[1] > s.w52[0] ? { lo: stkNum(s.w52[0]), hi: stkNum(s.w52[1]), at: Math.round(Math.min(1, Math.max(0, (s.price - s.w52[0]) / (s.w52[1] - s.w52[0]))) * 1000) / 1000 } : null;
   return {
     kind: "stk", label: s.name || s.tick || "", sub, src, value: stkNum(price), cur: s.cur || "", chg: c.t, dir: c.dir, when: STK_RW[r] || "", meta, r,

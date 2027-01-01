@@ -1,4 +1,4 @@
-// ----- answers/12d-dev.js: developer tools (task 337): random values, hashes, encodings, lorem ipsum, unix time, chmod and
+// ----- answers/12d-dev.js: developer tools: random values, hashes, encodings, lorem ipsum, unix time, chmod and
 // cron, subnets, CSS sizes and screens, colors, resistor bands -----
 // Alex 2026-12-29 ("first seven groups"): pure math, conversion and on-page tools are computed locally (nothing is asked
 // of any server, nothing of the search leaves the page); the existing answer card look (label, value, detail, tap to

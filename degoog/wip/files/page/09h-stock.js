@@ -1,5 +1,5 @@
 // ----- page/09h-stock.js: stock card (chart, range chips, crosshair) -----
-// ===== Stock card (Round 5 5.1.1, task 85; SPEC.md Category cards: value size, flat card, one piece = the chart) =====
+// ===== Stock card (Round 5 5.1.1; SPEC.md Category cards: value size, flat card, one piece = the chart) =====
 // Head: the name in title size + "AAPL · NASDAQ" after it, the source at the right ("Delayed 15 min" / "Yahoo Finance").
 // Value row: the price in value size + currency; the change (▲/▼ + colour) for the chosen range; one meta line (as of /
 // at close, after hours when the market is closed and it differs). Chart: line + faint fill in the range's colour,
@@ -7,7 +7,7 @@
 // range chips 1D 5D 1M 6M 1Y 5Y; facts as label/value cells (3 per row PC, 2 phone) with the 52-week range bar. Every
 // part has a fixed height, so the card is one size whatever the data or range.
 const STK_CHIPS = [["1d", "1D"], ["5d", "5D"], ["1mo", "1M"], ["6mo", "6M"], ["1y", "1Y"], ["5y", "5Y"]];
-const stkVal = (s, e) => { const a = CT.stkAnswer(s); if (a) { a.raw = s; a.ask = (() => { try { return JSON.parse(e.sig).p; } catch { return ""; } })(); a.rs = {}; } return a && !CT.cardUseful(a, curQ(), { off: liveOff }) ? a : null; }; // task 240
+const stkVal = (s, e) => { const a = CT.stkAnswer(s); if (a) { a.raw = s; a.ask = (() => { try { return JSON.parse(e.sig).p; } catch { return ""; } })(); a.rs = {}; } return a && !CT.cardUseful(a, curQ(), { off: liveOff }) ? a : null; };
 const SVGNS = "http://www.w3.org/2000/svg";
 const stkSvg = (tag, at) => { const n = document.createElementNS(SVGNS, tag); for (const k in at) n.setAttribute(k, at[k]); return n; };
 // The chart: x by time (1D = the whole session, so a day in progress fills part of the width), y over the points and
@@ -44,7 +44,7 @@ const stkBody = (box, label, a) => {
   v.append(mk("span", "ct-stk-v", a.value), mk("span", "ct-stk-cur", a.cur));
   const ch = mk("div", "ct-stk-chg");
   ch.append(mk("span", "ct-stk-d", a.chg), mk("span", "ct-stk-w", a.when ? ` ${a.when}` : ""));
-  // the closing time and the after-hours price: one line on a PC, a line each on a phone; neither is ever dropped (v612)
+  // the closing time and the after-hours price: one line on a PC, a line each on a phone; neither is ever dropped
   const meta = mk("div", "ct-stk-meta");
   String(a.meta || "").split(" · ").forEach((x, i) => { if (i) meta.append(mk("span", "ct-stk-dot", " · ")); meta.append(mk("span", "ct-stk-m", x)); });
   box.append(v, ch, meta);

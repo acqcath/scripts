@@ -83,7 +83,7 @@ export const arxivId = (h, path) => {
 const PAGE_TAIL = /\/(?:page|comment-page|p)-?\d+\/?$|\/(?:page|comments?|amp|all|print)\/?\d*\/?$|(?<=\/[a-z][^/]*[a-z][^/]*)\/\d{1,2}\/?$/i;
 const DROP_PARAMS = /^(page|p|pg|start|comments?|cpage|amp|output|view|print|lang|hl|locale|ref|src|from|utm_\w+|fbclid|gclid|share|s|sh|via)$/i;
 // One YouTube video under any of its addresses (youtube.com/watch?v=, m./music., youtu.be/, /shorts/, /live/, /embed/,
-// extra parameters like &t=) -> its id (v164: the same video showed twice, as two pages)
+// extra parameters like &t=) -> its id (the same video showed twice, as two pages)
 export const ytVid = (raw) => {
   try {
     const x = new URL(raw), h = x.hostname.toLowerCase().replace(/^(?:www|m|music)\./, "");
@@ -186,7 +186,7 @@ const siteNamed = (site, named) => named.set.has(site) || named.words.has(site.s
 
 // ===== One page of results, planned before paint =====
 // The page script applies the plan; it keeps no logic of its own. ctx lives for one search (endless scroll pages
-// reuse it): listCtx(q, psl, prefs) with prefs = {site: "hide"} (missing = shown). Task 88: the page never reorders;
+// reuse it): listCtx(q, psl, prefs) with prefs = {site: "hide"} (missing = shown). the page never reorders;
 // order is the server's alone (server/11 googleLead), the plan only hides, folds and caps.
 export const listCtx = (q, psl, prefs = {}) => ({ add: deduper(psl), copies: [], named: namedSites(q, psl), count: new Map(), prefs, cap: 2, nav: navName(q), navDone: false });
 // ===== Site searches ("asura scans", "asurascaxs") =====
@@ -260,7 +260,7 @@ export const planPage = (items, ctx) => {
     ctx.navDone = true;
     const m = new Map();
     kept.forEach((r, i) => { const d = navDist(ctx.nav, r.site); if (d <= 2) { const x = m.get(r.site) || { d, n: 0, i }; x.n++; m.set(r.site, x); } });
-    // The site meant = the matching site ranked highest (Google's order leads, v156): nothing moves; its look-alikes
+    // The site meant = the matching site ranked highest (Google's order leads): nothing moves; its look-alikes
     // fold under it and only its first page shows
     const best = [...m].sort((a, b) => a[1].i - b[1].i)[0];
     if (best) {
@@ -272,7 +272,7 @@ export const planPage = (items, ctx) => {
   const shown = [], folds = new Map();
   for (const r of kept) {
     // Copies (M3): same title and snippet after normalizing (one contains the other), any site: hidden, the first one
-    // stays (v164, the user: "exact copies ... should be hidden. same for all types of results"; they used to fold
+    // stays (the user: "exact copies ... should be hidden. same for all types of results"; they used to fold
     // under it as "+N similar pages")
     const ck = copyKey(r), orig = ck && (ctx.copies || []).find((x) => sameCopy(x.ck, ck));
     if (orig) {
@@ -287,7 +287,7 @@ export const planPage = (items, ctx) => {
     }
     // The searched-for thing's own account on another site (github.com/tailscale, x.com/Tailscale): it counts as one
     // place like the thing's own site, so its first page shows and the rest fold under it ("1 more from
-    // github.com/tailscale") instead of two pages of the same account in a row (v111)
+    // github.com/tailscale") instead of two pages of the same account in a row
     const own = navSite && r.site !== navSite && acctOf(r.url, ctx.nav);
     if (own) {
       const k = `${r.site}/${own}`, c2 = ctx.count.get(k) || 0;
@@ -299,7 +299,7 @@ export const planPage = (items, ctx) => {
       folds.get(k).items.push(r);
       continue;
     }
-    // Related results stack by the most specific place they share (v164, the user: "same website or same channel ...
+    // Related results stack by the most specific place they share (the user: "same website or same channel ...
     // pick the best category"): a video with a known channel (r.ch, server oEmbed) by its channel, everything else by
     // its site. So a video site's results stack per channel ("2 more from <channel>"), not all under the site's name.
     const g = r.ch ? `${r.site}\u0000${r.ch}` : r.site, gOf = (x) => (x.ch ? `${x.site}\u0000${x.ch}` : x.site);
@@ -324,21 +324,21 @@ const plainWords = (t) => String(t || "").replace(/(?:\.\.\.|…)\s*$/, "").toLo
 export const copyKey = (r) => { const t = titleKey(r && r.title), n = plainWords(r && r.snippet); return t.length >= 12 && n.length >= 12 ? { t, n } : null; };
 const within = (a, b) => (a.length <= b.length ? b.includes(a) : a.includes(b));
 export const sameCopy = (a, b) => !!a && !!b && within(a.t, b.t) && within(a.n, b.n);
-// Similar videos (v163, the user: "stack similar videos too not just copies"): two video titles are about the same
+// Similar videos (the user: "stack similar videos too not just copies"): two video titles are about the same
 // thing when, after packaging words (official, lyrics, HD, remastered…) and small words are dropped, they share 2+ words
 // and at least half of all their words (jaccard >= 0.5): "Band - Song (Lyrics)" ~ "Band - Song Live at Hall",
 // "reset AirPods Pro" ~ "reset AirPods Max"; "Song guitar tutorial" !~ "Song reaction first time".
 const VID_NOISE = new Set("a an the of to in on at for by and or with from is it this that how what why my your i me we you our official video music audio lyrics lyric hd hq 4k 1080p 720p remastered remaster full version ft feat featuring new clip".split(" "));
 const jaccard = (a, b) => { let n = 0; for (const w of a) if (b.has(w)) n++; const u = a.size + b.size - n; return u ? n / u : 0; };
 export const vidWords = (t) => new Set(plainWords(t).split(" ").filter((w) => w && !VID_NOISE.has(w)));
-// A search that names a kind of content a forum thread doesn't hold (v173): lyrics, chords, a recipe, specs, a
+// A search that names a kind of content a forum thread doesn't hold: lyrics, chords, a recipe, specs, a
 // manual, a price, a download, hours, a menu, a definition... A thread Google ranks first for such a search is talk
 // about the thing, not the thing, so the page lets it join the Discussions box instead of leading Web (page/08).
 const CONTENT_ASK = /\b(?:lyrics|lyric|chords|tabs|sheet music|recipes?|ingredients|specs|spec sheet|specifications|datasheet|data sheet|manual|user guide|price|prices|msrp|cost|download|pdf|apk|hours|opening times|menu|address|phone number|definition|define|meaning of|synonyms?|translation|translate|transcript|cast|release date|showtimes|tickets|weather|map|directions|wiki|wikipedia|calories|nutrition|dimensions|size chart|schedule|timetable|population)\b/i;
 export const contentAsk = (q) => !/\b(?:reddit|forum|forums|discussion|thread|opinions?|experiences?|vs|versus|worth it|anyone|recommend\w*|advice|help|why)\b/i.test(String(q || "")) && CONTENT_ASK.test(String(q || ""));
 export const vidSimilar = (a, b) => { const x = a instanceof Set ? a : vidWords(a), y = b instanceof Set ? b : vidWords(b); let n = 0; for (const w of x) if (y.has(w)) n++; return n >= 2 && jaccard(x, y) >= 0.5; };
 
-// ===== Sites: Show / Hide, stored in degoog's own block list (task 88: no Prefer / Lower; old score lines stay) =====
+// ===== Sites: Show / Hide, stored in degoog's own block list (no Prefer / Lower; old score lines stay) =====
 // Block list without this site's own line (other lines, comments and patterns untouched)
 export const unblockText = (block, domain) => {
   const d = String(domain).toLowerCase();
@@ -346,7 +346,7 @@ export const unblockText = (block, domain) => {
 };
 
 // ===== Anti-SEO: signs on one search's web results (the server adds them up per site) =====
-// v166 (M3b): the essay-mill list and the keyword-bait phrases are gone: one reranker judgment per result ("mass-produced
+// (M3b): the essay-mill list and the keyword-bait phrases are gone: one reranker judgment per result ("mass-produced
 // SEO/affiliate content written to rank, not to inform"), made by the server at idle after the search and cached per
 // address, arrives as result.ctSeo (inline.js __ctSEOW) -> item.mass. Copies and stale "best 20XX" lists stay.
 // "Best ... 2023" when it's no longer 2023 (from March on, last year's list counts as stale too)
@@ -392,7 +392,7 @@ export const seoSigns = (items, psl, now = Date.now()) => {
   }
   return { seen: [...seen], hit, urls };
 };
-// A site is lowered once its sign rate is above one half with 95% posterior probability (uniform Beta prior, v156:
+// A site is lowered once its sign rate is above one half with 95% posterior probability (uniform Beta prior, which
 // replaces a fixed 5-search minimum). P(rate > 1/2 | h of n) = P(Binomial(n+1, 1/2) <= h): 4 of 4 is enough, 3 of 5 isn't.
 export const seoSure = (n, h) => { if (!(n > 0) || h < 0) return 0; let c = 1, sum = 0; for (let k = 0; k <= Math.min(h, n + 1); k++) { sum += c; c = (c * (n + 1 - k)) / (k + 1); } return sum / 2 ** (n + 1); };
 export const seoVerdict = (t) => !!t && seoSure(t.seen, t.hits) >= 0.95;
@@ -492,7 +492,7 @@ export const tidyText = (s0, ctx) => {
 // Label for a published date found in a snippet or given by the engine ("3 hours ago", "Nov 20, 2026", "2026-11-20"),
 // in the one row wording (ageShort); text that is no date stays as written
 export const dateLabel = (raw, now = Date.now()) => ageShort(pubStamp(raw, now), now) || String(raw || "").trim();
-// ===== Round 3 source lines (task 44) =====
+// ===== Round 3 source lines =====
 // Counts: under 1,000 as is; to 9,999 one decimal without ".0"; from 10,000 whole thousands; then millions
 export const shortCount = (n) => {
   n = Math.round(+n) || 0;
@@ -510,9 +510,9 @@ export const commentCut = (text, forum = true) => {
   const x = m[2].replace(/,/g, ""), n = Math.round(parseFloat(x) * (/k$/i.test(x) ? 1e3 : /m$/i.test(x) ? 1e6 : 1));
   return { n, len: m[0].length };
 };
-// task 167: a count set off by separators anywhere else in a forum result's text ("Text ... · 84 comments",
+// a count set off by separators anywhere else in a forum result's text ("Text ... · 84 comments",
 // "84 comments · 3 yr ago" at the end): the count, where it starts and how many characters to cut (one separator
-// with it; a full stop or comma right after it, as Reddit's snippets end it, task 281). Running text ("We found 5 comments") is not a count. -> null
+// with it; a full stop or comma right after it, as Reddit's snippets end it). Running text ("We found 5 comments") is not a count. -> null
 export const commentAny = (text) => {
   const s = String(text || "");
   const m = /(^|\s*[·•|]\s*)(\d[\d,]*(?:\.\d+)?[kKmM]?)\+?\s+(?:comments?|replies|reply|answers?)(?=\s*(?:[·•|]|$)|[.,;:](?:\s|$))/i.exec(s);
@@ -520,7 +520,7 @@ export const commentAny = (text) => {
   const x = m[2].replace(/,/g, ""), n = Math.round(parseFloat(x) * (/k$/i.test(x) ? 1e3 : /m$/i.test(x) ? 1e6 : 1));
   return Number.isFinite(n) ? { n, at: m.index, len: m[0].length } : null;
 };
-// task 167 (Alex 2026-12-22): the source line ends "· 84 replies", one word for every forum
+// (Alex 2026-12-22): the source line ends "· 84 replies", one word for every forum
 export const commentLabel = (n) => `${shortCount(n)} repl${+n === 1 ? "y" : "ies"}`;
 // A paper's year and citations ("2019 · 1.2k cit."), either left off when unknown
 export const sciBits = (s) => (s ? [s.y ? String(s.y) : "", s.c != null ? `${shortCount(s.c)} cit.` : ""].filter(Boolean).join(" · ") : "");
@@ -626,7 +626,7 @@ export const kindHost = (re, h) => re.test(h);
 // number: every word has a digit) and the result is in the engines' top 3 (they look identifiers up directly).
 const REL_STOP = new Set("the and for with from what whats how who whos why when where which this that these those are was were you your can does did will about into than then there many much".split(" "));
 // ===== Dictionary pages: dropped unless the search asks about the word =====
-// v216 (NEXT task 17; SPEC.md Dictionary-like things, Alex: "i thought dictionary shouldnt show up ever unless i do [a
+// (SPEC.md Dictionary-like things, Alex: "i thought dictionary shouldnt show up ever unless i do [a
 // definition] search"): dictionary, thesaurus, spelling, pronunciation and acronym pages are DROPPED (not folded:
 // this beats "fold, never hide") from every tab, box, card, the top box's inputs and the folded row, unless the search
 // asks about a word. One rule for the server (copied into index.js by build.py: server/11 drops them right after the
@@ -649,7 +649,7 @@ export const dictOff = (q, url, title) => {
   return DICT_SITE.test(h) || /^(?:www\.)?britannica\.com\/dictionary\//i.test(String(url || "").replace(/^https?:\/\//, "")) || DICT_TITLE.test(String(title || ""));
 };
 // "15-213", "10.1038" are one token (digit groups joined; a dotted number stays dotted); words match by shared start (love / loves / lover)
-// Task 171 (RESEARCH.md exam rows 'code symbols', 'exact words'): code-like words stay whole: F#, C#, C++, .NET, and a
+// (RESEARCH.md exam rows 'code symbols', 'exact words'): code-like words stay whole: F#, C#, C++, .NET, and a
 // part number or model joined by a hyphen (AR05CA-LF, WH-1000XM5: kept whole AND as its parts, so a page naming only
 // "AR05CA" or "1000XM5" still shares it), and a version or section number (15.5, 3.11: one token, as before, now
 // counted). A hyphenated phrase with no digit ("-webkit-overflow-scrolling") is its words.
@@ -663,7 +663,7 @@ const relToks = (t) => {
   }
   return out;
 };
-// Task 171 (exam rows 'left out words'): "-word" and -"a phrase" (the start or a space before the hyphen, a letter
+// (exam rows 'left out words'): "-word" and -"a phrase" (the start or a space before the hyphen, a letter
 // after it, a plain word: "-webkit-overflow-scrolling" and "--onto" are code, not a minus) leave the search's words
 // and every result naming one leaves (server/11 minusDrop). A search that is nothing but minus words has none.
 const MINUS_RE = /(^|\s)-(?:"([^"]+)"|(\p{L}[\p{L}\p{N}]*))(?=\s|$)/gu;
@@ -678,7 +678,7 @@ export const minusHit = (terms, text) => {
   const toks = relToks(text), at = (i, w) => toks[i] === w || toks[i] === `${w}s` || toks[i] === `${w}es`;
   return terms.some((t) => toks.some((_, i) => t.every((w, j) => at(i + j, w))));
 };
-// v256 (task 58 ⚑ "why is it called <product>": two music videos named "Why" and a PAA about another word ranked among
+// ("why is it called <product>": two music videos named "Why" and a PAA about another word ranked among
 // the answers): a question's frame ("why is it called", "how does", "what is") says what is asked, not what about.
 // For a search that starts with a question word those words (and "called", "named", "known") are not search words:
 // the search is judged by its content words alone, so a result or question that shares only the frame leaves.
@@ -699,7 +699,7 @@ export const matchShare = (words, text) => {
   const toks = [...new Set(relToks(text))];
   return words.filter((w) => toks.some((t) => relHit(w, t))).length / words.length;
 };
-// task 58: a result that shares only the question's frame with a question search ("<artist> - Why (Official Music
+// a result that shares only the question's frame with a question search ("<artist> - Why (Official Music
 // Video)" on "why is it called <product>"): none of the search's content words, but a frame word. Leaves every tab.
 export const qOnly = (q, text) => {
   const t = relToks(qPlus(q));
@@ -709,7 +709,7 @@ export const qOnly = (q, text) => {
   const frame = new Set(t.filter((w) => Q_FRAME.has(w) && w.length >= 3));
   return relToks(text).some((w) => frame.has(w));
 };
-// v229 (SPEC.md): does the search name a card's subject? Most of the search's words are in the card ("yamaha dbr10
+// (SPEC.md): does the search name a card's subject? Most of the search's words are in the card ("yamaha dbr10
 // specs"), or all of the name's words are in the search ("how did <name> die"), or each holds at least half of the
 // other ("dbr10 review" / "Yamaha DBR10"). A word or two in common is not naming it ("wearing sports goggles uncomfy"
 // vs a paper on eye pressure under swimming goggles).
@@ -724,7 +724,7 @@ export const relJudgeable = (q) => { const t = qToks(q); return t.length > 0 && 
 // Core words: the search's words that 40%+ of the first results share (at least 3 of them). Empty = no core (every
 // result is judged as before). Words found in nearly every result but too common to say anything still qualify:
 // they are then simply shared by the related results too.
-// Task 295: a first batch of 3-4 results works with what there is: a word every one of them holds; the page asks again
+// a first batch of 3-4 results works with what there is: a word every one of them holds; the page asks again
 // as results come in until it has 5 (page/02 relPass). Not "most of them": a missing core word folds whatever the AI
 // says, and 2 of 3 or 3 of 4 made a word core that a right page puts otherwise (FlyTAP for "tap air portugal", the
 // Bradbury thread for "short story house runs itself...": 2 of 119 recorded searches).
@@ -736,7 +736,7 @@ export const relCore = (words, texts) => {
   return words.filter((w) => toks.filter((ts) => ts.some((t) => relHit(w, t))).length >= need);
 };
 export const related = (words, ident, text, engines, pos) => matchShare(words, text) > 0 || engines >= 2 || (ident && pos < 3);
-// v237 ⚑ (Images: "tighten up the image search ... but i dont want to be in a situation where i cant find the thing
+// (Images: "tighten up the image search ... but i dont want to be in a situation where i cant find the thing
 // im actually looking for"): a picture or video whose words say little: a short or no title with none of the search's
 // words (a person's name, "IMG_6022"), or a title naming under half of a 2+ word search. Its words can't decide, so
 // the image AI does: such a card folds when its picture scores well under this page's typical score (mediaWeakFold).
@@ -765,7 +765,7 @@ export const topicOf = (rel, words) => {
   const titled = new Set([...dt].filter(([t, n]) => n >= 2 && topic.has(t)).map(([t]) => t));
   return (r) => { const hits = [...new Set(topicToks(`${r.title} ${r.snippet || ""}`))].filter((t) => topic.has(t)); return hits.length >= 2 && hits.some((t) => titled.has(t)); };
 };
-// Task 161: no result holds the search's word (joined or misspelled, understood by the engine alone), so the results
+// no result holds the search's word (joined or misspelled, understood by the engine alone), so the results
 // say what the search is about: a word over half of them share (seat / seats = one word; at least 3 results) is the
 // topic, and a result with any such word is on it. null = no shared topic: nothing can be judged, all stay.
 // Over half, not topicOf's 15%: a few unrelated pages of one kind among the results would make their own topic.
@@ -775,10 +775,10 @@ export const mainTopic = (rs) => {
   const topic = [...new Set(sets.flat())].filter((t) => { let n = 0; for (const s of sets) if (s.some((x) => relHit(t, x))) n++; return n >= need; });
   return topic.length ? (r) => topicToks(`${r.title} ${r.snippet || ""}`).some((x) => topic.some((t) => relHit(t, x))) : null;
 };
-// Task 161: a page on one word of a longer search (an encyclopedia page on the material in a shopping search): it names
+// a page on one word of a longer search (an encyclopedia page on the material in a shopping search): it names
 // under half of the search's 3+ words. A model name counts once ("dbr 12" = "dbr12"), and so do two words the page
 // writes together ("air fryer" = "airfryer"). Never a verdict alone: page/02 folds it only when the answer AI scores it low.
-// Task 288 ⚑ (a two-word name search showed pages on someone else who shares only the first name): the same for a
+// (a two-word name search showed pages on someone else who shares only the first name): the same for a
 // two-word search whose words stand together (relPair): a page naming one of the two is on another thing.
 export const relThin = (q, text, two = null) => {
   const all = relToks(qPlus(q)), words = relWords(q).filter((w) => all.includes(w));
@@ -788,7 +788,7 @@ export const relThin = (q, text, two = null) => {
   const pair = (w) => all.some((x, i) => (x === w && ((i + 1 < all.length && toks.includes(x + all[i + 1])) || (i > 0 && toks.includes(all[i - 1] + x)))));
   return words.filter((w) => toks.some((t) => relHit(w, t)) || pair(w)).length * 2 < words.length;
 };
-// Task 288: a two-word search whose words stand side by side ("ada lovelace", "actor model") and that this page's own
+// a two-word search whose words stand side by side ("ada lovelace", "actor model") and that this page's own
 // results mostly write side by side or joined (40%+ of them, at least 3, like relCore; most of a first batch under 5) is one name or term: -> its two
 // words, else null. Read from the results each time ("population of pittsburgh", "swift closures": no pair).
 const pairIn = (p, toks) => toks.includes(p[0] + p[1]) || toks.some((t, i) => t === p[0] && toks[i + 1] === p[1]);
@@ -796,10 +796,10 @@ export const relPair = (q, texts) => {
   const all = relToks(qPlus(q)), words = relWords(q).filter((w) => all.includes(w)), n = (texts || []).length;
   if (words.length !== 2 || n < 2 || all[all.indexOf(words[0]) + 1] !== words[1]) return null;
   const k = texts.filter((x) => pairIn(words, relToks(x))).length;
-  // Task 295: a first batch of 2-4 results: most of them (2 of 3, 3 of 4, both of 2); a pair only folds with a weak AI score
+  // a first batch of 2-4 results: most of them (2 of 3, 3 of 4, both of 2); a pair only folds with a weak AI score
   return k >= (n >= 5 ? Math.max(3, Math.ceil(n * 0.4)) : Math.floor(n / 2) + 1) ? words : null;
 };
-// Task 140 (b) ⚑ "make the image titles look better, especially the reddit r/ ones": a Reddit title's wrappers, read
+// (b) ⚑ "make the image titles look better, especially the reddit r/ ones": a Reddit title's wrappers, read
 // once for every tab -> {title, sub}. "r/x on Reddit: T", "From the x community on Reddit: T", "T : r/x - Reddit",
 // "r/x - T", "T | Reddit", "T (r/x)". Reddit's own page names ("Reddit - Dive into anything") give title "" (the
 // caller falls back to the page address's words). sub is "" when the title names none.
@@ -813,7 +813,7 @@ export const redditTitle = (raw) => {
   t = t.replace(/\s*[-|–—:]\s*Reddit$/i, "").trim();
   return { title: RD_JUNK.test(t) ? "" : t, sub };
 };
-// Cut-off quotes (task 140 (b)): an opening quote with no closing one at the very start ("\"How I fixed my bike"), or a
+// Cut-off quotes ((b)): an opening quote with no closing one at the very start ("\"How I fixed my bike"), or a
 // lone opening quote left dangling at the end ("Best lines from “"); inch marks (27" monitor) stay
 export const fixQuotes = (raw) => {
   let t = String(raw || "");
@@ -827,9 +827,9 @@ export const tidyTitle = (t, ctx) => tidyText(t, ctx).replace(/^[\s|·•:,;–�
 
 // ===== ⚑ Report: what can be wrong (multi-select chips in the ⚑ box; the note stays optional). The page draws the
 // chips from this list; the server keeps only these ids (index.js FLAG_CATS, same list: test/flag.test.js) =====
-// task 153: not drawn any more (the box has a plain "Fix now" checkbox: checked = "fix", unchecked = "brainstorm")
+// not drawn any more (the box has a plain "Fix now" checkbox: checked = "fix", unchecked = "brainstorm")
 export const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]];
-// task 153: the box's one optional pill row, what kind of problem it is; it decides what the report carries (server
+// the box's one optional pill row, what kind of problem it is; it decides what the report carries (server
 // flagKindTrim). None picked = everything, as before.
 export const FLAG_KINDS = [["looks", "Looks"], ["results", "Results"], ["loading", "Loading or broken"]];
 
@@ -842,7 +842,7 @@ export const boxWorth = (fmt, rels, kind) => { const r = (rels || []).filter((x)
 // What a box holds (user, 2026-11-28: no more than is worth it): every item costs the reader the result it pushes
 // down, so an item stays only while it's worth (share x fit) at least that result's worth (nw); best fit first.
 // Fewer than min (2 for a new box: one item is just a result) = none. No fit scores (no AI) = degoog's order up to cap.
-// v229 (SPEC.md, Alex: "why are discussions and forums 4. is that justifiable"): with nws (the worths of the results
+// (SPEC.md, Alex: "why are discussions and forums 4. is that justifiable"): with nws (the worths of the results
 // the box would push down, in order from its spot) item k must beat the k-th of them, so each extra item has to be
 // worth the next result it costs; the count falls out of the scores and no hand-picked cap applies. The cap only
 // limits the no-AI fallback.
@@ -855,7 +855,7 @@ export const blockPick = (items, share, nw, cap, min = 2, nws) => {
     k = [];
     let last = nw;
     for (let i = 0; i < sorted.length; i++) { const w = typeof nws[i] === "number" ? (last = nws[i]) : last; if (share * sorted[i].ai < w) break; k.push(sorted[i]); }
-  } else k = sorted.slice(0, cap == null ? undefined : Math.max(0, cap)); // (v172 ⚑: 18 threads when every one fit well)
+  } else k = sorted.slice(0, cap == null ? undefined : Math.max(0, cap)); // (18 threads when every one fit well)
   return k.length >= min ? k : [];
 };
 // Two boxes are never stacked: a box whose spot is right under another one goes under the next result instead
@@ -870,7 +870,7 @@ export const boxAt = (fmt, resultRels, worth, from = 1) => { for (let i = from; 
 export const blockGo = (share, cut) => typeof share === "number" && (cut == null || share > cut);
 // A block's share on the results' scale: the text share x how much better the block fits this search than a plain
 // list of web pages (both rated in the same needs pass: needs b.web). null without the AI.
-// Task 139 (c) ⚑ crossposts: one Reddit post shared to several subreddits has one title (and body) under different
+// (c) ⚑ crossposts: one Reddit post shared to several subreddits has one title (and body) under different
 // subreddit addresses; the Discussions box shows it once. Key = the title without its community wrapper ("r/x on
 // Reddit:", ": r/x", "| Reddit", "- r/x"), lowercase words; or, for a short title, the snippet's first words.
 export const threadKey = (title, snippet) => {
@@ -879,7 +879,7 @@ export const threadKey = (title, snippet) => {
   const b = titleKey(snippet).split(" ").slice(0, 12).join(" ");
   return b.length >= 24 ? `b:${b}` : "";
 };
-// Task 139 (b) ⚑ "still too many forums and discussions in the web tab, standardize" / "not sure why these discussion
+// (b) ⚑ "still too many forums and discussions in the web tab, standardize" / "not sure why these discussion
 // results are popping up" (a shop-name search): the web tab's Discussions box needs a real sign that the search asks
 // for people's experience, the same for every search, not just thread hits among the results. The needs call's block
 // judge must rate forum threads at least as helpful as a plain list of web pages, or the "first-hand experiences and
@@ -894,7 +894,7 @@ export const forumsAsked = (n) => {
 };
 export const blockShare = (fmt, b, kind) => (fmt && b && typeof b[kind] === "number" && b.web > 0 ? fmt.text * b[kind] / b.web : null);
 // Product panel (M6): worth drawing only with something a plain result doesn't show (price, rating, release, specs)
-// What the results are about (v145 ⚑ "weather pgh" showed Pantnagar, India: "pgh" is also Pantnagar's airport code).
+// What the results are about ("weather pgh" showed Pantnagar, India: "pgh" is also Pantnagar's airport code).
 // The capitalised word most of the first result titles share (once per title), leaving out words that describe the
 // kind of page (drop: the card's own words, e.g. Weather, Forecast, Hourly) and short ones. null = no clear subject.
 const SUBJ_STOP = new Set("the and for with your from news updates official home page site today latest local current conditions maps map".split(" "));
@@ -919,7 +919,7 @@ export const cardOff = (heading, arg, subject) => {
   if (h.includes(subject.toLowerCase())) return false;
   return !words.some((w) => w.length >= 3 && h.split(/[^\p{L}\p{N}]+/u).some((t) => t && (t === w || (w.length >= 4 && t.startsWith(w)))));
 };
-// ===== The AI answer's size (v282, NEXT task 42; SPEC.md AI answer: "really be logical here") =====
+// ===== The AI answer's size (SPEC.md AI answer: "really be logical here") =====
 // Three sizes named by what the question needs, decided from the search words alone, so the page reserves the box at
 // its final height in the first paint and the server tells the model the same budget (one rule: build.py copies this
 // into the server). Steps (how to, lists) = 8 numbered lines; Short (facts: how tall, when, who, yes/no, define) = 2

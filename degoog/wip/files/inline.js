@@ -7,7 +7,7 @@ const dir = "/app/src/public/ct";
 fs.mkdirSync(dir, { recursive: true });
 // Static files named by their content so a new version gets a new name. degoog doesn't compress pages, so these used
 // to cost ~280 KB on every page load (the page script was inlined, 208 KB): as files the browser downloads them once
-// and keeps them (and their compiled code). v335 (task 79): only once the cache rule below is in degoog's server:
+// and keeps them (and their compiled code). only once the cache rule below is in degoog's server:
 // its own `/public/*.js` rule matches top-level files only, so before v335 these were sent with no cache header.
 const put = (name, body, ext = "js") => {
   const hash = crypto.createHash("sha256").update(body).digest("hex").slice(0, 12);
@@ -15,7 +15,7 @@ const put = (name, body, ext = "js") => {
   fs.writeFileSync(`${dir}/${name}.${hash}.${ext}`, body);
   return `/public/ct/${name}.${hash}.${ext}`;
 };
-// v335 (task 79, speed): degoog's static cache rule `${BASE_PATH}/public/*.js` (Hono) matches /public/app.js but no
+// (speed): degoog's static cache rule `${BASE_PATH}/public/*.js` (Hono) matches /public/app.js but no
 // file in a folder, so every page load (each address-bar search) downloaded again, with no cache header and no
 // validator: this page script (369 KB since v331), the public suffix list (78 KB), the early listener, the theme's style.css and
 // its preloaded 534 KB font. One more rule for everything under /public, after degoog's own (a header already set
@@ -50,11 +50,11 @@ const ctUrl = put("ct", `const __PLUGIN_ID__="clean-titles";\n${code}\n`);
 const block = `<script defer src="${pslUrl}" id="ct-psl"></script>\n<script type="module" src="${ctUrl}" id="ct-inline"></script>`;
 const re = /(?:<script defer src="\/public\/ct\/psl\.[0-9a-f]+\.js" id="ct-psl"><\/script>\n)?(?:<script type="module" id="ct-inline">[\s\S]*?\n<\/script>|<script type="module" src="\/public\/ct\/ct\.[0-9a-f]+\.js" id="ct-inline"><\/script>)/;
 h = re.test(h) ? h.replace(re, () => block) : h.replace("</body>", () => block + "\n</body>");
-// Early listener (v108): a tiny plain script at the very top of <head>, so it runs before degoog's own scripts and
+// Early listener: a tiny plain script at the very top of <head>, so it runs before degoog's own scripts and
 // sees the first search's answer even on a reload (the page script runs last and missed it then, so the answer AI's
 // scores and featured snippet went missing after a reload). It keeps the AI's verdicts in the same map the page
 // script reads (globalThis.__ctAIW, __ctPUBW); the page script then skips its own copy of this step.
-// v137: every tab gets its results the same way. degoog's page asks /api/search/stream for every search (Web and the
+// every tab gets its results the same way. degoog's page asks /api/search/stream for every search (Web and the
 // engine tabs alike), a route our results hook never sees: no answer-AI scores, no empty retry (Forums came back
 // "No results found" for "hello" when its engines timed out once), and what the page did depended on which earlier
 // /api/search call (a block's or another tab's) had left scores behind. Progressive results are off, so the stream
@@ -62,26 +62,26 @@ h = re.test(h) ? h.replace(re, () => block) : h.replace("</body>", () => block +
 // same events. Each answer is kept for the current search, so going back to a tab is instant and identical. A search
 // with an uploaded picture, or an /api/search that fails, goes to the real stream. Scores are cleared on a new search,
 // so one search's verdicts never judge another's results.
-// v140: the glance card's data (ctKp, from the results hook) is kept by name in __ctKPW for the page's ready("kp").
-// v149: the product/repo card's data (ctProd) likewise in __ctPRW (page/10 prodEarly).
-// v189: the search as meant (ctMeant {q, to}: server/07 meantSwap ran it again) in __ctMEANT for the page's fix line.
-// v262: the typo answer (ctFix {q, j}: server/11 fixWith) by search in __ctFIXW for the page's ready("fix"), every tab.
-// v164: each video result's channel (ctCh) in __ctCHW, by address and by thumbnail (page/02 Web stacks, page/03 Videos); task 356: each picture's shape (ctAR) by thumbnail in __ctIMAR (page/07 picLoad).
-// v166: results the server's reranker judged mass-produced SEO content (ctSeo, cached from an earlier look) in __ctSEOW.
-// Task 226: what a result lacks of what the search insists on (ctMiss: server/11 exactFold) in __ctMISSW, this search only.
-// v167 (M4): results Personalized results moved (ctPers {g: Google's place, w: why}) in __ctPERW for their menu.
-// v213 (task 19): each search request's start/end, the server's ctT {e: engines ms, h: hook ms} and the answer's size in
+// the glance card's data (ctKp, from the results hook) is kept by name in __ctKPW for the page's ready("kp").
+// the product/repo card's data (ctProd) likewise in __ctPRW (page/10 prodEarly).
+// the search as meant (ctMeant {q, to}: server/07 meantSwap ran it again) in __ctMEANT for the page's fix line.
+// the typo answer (ctFix {q, j}: server/11 fixWith) by search in __ctFIXW for the page's ready("fix"), every tab.
+// each video result's channel (ctCh) in __ctCHW, by address and by thumbnail (page/02 Web stacks, page/03 Videos); each picture's shape (ctAR) by thumbnail in __ctIMAR (page/07 picLoad).
+// results the server's reranker judged mass-produced SEO content (ctSeo, cached from an earlier look) in __ctSEOW.
+// what a result lacks of what the search insists on (ctMiss: server/11 exactFold) in __ctMISSW, this search only.
+// (M4): results Personalized results moved (ctPers {g: Google's place, w: why}) in __ctPERW for their menu.
+// each search request's start/end, the server's ctT {e: engines ms, h: hook ms} and the answer's size in
 // __ctT, for the page's speed report (page/04 spdMark). Background searches never overwrite it.
-// v155: the page's own background searches carry X-CT-BG: never a new search (no clearing, no address redirect),
+// the page's own background searches carry X-CT-BG: never a new search (no clearing, no address redirect),
 // and one for another query (People also ask) is not read either (its verdicts are for that question, not your results).
-// v154: a search that is one whole web address (Alfred, the phone, degoog's own box) opens that page instead of
+// a search that is one whole web address (Alfred, the phone, degoog's own box) opens that page instead of
 // searching it, like a browser's address bar; Images/Videos keep it as a search; degoog's own pages never redirect.
-// Task 157 (⚑ 1797713370864): __ctHas(q, type, page) = this search's answer for that tab is in hand (a switch to it
+// __ctHas(q, type, page) = this search's answer for that tab is in hand (a switch to it
 // draws no placeholder, page/07 skelHeld); on an address-bar search, the placeholder the page last drew for this tab
 // and window width (localStorage ct-skel4, page/07 sk0Put) is put over the page as soon as <body> exists, so it is in
 // the first paint instead of ~0.5 s later when degoog's script starts the search (#ct-sk0, out of the flow; the page
 // drops it once its own placeholder or a result is drawn; 15 s at most). __ctSK0 = its paint time (spd ph).
-// Task 360: PRE = the page script's own asks that ride on the address alone (typo check, People also ask; a page-1 Web
+// PRE = the page script's own asks that ride on the address alone (typo check, People also ask; a page-1 Web
 // search), started here at page load; the page's identical ask (same body) gets that answer once. One list, one place.
 const early = `(function(){var A=globalThis.__ctAIW||(globalThis.__ctAIW=new Map()),P=globalThis.__ctPUBW||(globalThis.__ctPUBW=new Map()),f0=window.fetch.bind(window),NL=String.fromCharCode(10);
 var k=function(u){try{var x=new URL(u,location.href);return (x.host.replace(/^www\\./,"")+x.pathname.replace(/\\/$/,"")+x.search).toLowerCase()}catch(e){return String(u||"")}};
@@ -108,7 +108,7 @@ if(hit&&!bg)globalThis.__ctT={q:TQ,t0:T0,t1:T0,hit:1};var p=hit?Promise.resolve(
 return p.then(sse,function(e){if(sig&&sig.aborted)throw e;return f0(i,o)})};
 try{var L0=new URL(location.href),pn0=L0.pathname,q0=L0.searchParams.get("q"),tp=localStorage.getItem(SQK);if(tp!=null&&q0&&!/^https?:/i.test(q0)&&pn0.slice(-7)==="/search"&&Array.from(L0.searchParams.keys()).join()==="q"){var sp1=new URLSearchParams(tp);sp1.set("q",q0);var eu=sp1.toString();E0={u:eu,used:0,t:f0(pn0.slice(0,-7)+"/api/search?"+eu).then(function(r){if(!r.ok)throw new Error("search "+r.status);return r.text()})};E0.t.catch(function(){})}}catch(e){}try{var L2=new URL(location.href),pn2=L2.pathname,q2=String(L2.searchParams.get("q")||"").trim();if(pn2.charAt(pn2.length-1)==="/")pn2=pn2.slice(0,-1);if(q2&&q2.charAt(0)!=="!"&&!/^https?:/i.test(q2)&&pn2.slice(-7)==="/search"&&Array.from(L2.searchParams.keys()).join()==="q")[["fix",{q:q2,w:1}],["qs",{q:q2}]].forEach(function(a){var b=JSON.stringify({query:"!cleantitles bridge "+a[0]+" "+new URLSearchParams(a[1])});var t=f0("/api/command",{method:"POST",headers:{"Content-Type":"application/json"},body:b,cache:"no-store"}).then(function(r){if(!r.ok)throw new Error("pre "+r.status);return r.text()});t.catch(function(){});PRE[b]={t:t,used:0}})}catch(e){}})();
 `;
-// Task 147: the Result-types gallery's sample searches (files/demo.js, copied to /tmp/ct-demo.js) as a content-named
+// the Result-types gallery's sample searches (files/demo.js, copied to /tmp/ct-demo.js) as a content-named
 // file. Every other page pays nothing: only an address with ctdemo= loads it, written by the early listener's first
 // line BEFORE the early listener itself (written again after it), so the early listener's fetch is the demo's.
 let demoUrl = ""; try { demoUrl = put("demo", fs.readFileSync("/tmp/ct-demo.js", "utf8")); } catch {}
@@ -120,7 +120,7 @@ h = eRe.test(h) ? h.replace(eRe, () => eTag) : h.replace(/<head[^>]*>/, (m) => `
 const pre = `<link rel="modulepreload" href="${ctUrl}" id="ct-pre">`;
 const preRe = /<link rel="modulepreload" href="\/public\/ct\/ct\.[0-9a-f]+\.js" id="ct-pre">/;
 h = preRe.test(h) ? h.replace(preRe, () => pre) : h.replace("</head>", () => `${pre}\n</head>`);
-// v335 (task 79, speed): degoog put the whole custom.css (148 KB) inline into every page it sends, uncompressed. It is
+// (speed): degoog put the whole custom.css (148 KB) inline into every page it sends, uncompressed. It is
 // now a content-named file linked at the very place degoog's <style> went (__CUSTOM_CSS__: same order among the
 // stylesheets, so the same cascade; a stylesheet link in <head> holds the first paint like the <style> did), cached
 // by the browser. Same text (degoog's own tag only escapes "</", which custom.css never has). The no-JS and Settings
@@ -137,7 +137,7 @@ else console.log("custom CSS: inline (degoog's own tag)");
 fs.writeFileSync(f, h);
 console.log(`public suffix list: ${pslUrl} (${psl.length} chars)`);
 console.log(`page script: ${ctUrl} (${code.length} chars, cached by the browser)`);
-// Settings page (v206, NEXT task 12). (1) "Last checked" in Settings > General > About stayed at the day the browser
+// Settings page. (1) "Last checked" in Settings > General > About stayed at the day the browser
 // last finished degoog's own check (12/2 on Alex's Mac, 2026-12-07): degoog runs it only at the END of the General
 // tab's setup chain (theme, region, sync... each awaited), so any step that stalls or fails, or a settings tab left open
 // or restored from the back/forward cache, skips it. This small script does the same check by itself (degoog's route,
@@ -188,7 +188,7 @@ try {
 try {
   const sf = "/app/src/server/routes/search/search-routes.ts";
   let s = fs.readFileSync(sf, "utf8");
-  // v127: the hook also gets handleSearch, so a search that came back empty because engines timed out is run again
+  // the hook also gets handleSearch, so a search that came back empty because engines timed out is run again
   // once (an older 3-argument hook line is upgraded in place)
   const old = /(__ctResults\?\.\(result, query, (\w+))\)/g;
   if (s.includes("__ctResults")) {
@@ -202,7 +202,7 @@ try {
     else console.log("results hook: degoog's search route changed, not patched");
   }
 } catch (e) { console.log(`results hook: not patched (${e.message})`); }
-// v232 (SPEC.md Meanings): a pre-search hook, so the name's Wikidata lookup (the meanings row the results wait
+// (SPEC.md Meanings): a pre-search hook, so the name's Wikidata lookup (the meanings row the results wait
 // for) runs during the engine wait (server/11 __ctPre). Idempotent; degoog's code changed = not patched (the lookup
 // then starts with the results hook, as before).
 try {
@@ -216,7 +216,7 @@ try {
     else console.log("pre-search hook: degoog's search route changed, not patched");
   }
 } catch (e) { console.log(`pre-search hook: not patched (${e.message})`); }
-// v247 (task 56): the engines of Images/Videos/News are asked the search with the default meaning pill's words
+// the engines of Images/Videos/News are asked the search with the default meaning pill's words
 // (server/11 __ctQ, "something" -> "something Beatles song"). Idempotent; degoog's code changed = not patched (the
 // search then stays plain on those tabs).
 try {
@@ -230,7 +230,7 @@ try {
     else console.log("meaning query hook: degoog's search route changed, not patched");
   }
 } catch (e) { console.log(`meaning query hook: not patched (${e.message})`); }
-// v243 (task 40): degoog's image proxy asks the plugin first (server/17 __ctImg): an Images thumbnail already on the
+// degoog's image proxy asks the plugin first (server/17 __ctImg): an Images thumbnail already on the
 // PC's disk, or on its way there, is served from it; null or any error = degoog's own fetch. Idempotent; degoog's
 // code changed = not patched (thumbnails then load as before).
 try {
@@ -243,7 +243,7 @@ try {
     fs.writeFileSync(pf, s); console.log("thumbnail cache: patched");
   } else console.log("thumbnail cache: degoog's proxy changed, not patched");
 } catch (e) { console.log(`thumbnail cache: not patched (${e.message})`); }
-// Google's order (v153): degoog's merge adds 10..1 per engine plus 5 for every extra engine that has a result, so two
+// Google's order: degoog's merge adds 10..1 per engine plus 5 for every extra engine that has a result, so two
 // engines agreeing on a so-so page beat Google's (Startpage's) top explainer. Each merged result now carries where
 // every engine put it (ctPos) and its score before site rules (ctBase); the results hook (server/11 googleLead) puts
 // Google's order first. Idempotent; when degoog's merge code changes nothing is patched and degoog's order stays.
@@ -261,7 +261,7 @@ try {
     } else console.log("google order: degoog's merge changed, not patched");
   }
 } catch (e) { console.log(`google order: not patched (${e.message})`); }
-// Engine hedge (task 69, Alex 2026-12-10: a page never depends on which engine answered in time): every engine of a
+// Engine hedge (Alex 2026-12-10: a page never depends on which engine answered in time): every engine of a
 // search is asked through the plugin's hedge (server/19 __ctHedge: a second try in parallel at 60% of the engine's
 // timeout, a quick transient failure retried once, the first good answer wins, never a longer wait than before), and
 // a transient failure (timeout / network / parse error) is no longer kept in degoog's engine cache (it was served for
@@ -286,7 +286,7 @@ ${def}`)
     } else console.log("engine hedge: degoog's search changed, not patched");
   }
 } catch (e) { console.log(`engine hedge: not patched (${e.message})`); }
-// Startpage's Anubis gate (v178): Startpage serves a proof-of-work at difficulty 5; degoog refuses anything above 4
+// Startpage's Anubis gate: Startpage serves a proof-of-work at difficulty 5; degoog refuses anything above 4
 // (DEFAULT_MAX_DIFFICULTY), so 14 of 49 Startpage asks came back empty and Google's order led only 40 of 98 searches
 // (feed 2026-12-04). Measured: difficulty 5 = 0.34-1.16 s per solve in Bun (median ~0.5 s), inside the 2 s engine
 // timeout and solved once per hour (degoog keeps the pass cookie 1 h); 6 would be ~16x that (~8 s), past the timeout,
@@ -298,7 +298,7 @@ try {
   else if (s.split("const DEFAULT_MAX_DIFFICULTY = 4;").length === 2) { s = s.replace("const DEFAULT_MAX_DIFFICULTY = 4;", "const DEFAULT_MAX_DIFFICULTY = 5;"); fs.writeFileSync(af, s); console.log("anubis limit: patched to 5"); }
   else console.log("anubis limit: degoog's code changed, not patched");
 } catch (e) { console.log(`anubis limit: not patched (${e.message})`); }
-// Task 292: degoog crashed (uncaught "EPIPE: broken pipe, write", exit 1) about 44 s after every restart, right after
+// degoog crashed (uncaught "EPIPE: broken pipe, write", exit 1) about 44 s after every restart, right after
 // "Youtube Noapi failed after ~11 s status=timeout". degoog's searx runner (compatibility-layer/rpc.ts) writes a page it
 // fetched for the Python runner into its stdin; a big page doesn't fit the pipe, so Bun's write/flush return a promise,
 // the engine's timeout kills the runner, and that promise rejects with EPIPE with nobody listening = the whole server
@@ -315,7 +315,7 @@ try {
     fs.writeFileSync(rf, s); console.log("runner pipe: patched");
   } else console.log("runner pipe: degoog's code changed, not patched");
 } catch (e) { console.log(`runner pipe: not patched (${e.message})`); }
-// v249 (task 55): Images on a phone are 2 columns (degoog's own steps start at 3 columns up to 800 px). The client bundle
+// Images on a phone are 2 columns (degoog's own steps start at 3 columns up to 800 px). The client bundle
 // is built, so its column steps are patched in place; page/07-layout.js's loading tiles count the same 2 up to 520 px.
 // Idempotent; if degoog's bundle changed the phone keeps its 3 columns (the loading tiles read the real count there).
 try {
@@ -325,7 +325,7 @@ try {
   if (s.includes(b)) console.log("image columns: in place");
   else if (s.split(a).length === 2) { fs.writeFileSync(bf, s.replace(a, b)); console.log("image columns: patched (2 up to 520 px)"); }
   else console.log("image columns: degoog's code changed, not patched");
-  // Task 304: the count itself comes from the grid's own CSS (custom.css --ct-cols, the rules the loading tiles show
+  // the count itself comes from the grid's own CSS (custom.css --ct-cols, the rules the loading tiles show
   // their columns by), so pictures and tiles can't differ; the steps above stay degoog's fallback outside the list
   s = fs.readFileSync(bf, "utf8");
   const cnt = /(=e=>\{let t=e\.clientWidth\|\|window\.innerWidth;)(return [\w$]+\.find\(n=>t<=n\.upTo\)\?\.columns\?\?[\w$]+\})/;

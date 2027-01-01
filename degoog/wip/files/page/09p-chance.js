@@ -1,5 +1,5 @@
-// ----- page/09p-chance.js: coin flip, dice and random number card (task 148) -----
-// ===== Chance card (task 148; Alex 2026-12-19: build): head like the weather card (kind left, "2d6" / "1 to 50" right),
+// ----- page/09p-chance.js: coin flip, dice and random number card -----
+// ===== Chance card (Alex 2026-12-19: build): head like the weather card (kind left, "2d6" / "1 to 50" right),
 // one value row (the result in value size, the again button at its right), dice add one detail line. The card is the
 // same size before and after "again": only the text inside changes. No AI, nothing else shown. =====
 const chRnd = (n) => { // uniform 0..n-1 (rejection sampling: no modulo bias)
@@ -23,7 +23,7 @@ const chBody = (box, label, a) => {
   const b = mk("button", "ct-ch-again", a.t === "coin" ? "Flip again" : a.t === "dice" ? "Roll again" : "Again"); b.type = "button";
   row.append(v, b);
   box.append(row);
-  if (a.t === "dice" && a.n > 1) box.append(mk("div", "ct-ch-d", a.r.d)); // task 351: one die: the corner says "1d6", nothing under it
+  if (a.t === "dice" && a.n > 1) box.append(mk("div", "ct-ch-d", a.r.d)); // one die: the corner says "1d6", nothing under it
 };
 onClick(".ct-ch-again", (e, b) => {
   const box = b.closest(".ct-ans[data-kind=chance]");

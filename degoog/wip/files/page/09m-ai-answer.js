@@ -1,18 +1,18 @@
 // ----- page/09m-ai-answer.js: the streamed AI answer box, follow-up, the answer boxes' taps -----
-// ===== The AI answer box (v282, NEXT task 42; SPEC.md AI answer) =====
+// ===== The AI answer box (SPEC.md AI answer) =====
 // Like Gemini's overview, or better (Alex 2026-12-10): roomy (16 px text on 26 px lines, paragraph space, padding), a
-// few short paragraphs, "- " bullets or numbered steps, the heading "✦ AI answer" (task 220, Alex 2026-12-23: "like
+// few short paragraphs, "- " bullets or numbered steps, the heading "✦ AI answer" (Alex 2026-12-23: "like
 // gemini and shows instnatly its ai"; there from the loading lines on, so nothing moves), no "Hide AI", no sources shown ("just have sources":
 // the server checks every sentence against the results before it is sent). Its size comes from the search words
 // (core aiSize: Short 2 / Medium 5 / Steps 8 lines), reserved at first paint with loading lines, so text arriving never
 // moves the results; text past it = "Show more" (your tap); a shorter answer closes the rest once it is complete (no
-// blank space, v222). Text streams in: the server sends each checked sentence as the model writes it (long poll
+// blank space). Text streams in: the server sends each checked sentence as the model writes it (long poll
 // /aiw) and the page lays the new words in one by one (22 ms apart: ~45 words/s, Gemini's pace). Under it the
 // follow-up field: the question answers in place, from the same results. Never fails visibly: no text in the slot's
 // 30 s or no model = "Couldn't write an answer yet." with Load again, and it tries again by itself every 15 s (4 times).
 const AIW_LH = 26;
 const AWC = new Map(); // per search words: the finished answer text (a switch back and forth draws it at once)
-// Task 164 (⚑ 1797825282236 lists broken on phone): the model's lists come in many shapes; each is read as the list
+// (lists broken on phone): the model's lists come in many shapes; each is read as the list
 // it is. A marker alone on its line ("1." / "-") takes the next line as its text, and a last one (cut mid-stream) waits
 // for it; a run-on list in one line ("Do this: 1. Unplug. 2. Wait." / "You need: - flour - sugar - eggs") is split
 // into its items; a lowercase line right under an item is that item's wrapped rest; a numbered item keeps its own
@@ -70,7 +70,7 @@ const aiwDraw = (el, t, old = 0) => {
   el.replaceChildren(...nodes);
   return c;
 };
-// Task 309: a follow-up's checked table (/aiw tb = {c: column names, r: [[row name, [cell or null]]]}), in the compare
+// a follow-up's checked table (/aiw tb = {c: column names, r: [[row name, [cell or null]]]}), in the compare
 // rows' look (SPEC.md The AI answer): 2 things = "a | fact | b" like the compare card, 3-4 = the fact first, then one
 // column each. Columns share the width (never wider than the box: no sideways scroll on a phone), words wrap; a cell the
 // check didn't back says "not found"
@@ -97,7 +97,7 @@ const aiwFit = (w) => {
   if (more.hidden !== (!over && !open)) more.hidden = !over && !open;
   tx.classList.toggle("ct-aiw-clip", clip); // the last line fades out under Show more
   if (!clip) return;
-  // Task 164 (⚑ 1797749022893): paragraph and list spacing puts lines off the 26 px grid, so a fixed fade left part of a
+  // paragraph and list spacing puts lines off the 26 px grid, so a fixed fade left part of a
   // line under Show more: the fade ends at the top of the first line that reaches its row (no text under the control)
   let cut = max - 24;
   try {
@@ -107,7 +107,7 @@ const aiwFit = (w) => {
   const v = `${Math.max(0, Math.round(cut))}px`;
   if (tx.style.getPropertyValue("--ct-aiw-cut") !== v) tx.style.setProperty("--ct-aiw-cut", v);
 };
-// task 220: the AI box says it is AI at once: "✦ AI answer" (15 px, 600, link blue, the ✦ 20 px), never a small ✦
+// the AI box says it is AI at once: "✦ AI answer" (15 px, 600, link blue, the ✦ 20 px), never a small ✦
 // before the first word
 const aiwHead = () => { const h = mk("div", "ct-aiw-h"); h.append(mk("span", "ct-aiw-star", "✦"), "AI answer"); return h; };
 const askForm = (label) => {
@@ -160,13 +160,13 @@ const aiwAsk = (w, el, b, then, fail) => {
   }, () => (live() && Date.now() - t0 < SLOT_MS ? setTimeout(step, 1000) : live() && fail()));
   step();
 };
-// task 257 (Alex 2026-12-26: "if the big one not available then just say on degoog it aint avialble"): while a game
+// (Alex 2026-12-26: "if the big one not available then just say on degoog it aint avialble"): while a game
 // runs the model is off the GPU (/aiw g: 1). One plain line in the box's own place and size: no Load again, no retries,
 // no smaller model; the next search after the game closes asks again
 const AIW_GAME = "AI is off while a game is running. It comes back when you close it.";
-// task 278: the 35B not running at all (/aiw g: 2): one plain line too, no smaller model in its place
+// the 35B not running at all (/aiw g: 2): one plain line too, no smaller model in its place
 const AIW_OFF = "The AI isn't available right now.";
-// task 280: the model wrote an answer but the check dropped every sentence (/aiw g: 3): one plain line, no Load again (the
+// the model wrote an answer but the check dropped every sentence (/aiw g: 3): one plain line, no Load again (the
 // same words would get the same dropped text)
 const AIW_NB = "The results don't back an answer.";
 const aiwOffT = (g) => (g === 3 ? AIW_NB : g === 2 ? AIW_OFF : AIW_GAME);
@@ -197,7 +197,7 @@ const aiwOn = (box, go = true) => {
     if (t) AWC.set(k, t);
     // the answer is whole: the slot closes to what it holds (never taller than its size without your tap)
     const max = Number(w.dataset.lines) * AIW_LH;
-    // Task 164 (⚑ 1797732867138: PC taps meant for the follow-up field landed on the box): closing the rest moves the
+    // (PC taps meant for the follow-up field landed on the box): closing the rest moves the
     // field up, so it waits while the mouse is on the box or the field has focus, and closes once both are gone
     const close = () => {
       if (!w.isConnected || w.classList.contains("ct-aiw-fit")) return;
@@ -222,7 +222,7 @@ const aiwOn = (box, go = true) => {
     aiwAsk(w, tx, { q, r: topRes(6) }, done, (g) => {
       if (g) { tx.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err ct-aiw-game", aiwOffT(g))); spdMark("box"); w._go = () => { w._go = null; run(); }; return; }
       aiwFail(w, tx, () => { tries = 0; run(); });
-      // v404 (⚑ 1797711609111): switching to the AI again after a failure asks again (it used to show the old failure)
+      // switching to the AI again after a failure asks again (it used to show the old failure)
       w._go = () => { w._go = null; tries = 0; run(); };
       if (tries++ < 4) setTimeout(() => { if (w.isConnected && w.classList.contains("ct-aiw-failed") && searchId() === w._key && box.classList.contains("ct-aiw-on")) run(); }, 15000);
     });
@@ -244,12 +244,12 @@ const aiwFollow = (w, f) => {
   w.classList.add("ct-aiw-open"); aiwFit(w);
   aiwAsk(w, a, { q, r: topRes(6), f, h, base: AWC.get(w._k) || (tx ? tx.textContent : "") }, (t) => { turn._a = t; }, (g) => { a.replaceChildren(mk("p", "ct-aiw-p ct-aiw-err", g ? aiwOffT(g) : "Couldn't answer that yet. Ask again in a moment.")); });
 };
-// ===== Task 220: the facts box's "Ask a follow-up" (SPEC.md The card, The AI answer) =====
+// ===== the facts box's "Ask a follow-up" (SPEC.md The card, The AI answer) =====
 // Alex 2026-12-23 ("yes i love d"): every facts box (text card, picture card, glance card) ends in the same field as the
 // AI box, 12 px under the facts. Nothing opens on a tap and no AI text is written until something is asked; a question
 // puts itself and its answer (a blue ✦ before it) under the facts over a thin line, the field under that. The facts
 // never move or swap. The answer comes from the card's facts plus the top results, checked like the AI answer (server
-// aiwJob with c, /aiw; task 242).
+// aiwJob with c, /aiw).
 const factsAsk = (g) => {
   const w = mk("div", "ct-fa");
   const log = mk("div", "ct-fa-log");
@@ -259,7 +259,7 @@ const factsAsk = (g) => {
   w._h = [];
   return w;
 };
-// task 242: asked through /aiw like the AI box's own follow-ups, so every sentence is checked against the card's facts
+// asked through /aiw like the AI box's own follow-ups, so every sentence is checked against the card's facts
 // and the top results before it shows (askFor used to show unchecked text the model could write "from what you know")
 const factsFollow = (w, f) => {
   const log = w.querySelector(".ct-fa-log");
@@ -285,7 +285,7 @@ document.addEventListener("submit", (e) => {
 onClick("*", (e, t) => { // every tap: the answer boxes' own controls, else ends a long-press / swipe
   const mo = t.closest(".ct-aiw-more");
   if (mo) { const w = mo.closest(".ct-aiw"); if (w) { w.classList.toggle("ct-aiw-open"); { const op = w.classList.contains("ct-aiw-open"); mo.replaceChildren(op ? "Show less" : "Show more", mk("span", op ? "ct-chev ct-chev-up" : "ct-chev", "⌄")); } aiwFit(w); } return; }
-  // ⚑ 1798087867029: a finger that lands within 16 px of ANY follow-up field (on the box's own padding, the answer, the
+  // a finger that lands within 16 px of ANY follow-up field (on the box's own padding, the answer, the
   // facts) is meant for it: it focuses, in the AI box, the facts box and both card shells, phone and PC
   if (t && !t.closest(".ct-aiw-in, button, a, input, .ct-aiw-more") && typeof e.clientX === "number") {
     for (const f of document.querySelectorAll(".ct-aiw-in")) {
@@ -296,13 +296,13 @@ onClick("*", (e, t) => { // every tap: the answer boxes' own controls, else ends
   }
   const aw = t && t.closest(".ct-aiw");
   if (aw) { // the answer box's own taps (follow-up field, Load again) do nothing else
-    // task 164: a tap on the field's rim (its padding, around the ↑) or just above or below it focuses the field
+    // a tap on the field's rim (its padding, around the ↑) or just above or below it focuses the field
     const f = aw.querySelector(".ct-aiw-in"), ask = f && f.closest(".ct-aiw-ask");
     if (f && !t.closest(".ct-aiw-in, button, a, input") && (t.closest(".ct-aiw-ask") || (t === aw && e.clientY >= ask.getBoundingClientRect().top - 12))) f.focus();
     return;
   }
   const fa = t && t.closest(".ct-fa");
-  if (fa) { // the facts box's field and what was asked: no fact lights up, nothing opens (task 220)
+  if (fa) { // the facts box's field and what was asked: no fact lights up, nothing opens
     const f = fa.querySelector(".ct-aiw-in");
     if (f && t.closest(".ct-aiw-ask") && !t.closest("input, button")) f.focus();
     return;
@@ -314,7 +314,7 @@ onClick("*", (e, t) => { // every tap: the answer boxes' own controls, else ends
   const fv = t && t.closest('#at-a-glance > .ct-ans:not(.ct-aiw-on) .ct-tb-f, #at-a-glance > .ct-ans:not(.ct-aiw-on) .ct-fc-f');
   if (fv && fv.dataset.u && litUp(litUrls(fv.dataset.u))) return;
   if (fv && litUp(litFind((fv.querySelector("b, dd") || {}).textContent))) return;
-  // v188: a tap anywhere on the card's text opens what didn't fit, in place (AI answer, facts, steps...); again closes
+  // a tap anywhere on the card's text opens what didn't fit, in place (AI answer, facts, steps...); again closes
   const tx = t && t.closest(".ct-ans:not(.ct-snip-load) .ct-snip");
   if (tx && tx.closest(".ct-snip-more, .ct-snip-open")) { const box = tx.closest(".ct-ans"); box.classList.toggle("ct-snip-open"); snipFit(tx); }
 });

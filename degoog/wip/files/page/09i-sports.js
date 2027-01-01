@@ -1,5 +1,5 @@
 // ----- page/09i-sports.js: sports card + live score refresh -----
-// ===== Sports card (Round 5 5.1.3, task 85): head "NFL · Week 15" + status at the right (red dot "Q3 4:12" live,
+// ===== Sports card (Round 5 5.1.3): head "NFL · Week 15" + status at the right (red dot "Q3 4:12" live,
 // "Final", "Today 1:00 PM · CBS"); game view = logos 32 px, names (abbreviations on phones) with records under them and
 // the two scores in value size, then the line score and, live, the last play; team view = Last / Next rows + standing.
 // spFill redraws everything under the head in place (the live refresh), so the head and the box never move.

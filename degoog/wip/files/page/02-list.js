@@ -8,14 +8,14 @@ const PSL = () => (PSL0 !== undefined ? PSL0 : (PSL0 = typeof window.CT_PSL === 
 idle(() => { try { PSL(); } catch {} });
 // Hide per site: this browser's copy of your choices in degoog's lists ({domain: choice}), refreshed from the server on
 // each page load. degoog already applied them on the server; the page hides those sites on later endless-scroll pages
-// too. Task 88: stored Prefer/Lower entries are ignored (order is the server's alone).
+// too. stored Prefer/Lower entries are ignored (order is the server's alone).
 const SITES_KEY = "ct-sites";
 let SITES = {};
 try { const c = JSON.parse(localStorage.getItem(SITES_KEY) || "null"); if (c && typeof c === "object") SITES = c; } catch {}
 const saveSites = () => { try { localStorage.setItem(SITES_KEY, JSON.stringify(SITES)); } catch {} };
 // Sites lowered by the anti-SEO checks ("auto" in the menu), and whether those checks are on (Settings)
 // Also: will ai-summary answer (a model set, not off, "only for questions"?), so its spot is kept only when it will come
-// and the currency rates for the answer card (fx: the ECB's, plus ExchangeRate-API's as fx.o for the rest, task 331)
+// and the currency rates for the answer card (fx: the ECB's, plus ExchangeRate-API's as fx.o for the rest)
 let SITES_AUTO = [], SEO_ON = false, AI_ON = { on: false }, FX = null, FOLD = null, WEAK = null;
 try { const c = JSON.parse(localStorage.getItem("ct-sites-auto") || "null"); if (c && Array.isArray(c.auto)) { SITES_AUTO = c.auto; SEO_ON = !!c.seo; if (c.ai) AI_ON = c.ai; if (c.fx && (c.fx.rates || c.fx.o)) FX = c.fx; if (typeof c.fold === "number") FOLD = c.fold; if (typeof c.weak === "number") WEAK = c.weak; } } catch {}
 const takeSites = (j) => {
@@ -23,8 +23,8 @@ const takeSites = (j) => {
   SITES = j.sites; saveSites();
   SITES_AUTO = Array.isArray(j.auto) ? j.auto : []; SEO_ON = !!j.seo; AI_ON = j.ai && typeof j.ai === "object" ? j.ai : { on: false };
   if (j.fx && (j.fx.rates || j.fx.o)) FX = j.fx;
-  FOLD = typeof j.fold === "number" ? j.fold : null; // v185: the fold line from the eval
-  WEAK = typeof j.weak === "number" ? j.weak : null; // task 161: under it = a weak score, a sign only
+  FOLD = typeof j.fold === "number" ? j.fold : null; // the fold line from the eval
+  WEAK = typeof j.weak === "number" ? j.weak : null; // under it = a weak score, a sign only
   try { localStorage.setItem("ct-sites-auto", JSON.stringify({ auto: SITES_AUTO, seo: SEO_ON, ai: AI_ON, fx: FX, fold: FOLD, weak: WEAK })); } catch {}
 };
 bridge("sites", {}).then(takeSites).catch(() => {});
@@ -46,7 +46,7 @@ const tabPass = () => {
   const fresh = [...list.children].filter((el) => el.classList.contains("result-item") && !tabPlanned.has(el));
   if (!fresh.length) return;
   const key = searchId();
-  // titles: host|title -> the element showing it. v258 (task 50, ⚑ 1796781129661: "everything disappeared for a sec ...
+  // titles: host|title -> the element showing it. ("everything disappeared for a sec ...
   // absolutely blank results"): degoog drawing the same search's results again (new elements) found every title
   // "already shown" by the elements it had just removed and hid them all. A copy is only a copy of one still on the page.
   if (TP.key !== key) TP = { key, seen: new Map(), titles: new Map() };
@@ -68,7 +68,7 @@ const tabPass = () => {
   const last = fresh[fresh.length - 1];
   if (low.length && low.length < fresh.length) { let at = last; for (const el of low) { if (el !== at) at.after(el); at = el; } }
 };
-// One folded row, at the very bottom (v199; SPEC.md Results and folding, the user: "it would be at the bottom of the page
+// One folded row, at the very bottom (SPEC.md Results and folding, the user: "it would be at the bottom of the page
 // and would only show if there were too few results"). Folded results (off-topic: ctUnrel; duplicates: ctDup) stay
 // hidden where they ranked; no row mid-list or per batch. The row "N folded · off-topic, duplicates" goes at the very
 // end once endless scroll truly ran out: on list tabs degoog removes its "more" line (.degoog-infinite,
@@ -76,7 +76,7 @@ const tabPass = () => {
 // Images/Videos (mediaEnd) its sentinel sits in reach with no load running and no card has come for 1.5 s. One tap
 // restores them in place; the row stays where it was on screen (the page is scrolled by what opened above it).
 // st: { key, out: [elements], why: Map(el -> "u" | "d"), row, open, since }
-// task 226: why "x" = it lacks what the search insists on; st.miss = what (the row says it: 'without "i luv argu"')
+// why "x" = it lacks what the search insists on; st.miss = what (the row says it: 'without "i luv argu"')
 const ufNew = (key) => ({ key, out: [], why: new Map(), row: null, open: false, since: 0, lab: null, miss: new Set() });
 const UF = ufNew("");
 const ufFlag = (w) => (w === "d" ? "ctDup" : "ctUnrel");
@@ -89,7 +89,7 @@ const ufRow = (st, cls) => {
   st.lab = () => {
     const n = st.out.length, ks = ["x", "u", "d"].filter((w) => st.out.some((el) => st.why.get(el) === w)).map((w) => (w === "d" ? (n > 1 ? "duplicates" : "duplicate") : w === "x" ? [...st.miss].join(", ") : "off-topic"));
     const text = st.open ? `Hide ${n} folded` : `${n} folded · ${ks.join(", ")}`;
-    // v221 (⚠ the page froze): lab runs in every DOM-change pass, so it writes ONLY when what it says changed. Writing
+    // (⚠ the page froze): lab runs in every DOM-change pass, so it writes ONLY when what it says changed. Writing
     // the same words again is itself a DOM change, which ran the pass again, forever (the browser's "page is slowing
     // down"). The rule for anything a pass redraws.
     if (b.firstChild && b.firstChild.textContent === text) return;
@@ -129,18 +129,18 @@ const ufCheck = () => {
 // in, hidden where it ranked and offered in the one row at the very bottom (ufCheck). Decided before paint; nothing is
 // filtered by topic.
 const relPlanned = new WeakSet();
-// v185: the fold line comes from the eval (server/13 foldLine via /sites: the highest answer-AI score whose calibrated
+// the fold line comes from the eval (server/13 foldLine via /sites: the highest answer-AI score whose calibrated
 // P(on topic) on TREC DL 2019 is <= 0.05, else the lowest calibrated block's top; status eval.rel.fold/lowOff). At or
 // below it a result isn't about the search (the first result too, since v146); no line yet = the AI folds nothing.
-// Task 189: -1 = the server found the page has what the search leaves out in words ("headphones without bluetooth":
+// -1 = the server found the page has what the search leaves out in words ("headphones without bluetooth":
 // a Bluetooth pair; server/11 notFold): never about the search, whatever the line
 const aiAbout = (p) => !(p < 0) && (FOLD == null || p > FOLD);
-// v199 (relevance on every tab and box: off-topic pictures showed on searches they had nothing to do with, their
+// (relevance on every tab and box: off-topic pictures showed on searches they had nothing to do with, their
 // titles sharing a word with the search): the same line for every box's items and every Images/Videos card. A set
 // where it would drop more than half of the scored items isn't judged by it (the line was drawn on web pages; a
 // picture's short title may score lower overall): those keep the word rule only.
 const aiKeep = (xs, get) => { const sc = xs.filter((x) => typeof get(x) === "number"), low = sc.filter((x) => !aiAbout(get(x))); return low.length && low.length * 2 <= sc.length ? xs.filter((x) => !low.includes(x)) : xs; };
-// Task 161: a weak score (under server/13 weakLine) folds nothing by itself: a right shop page can score that low
+// a weak score (under server/13 weakLine) folds nothing by itself: a right shop page can score that low
 const aiWeak = (ai) => WEAK != null && !!ai && typeof ai.p === "number" && ai.p < WEAK;
 // ok = results that passed so far; all = every result judged so far (mainTopic reads them)
 const rpNew = (key) => ({ key, n: 0, ok: 0, rel: [], all: [], core: null, txt: [] });
@@ -172,9 +172,9 @@ const relPass = () => {
   const key = searchId();
   if (RP.key !== key) relLate(fresh);
   if (RP.key !== key) RP = rpNew(key);
-  // Forums: every thread stays (the user, v142); its own fold is per community (forumPass)
+  // Forums: every thread stays (the user); its own fold is per community (forumPass)
   if (curType() === "forums") { fresh.forEach((el) => relPlanned.add(el)); return; }
-  // Task 226 (task 159's exam): a result lacking what the search insists on (a quoted phrase, site:, a part code 3+
+  // (task 159's exam): a result lacking what the search insists on (a quoted phrase, site:, a part code 3+
   // of the first 10 hold; server/11 exactFold, read by code, inline.js __ctMISSW) folds, and the row says what it
   // lacks. Only what THIS search insists on (the mark names a phrase, code or site: typed in it), and a batch never
   // folds all of its results.
@@ -199,9 +199,9 @@ const relPass = () => {
   // one of them, even when it shares a common word ("using") or the answer AI gave it a weak yes
   // Built from every result of this search so far, not one batch, and again while it is still empty: a first batch
   // that was small or mostly off-topic left the core empty for the whole search, so later off-topic results were
-  // judged by the answer AI alone, which says yes to nearly anything for a made-up word (v142 ⚑: ten "commercial
+  // judged by the answer AI alone, which says yes to nearly anything for a made-up word (ten "commercial
   // property insurance" results in the middle of a one-word search, none folded)
-  // Task 295: a first batch under 5 is judged by what it has (core relCore: words all 3-4 hold; relPair: most of 2-4),
+  // a first batch under 5 is judged by what it has (core relCore: words all 3-4 hold; relPair: most of 2-4),
   // and both are asked again with each batch until 5 results are in. Only rows arriving now use them: a row already
   // shown never moves or goes.
   const grow = RP.txt.length < 5;
@@ -209,7 +209,7 @@ const relPass = () => {
     for (const el of fresh) RP.txt.push(`${resultUrl(el)} ${el.querySelector("a.result-title")?.textContent || ""} ${el.querySelector(".result-snippet")?.textContent || ""}`);
     RP.core = CT.relCore(words, RP.txt);
   }
-  // Task 288: a two-word name or term the results write together (core relPair): a page naming one of its words is thin
+  // a two-word name or term the results write together (core relPair): a page naming one of its words is thin
   if (grow || RP.pair === undefined) RP.pair = [CT.relPair(q0, RP.txt), fixQ ? CT.relPair(fixQ, RP.txt) : null];
   const [pair, pairFix] = RP.pair || [];
   const core = RP.core || [];
@@ -224,7 +224,7 @@ const relPass = () => {
     const anchor = el.nextElementSibling?.classList.contains("ct-fold"); // a fold's anchor stays put
     // A result must name the search (one of its words, or a corrected search's) to stay: the answer AI can only
     // fold more (at or below FOLD), never keep one that names nothing of the search, and neither can several engines
-    // returning it (v142 ⚑, the user: "fold regardless": ten insurance results in a one-word search went through on
+    // returning it (the user: "fold regardless": ten insurance results in a one-word search went through on
     // the AI's yes and on two engines each). Results that use other words for the same topic come back in the
     // second look below (topicOf), so synonyms stay.
     const ai = AIW.get(aiKey(resultUrl(el)));
@@ -233,12 +233,12 @@ const relPass = () => {
     const coreOk = CT.matchShare(core, txt) > 0;
     if (!coreOk) r.core = false;
     const named = CT.matchShare(words, txt) > 0 || (qIdent && pos < 3);
-    // The first result is judged like every other (v146 ⚑: a "DID" medical page and a store's home page sat at the top
+    // The first result is judged like every other (a "DID" medical page and a store's home page sat at the top
     // of a politics question and a made-up word, both scored ~0 by the answer AI); a batch never folds all its results
-    // Task 161: a page on one word of a 3+ word search that the AI also scores low goes too, and shared topic words
-    // don't bring it back (r.thin); task 288: also on one word of a two-word name the results write together
+    // a page on one word of a 3+ word search that the AI also scores low goes too, and shared topic words
+    // don't bring it back (r.thin); also on one word of a two-word name the results write together
     r.weak = aiWeak(ai);
-    r.not = !!ai && ai.p < 0; // task 189: shared topic words never bring it back
+    r.not = !!ai && ai.p < 0; // shared topic words never bring it back
     r.thin = r.weak && !qIdent && CT.relThin(q0, txt, pair) && (!fixQ || CT.relThin(fixQ, txt, pairFix));
     RP.all.push(r);
     const ok = coreOk && named && (!ai || aiAbout(ai.p)) && !r.thin;
@@ -251,7 +251,7 @@ const relPass = () => {
   if (out.length) { const same = CT.topicOf(RP.rel, words); out = out.filter(([, r]) => r.thin || r.not || !same(r)); }
   const left = () => { const o = new Set(out.map(([el]) => el)); return fresh.filter((el) => !o.has(el) && el.style.display !== "none" && !el.classList.contains("ct-grouped")); };
   let shown = left();
-  // Task 161: nothing passed (no result holds a joined or misspelled word the engine understood by itself), or this whole
+  // nothing passed (no result holds a joined or misspelled word the engine understood by itself), or this whole
   // batch failed: the words can't judge, so the results do. Off the topic most of them share AND scored low = folded;
   // no shared topic or no score = all stay
   if (out.length && (!RP.ok || !shown.length)) {
@@ -264,7 +264,7 @@ const relPass = () => {
   for (const el of out) { el.style.display = "none"; el.dataset.ctUnrel = "1"; }
   ufAdd(UF, out, "u");
 };
-// Forums tab (v126): each community shows its first thread; every other thread from it, from this page or any page
+// Forums tab: each community shows its first thread; every other thread from it, from this page or any page
 // loaded later, folds under that one line ("5+ more from r/ProtonMail"), hidden in the same pass it arrives in, so
 // it never shows or moves anything. Each tap brings the next 5 in under the community, one level down; no folding
 // back. One line per community for the whole search.
@@ -327,7 +327,7 @@ const listPass = () => {
     if (a) items.push({ el, url: resultUrl(el), ch: globalThis.__ctCHW?.get(aiKey(resultUrl(el))) || "", mass: !!globalThis.__ctSEOW?.has(aiKey(resultUrl(el))), title: a.textContent || "", snippet: (() => { const sn = el.querySelector(".result-snippet"), d = sn && sn.querySelector(".result-date"); return sn ? (sn.textContent || "").replace(d ? d.textContent : "", "").replace(/^\s*·\s*/, "") : ""; })() });
   }
   // Anti-SEO. Personalized results on: the first page's results go to the server, which adds the signs up per site
-  // (worked out after this pass, so it never holds up drawing). Task 88: the order itself is the server's (server/11
+  // (worked out after this pass, so it never holds up drawing). the order itself is the server's (server/11
   // leadScore applies the lists, auto-Lowered sites and these same signs once); the page never moves a result.
   if (SEO_ON && PERS && !LP.seo && fresh[0] === LP.first && !/[?&]page=[2-9]/.test(key)) {
     LP.seo = true;
@@ -350,7 +350,7 @@ const listPass = () => {
   }
   for (const [site, f] of p.folds) { LP.pend.push({ site, label: f.label, sim: f.sim, after: f.after.el, els: f.items.map((r) => r.el) }); }
 };
-// A site's extra results (past the 2 per site) as its own box instead of "N more from <site>" (v199): when at least 2
+// A site's extra results (past the 2 per site) as its own box instead of "N more from <site>": when at least 2
 // of them fit the search well enough to be worth the result the box pushes down (the answer AI's score x the text
 // share vs that result's worth: CT.blockPick, the rule every box uses; how many = how many pass, up to 4) and they
 // are different things, not one thread / one product told again (every title like the site's first: CT.vidSimilar).
@@ -385,13 +385,13 @@ const foldPass = () => {
   for (const f of pend) {
     let els = f.els.filter((el) => el.isConnected && !el.classList.contains("ct-grouped"));
     if (!els.length || !f.after.isConnected || f.after.classList.contains("ct-grouped") || f.after.dataset.ctUnrel) continue;
-    // v199: a fold line or the site's own box ("More from <site>", Discussions-style), decided from the results'
+    // a fold line or the site's own box ("More from <site>", Discussions-style), decided from the results'
     // signals, not a fixed rule (siteBox)
-    // Task 139 (a) ⚑ "why are there 2 appearances" (a shop-name search): a result that already shows its site's other
+    // (a) ⚑ "why are there 2 appearances" (a shop-name search): a result that already shows its site's other
     // pages as sitelinks is that site's entry; a "More from <shop>" box or a "N more from <shop>" pill with the shop's
     // icon under it read as the shop a second time. Its leftovers become a plain "N more pages" line inside that entry.
     const own = !f.sim && !!f.after.querySelector(".ct-sl");
-    // ⚑ 1797707770454: an entry with a "Search <site>" box reaches the rest of its own site from there, so that site's
+    // an entry with a "Search <site>" box reaches the rest of its own site from there, so that site's
     // leftovers stay out (no "N more pages" under it); other sites folded under it (look-alikes) still fold
     if (own && f.site !== "~alike" && f.after.querySelector(".ct-slq")) continue;
     const boxed = f.sim || own ? null : siteBox(f, els);
@@ -410,7 +410,7 @@ const foldPass = () => {
     f.after.after(row);
     row.after(...els);
     // Tap: the folded results open in place under the line, smaller and set in under their site's first result (a
-    // level below it, like sitelinks), folded away again from the top line (v120: once open they could only be scrolled
+    // level below it, like sitelinks), folded away again from the top line (once open they could only be scrolled
     // past), or from "Show less" after the last one when the top line would be off screen there
     const keep = els.map((el) => ({ cap: el.dataset.ctCap, sim: el.dataset.ctSim }));
     const less = mk("div", "ct-fold ct-fold-less");
@@ -558,7 +558,7 @@ const hang = (box) => {
 const row = (el) => {
   const a = el.querySelector("a.result-title");
   if (!a) return;
-  if (junk(el)) { el.style.display = "none"; el.dataset.ctHide = "1"; return; } // v216: dropped, not folded (page/01 junk)
+  if (junk(el)) { el.style.display = "none"; el.dataset.ctHide = "1"; return; } // dropped, not folded (page/01 junk)
   if (el.dataset.ctDup || el.dataset.ctHide) return; // never shown: no cleanup, no network work
   const text = a.textContent || "";
   let u = null;
@@ -572,7 +572,7 @@ const row = (el) => {
   site = hostOf(resultUrl(el));
   // Forum threads (any tab): the community is the source ("r/Jersey", "Stack Overflow"), not repeated in the title,
   // and Reddit's "Archived post. New comments cannot be posted..." filler is dropped from the description
-  // doi.org links: the site the DOI leads to and that site's icon (server, v121), like any other result; the address
+  // doi.org links: the site the DOI leads to and that site's icon (server), like any other result; the address
   // still shows on hover
   const [pub, pubFav] = (PUBW.get(aiKey(resultUrl(el))) || "").split("\n");
   if (pub) {
@@ -591,10 +591,10 @@ const row = (el) => {
     const sp = el.querySelector(".result-snippet");
     if (sp) for (const n of sp.childNodes) if (n.nodeType === 3) n.data = n.data.replace(/\s*Archived post\.\s*New comments (cannot be posted|\.\.\.)[^.]*\.?(\s*and votes cannot be cast\.?)?/gi, " ").replace(/\s{2,}/g, " ");
   }
-  // Science (task 44): the journal in place of the site, then year and citations (server/18, drawn with the result)
+  // Science: the journal in place of the site, then year and citations (server/18, drawn with the result)
   const sci = globalThis.__ctMETAW?.get(aiKey(resultUrl(el)))?.s;
   if (sci && sci.j) site = sci.j;
-  // Videos tab (task 44): the channel in place of the site (unknown: the site), then the upload age (unknown: left off)
+  // Videos tab: the channel in place of the site (unknown: the site), then the upload age (unknown: left off)
   const onVideos = curType() === "videos";
   const ch = onVideos ? globalThis.__ctCHW?.get(aiKey(resultUrl(el))) : "";
   const up = globalThis.__ctMETAW?.get(aiKey(resultUrl(el)))?.u || 0; // a video row on Web shows its age too
@@ -611,8 +611,8 @@ const row = (el) => {
     let dRaw = "", hrs = "";
     const rd = p0.querySelector(".result-date");
     if (rd) { dRaw = (rd.textContent || "").trim(); rd.remove(); }
-    // Forums (task 44): the comment count moves from the description to the end of the source line ("r/x · 3 yr ·
-    // 84 replies"); task 167: on a forum row also a count set off by separators later in the text
+    // Forums: the comment count moves from the description to the end of the source line ("r/x · 3 yr ·
+    // 84 replies"); on a forum row also a count set off by separators later in the text
     const cc = CT.commentCut(p0.textContent, !!fn) || (fn ? CT.commentAny(p0.textContent) : null);
     if (cc && cite) {
       let skip = cc.at || 0, left = cc.len;
@@ -642,11 +642,11 @@ const row = (el) => {
   if (cite && u && SHOW.pw !== false && CT.paywalled(u.hostname, PSL())) { const t = mk("span", "ct-paywall", "Paywall"); (el.querySelector(".result-url-row .ct-date") || el.querySelector(".result-url-row .ct-sci") || cite).after(t); }
   // "PDF" on the source line for PDF files (any search), like the Paywall word
   if (cite && u && (/\.pdf$/i.test(u.pathname) || /(^|\.)arxiv\.org$/.test(u.hostname) && /^\/pdf\//.test(u.pathname))) { const t = mk("span", "ct-paywall ct-pdf", "PDF"); (el.querySelector(".result-url-row .ct-paywall, .result-url-row .ct-date") || el.querySelector(".result-url-row .ct-sci") || cite).after(t); }
-  // task 167: the reply count last on the source line, in the date's grey; a forum row without one asks the server
+  // the reply count last on the source line, in the date's grey; a forum row without one asks the server
   if (cite && el.dataset.ctCom) comPut(el, +el.dataset.ctCom);
   if (cite && fn) ccWant(el);
   // News: every story is the same card. One with no picture, or whose picture fails, gets its source's icon in the
-  // picture's place (v119: those became a different, plain-list format among the cards)
+  // picture's place (those became a different, plain-list format among the cards)
   if (/[?&]type=news\b/.test(location.search)) newsPic(el);
   const img = el.querySelector(".result-thumbnail-wrap:not(.ct-nopic) img");
   // News: the same picture twice is the same story told twice (one site's two write-ups, or a syndicated copy):
@@ -658,7 +658,7 @@ const row = (el) => {
   if (img) { if (/[?&]type=news\b/.test(location.search)) lowres(el, img); work.set(el, () => hdImg(img)); near.observe(el); }
 };
 
-// ===== Reply counts on forum rows (task 167, server/23-cc) =====
+// ===== Reply counts on forum rows (server/23-cc) =====
 // Rows are drawn first; the forum rows of the page are then asked about in one /cc call (Stack Exchange, Hacker News,
 // Discourse, Lemmy; Reddit only from the engine's own text). The count goes last on the source line, whose height is
 // fixed (custom.css .result-url-row), so nothing moves. No count = nothing shown.

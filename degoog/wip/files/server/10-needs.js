@@ -3,7 +3,6 @@
 // the page can fetch and place blocks (Videos, Images, Forums, Top stories, Papers, info panel, answer card) on one
 // scale with the results. Each question is a described option scored with its own instruction; no word lists.
 // Groups: f = format shares (sum 1), n = needs (each 0..1, independent), b = block fits (each 0..1). Cached per search.
-// (s = answer shape, for the shaped AI answers, was cut in task 244.)
 const NEED_TASK = "Given a web search query, judge whether the searcher needs this to be satisfied";
 const FMT_TASK = "Given a web search query, judge whether this kind of result is the best way to give the searcher what they need";
 const BLOCK_TASK = "Given a web search query, judge whether this block of results would help the searcher";
@@ -131,7 +130,7 @@ export const _learnReset = (x) => { UNS = x || { log: [], stat: {} }; };
 export const armCounts = (log, R) => { const c = [0, 0, 0, 0]; for (const e of log || []) if (e.a && e.a[R] != null && e.ok != null) c[(e.a[R] ? 0 : 2) + (e.ok ? 0 : 1)]++; return c; }; // [solved with, unsolved with, solved without, unsolved without]
 export const armPick = (log, R, rnd = Math.random) => { const [s1, f1, s0, f0] = armCounts(log, R); return betaDraw(1 + s1, 1 + f1, rnd) >= betaDraw(1 + s0, 1 + f0, rnd) ? 1 : 0; };
 // The arms for this search: only rules that would change something get one; a reload of the same words keeps its arms
-// Task 69: the coins are seeded by the words and the stored record's counts (seedRnd), never per load
+// the coins are seeded by the words and the stored record's counts (seedRnd), never per load
 export const layoutArms = (n, q, rnd = null) => {
   const L = learnLoad(), last = L.log[L.log.length - 1];
   if (last && last.q.toLowerCase() === String(q).toLowerCase()) return last.a || {};

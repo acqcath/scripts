@@ -10,7 +10,7 @@ html:root {
   --text-snippet: #c3cbf0 !important;
   --text-cite: #9ea6d8 !important;
   --text-link: #89b4fa !important;
-  --text-link-visited: #b4befe !important; /* v210: lavender, quieter than mauve (task 13e) */
+  --text-link-visited: #b4befe !important; /* lavender, quieter than mauve (task 13e) */
   --primary: #89b4fa !important;
   --primary-hover: #74c7ec !important;
   --search-bar-bg: #2a2d4a !important;
@@ -28,27 +28,27 @@ html:root {
 @media (max-width: 767px) and (pointer: coarse) { html:root { --ct-desc-lines: 3; --ct-h: 20px; --ct-h-lh: 26px; --ct-t: 18px; --ct-t-lh: 23px; } }
 
 /* DESCRIPTION SIZE: --ct-b (type scale at the end) is the one body size, on every tab and width */
-/* Lines a description may use (every tab, results and answer blocks): phones get 3 lines of slightly smaller text (v141, ⚑: 2 lines cut most descriptions mid-sentence on a phone) */
+/* Lines a description may use (every tab, results and answer blocks): phones get 3 lines of slightly smaller text (2 lines cut most descriptions mid-sentence on a phone) */
 /* v50: dates moved out of the description onto the source line, after the site name ("site · yesterday"):
-   one line, never wrapped, same 13px/18px as the site name so the line height never changes */
+ one line, never wrapped, same 13px/18px as the site name so the line height never changes */
 .result-url-row :is(.ct-date, .ct-paywall, .ct-sci, .ct-com) { flex: none; margin-left: -4px; font-size: var(--ct-m); line-height: 18px; white-space: nowrap; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .result-url-row :is(.ct-date, .ct-paywall, .ct-sci, .ct-com)::before { content: "·"; margin-right: 4px; }
 .result-url-row :is(.ct-date, .ct-com) { color: var(--text-cite); }
 @media (max-width: 767px) and (pointer: coarse) { .result-url-row :is(.ct-date, .ct-com) { color: var(--text-secondary); } }
-/* task 44: a paper's year and citations, a thread's comment count (never cut off: the name before them truncates) */
+/* a paper's year and citations, a thread's comment count (never cut off: the name before them truncates) */
 /* Fold lines ("N more from site.com", "N unrelated results"), v147 ⚑ "make the best design": a soft pill like the
-   chips in Kagi/Arc/Google's mobile refinements instead of a bare blue link. Site folds carry the site's icon; the
-   unrelated fold is outlined and muted (it holds what was set aside). Same pill on every tab. */
+ chips in Kagi/Arc/Google's mobile refinements instead of a bare blue link. Site folds carry the site's icon; the
+ unrelated fold is outlined and muted (it holds what was set aside). Same pill on every tab. */
 .ct-fold { margin: 0 0 8px; }
 .ct-fold-img { margin: 8px 0 24px; } /* Images tab: under the grid, left edge with the images */
-@media (max-width: 767px) { .ct-fold-img { margin-left: 8px; } } /* v226: the phone grid is inset 8px */
+@media (max-width: 767px) { .ct-fold-img { margin-left: 8px; } } /* the phone grid is inset 8px */
 .ct-fold-b { display: inline-flex; align-items: center; font: inherit; cursor: pointer; }
 .ct-fold-b:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .ct-fold-ic { order: -1; object-fit: contain; flex: none; }
 .ct-chev { color: var(--text-secondary); }
 .ct-chev-up { display: inline-block; transform: rotate(180deg); }
 /* Opened "N more from …" results sit one level below their first result: lined up with its title text (past the
-   icon), smaller titles, one-line descriptions, small pictures; no rule down the side (v126) */
+ icon), smaller titles, one-line descriptions, small pictures; no rule down the side */
 #results-list > .result-item.ct-sub { margin-left: 24px !important; padding-top: 8px !important; padding-bottom: 8px !important; }
 #results-list > .result-item.ct-sub .result-snippet { -webkit-line-clamp: 1 !important; }
 #results-list > .result-item.ct-sub .result-thumbnail-wrap { width: 64px !important; height: 64px !important; }
@@ -62,18 +62,18 @@ html:root {
 .ct-alts a:hover { text-decoration: underline; }
 /* Typo fix line above results (Google's "Showing results for") */
 #ct-fix { margin: 0 0 var(--ct-g); padding-left: var(--ct-x, 0px); font-size: 14px; line-height: 21px; color: var(--text-secondary); }
-/* One motion for the whole page (v133, page/11 enterPass): every result, card and block rises 6 px and fades in, once,
-   in --ct-dur on one decelerating curve (quick start, soft landing: noticed as "arriving", never as movement to
-   follow); a cascade of 20 ms steps (--ct-d) for what arrives together. Pictures inside a box that already entered
-   only fade, same duration and curve. Transform + opacity only: nothing around it moves. */
+/* One motion for the whole page (page/11 enterPass): every result, card and block rises 6 px and fades in, once,
+ in --ct-dur on one decelerating curve (quick start, soft landing: noticed as "arriving", never as movement to
+ follow); a cascade of 20 ms steps (--ct-d) for what arrives together. Pictures inside a box that already entered
+ only fade, same duration and curve. Transform + opacity only: nothing around it moves. */
 @keyframes ctEnter { from { opacity: 0; transform: translateY(6px); } }
 .ct-in, .result-stream-in { animation: ctEnter var(--ct-dur) var(--ct-ease) var(--ct-d, 0ms) both !important; }
 /* Sharp thumbnail laid over the small one: same box, opacity only (resultFadeIn also slides, which a picture
-   swap must not do), same .3s as the result fade */
+ swap must not do), same .3s as the result fade */
 .result-thumbnail-wrap img.ct-hd { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: ctXfade var(--ct-dur) var(--ct-ease) both; }
 @keyframes ctXfade { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ct-in, .result-stream-in, .result-thumbnail-wrap img.ct-hd { animation: none !important; } }
-/* a link in a line of text takes its whole line's height for a tap; inline padding moves no line (task 357) */
+/* a link in a line of text takes its whole line's height for a tap; inline padding moves no line */
 :is(#ct-fix, .ct-dict-syn) a { padding-block: calc(.5lh - .5em); }
 #ct-fix a, #ct-fix a :is(b, i) { color: var(--text-link) !important; font-weight: 400; }
 #ct-fix a b { font-weight: 600; }
@@ -82,16 +82,16 @@ html:root {
 
 /* Google-style images */
 :is(.image-grid, .skeleton-image-grid) { gap: 12px !important; }
-/* v238 ⚑ (1796796725414: a gap above the grid under the meanings row on PC): degoog's 16 px on top of the grid came on
-   top of the row's own 12 px; the grid starts right under what is above it, as results do (topGap sets the gap to the
-   tabs when nothing is above). Same on phones (8 px there). */
+/* (a gap above the grid under the meanings row on PC): degoog's 16 px on top of the grid came on
+ top of the row's own 12 px; the grid starts right under what is above it, as results do (topGap sets the gap to the
+ tabs when nothing is above). Same on phones (8 px there). */
 #results-layout.media-mode :is(.image-grid, .skeleton-image-grid) { padding-top: 0 !important; }
 .image-column { gap: 16px !important; }
-/* Task 304 (Alex 2026-12-27: "sometimes images load in as four column rather than 2 on phone initially"): the number of
-   Images columns has one source, these rules, read at the width the list really has at that moment. degoog's grid
-   takes --ct-cols (inline.js patches its column count to read it); the loading tiles always carry 6 columns and these
-   rules hide the rest, so no script reads a width (an early ~980 px iPhone layout, a hidden tab, a page that narrows)
-   and the tiles can never show another count than the pictures. Steps = degoog's, on the list's width (= the grid's). */
+/* (Alex 2026-12-27: "sometimes images load in as four column rather than 2 on phone initially"): the number of
+ Images columns has one source, these rules, read at the width the list really has at that moment. degoog's grid
+ takes --ct-cols (inline.js patches its column count to read it); the loading tiles always carry 6 columns and these
+ rules hide the rest, so no script reads a width (an early ~980 px iPhone layout, a hidden tab, a page that narrows)
+ and the tiles can never show another count than the pictures. Steps = degoog's, on the list's width (= the grid's). */
 #results-list:has(> :is(.image-grid, .skeleton-image-grid)) { container: ct-img / inline-size; }
 @container ct-img (width > 1400px) { :is(.image-grid, .skeleton-image-grid) { --ct-cols: 6; } }
 @container ct-img (width <= 1400px) { :is(.image-grid, .skeleton-image-grid) { --ct-cols: 5; } .skeleton-image-grid > .image-column:nth-child(n + 6) { display: none !important; } }
@@ -120,9 +120,9 @@ html:root {
 #results-layout.media-mode #sidebar-col,
 #results-layout.media-mode #image-filters-bar { display: none !important; }
 /* ===== Space between the parts =====
-   Every part has its space UNDER it and none above, so what is hidden or empty takes its space with it, on every tab and width
-   (test/gaps.test.js measures the drawn page). --ct-g = under a row of controls (tabs, pills, the typo line); 24px = between
-   blocks, the same as between two results. */
+ Every part has its space UNDER it and none above, so what is hidden or empty takes its space with it, on every tab and width
+ (test/gaps.test.js measures the drawn page). --ct-g = under a row of controls (tabs, pills, the typo line); 24px = between
+ blocks, the same as between two results. */
 @media (max-width: 767px) { html:root { --ct-g: 16px; } }
 #results-layout { margin-top: var(--ct-g) !important; display: flow-root; }
 #at-a-glance { margin: 0 !important; }
@@ -130,15 +130,15 @@ html:root {
 .no-results { padding: 0 0 24px var(--ct-x, 0px) !important; }
 /* nothing under the tabs draws before the tabs do (the answer box showed at the top of the empty page for a frame, then fell 86-148 px) */
 #results-page:has(> #results-tabs:empty) #results-layout { visibility: hidden; }
-/* v153 ⚑: degoog's own glance placeholder (4 grey lines it draws while a slot panel is "pending", then clears when none
-   comes) never shows, on any tab: on Web our AI spot already holds the space at its final size, elsewhere it was a box
-   that vanished and pulled every result ~160 px up. ai-summary's own skeleton inside its panel is not this one. */
+/* degoog's own glance placeholder (4 grey lines it draws while a slot panel is "pending", then clears when none
+ comes) never shows, on any tab: on Web our AI spot already holds the space at its final size, elsewhere it was a box
+ that vanished and pulled every result ~160 px up. ai-summary's own skeleton inside its panel is not this one. */
 #at-a-glance > :has(.skeleton-glance):not(.ct-ans, .ct-ai), #at-a-glance > .skeleton-glance { display: none !important; }
 #results-layout.media-mode #results-main { max-width: none !important; }
-/* v259 (⚑ 1795989093802: a list artifact flashes on every Images load): on Images nothing of the list tabs draws, not even
-   for the frame before degoog's own tab code settles: no list skeleton cards, no result rows. v262 ⚑ (1796874798385: "why is
-   the did you mean not showing in images"): the typo line is NOT a list artifact: it is one line on every tab (v133), so
-   it stays; v259 had hidden it here. */
+/* (a list artifact flashes on every Images load): on Images nothing of the list tabs draws, not even
+ for the frame before degoog's own tab code settles: no list skeleton cards, no result rows. ("why is
+ the did you mean not showing in images"): the typo line is NOT a list artifact: it is one line on every tab, so
+ it stays; v259 had hidden it here. */
 #results-layout.media-mode :is(.skeleton-card, #results-list > .result-item) { display: none !important; }
 
 /* Cleaner web results */
@@ -195,11 +195,11 @@ html:root {
   }
 
   /* One rule at every width (as Google, Bing, DuckDuckGo and Brave do it): the header, tabs and results all start at
-     the same left edge, a gutter that grows smoothly with the window (degoog's own results gutter, 1rem at 768px up to
-     9.375rem); never centred, whatever degoog's "centered" setting says, so nothing jumps sideways as the window
-     changes. Header: logo, then the search bar ending at the 44rem content edge, then ⚑ and the gear right after it;
-     when the window is too narrow for that, the search bar narrows (never the logo or the buttons), so nothing
-     overlaps or goes past the edge. */
+ the same left edge, a gutter that grows smoothly with the window (degoog's own results gutter, 1rem at 768px up to
+ 9.375rem); never centred, whatever degoog's "centered" setting says, so nothing jumps sideways as the window
+ changes. Header: logo, then the search bar ending at the 44rem content edge, then ⚑ and the gear right after it;
+ when the window is too narrow for that, the search bar narrows (never the logo or the buttons), so nothing
+ overlaps or goes past the edge. */
   #results-page, #results-page.centered-mode { --ct-gut: clamp(1rem, calc(1rem + max(0px, (100vw - 48rem) * .31)), 9.375rem); }
   #results-page :is(#results-header, #results-tabs, #results-meta, #results-layout, #results-tabs + #tools-panel) {
     width: auto !important; max-width: none !important; margin-inline: 0 !important;
@@ -245,14 +245,14 @@ html:root {
 #results-layout:not(.media-mode) :is(.skeleton-sidebar, .skeleton-sidebar-panel) { display: none !important; }
 
 /* Phones: degoog's own 3-column masonry (every picture keeps its real shape, no square
-   cropping, no gaps), tight 4px gutters, rounded corners, and just the site name in
-   small grey text under each picture. Titles stay on PC, where there is room */
+ cropping, no gaps), tight 4px gutters, rounded corners, and just the site name in
+ small grey text under each picture. Titles stay on PC, where there is room */
 @media (max-width: 767px) {
   /* Same 8px margin on both sides of the screen (the right column ran into the edge) */
   #results-layout.media-mode, #results-layout.media-mode #results-main { padding-inline: 0 !important; margin-inline: 0 !important; max-width: none !important; width: 100% !important; box-sizing: border-box !important; }
   :is(.image-grid, .skeleton-image-grid) { gap: 4px !important; padding: 8px 8px 24px !important; margin: 0 !important; width: 100% !important; box-sizing: border-box !important; }
   .image-column { gap: 10px !important; }
-  /* ⚑ 1797708227452: the pills start at the same 16px edge as the tabs above them (Images' page has no side margin) */
+  /* the pills start at the same 16px edge as the tabs above them (Images' page has no side margin) */
   #results-layout.media-mode .ct-mean { padding-inline: 16px; scroll-padding-inline: 16px; }
   :is(.image-card, .ct-skimg) { border-radius: 0 !important; overflow: visible !important; }
   .image-thumb-wrap { background: var(--bg-light) !important; border-radius: 8px !important; overflow: hidden !important }
@@ -263,17 +263,17 @@ html:root {
 }
 
 /* ===== Tabs ======================================================
-   Sizes measured from Google's own pages (Nov 2026), in your Catppuccin theme.
-   degoog bug: when the window regains focus it redraws the tab bar and forgets
-   the active tab, so each tab's look also applies when the results on the page
-   show which tab it is, and the tab underline is put back. */
+ Sizes measured from Google's own pages (Nov 2026), in your Catppuccin theme.
+ degoog bug: when the window regains focus it redraws the tab bar and forgets
+ the active tab, so each tab's look also applies when the results on the page
+ show which tab it is, and the tab underline is put back. */
 
 /* Images: underline after the reset */
 #results-page:not(:has(.results-tab.active)):has(#results-layout.media-mode) .results-tab[data-type="tab:engine:images"] { color: var(--text-primary) !important; border-bottom-color: var(--text-primary) !important; }
 
 /* Every tab shares Google's web-result look (slim source line with a 16px favicon on top, flush with the title, 21px one-line title,
-   15px snippet, 28px between results). Inside a result the lines sit tight so they read as one
-   block; the bigger gap between results does the separating. Tab sections below only add differences */
+ 15px snippet, 28px between results). Inside a result the lines sit tight so they read as one
+ block; the bigger gap between results does the separating. Tab sections below only add differences */
 .result-item { margin: 0 !important; padding: 12px 0 !important; border: 0 !important; }
 /* the space over the first result shown is its neighbour's above it */
 .result-item:nth-child(1 of .result-item:not([style*="display: none"])) { padding-top: 0 !important; }
@@ -332,7 +332,7 @@ html:root {
 #results-page:is(:has(.results-tab.active[data-type="tab:engine:news"]), :not(:has(.results-tab.active, #results-layout.media-mode, .degoog-result--thumb--video, .result-item:is([data-result-url*="doi.org/"], [data-result-url*="openalex.org/"], [data-result-url*="semanticscholar.org/"], [data-result-url*="ncbi.nlm.nih.gov/"], [data-result-url*="arxiv.org/"], [data-result-url*="researchhub.com/"]), .result-item:is([data-result-url*="reddit.com/r/"], [data-result-url*="stackoverflow.com/"], [data-result-url*="stackexchange.com/"], [data-result-url*="superuser.com/"], [data-result-url*="serverfault.com/"], [data-result-url*="askubuntu.com/"], [data-result-url*="news.ycombinator.com/"])))) {
   & .results-tab[data-type="tab:engine:news"] { color: var(--text-primary) !important; border-bottom-color: var(--text-primary) !important; }
   /* Cards: every picture is the same 16:9 frame; stories without a picture become full-width
-     text cards, and pictured cards pack in pairs (dense), so no half-empty rows */
+ text cards, and pictured cards pack in pairs (dense), so no half-empty rows */
   & :has(> .result-item) { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; grid-auto-flow: row dense !important; gap: 0 16px !important; margin: 0 0 0 -16px !important; max-width: calc(44rem + 16px) !important; padding-top: 0 !important; }
   & :has(> .result-item) > :not(.result-item) { grid-column: 1 / -1 !important; }
   & .result-item { padding: 0 !important; border: 0 !important; border-radius: 12px !important; background: var(--ct-tile) !important; overflow: hidden !important; }
@@ -350,16 +350,16 @@ html:root {
   & .result-title { margin-top: 8px !important; font-size: 18px !important; line-height: 24px !important; font-weight: 500 !important; white-space: normal !important; display: -webkit-box !important; -webkit-line-clamp: 3 !important; -webkit-box-orient: vertical; overflow: hidden; }
   & .result-snippet { margin-top: 6px !important; font-size: calc(var(--ct-b) - 1.5px) !important; line-height: calc((var(--ct-b) - 1.5px) * 1.48) !important; -webkit-line-clamp: var(--ct-desc-lines) !important; }
   /* No picture (or one that failed to load: degoog then hides its frame with an inline
-     display:none but leaves the img inside): full-width text card */
+ display:none but leaves the img inside): full-width text card */
   & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) { grid-column: 1 / -1 !important; background: transparent !important; border-radius: 0 !important; border-bottom: 1px solid var(--ct-line) !important }
   /* Stories with a picture are tiles; stories without one are a compact list split by thin lines (same as
-     Discussions and People also ask), not a stack of mostly-empty tiles */
+ Discussions and People also ask), not a stack of mostly-empty tiles */
   & .result-item:has(.result-thumbnail-wrap:not([style*="none"]) img) { margin: 0 0 16px !important; }
   & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) .result-body { padding: 12px 16px !important; }
   & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) .result-thumbnail-wrap { display: none !important; }
   & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) .result-title { -webkit-line-clamp: 2 !important; }
   /* Pictures too small for a banner (the plugin marks them ct-lowres before paint, from the address):
-     Google News style, a small sharp thumbnail beside the text instead of a blurry full-width banner */
+ Google News style, a small sharp thumbnail beside the text instead of a blurry full-width banner */
   & .result-item.ct-lowres { grid-column: 1 / -1 !important; }
   & .result-item.ct-lowres .result-item-inner { flex-direction: row-reverse !important; align-items: flex-start !important; }
   & .result-item.ct-lowres .result-thumbnail-wrap { order: 0 !important; flex: none !important; width: 92px !important; height: 92px !important; aspect-ratio: auto !important; border-radius: 8px !important; margin: 14px 14px 14px 0 !important; align-self: flex-start !important; }
@@ -372,7 +372,7 @@ html:root {
     & .result-item:not(.ct-lowres):nth-child(1 of .result-item):has(.result-thumbnail-wrap:not([style*="none"]) img) .result-title { font-size: 22px !important; line-height: 28px !important; -webkit-line-clamp: 2 !important; }
   }
   /* Phones: one card per row, Google News mobile style: every picture is a sharp 92px thumbnail beside
-     the headline (news sources rarely have a sharp full-width copy, so big banners came out blurry) */
+ the headline (news sources rarely have a sharp full-width copy, so big banners came out blurry) */
   @media (max-width: 767px) and (pointer: coarse) {
     & :has(> .result-item) { grid-template-columns: minmax(0, 1fr) !important; gap: 0 !important; margin: 0 !important; max-width: none !important; }
     & .result-item:has(.result-thumbnail-wrap:not([style*="none"]) img) { margin: 0 0 12px !important; }
@@ -380,10 +380,10 @@ html:root {
     & .result-item-inner { flex-direction: row-reverse !important; align-items: flex-start !important; }
     & .result-thumbnail-wrap { order: 0 !important; flex: none !important; width: 92px !important; height: 92px !important; aspect-ratio: auto !important; border-radius: 8px !important; margin: 16px 16px 16px 0 !important; align-self: flex-start !important; }
     /* Like Google News on phones: source, headline beside the picture, date; no description, so every
-       card is the same height, text never wraps into the empty space under the picture, and 16px padding all round */
+ card is the same height, text never wraps into the empty space under the picture, and 16px padding all round */
     & .result-body { padding: 16px !important; }
-    /* v245 (task 18): no-picture stories are plain list rows like Discussions (text on the column's edge, as on
-       every other tab); PC gets that from the grid's -16px outdent, phones have none, so no side padding here */
+    /* no-picture stories are plain list rows like Discussions (text on the column's edge, as on
+ every other tab); PC gets that from the grid's -16px outdent, phones have none, so no side padding here */
     & .result-item:not(:has(.result-thumbnail-wrap:not([style*="none"]) img)) .result-body { padding: 12px 0 !important; }
     & .result-snippet { font-size: 0 !important; line-height: 0 !important; margin-top: 6px !important; }
     & .result-snippet:not(:has(.result-date)) { display: none !important; }
@@ -391,21 +391,21 @@ html:root {
   }
 }
 
-/* News stories with no picture: their source's icon, centred on the picture's grey (v119) */
+/* News stories with no picture: their source's icon, centred on the picture's grey */
 #results-page .result-item .result-item-inner .result-thumbnail-wrap.ct-nopic { display: grid !important; place-items: center; background: var(--bg-light) !important; }
 #results-page .result-item .result-item-inner .result-thumbnail-wrap.ct-nopic img { width: 32px !important; height: 32px !important; object-fit: contain !important; position: static !important; border-radius: 6px; }
 .result-thumbnail-wrap.ct-nopic .ct-nopic-dot { width: 32px; height: 32px; border-radius: 50%; background: var(--border-light); }
 
 /* Videos: Google's sizes, but the thumbnail sits beside the title so rows stay even
-   when a video has no description (common in your results; Google always has one) */
+ when a video has no description (common in your results; Google always has one) */
 #results-page:is(:has(.results-tab.active[data-type="tab:engine:videos"]), :not(:has(.results-tab.active)):has(.degoog-result--thumb--video)) {
   & .results-tab[data-type="tab:engine:videos"] { color: var(--text-primary) !important; border-bottom-color: var(--text-primary) !important; }
   /* Same link line, sizes and gaps as every other tab; the text block (18 + 4 + 26 + 3 + 44 = 95px)
-     sits beside the 94px thumbnail, tops lined up */
+ sits beside the 94px thumbnail, tops lined up */
   /* Non-video results: no empty thumbnail gap, text starts at the left edge */
   & .result-item:not(:has(.degoog-result--thumb--video)) .result-thumbnail-wrap { display: none !important; }
   /* Videos: thumbnail pinned left, text beside it; each row is as tall as the thumbnail
-     (or the text, if longer), whatever else degoog puts inside the result */
+ (or the text, if longer), whatever else degoog puts inside the result */
   & .result-item:has(.degoog-result--thumb--video) {
     box-sizing: content-box !important; min-height: 94px !important; padding-left: 184px !important; padding-top: 12px !important;
     & .result-item-inner { display: block !important; }
@@ -426,14 +426,14 @@ html:root {
 }
 
 /* ===== Interaction (beyond Google) ================================
-   The whole result is one big click/tap target with a soft highlight on hover,
-   so you don't have to aim for the title. Thumbnails, the menu and links in
-   the AI summary stay separately clickable. Keyboard focus is clearly visible. */
+ The whole result is one big click/tap target with a soft highlight on hover,
+ so you don't have to aim for the title. Thumbnails, the menu and links in
+ the AI summary stay separately clickable. Keyboard focus is clearly visible. */
 .result-item { position: relative !important; isolation: isolate; }
 .result-item::before { content: ""; position: absolute; inset: 0 -16px; z-index: -1; border-radius: 12px; pointer-events: none; transition: background-color .15s; }
 .result-item .result-title::after { content: ""; position: absolute; inset: 0; z-index: 1; }
 /* phones: a result's tap area runs into the page's side margins too, so a tap just past the text's edge still opens it
-   (v122: taps at the right edge landed on nothing) */
+ (taps at the right edge landed on nothing) */
 @media (max-width: 767px) and (pointer: coarse) { #results-list > .result-item .result-title::after { left: -16px; right: -16px; } }
 .result-item :is(.result-thumbnail-wrap, .result-actions) { position: relative; z-index: 2; }
 @media (hover: hover) {
@@ -448,7 +448,7 @@ html:root {
 /* ===== Platform polish ============================================ */
 
 /* Mac: crisper light-on-dark text. iPhone: no font inflation in landscape,
-   no grey flash when tapping, and the page colour shows when you over-scroll */
+ no grey flash when tapping, and the page colour shows when you over-scroll */
 html { background: var(--bg) !important; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 :is(.results-tab, .result-item a, .result-thumbnail-wrap, .image-card) { -webkit-tap-highlight-color: transparent; }
@@ -463,14 +463,14 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .glance-ai :is(p, li, span:not(.glance-ai-sources-label)) { color: var(--text-primary) !important; }
 .glance-ai :is(p, li) { font-size: var(--ct-b) !important; line-height: 1.6 !important; }
 /* AI summary sources, Google AI Overview style: a small link icon right after the sentence
-   it supports (site name and details pop up on hover / tap), so the text reads cleanly and
-   icons never wrap onto a line of their own. "+1" stays when a sentence has more sources */
+ it supports (site name and details pop up on hover / tap), so the text reads cleanly and
+ icons never wrap onto a line of their own. "+1" stays when a sentence has more sources */
 .glance-ai .glance-ai-cite { background: rgba(54, 58, 94, .55) !important; border-radius: 999px !important; padding: 0 5px !important; margin: 0 0 0 3px !important; gap: 3px !important; height: 20px !important; min-width: 20px !important; max-width: none !important; justify-content: center !important; vertical-align: -3px !important; color: var(--text-secondary) !important; transition: background-color .15s; }
 .glance-ai .glance-ai-cite .glance-ai-cite-host { display: none !important; }
 .glance-ai .glance-ai-cite .glance-ai-cite-more { font-size: 11.5px !important; line-height: 18px !important; color: var(--text-secondary) !important; opacity: 1 !important; padding-right: 1px; }
 .glance-ai .glance-ai-cite-favicon { width: 13px !important; height: 13px !important; border-radius: 3px !important; }
 /* Show less: the plugin parks it half off the bottom edge of the card in the page colour,
-   where it is nearly invisible; put it under the text as the same pill as Read more */
+ where it is nearly invisible; put it under the text as the same pill as Read more */
 .glance-ai .glance-ai-collapse:not([hidden]) { position: static !important; transform: none !important; align-self: center !important; display: flex !important; margin: 12px auto 0 !important; padding: 8px 20px !important; border: 0 !important; border-radius: 999px !important; background: var(--bg-light) !important; color: var(--text-primary) !important; font-size: var(--ct-m) !important; }
 .glance-ai:has(.glance-ai-collapse:not([hidden])) { padding-bottom: 16px !important; margin-bottom: 0 !important; }
 @media (hover: hover) { #at-a-glance :is(.glance-ai-expand, .glance-ai-collapse):hover { background: var(--bg-hover) !important; } }
@@ -484,11 +484,11 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 }
 
 /* ===== Instant answers (define, time, weather, math, every ! command) ======
-   Same card as the AI summary. degoog wraps each plugin's card in a second
-   .command-result and both add 24px above and below with no side padding, so the
-   outer one becomes one evenly padded, full-width card and the inner one goes flat.
-   Boxes inside a card (buttons, tables, icon tiles) sit one shade darker so they
-   don't vanish into the card, and lines use a visible grey. */
+ Same card as the AI summary. degoog wraps each plugin's card in a second
+ .command-result and both add 24px above and below with no side padding, so the
+ outer one becomes one evenly padded, full-width card and the inner one goes flat.
+ Boxes inside a card (buttons, tables, icon tiles) sit one shade darker so they
+ don't vanish into the card, and lines use a visible grey. */
 #at-a-glance > .command-result { width: auto !important; max-width: none !important; padding: 20px 24px 16px !important; }
 #at-a-glance .command-result .command-result { padding: 0 !important; margin: 0 !important; max-width: none !important; width: auto !important; background: none !important; }
 #at-a-glance .command-result :is(h3, h4):first-child { margin-top: 0 !important; }
@@ -551,7 +551,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 @media (min-width: 768px) { .result-item::before { right: 0 !important; } }
 
 /* Result menu: a tiny faint dot button that brightens when used; inside, one rounded group of four evenly spaced
-   choices for the site (Prefer / Normal / Lower / Hide); degoog's own items are hidden (the group replaces them) */
+ choices for the site (Prefer / Normal / Lower / Hide); degoog's own items are hidden (the group replaces them) */
 .result-actions-toggle { width: 16px !important; height: 16px !important; min-width: 0 !important; padding: 0 !important; margin: 0 0 0 4px !important; border: 0 !important; background: none !important; font-size: 12px !important; line-height: 16px !important; color: var(--text-cite) !important; opacity: .5; }
 .result-actions-toggle:hover, .result-actions-toggle[aria-expanded="true"] { opacity: 1; }
 .result-actions-menu:has(.ct-seg) > .result-actions-item { display: none !important; }
@@ -572,8 +572,8 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 #ct-qa summary::-webkit-details-marker { display: none; }
 #ct-qa summary::after { content: ""; position: absolute; right: 8px; top: 50%; width: 8px; height: 8px; margin-top: -6px; border-right: 2px solid var(--text-secondary); border-bottom: 2px solid var(--text-secondary); transform: rotate(45deg); transition: transform .2s, margin-top .2s; }
 #ct-qa details[open] summary::after { transform: rotate(-135deg); margin-top: -1px; }
-/* The answer (v147 ⚑ "the answers' UI"): the answer text first, in the main text colour (it IS the answer), then
-   one source row like a sitelink: icon in a soft square, page title over the site name, the whole row tappable */
+/* The answer ("the answers' UI"): the answer text first, in the main text colour (it IS the answer), then
+ one source row like a sitelink: icon in a soft square, page title over the site name, the whole row tappable */
 .ct-qa-a { padding: 2px 0 16px; }
 .ct-qa-text { margin: 0 0 12px; font-size: var(--ct-b); line-height: calc(var(--ct-b) * 1.5); color: var(--text-primary); text-wrap-style: pretty; }
 .ct-qa-src { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg-light); color: inherit; text-decoration: none; }
@@ -589,7 +589,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 }
 
 /* Sitelinks, Discussions and forums, Videos, Top stories: same family as People also ask (heading, dividers)
-   and your News cards (12px rounded tiles); every row is one big tap target */
+ and your News cards (12px rounded tiles); every row is one big tap target */
 .result-item.ct-grouped { display: none !important; }
 /* Same gap above and below a box (12px here + a result's 12px padding = the 24px between two results) */
 .ct-meta { display: flex; align-items: center; gap: 6px; min-width: 0; line-height: 18px; color: var(--text-secondary); }
@@ -603,8 +603,8 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-more:hover { background: var(--ct-tint); }
 /* Discussions: rows split by the same thin lines as People also ask */
 .ct-list { border-top: 1px solid var(--ct-line); }
-/* no dead strip between a list and its "More …" button: the button's tap area takes the 12 px above it (v116: a tap
-   there did nothing) */
+/* no dead strip between a list and its "More …" button: the button's tap area takes the 12 px above it (a tap
+ there did nothing) */
 .ct-more::before { content: ""; position: absolute; left: 0; right: 0; top: -13px; bottom: 0; }
 .ct-fi { display: flex; flex-direction: column; gap: 4px; padding: 12px 0; border-bottom: 1px solid var(--ct-line); text-decoration: none; }
 .ct-ft { color: var(--text-link); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
@@ -634,7 +634,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-arr { position: absolute; top: calc(50% - 18px); z-index: 2; width: 36px; height: 36px; padding: 0; border: 1px solid var(--ct-line); border-radius: 50%; background: var(--bg-light); color: var(--text-primary); cursor: pointer; opacity: 0; pointer-events: none; transition: opacity .15s; }
 .ct-arr::after { content: ""; position: absolute; left: 50%; top: 50%; width: 7px; height: 7px; margin: -4px 0 0 -5px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); }
 .ct-prev::after { margin-left: -2px; transform: rotate(135deg); }
-/* task 60: the arrows sit inside the column (v249's one left edge: nothing of a row draws left of the results) */
+/* the arrows sit inside the column (v249's one left edge: nothing of a row draws left of the results) */
 .ct-prev { left: 6px; }
 .ct-next { right: 6px; }
 .ct-can-prev .ct-prev, .ct-can-next .ct-next { opacity: 1; pointer-events: auto; }
@@ -668,17 +668,17 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 
 /* Tools: a small link beside the tabs, opening Google-style advanced search fields */
 /* Tools follows the last tab (Science) behind a thin divider, on every screen size, inside the scrolling tab row.
-   Same size and baseline as the tabs. Its fields open under the tab row; script.js topGap keeps the results below them. */
+ Same size and baseline as the tabs. Its fields open under the tab row; script.js topGap keeps the results below them. */
 #ct-tools { position: relative; align-self: stretch; display: flex; align-items: center; background: none; border: 0; border-bottom: 3px solid transparent; padding: 0 12px 0 16px; margin-left: 4px; font: inherit; font-size: .8125rem; color: var(--text-secondary); cursor: pointer; flex: none; }
 #ct-tools::before { content: ""; position: absolute; left: 0; top: 50%; height: 16px; margin-top: -8px; width: 1px; background: var(--border-light); }
 #ct-tools:hover { color: var(--text-primary); }
 #ct-tools[aria-expanded="true"] { color: var(--text-primary); }
 /* ⚑ Flag: just before the settings gear, the same round button (PC: in the header row; phone: pinned just left of the
-   gear, placed by page/06-flag.js flagPlace, in the frame after it is added). Its box opens over the results under it. */
+ gear, placed by page/06-flag.js flagPlace, in the frame after it is added). Its box opens over the results under it. */
 #ct-flag { display: flex; align-items: center; justify-content: center; flex: none; box-sizing: border-box; height: 2.75rem; width: 2.75rem; margin: 0; padding: 0; border: 0; border-radius: 999px; background: none; font: inherit; font-size: 1.15rem; line-height: 1; color: var(--text-secondary); cursor: pointer; position: relative }
 #ct-flag:hover, #ct-flag[aria-expanded="true"] { background: var(--bg-hover); color: var(--text-primary); }
 /* ⚑ report 2026-12-11: a tap at the round button's corner hit #results-header (rounded corners clip hit testing): a
-   square tap area of at least 44x44 on every size; the drawn shape is unchanged */
+ square tap area of at least 44x44 on every size; the drawn shape is unchanged */
 #ct-flag::after { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
 @media (min-width: 768px) {
   #results-header #ct-flag { margin-right: -.75rem; } /* the header's 1rem gap minus .25rem: ⚑ sits .25rem before the gear */
@@ -696,8 +696,8 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 #ct-flagbox textarea { box-sizing: border-box; width: 100%; font: inherit; font-size: var(--ct-b); color: var(--text-primary); background: var(--bg); border: 0; box-shadow: inset 0 0 0 1px var(--border); border-radius: 18px; padding: 10px 16px; outline: none; resize: vertical; min-height: 4.2em; }
 #ct-flagbox textarea::placeholder { color: var(--text-secondary); opacity: .8; }
 #ct-flagbox textarea:focus, .ct-aiw-ask:focus-within { box-shadow: inset 0 0 0 2px var(--primary); }
-/* eight short choices in an even two-column grid, the same on phone and PC (v117) */
-.ct-flag-cats { display: flex; gap: 6px; } /* task 153: three pills sized to their words (Loading or broken is the long one), filling the row */
+/* eight short choices in an even two-column grid, the same on phone and PC */
+.ct-flag-cats { display: flex; gap: 6px; } /* three pills sized to their words (Loading or broken is the long one), filling the row */
 .ct-flag-cat { font: inherit; font-size: var(--ct-m); line-height: 18px; padding: 6px 12px; min-height: 32px; flex: 1 1 auto; min-width: 0; text-align: center; border-radius: 999px; border: 1px solid var(--border-light); background: none; color: var(--text-secondary); cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-flag-cat:hover { color: var(--text-primary); }
 .ct-flag-cat[aria-pressed="true"] { background: var(--ct-press); border-color: var(--primary); color: var(--text-primary); }
@@ -711,12 +711,12 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 /* Phone (touch): bottom sheet; a narrow window with a mouse keeps the popover */
 @media (max-width: 767px) and (pointer: coarse) {
   /* No scrolling inside the sheet (only the note scrolls; the page behind scrolls as usual), and its colour runs on
-     below its bottom edge, so whatever Safari shows between Send and the keyboard (its address bar area) is the
-     sheet, never a strip of page (v109) */
+ below its bottom edge, so whatever Safari shows between Send and the keyboard (its address bar area) is the
+ sheet, never a strip of page */
   #ct-flagbox { position: fixed; left: 0; right: 0; bottom: 0; top: auto; width: auto; max-width: none; max-height: none; overflow: visible; border-radius: 18px 18px 0 0; border-width: 1px 0 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); gap: 14px; }
   .ct-flag-cat { min-height: 36px; padding: 8px 10px; }
   /* typing: the note takes all the room between the choices and Send, and Send sits right above the keyboard, so there
-     is no empty band anywhere (v117) */
+ is no empty band anywhere */
   #ct-flagbox.ct-kb { padding-bottom: 12px; border-radius: 0; border-width: 0; grid-template-rows: auto auto minmax(0, 1fr) auto; align-content: stretch; box-shadow: 0 0 0 100vmax var(--bg); }
   #ct-flagbox.ct-kb label { min-height: 0; }
   #ct-flagbox.ct-kb textarea { height: 100%; max-height: none; min-height: 3em; resize: none; }
@@ -738,10 +738,10 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 }
 @media (max-width: 767px) { #ct-adv { grid-template-columns: 1fr; gap: 4px; padding: 12px 16px; } #ct-adv input { margin-bottom: 6px; } #ct-adv button { grid-column: 1; } }
 /* ===== Answer card (local answers): a rich result, not a box. Gray label line -> 24px answer (or 18px blue title)
-   -> one gray detail line. Same layout on PC and phone. ===== */
+ -> one gray detail line. Same layout on PC and phone. ===== */
 #at-a-glance:has(> .ct-ans) > :not(.ct-ans) { display: none !important; }
-/* v226 (task 18; Alex v187: no quoted sentence anywhere): degoog's own box (one sentence quoted from a result, its
-   link, "Found on: <engine>") never shows, with or without our top box. Only that box has .glance-sources. */
+/* (Alex v187: no quoted sentence anywhere): degoog's own box (one sentence quoted from a result, its
+ link, "Found on: <engine>") never shows, with or without our top box. Only that box has .glance-sources. */
 .results-slot-panel:has(.glance-box > .glance-sources), .glance-box:has(> .glance-sources) { display: none !important; }
 .ct-ans { position: relative; padding: 0; cursor: default; border-radius: 8px; }
 .ct-ans[data-copy] { cursor: copy; }
@@ -751,39 +751,39 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-ans.ct-copied .ct-ans-l { opacity: 0; }
 .ct-ans.ct-copied .ct-ans-copied { opacity: 1; }
 .ct-ans-value { margin-top: 2px; font-size: 24px; line-height: 32px; color: var(--text-primary); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.ct-nw { white-space: nowrap; } /* task 351: an item of an answer line breaks between items, never inside (ansLine) */
+.ct-nw { white-space: nowrap; } /* an item of an answer line breaks between items, never inside (ansLine) */
 .ct-ans-sw { display: inline-block; width: 22px; height: 22px; margin-right: 10px; vertical-align: -3px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
 .ct-ans-title { display: block; margin-top: 2px; font-size: 18px; line-height: 24px; color: var(--text-link); text-decoration: none; overflow-wrap: anywhere; }
 .ct-ans-title:visited { color: var(--text-link-visited); }
 /* Featured snippet: the sentence at reading size, then the page's title as its link */
 .ct-ans-text { margin-top: 4px; font-size: 16px; line-height: 24px; color: var(--text-primary); }
-/* v150: a snippet is the AI spot's size (3 lines of 24px), whatever its length: short ones are filled with the next
-   sentences of the same page (page/09 snipFit), a long first sentence is clamped */
+/* a snippet is the AI spot's size (3 lines of 24px), whatever its length: short ones are filled with the next
+ sentences of the same page (page/09 snipFit), a long first sentence is clamped */
 .ct-ans-text.ct-snip { max-height: calc(var(--ct-lines, 6) * 24px); overflow: hidden; }
 .ct-ans-text.ct-snip.ct-clamp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--ct-lines, 6); line-clamp: var(--ct-lines, 6); }
 .ct-ans-title:hover { text-decoration: underline; }
 /* v161 ⚑ snippet card: one fixed size in every case, exactly the AI spot's (label 18 + 4 + three lines 72 + footer 28 =
-   122 px), so the snippet, the "random letters" note and its loading lines never move anything. No source line
-   (v187). A tap on the clamped text opens the rest (user action only). Task 220: no switch to the AI. */
+ 122 px), so the snippet, the "random letters" note and its loading lines never move anything. No source line
+. A tap on the clamped text opens the rest (user action only). no switch to the AI. */
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) { padding: 0; overflow: hidden; box-sizing: border-box; }
 #at-a-glance > .ct-ans.ct-snip-open { overflow: visible; }
 .ct-snip-open .ct-ans-text.ct-snip { max-height: none !important; overflow: visible; }
 .ct-snip-open .ct-ans-text.ct-snip.ct-clamp { display: block; -webkit-line-clamp: unset; line-clamp: none; }
 .ct-snip-load .ct-ans-text.ct-snip { display: flex; flex-direction: column; }
 .ct-snip .ct-ai-line { flex: none; margin: 7px 0; } /* one waiting line = one 24 px text line */
-/* v404: quick repeat taps on the answer boxes' controls are taps, never a double-tap zoom that eats the click (iOS) */
+/* quick repeat taps on the answer boxes' controls are taps, never a double-tap zoom that eats the click (iOS) */
 .ct-aiw button, .ct-aiw input, #at-a-glance button, #at-a-glance input { touch-action: manipulation; }
 .ct-info-n { font-weight: 600; text-decoration: none; }
 .ct-info-k { color: var(--text-secondary); }
 /* v188 top-box formats (design canvas "degoog snippet formats"): one 176 px box; pieces (.ct-snip-s) are whole lines,
-   grid cells or list items that page/09 snipFit hides from the end; the picture floats right and goes first */
+ grid cells or list items that page/09 snipFit hides from the end; the picture floats right and goes first */
 .ct-snip > .ct-snip-s:not(span), .ct-tb-kv { display: block; }
 .ct-snip .ct-snip-s[hidden], .ct-tb-pic[hidden] { display: none !important; }
 .ct-tb-mut { color: var(--text-secondary); }
 .ct-tb-h { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* v191 ⚑ (393 px iPhone: "a type of granola cookie" ran under the next fact's key): each fact row is one flex line in
-   its own grid cell; the key keeps its width (at most half the cell), the value itself is clipped with "…" inside
-   the cell (min-width 0 + overflow hidden on the value, not only the row); opened by tap, the value wraps in its cell */
+/* (393 px iPhone: "a type of granola cookie" ran under the next fact's key): each fact row is one flex line in
+ its own grid cell; the key keeps its width (at most half the cell), the value itself is clipped with "…" inside
+ the cell (min-width 0 + overflow hidden on the value, not only the row); opened by tap, the value wraps in its cell */
 .ct-tb-f { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; overflow: hidden; }
 .ct-tb-f > .ct-info-k { flex: 0 0 auto; overflow: hidden; text-overflow: ellipsis; white-space: pre; }
 .ct-tb-f > b { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -794,24 +794,22 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-tb-cmd > code { flex: 1 1 auto; min-width: 0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ct-tb-copy { position: relative; flex: none; height: 22px; min-width: 64px; padding: 0 10px; border: 0; border-radius: 4px; background: var(--bg-primary, var(--bg)); color: var(--text-primary); font: inherit; font-size: 12px; cursor: pointer; }
 .ct-tb-copy::after { content: ""; position: absolute; inset: -6px; }
-/* Round 2 rule 5 (task 41): compare card, mirrored rows, the field in the middle; values clip with "…" in their cell */
+/* Round 2 rule 5: compare card, mirrored rows, the field in the middle; values clip with "…" in their cell */
 .ct-snip > .ct-cmp { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); column-gap: 16px; }
 .ct-cmp > .ct-cmp-r { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; }
 .ct-cmp-a, .ct-cmp-b { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); }
 .ct-cmp-a { text-align: right; }
 .ct-cmp-k { text-align: center; font-size: 14px; }
-.ct-cmp-win { color: var(--text-primary); font-weight: 600; }
-.ct-cmp-win > .ct-gl-ic { width: 14px; height: 14px; margin-right: 4px; vertical-align: -2px; }
 .ct-snip-open .ct-cmp-a, .ct-snip-open .ct-cmp-b { white-space: normal; overflow-wrap: anywhere; }
 .ct-tb-pic { float: right; width: 96px; height: 96px; margin: 4px 0 4px 12px; border-radius: 8px; object-fit: cover; background: var(--bg-light); }
 @media (max-width: 767px) { .ct-tb-pic { width: 72px; height: 72px; } }
 .ct-snip-more:not(.ct-snip-load) .ct-snip { cursor: pointer; }
 .ct-snip > .ct-tb-sum.ct-tb-clamp { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .ct-ans-detail { margin-top: 2px; font-size: var(--ct-m); line-height: 18px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
-/* Task 354 (Alex: "born 1865" showed as "born 1" on a phone): a line never runs out of the box. One text wraps at its words;
-   a line of items (.ct-fit) shortens at an item (page/09c fitLine), and wraps only when its first item alone is too wide. */
+/* (Alex: "born 1865" showed as "born 1" on a phone): a line never runs out of the box. One text wraps at its words;
+ a line of items (.ct-fit) shortens at an item (page/09c fitLine), and wraps only when its first item alone is too wide. */
 .ct-ans-detail:not(.ct-fit), .ct-fit.ct-fit-wrap { white-space: normal; overflow-wrap: break-word; }
-/* Task 324: the date card's month calendar (page/09c calBody): 8 rows of 18 px = 6 lines of 24, 7 columns of 22 px; right of the text */
+/* the date card's month calendar (page/09c calBody): 8 rows of 18 px = 6 lines of 24, 7 columns of 22 px; right of the text */
 .ct-ans.ct-has-cal { display: flow-root; min-height: 144px; }
 .ct-has-cal > .ct-ans-detail { white-space: normal; }
 .ct-cal { float: right; width: 154px; margin: 2px 0 0 16px; font-size: 12px; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; color: var(--text-primary); }
@@ -825,10 +823,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 @media (hover: hover) { .ct-ans[data-copy]:hover .ct-ans-label::after { content: "⧉"; margin-left: 6px; font-size: 12px; color: var(--text-secondary); } }
 @media (max-width: 767px) and (pointer: coarse) { .ct-ans-title { min-height: 44px; display: flex; align-items: center; } }
 
-/* ===== AI spot: reserved before the results are drawn. Task 132: it holds our streamed answer box (.ct-aiw, its own
-   size from core aiSize; task 244 cut the shaped answers). ai-summary's panel is never shown. */
+/* ===== AI spot: reserved before the results are drawn. it holds our streamed answer box (.ct-aiw, its own
+ size from core aiSize; task 244 cut the shaped answers). ai-summary's panel is never shown. */
 #at-a-glance > .ct-ai { position: relative; }
-.ct-ai-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* v222: screen readers only, as on the card */
 .ct-ai-line { display: block; height: 10px; border-radius: 5px; background: var(--bg-light); }
 .ct-ai-line:nth-of-type(3) { width: 60%; }
 /* .ct-ai-line shimmers like every other placeholder (Loading placeholders block below) */
@@ -841,11 +838,11 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-fit > [hidden] { display: none; }
 @media (max-width: 767px) { .ct-fn { display: none; } }
 
-/* ===== Sports card (Round 5 5.1.3, task 85): flat like every answer; head row = the weather/stock head (title size,
-   status at the right). Game view: grid away | scores | home so the scores sit centred whatever the names' widths;
-   logos 32 px (fixed boxes, shown once decoded); scores in value size V1 (40/48 PC, 36/44 phone, tabular), loser grey;
-   names on PC, abbreviations on phones (two names + two value scores don't fit 328 px); records 13 px under the names.
-   Line score: 13/18 table, T column in primary. Team view: Last / Next rows 15/20 in four aligned columns. ===== */
+/* ===== Sports card (Round 5 5.1.3): flat like every answer; head row = the weather/stock head (title size,
+ status at the right). Game view: grid away | scores | home so the scores sit centred whatever the names' widths;
+ logos 32 px (fixed boxes, shown once decoded); scores in value size V1 (40/48 PC, 36/44 phone, tabular), loser grey;
+ names on PC, abbreviations on phones (two names + two value scores don't fit 328 px); records 13 px under the names.
+ Line score: 13/18 table, T column in primary. Team view: Last / Next rows 15/20 in four aligned columns. ===== */
 .ct-sp { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 12px; height: 48px; margin-top: 8px; white-space: nowrap; }
 .ct-sp-team { display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--text-secondary); }
 .ct-sp-team.ct-win { color: var(--text-primary); }
@@ -880,7 +877,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-sp-stand { margin-top: 8px; font-size: var(--ct-m); line-height: 18px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .ct-sp-st { display: inline-flex; align-items: center; }
 /* Task 69 iv: every sports card is at least the team view's height (two rows + standing), so the held spot and the
-   card that fills it are the same size (a live game with a play line is taller) */
+ card that fills it are the same size (a live game with a play line is taller) */
 .ct-sp-body { display: flow-root; min-height: 106px; }
 @media (max-width: 767px) {
   .ct-sp { gap: 8px; height: 44px; }
@@ -890,9 +887,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   .ct-sp-score { font-size: 36px; line-height: 44px; }
   .ct-sp-row { grid-template-columns: 36px minmax(0, max-content) auto minmax(0, 1fr); gap: 8px; }
 }
-/* ===== Dictionary card (Round 5 5.1.9, task 85; SPEC.md Category cards 9). Flat like every answer. Head = the wx head
-   (word at 18/24 title size, IPA in meta grey, play button, source right); meanings on the 22 px body line, examples
-   in grey on 20, grey numbers (the steps style); 2 a group until "More meanings" (your tap opens the rest in place). */
+/* ===== Dictionary card (Round 5 5.1.9; SPEC.md Category cards 9). Flat like every answer. Head = the wx head
+ (word at 18/24 title size, IPA in meta grey, play button, source right); meanings on the 22 px body line, examples
+ in grey on 20, grey numbers (the steps style); 2 a group until "More meanings" (your tap opens the rest in place). */
 .ct-ans[data-kind=dict] { cursor: default; }
 .ct-ans-label.ct-dict-head { display: flex; justify-content: flex-start; align-items: baseline; gap: 10px; font-size: 18px; line-height: 24px; color: var(--text-primary); }
 .ct-dict-head .ct-ans-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -911,12 +908,12 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-dict-ex { font-size: 14px; line-height: 20px; color: var(--text-secondary); }
 .ct-dict-syn { margin-top: 12px; font-size: var(--ct-b); line-height: 22px; color: var(--text-secondary); }
 .ct-dict-sk { margin-right: 8px; font-size: 14px; }
-.ct-dict-sl { color: var(--text-primary); text-decoration: none; } /* only result titles are link blue (v210) */
+.ct-dict-sl { color: var(--text-primary); text-decoration: none; } /* only result titles are link blue */
 @media (hover: hover) { .ct-dict-sl:hover { text-decoration: underline; } }
 .ct-ans[data-kind=dict]:not(.ct-dict-open) .ct-dict-more { display: none; }
 .ct-dict-mo { margin-top: 8px; } /* the page's one "More" button look (.ct-more) */
-/* Round 5 "Top recipes" (task 85): a row a recipe, one fixed height (waiting rows = filled rows). PC one line (name,
-   facts at the right, so ratings and times line up to compare); phones two lines (name, then facts) */
+/* Round 5 "Top recipes": a row a recipe, one fixed height (waiting rows = filled rows). PC one line (name,
+ facts at the right, so ratings and times line up to compare); phones two lines (name, then facts) */
 .ct-rcp { margin-top: 4px; }
 .ct-rcp-r { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 10px; align-items: center; height: 36px; color: var(--text-primary); text-decoration: none; border-radius: 6px; }
 .ct-rcp-i, .ct-rcp-i img { display: block; width: 16px; height: 16px; border-radius: 3px; }
@@ -935,9 +932,9 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   .ct-rcp-r { grid-template-columns: 16px minmax(0, 1fr); grid-template-rows: 20px 18px; align-content: center; height: 48px; }
   .ct-rcp-f { grid-column: 2; }
 }
-/* ===== Weather card (Round 5 5.1.2, task 85; Alex 2026-12-10: flat card, value size, hourly strip). Flat like every
-   answer (no box, no sky). Fixed rows: head 24, now 8+48, strip 16+84, week 16+7x36 -> one size whatever the data;
-   the reserved slot (.ct-wx-wait) holds the same 424 px under its head. Value size V1: 40/48 PC, 36/44 phone. ===== */
+/* ===== Weather card (Round 5 5.1.2; Alex 2026-12-10: flat card, value size, hourly strip). Flat like every
+ answer (no box, no sky). Fixed rows: head 24, now 8+48, strip 16+84, week 16+7x36 -> one size whatever the data;
+ the reserved slot (.ct-wx-wait) holds the same 424 px under its head. Value size V1: 40/48 PC, 36/44 phone. ===== */
 .ct-ans[data-kind=wx] { cursor: default; }
 .ct-ans-label.ct-wx-head { display: flex; justify-content: flex-start; align-items: baseline; gap: 12px; font-size: 18px; line-height: 24px; color: var(--text-primary); }
 .ct-wx-head .ct-ans-l { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -954,7 +951,6 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-wx-unit:hover { color: var(--text-link); }
 .ct-wx-m { display: flex; flex: 1; min-width: 0; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--ct-b); line-height: 20px; }
 .ct-wx-cond { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-primary); }
-.ct-wx-hl { flex: none; white-space: pre; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .ct-wx-line { margin-top: 8px; font-size: var(--ct-b); line-height: 20px; color: var(--text-primary); }
 .ct-wx-hours { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); margin-top: 16px; }
 .ct-wx-h3 { display: none; grid-template-columns: repeat(8, minmax(0, 1fr)); }
@@ -970,16 +966,16 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-wx-bar { position: relative; height: 4px; border-radius: 2px; background: var(--bg-light); }
 .ct-wx-fill { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--text-secondary); }
 .ct-wx-dot { position: absolute; top: 50%; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--text-primary); box-shadow: 0 0 0 2px var(--bg); }
-/* ===== Chance card (task 148; Alex 2026-12-19): coin flip, dice, random number. Head as the weather card's; value row 8+48
-   (result in value size 40/48 PC, 36/44 phone, the again pill at its right), dice add a 20 px line: the same size after "again". ===== */
+/* ===== Chance card (Alex 2026-12-19): coin flip, dice, random number. Head as the weather card's; value row 8+48
+ (result in value size 40/48 PC, 36/44 phone, the again pill at its right), dice add a 20 px line: the same size after "again". ===== */
 .ct-ans[data-kind=chance] { cursor: default; }
 .ct-ch-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 48px; margin-top: 8px; }
 .ct-ch-v { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 40px; line-height: 48px; color: var(--text-primary); font-variant-numeric: tabular-nums; }
 .ct-ch-again { flex: none; height: 32px; padding: 0 14px; border: 1px solid var(--border, var(--bg-light)); border-radius: 16px; background: transparent; color: var(--text-link); font: inherit; font-size: var(--ct-b); line-height: 30px; cursor: pointer; }
 .ct-ch-again:hover { background: var(--bg-light); }
 .ct-ch-d { min-height: 20px; margin-top: 4px; overflow-wrap: break-word; font-size: var(--ct-b); line-height: 20px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-/* Task 333 (Alex 2026-12-29: the existing answer card look): timer, stopwatch, countdown and metronome use the chance
-   card's rows and pills; their pills sit side by side at the value row's right. */
+/* (Alex 2026-12-29: the existing answer card look): timer, stopwatch, countdown and metronome use the chance
+ card's rows and pills; their pills sit side by side at the value row's right. */
 .ct-ans[data-kind=timer] { cursor: default; }
 .ct-tm-bs { flex: none; display: flex; gap: 8px; }
 .ct-tm-up, .ct-tm-dn { min-width: 36px; padding: 0 10px; }
@@ -991,16 +987,16 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
   .ct-ch-v { font-size: 36px; line-height: 44px; }
   .ct-ch-row { height: 44px; }
   .ct-wx-m { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0; }
-  .ct-wx-cond, .ct-wx-hl { font-size: 14px; line-height: 20px; }
+  .ct-wx-cond { font-size: 14px; line-height: 20px; }
   .ct-wx-h2 { display: none; }
   .ct-wx-h3 { display: grid; }
   .ct-wx-day { grid-template-columns: 44px 24px 32px 36px minmax(0, 1fr) 36px; gap: 10px; }
   .ct-wx-ph { height: 420px; }
 }
-/* ===== Stock card (Round 5 5.1.1, task 85): flat like every answer; colour carries data only (V4: up #a6e3a1 / down
-   #f38ba8, always with ▲/▼). Fixed rows: head 24, price 8+48, change 20, meta 4+18, chart 12+168 (phone 120), chips
-   8+32, facts 16 + 2 rows of 44 + 8 (phone 3 rows) -> 430 px under the head on PC and phone, whatever the data or range;
-   the reserved slot (.ct-stk-wait) holds the same 430 px. Value size V1: 40/48 PC, 36/44 phone. ===== */
+/* ===== Stock card (Round 5 5.1.1): flat like every answer; colour carries data only (V4: up #a6e3a1 / down
+ #f38ba8, always with ▲/▼). Fixed rows: head 24, price 8+48, change 20, meta 4+18, chart 12+168 (phone 120), chips
+ 8+32, facts 16 + 2 rows of 44 + 8 (phone 3 rows) -> 430 px under the head on PC and phone, whatever the data or range;
+ the reserved slot (.ct-stk-wait) holds the same 430 px. Value size V1: 40/48 PC, 36/44 phone. ===== */
 .ct-ans[data-kind=stk] { cursor: default; --stk: var(--text-secondary); }
 .ct-ans[data-kind=stk].ct-stk-up { --stk: var(--ct-good); }
 .ct-ans[data-kind=stk].ct-stk-down { --stk: var(--ct-bad); }
@@ -1049,13 +1045,13 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-fx-chips { align-items: center; margin-top: 6px; }
 .ct-fx-chg { margin-left: auto; font-size: var(--ct-m); color: var(--stk); font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (max-width: 767px) { .ct-stk-chart.ct-fx-chart { height: 96px; } }
-/* ===== Converter card (Round 5 5.1.4/5/7, task 85): units, cooking, currency, time zones. Head in title size + source,
-   lead "[12] [inches] =" (amount edited in place, unit = a native picker under its own word), the answer in value size
-   (tap = the other unit's picker; ⇅ swaps), the rule line. Fixed rows: 24 + 28 + 48 + 18 px, editing moves nothing. */
+/* ===== Converter card (Round 5 5.1.4/5/7): units, cooking, currency, time zones. Head in title size + source,
+ lead "[12] [inches] =" (amount edited in place, unit = a native picker under its own word), the answer in value size
+ (tap = the other unit's picker; ⇅ swaps), the rule line. Fixed rows: 24 + 28 + 48 + 18 px, editing moves nothing. */
 .ct-ans-label.ct-cv-head { height: 24px; overflow: hidden; } /* the hover copy mark must not grow the row */
 .ct-cv-lead { display: flex; align-items: center; gap: 6px; height: 28px; margin-top: 6px; font-size: 16px; line-height: 24px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; }
 .ct-cv-n { flex: none; min-width: 2ch; max-width: 12ch; height: 26px; padding: 0 2px; border: 0; border-bottom: 1px dashed var(--text-secondary); border-radius: 0; background: transparent; color: var(--text-primary); font: inherit; font-variant-numeric: tabular-nums; outline: none; field-sizing: content; }
-.ct-cv-nl { flex: none; display: flex; align-self: stretch; align-items: center; padding-right: 6px; margin-right: -6px; cursor: text; } /* the 6 px gap after the amount is its tap area too (task 357) */
+.ct-cv-nl { flex: none; display: flex; align-self: stretch; align-items: center; padding-right: 6px; margin-right: -6px; cursor: text; } /* the 6 px gap after the amount is its tap area too */
 .ct-cv-n:focus { border-bottom: 1px solid var(--text-link); }
 .ct-cv-n.ct-cv-bad { border-bottom-color: var(--ct-bad); }
 .ct-cv-pick { position: relative; display: inline-flex; align-items: center; min-width: 0; cursor: pointer; }
@@ -1080,14 +1076,14 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 @keyframes ctLive { 50% { opacity: .35; } }
 
 /* Knowledge panel (spec 3). degoog's own Wikipedia card is replaced by it, always (it also came after the results on
-   phones, where the sidebar sits on top). The Wikipedia result the panel stands for is hidden before paint. */
+ phones, where the sidebar sits on top). The Wikipedia result the panel stands for is hidden before paint. */
 #results-sidebar > .sidebar-accordion:has(.wiki-card), #results-sidebar > :has(> .wiki-card) { display: none !important; }
 .ct-kp { margin: 8px 0 20px; color: var(--text-primary); }
 .ct-kp-name { display: block; font-size: 20px; line-height: 26px; font-weight: 500; color: var(--text-primary) !important; text-decoration: none; overflow-wrap: anywhere; }
 .ct-kp-name:hover { text-decoration: underline; }
 .ct-kp-type { margin-top: 1px; line-height: 18px; color: var(--text-secondary); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-/* Glance card (v104): name, muted what-it-is, label (muted) + value (bold) rows, one action + the source on the
-   right; the same at the top of the results on phone and PC */
+/* Glance card: name, muted what-it-is, label (muted) + value (bold) rows, one action + the source on the
+ right; the same at the top of the results on phone and PC */
 .ct-glance { margin-bottom: 12px; }
 .ct-gl-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 8px 0 0; padding: 0; line-height: 20px; }
 .ct-gl-f { display: contents; }
@@ -1117,11 +1113,11 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-arch:hover, .ct-arch:focus-visible { background: var(--bg-hover); }
 
 /* Images row (spec 12): fixed tiles (image results carry no sizes, so a justified row would re-flow as pictures
-   load); phone = swipe with the next tile peeking, PC = 6 equal tiles filling the width */
-/* v-next (task 60 ⚑ "images tab seems a bit small no?": 110x83 tiles): Google-height tiles (150 px on PC, a third of a
-   phone's width), each as wide as its picture's real shape (task 49/55: never cropped). The first pictures load with
-   the image search (page/04 imPre), so their tiles are drawn true; a picture not in yet gets the learned shape; a picture that arrives while its tile is in view sits whole inside that frame, one
-   arriving out of view (to the right) gives its tile its true width (page/08 imTile), so nothing in view moves */
+ load); phone = swipe with the next tile peeking, PC = 6 equal tiles filling the width */
+/* v-next ("images tab seems a bit small no?": 110x83 tiles): Google-height tiles (150 px on PC, a third of a
+ phone's width), each as wide as its picture's real shape (task 49/55: never cropped). The first pictures load with
+ the image search (page/04 imPre), so their tiles are drawn true; a picture not in yet gets the learned shape; a picture that arrives while its tile is in view sits whole inside that frame, one
+ arriving out of view (to the right) gives its tile its true width (page/08 imTile), so nothing in view moves */
 .ct-imgs .ct-row { grid-auto-columns: auto; gap: 8px; }
 .ct-im { --ct-imh: 150px; display: block; height: var(--ct-imh); width: calc(var(--ct-imh) * var(--ct-w, 1.4)); border-radius: 10px; overflow: hidden; background: var(--bg-light); scroll-snap-align: start; }
 .ct-im img { display: block; width: 100%; height: 100%; object-fit: contain; opacity: 0; transition: opacity var(--ct-dur) var(--ct-ease); }
@@ -1141,50 +1137,50 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-qv-more { display: inline-flex; align-items: center; min-height: 36px; margin-top: 2px; padding: 0; border: 0; background: none; font: inherit; color: var(--text-link); cursor: pointer; }
 @media (max-width: 767px) and (pointer: coarse) { .ct-qv-more { min-height: 44px; } }
 .result-url-row .ct-stars-l { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
-/* Meaning switcher (v105): one row of chips at the top of the results, the same on every tab, phone and PC. One
-   line always (its height is known before it's drawn): more chips than fit scroll sideways, never wrap or cut. */
+/* Meaning switcher: one row of chips at the top of the results, the same on every tab, phone and PC. One
+ line always (its height is known before it's drawn): more chips than fit scroll sideways, never wrap or cut. */
 :is(#results-list, #results-main) > .ct-mean { grid-column: 1 / -1; }
 .ct-mean { display: flex; flex-wrap: nowrap; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 0 var(--ct-g); padding: 0; }
 .ct-mean::-webkit-scrollbar { display: none; }
 .ct-mean-a { flex: none; display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--border); border-radius: 16px; font-size: 14px; line-height: 20px; text-decoration: none; white-space: nowrap; }
-/* the glance card's meanings (v135): the same chips, one swipe row under the facts */
+/* the glance card's meanings: the same chips, one swipe row under the facts */
 .ct-mean .ct-mean-a[aria-busy] { opacity: .6; }
 .ct-mean-a:hover { background: var(--bg-light); }
 .ct-mean-cur { color: var(--text-primary) !important; border-color: transparent; font-weight: 500; }
 @media (pointer: coarse) { .ct-mean-a { min-height: 44px; border-radius: 22px; padding: 0 14px; } }
 
 /* Site icons are back (user, 2026-11-23): a 16px icon in a fixed box before the site name, from degoog's own
-   favicon proxy (your server asks, cached; the browser never contacts the site), a letter tile when a site has none.
-   Faster to spot a known site than reading grey text, and the box never changes size, so nothing moves. */
+ favicon proxy (your server asks, cached; the browser never contacts the site), a letter tile when a site has none.
+ Faster to spot a known site than reading grey text, and the box never changes size, so nothing moves. */
 /* Menu lines are tap targets: 44px on phones */
 @media (max-width: 767px) and (pointer: coarse) { .ct-arch, .ct-seg-b { min-height: 44px; } }
 
 /* ===== Vertical rhythm (one scale, by how things belong together) =====
-   inside one result (source, title, description, its sitelinks / "N more" line): 2-10px, tight, they're one item
-   between equal results: 24px (each result's 12px padding top + bottom), all alike
-   around a box that groups several things (Videos, Discussions, Top stories, People also ask, Related searches):
-     36px above and below (24px margin + the neighbour's 12px), so a box reads as its own block, not as one more
-     result; inside it the heading sits 12px over its items, and the items sit 8-12px apart (they're a set)
-   the answer at the top (instant answer, featured snippet) keeps its own ~40px before the first result (the answer
-   area's own spacing), a tier of its own
-   The result list is a flex column, so margins don't merge: two boxes in a row get 24 + 12 = 36px, the same as box to result. */
+ inside one result (source, title, description, its sitelinks / "N more" line): 2-10px, tight, they're one item
+ between equal results: 24px (each result's 12px padding top + bottom), all alike
+ around a box that groups several things (Videos, Discussions, Top stories, People also ask, Related searches):
+ 36px above and below (24px margin + the neighbour's 12px), so a box reads as its own block, not as one more
+ result; inside it the heading sits 12px over its items, and the items sit 8-12px apart (they're a set)
+ the answer at the top (instant answer, featured snippet) keeps its own ~40px before the first result (the answer
+ area's own spacing), a tier of its own
+ The result list is a flex column, so margins don't merge: two boxes in a row get 24 + 12 = 36px, the same as box to result. */
 .ct-grp, #ct-qa { margin: 24px 0 !important; }
 :is(.ct-grp, #ct-qa) + :is(.ct-grp, #ct-qa) { margin-top: 12px !important; }
 .ct-gh, #ct-qa h3 { margin: 0 0 12px !important; }
 
-/* Line breaks, the middle ground (v146 ⚑): balance squeezed titles into even, narrow lines and pretty pulled
-   descriptions in from the right. Titles and headings only avoid a lone word on their last line (pretty: lines stay
-   full width, only the last break moves); descriptions wrap normally: they end in "…" at their line limit, so a
-   ragged last line never shows, and full-width lines fit the most text. Full paragraphs (answers) keep pretty. */
+/* Line breaks, the middle ground: balance squeezed titles into even, narrow lines and pretty pulled
+ descriptions in from the right. Titles and headings only avoid a lone word on their last line (pretty: lines stay
+ full width, only the last break moves); descriptions wrap normally: they end in "…" at their line limit, so a
+ ragged last line never shows, and full-width lines fit the most text. Full paragraphs (answers) keep pretty. */
 .result-item .result-title, .ct-ct, .ct-ans-title, .ct-gh, #ct-qa summary, .ct-sl-t, .ct-kp :is(h2, h3), .ct-sc .ct-ct { text-wrap-style: pretty; }
 .result-snippet, .ct-fs { text-wrap-style: auto; }
 .ct-ans-text, .ct-kp p { text-wrap-style: pretty; }
 /* Long unbroken strings (URLs, hashes, model numbers) wrap inside the column instead of running past it; descriptions
-   hyphenate long words on narrow screens so lines stay even instead of ragged */
+ hyphenate long words on narrow screens so lines stay even instead of ragged */
 .result-item :is(.result-title, .result-snippet), .ct-ct, .ct-ans-text, .ct-kp { overflow-wrap: anywhere; }
 @media (max-width: 767px) and (pointer: coarse) { .result-snippet, .ct-ans-text { hyphens: auto; } }
 /* Phones: the answer area (answer card, AI summary, knowledge panel) keeps the same 24px before what follows as on
-   PC (degoog's own 1rem made it 16 on phones only) */
+ PC (degoog's own 1rem made it 16 on phones only) */
 @media (max-width: 767px) {
   .ct-kp { margin-bottom: 24px; }
 }
@@ -1192,8 +1188,8 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 #media-preview-info .media-preview-title a.ct-pv-t { color: inherit; text-decoration: none; }
 @media (hover: hover) { #media-preview-info .media-preview-title a.ct-pv-t:hover { text-decoration: underline; } }
 #media-preview-img { cursor: pointer !important; }
-/* Preview (v108, every tab with one, phone and PC): picture, title and site, then "more images", like Google Images;
-   the picture and the title already open the page, so degoog's Visit page / Download buttons and engine tags are gone */
+/* Preview (every tab with one, phone and PC): picture, title and site, then "more images", like Google Images;
+ the picture and the title already open the page, so degoog's Visit page / Download buttons and engine tags are gone */
 #media-preview-info :is(.media-preview-actions, .media-preview-engines) { display: none !important; }
 #media-preview-info .media-preview-title { margin: 0 0 4px !important; font-size: 18px !important; line-height: 24px !important; font-weight: 500 !important; color: var(--text-primary) !important; }
 #media-preview-info .media-preview-link { font-size: 13.5px !important; color: var(--text-secondary) !important; text-decoration: none !important; }
@@ -1203,7 +1199,7 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 }
 /* Image AI: a card waits (picture hidden, its place kept) until the AI has scored it, at most 0.9 s */
 :is(.image-card, .video-card).ct-vpend img { opacity: 0 !important; }
-/* v132: while it waits only the picture's placeholder shows (no title or site line to pop out if it folds) */
+/* while it waits only the picture's placeholder shows (no title or site line to pop out if it folds) */
 :is(.image-card, .video-card).ct-vpend { visibility: hidden; }
 :is(.image-card, .video-card).ct-vpend :is(.image-thumb-wrap, .video-thumb-wrap) { visibility: visible; }
 :is(.image-card, .video-card) img { transition: opacity var(--ct-dur) var(--ct-ease); }
@@ -1213,40 +1209,40 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 
 
 /* Loading placeholders in the shape of what comes (script.js skel): measured rows for list tabs, the real grid for
-   Images; pictures keep the same shimmer until they've loaded and the image AI answered, then fade in */
+ Images; pictures keep the same shimmer until they've loaded and the image AI answered, then fade in */
 .skeleton-results.ct-skel-m { display: block !important; gap: 0 !important; }
-/* v258 (task 50, ⚑ 1796781129661: "the thing that shows up right before image ... i dont want it to ever even appear"):
-   degoog's own placeholder (grey cards, its 4-6 column picture grid) never paints: until the page has drawn ours in
-   its place it takes its room but shows nothing, so the only waiting look anyone sees is ours */
+/* ("the thing that shows up right before image ... i dont want it to ever even appear"):
+ degoog's own placeholder (grey cards, its 4-6 column picture grid) never paints: until the page has drawn ours in
+ its place it takes its room but shows nothing, so the only waiting look anyone sees is ours */
 :is(.skeleton-results, .skeleton-image-grid):not([data-ct-skel]) > * { visibility: hidden !important; }
 .ct-skc { position: relative; }
 .ct-skb { position: absolute; }
 .ct-skt { display: inline-block; height: .72em; vertical-align: middle; border-radius: 4px; }
 .ct-skimg .image-thumb-wrap { width: 100%; }
 /* v237 ⚑ "loading screens not unified across all tabs": ONE waiting look everywhere (the AI's waiting lines, degoog's own
-   lines/cards, measured rows, picture tiles): the same sweep, colours and speed */
+ lines/cards, measured rows, picture tiles): the same sweep, colours and speed */
 :is(.ct-skb, .ct-skb-in, .ct-skt, .ct-ai-line, .skeleton-line),
 :is(.image-card, .video-card).ct-vpend :is(.image-thumb-wrap, .video-thumb-wrap),
 :is(.image-thumb-wrap, .video-thumb-wrap, .result-thumbnail-wrap):has(img.ct-ld) {
   background: linear-gradient(90deg, var(--bg-light) 25%, var(--bg-hover) 50%, var(--bg-light) 75%) !important;
   background-size: 200% 100% !important; animation: skeleton-shimmer 1.6s ease-in-out infinite;
 }
-/* Task 157: one sweep phase for a placeholder and its replay (--ct-skd = the document's time at the draw), so the
-   first-paint copy and the page's own one shimmer as one; #ct-sk0 = that copy (inline.js early listener), over the
-   page where the placeholder will be, out of the flow: nothing moves when it goes */
+/* one sweep phase for a placeholder and its replay (--ct-skd = the document's time at the draw), so the
+ first-paint copy and the page's own one shimmer as one; #ct-sk0 = that copy (inline.js early listener), over the
+ page where the placeholder will be, out of the flow: nothing moves when it goes */
 :is(.ct-skb, .ct-skb-in, .ct-skt) { animation-delay: var(--ct-skd, 0s); }
 #ct-sk0 { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 1; }
 @media (prefers-reduced-motion: reduce) { :is(.ct-skb, .ct-skb-in, .ct-skt, .ct-ai-line, .skeleton-line) { animation: none; } }
 img.ct-ld { opacity: 0 !important; }
-/* A picture tile's frame until its picture arrives (v269: dropped on load; task 356: kept when the engine gave the size): its shape, picture whole inside */
+/* A picture tile's frame until its picture arrives (dropped on load; kept when the engine gave the size): its shape, picture whole inside */
 .image-thumb-wrap.ct-frame { position: relative; aspect-ratio: var(--ct-ar, 1); }
-/* v249 (task 55; Alex: "images should not be squares"): pictures are never cropped. v238/v241's cover is undone: the
-   picture sits whole inside its frame (v148); the frame keeps its shape while on screen, so nothing moves */
+/* (Alex: "images should not be squares"): pictures are never cropped. v238/v241's cover is undone: the
+ picture sits whole inside its frame; the frame keeps its shape while on screen, so nothing moves */
 .image-thumb-wrap.ct-frame > img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; object-fit: contain !important; }
 /* Endless scroll starts the next page two screens before the end of the list instead of 320 px before it, so the
-   results are there before you reach them. degoog watches its line under the list (.degoog-infinite) coming near the
-   screen: the line's box reaches two screens up (negative margin, same padding: nothing moves, its placeholder still
-   draws right under the results) and lets taps through to the results it lies over. */
+ results are there before you reach them. degoog watches its line under the list (.degoog-infinite) coming near the
+ screen: the line's box reaches two screens up (negative margin, same padding: nothing moves, its placeholder still
+ draws right under the results) and lets taps through to the results it lies over. */
 .degoog-infinite { margin-top: -200vh !important; padding-top: 200vh !important; pointer-events: none; }
 /* "Fixed" note (page/06 fixedNote): bottom centre over the page, a few seconds, tap to close */
 #ct-fixed { position: fixed; z-index: 402; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); box-sizing: border-box; width: max-content; max-width: min(440px, calc(100vw - 32px)); display: grid; gap: 4px; padding: 12px 16px; background: var(--bg); border: 1px solid var(--border-light); border-radius: 14px; box-shadow: var(--ct-shadow); font-size: 13.5px; line-height: 19px; color: var(--text-secondary); cursor: pointer; }
@@ -1260,41 +1256,40 @@ img.ct-ld { opacity: 0 !important; }
 @media (prefers-reduced-motion: no-preference) { #ct-fixed { animation: ctFixedIn var(--ct-dur) var(--ct-ease); } }
 @keyframes ctFixedIn { from { opacity: 0; transform: translate(-50%, 6px); } to { opacity: 1; transform: translateX(-50%); } }
 /* The tab row and the Tools fields under it always sit above the results for taps: nothing from the results area can
-   cover them and take their clicks, whatever it is or however it's placed (v127) */
+ cover them and take their clicks, whatever it is or however it's placed */
 #results-tabs, #ct-adv { position: relative; z-index: 3; }
-/* v161: copies of one video stack under the first: "+N" on its picture, a tap shows them in place */
+/* copies of one video stack under the first: "+N" on its picture, a tap shows them in place */
 .video-card .video-thumb-wrap { position: relative; }
 .ct-vstack { position: absolute; top: 6px; left: 6px; min-width: 32px; height: 24px; padding: 0 8px; border: 0; border-radius: 12px; background: rgba(0, 0, 0, .72); color: #fff; font-size: var(--ct-m); line-height: 24px; cursor: pointer; z-index: 2; }
 @media (pointer: coarse) { .ct-vstack::after { content: ""; position: absolute; inset: -10px; } }
 
-/* v187 ⚑ (the user: the quote "sucks", 3 lines is too few, no source needed: "like a wiki card"): the top box is
-   176 px (label row 28 + 4 + six lines 144), the AI spot the same 176 px; no
-   source footer */
+/* (the user: the quote "sucks", 3 lines is too few, no source needed: "like a wiki card"): the top box is
+ 176 px (label row 28 + 4 + six lines 144), the AI spot the same 176 px; no
+ source footer */
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-label { display: flex; align-items: center; gap: 12px; height: 28px; line-height: 28px; }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-copied { top: 0; line-height: 28px; }
-/* Settings page (v206, NEXT task 12): degoog makes its settings-search "no results" card at load without `hidden` (it
-   only sets hidden once you type), so an empty card sat under the last section on every settings tab. Shown only
-   while it has text (a search with no hits). */
+/* Settings page: degoog makes its settings-search "no results" card at load without `hidden` (it
+ only sets hidden once you type), so an empty card sat under the last section on every settings tab. Shown only
+ while it has text (a search with no hits). */
 #settings-search-no-results:empty, #settings-search-no-results[hidden] { display: none !important; }
 
-/* ===== v210 (NEXT task 13, Alex 2026-12-07: "i cant lie this shit is still ugly as fuck"): one look, phone + PC =====
-   Hierarchy: only result titles are link blue; the top box's name, fact values, meaning chips and related searches are
-   plain text in the page's own colours; visited titles a quieter lavender (--text-link-visited, top of this file). */
+/* ===== v210 (Alex 2026-12-07: "i cant lie this shit is still ugly as fuck"): one look, phone + PC =====
+ Hierarchy: only result titles are link blue; the top box's name, fact values, meaning chips and related searches are
+ plain text in the page's own colours; visited titles a quieter lavender (--text-link-visited, top of this file). */
 /* Top box: no header ("does it really need to say at a glance every time"): the label stays for screen readers only;
-   a kind's action pill and service icons sit at the top right, the first line flows around them (a float their size), and the box
-   loses the label row's 24 px (152 px: six lines + 8; the AI spot moves its ⌄ up beside its label to match) */
+ a kind's action pill and service icons sit at the top right, the first line flows around them (a float their size), and the box
+ loses the label row's 24 px (152 px: six lines + 8; the AI spot moves its ⌄ up beside its label to match) */
 #at-a-glance > .ct-ans.ct-snip-open { height: auto; }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) > .ct-ans-label { position: absolute; top: 0; right: 0; z-index: 1; height: 24px; line-height: 24px; gap: 0; }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) .ct-ans-l { flex: 1 1 auto; min-width: 0; text-overflow: ellipsis; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
 #at-a-glance > .ct-ans:is([data-kind="snippet"], [data-kind="nosnip"], [data-kind="info"]) > .ct-ans-text.ct-snip { margin-top: 0; min-height: 24px; }
-#at-a-glance > .ct-ans:not(.ct-snip-load) > .ct-snip:not(.ct-ai-wait)::before { content: ""; float: right; width: var(--ct-xw, 0px); height: 24px; }
-/* task 85: Listen / Watch service icons (favicons from the results), 24 px, 6 px apart */
+#at-a-glance > .ct-ans:not(.ct-snip-load) > .ct-snip::before { content: ""; float: right; width: var(--ct-xw, 0px); height: 24px; }
+/* Listen / Watch service icons (favicons from the results), 24 px, 6 px apart */
 #at-a-glance > .ct-ans .ct-ans-svc { position: relative; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin: 0 6px 0 0; border-radius: 12px; background: var(--bg-light); font-size: var(--ct-m); text-decoration: none !important; color: var(--text-secondary) !important; overflow: hidden; }
 #at-a-glance > .ct-ans .ct-ans-svc img { width: 14px; height: 14px; }
 #at-a-glance > .ct-ans .ct-ans-svc::after { content: ""; position: absolute; inset: -8px -3px; }
 #at-a-glance > .ct-ans.ct-snip-load > .ct-snip > .ct-ai-line:first-child { margin-right: var(--ct-xw, 0px); }
 .ct-tb-pic { clear: right; margin-top: 0; }
-.ct-snip .ct-ai-star { color: var(--text-secondary); }
 /* the name reads as the box's title (plain text, a link only on hover), the what-it-is line quieter */
 .ct-info-n { color: var(--text-primary); font-size: 17px; }
 .ct-info-n:is(a):hover { text-decoration: underline; }
@@ -1308,52 +1303,52 @@ img.ct-ld { opacity: 0 !important; }
   .ct-tb-f > .ct-info-k { flex: 0 0 8.5em; }
 }
 /* Meaning chips: plain text (only titles are blue); the side with more chips fades out (page/01 edgeRow), so a chip is
-   never cut mid-word at a hard edge */
+ never cut mid-word at a hard edge */
 .ct-mean-a { color: var(--text-primary) !important; border-color: var(--ct-line-s); }
 .ct-mean-cur { background: var(--bg-hover); }
 .ct-mean.ct-edge-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); }
 .ct-mean.ct-edge-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 56px); mask-image: linear-gradient(to right, transparent, #000 56px); }
 .ct-mean.ct-edge-l.ct-edge-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); }
 /* Box headings ("More from <site>", Discussions, Videos...) sized like a result title's neighbours, not above them;
-   "More …" buttons are a compact chip, not a full-width bar */
+ "More …" buttons are a compact chip, not a full-width bar */
 .ct-gh { color: var(--text-primary); }
 .ct-more { width: auto; display: inline-flex; height: 36px; padding: 0 16px; margin-top: 10px; border-radius: 18px; font-size: var(--ct-m); color: var(--text-secondary); }
 .ct-more:hover { color: var(--text-primary); }
 @media (max-width: 767px) and (pointer: coarse) { .ct-more { height: 40px; border-radius: 20px; } }
-/* v249 (task 55, Google-style left; re-landed v261, task 61): the header, tabs and every tab's content share ONE left
-   edge (--ct-gut above) at every width; the v210 centring of list tabs is gone, so nothing moves between tabs or while
-   resizing. List columns keep their 44rem and leave the space to their right empty; Images/Videos fill from that same
-   edge to the window's right gutter (v259 ⚑ 1796697605682, 1796788839364 asked the same: the bar never moves). */
+/* (Google-style left; re-landed v261): the header, tabs and every tab's content share ONE left
+ edge (--ct-gut above) at every width; the v210 centring of list tabs is gone, so nothing moves between tabs or while
+ resizing. List columns keep their 44rem and leave the space to their right empty; Images/Videos fill from that same
+ edge to the window's right gutter (asked the same: the bar never moves). */
 @media (min-width: 768px) {
-  /* id twice: beats the shared gutter rule above, whose :is() counts as two ids (#results-tabs + #tools-panel), v259 */
+  /* id twice: beats the shared gutter rule above, whose :is() counts as two ids (#results-tabs + #tools-panel)*/
   #results-page #results-layout#results-layout.media-mode { padding-inline: var(--ct-gut) 1rem !important; }
 }
-/* v212 (SPEC.md The card): long names wrap to 2 lines (page/09 snipFit drops "· kind" before any "…");
-   spare whole lines hold the next facts with their answers (v296, task 72);
-   a tapped fact lights up the result it came from */
+/* (SPEC.md The card): long names wrap to 2 lines (page/09 snipFit drops "· kind" before any "…");
+ spare whole lines hold the next facts with their answers;
+ a tapped fact lights up the result it came from */
 .ct-snip > .ct-tb-h.ct-snip-s:not([hidden]) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; }
 .ct-tb-h > .ct-tb-mut[hidden] { display: none; }
-/* v222: every closed piece is a whole number of 24 px lines, so a slot cut to N lines fills exactly (14 px keys beside
-   16 px values made rows 25 px: the last one fell out and left its line blank) */
+/* every closed piece is a whole number of 24 px lines, so a slot cut to N lines fills exactly (14 px keys beside
+ 16 px values made rows 25 px: the last one fell out and left its line blank) */
 .ct-ans:not(.ct-snip-open) .ct-snip > .ct-tb-kv > .ct-tb-f { height: 24px; }
 #at-a-glance .ct-tb-f > b { cursor: pointer; -webkit-touch-callout: none; }
 #results-list .result-item.ct-lit { animation: ct-lit 2.2s ease-out; border-radius: 8px; }
 @keyframes ct-lit { 0%, 35% { background: color-mix(in srgb, var(--text-link) 14%, transparent); } 100% { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { #results-list .result-item.ct-lit { animation: none; outline: 2px solid color-mix(in srgb, var(--text-link) 40%, transparent); } }
 /* ===== v229 (SPEC.md: "one type scale and spacing, phone + PC"; Alex: the top box "tighter and smaller than the
-   results under it", forum text "a smidge too small", headings below the titles they group) =====
-   Four sizes, set by role, the same roles on every tab; only the values differ between phone and PC:
-   heading (a block's name, above what it groups) > title (every title: results, threads) > body
-   (all reading text: snippets, the top box's name (semibold; task 38, Alex: "idk if the big font really is doing it"), the top box's facts and answer, buttons) > meta (what you scan past: sources, counts,
-   dates, small chips). Body was 13 px on phones (under the 14-17 px body size of Apple's and Google's guidelines) and
-   16 in the top box but 15 under it: now one body size everywhere. The top box keeps its 24 px line grid (v222). */
+ results under it", forum text "a smidge too small", headings below the titles they group) =====
+ Four sizes, set by role, the same roles on every tab; only the values differ between phone and PC:
+ heading (a block's name, above what it groups) > title (every title: results, threads) > body
+ (all reading text: snippets, the top box's name (semibold, Alex: "idk if the big font really is doing it"), the top box's facts and answer, buttons) > meta (what you scan past: sources, counts,
+ dates, small chips). Body was 13 px on phones (under the 14-17 px body size of Apple's and Google's guidelines) and
+ 16 in the top box but 15 under it: now one body size everywhere. The top box keeps its 24 px line grid. */
 /* headings: above the titles they group, in the page's text colour (a link to the block's tab sits below them) */
 .ct-gh, #ct-qa h3 { font-size: var(--ct-h) !important; line-height: var(--ct-h-lh) !important; font-weight: 600 !important; }
 /* titles */
 .ct-ft, #results-list > .result-item.ct-sub .result-title { font-size: var(--ct-t) !important; line-height: var(--ct-t-lh) !important; }
 #at-a-glance .ct-info-n { font-size: var(--ct-b); line-height: 24px; font-weight: 600; }
 /* the name line: every piece is a 24 px box aligned to the top, so the line stays one 24 px grid line (baseline-aligned
-   pieces of different size or weight can grow it, and the box's fit then drops a piece: a 22 px jump, caught headless) */
+ pieces of different size or weight can grow it, and the box's fit then drops a piece: a 22 px jump, caught headless) */
 #at-a-glance .ct-tb-h { line-height: 24px; } #at-a-glance .ct-tb-h > * { line-height: 24px; vertical-align: top; }
 /* body */
 .ct-fs, .ct-sl-t, .ct-fold-b, #ct-qa summary, .ct-gl-facts, .ct-gl-act, #at-a-glance > .ct-ans > .ct-ans-text, .ct-tb-f > .ct-info-k, .ct-tb-f > b { font-size: var(--ct-b) !important; }
@@ -1361,14 +1356,14 @@ img.ct-ld { opacity: 0 !important; }
 /* meta */
 .ct-meta, .ct-when, .ct-sl-d, .ct-kp-type, .ct-gl-src { font-size: var(--ct-m) !important; }
 
-/* ===== The AI answer box (v282, NEXT task 42; SPEC.md AI answer) =====
-   Gemini-like or better, roomy (Alex: "make sure it aint cramped"): 16 px text on 26 px lines, 10 px between
-   paragraphs, 16 px padding in a quiet rounded panel; its text area is reserved at first paint at its size (Short 2 /
-   Medium 5 / Steps 8 lines, page/09 aiwOn) and never grows by itself; Show more (your tap) opens the rest. No label, no
-   Hide AI, no sources shown. New words fade in one after another as the answer streams. */
+/* ===== The AI answer box (SPEC.md AI answer) =====
+ Gemini-like or better, roomy (Alex: "make sure it aint cramped"): 16 px text on 26 px lines, 10 px between
+ paragraphs, 16 px padding in a quiet rounded panel; its text area is reserved at first paint at its size (Short 2 /
+ Medium 5 / Steps 8 lines, page/09 aiwOn) and never grows by itself; Show more (your tap) opens the rest. No label, no
+ Hide AI, no sources shown. New words fade in one after another as the answer streams. */
 #at-a-glance > .ct-ans.ct-aiw-on { height: auto; overflow: visible; }
 #at-a-glance > .ct-ans.ct-aiw-on > .ct-snip { display: none; }
-/* a card that is not the AI answer never shows an AI box (task 220: no switch) */
+/* a card that is not the AI answer never shows an AI box (no switch) */
 #at-a-glance > .ct-ans:not(.ct-aiw-on) > .ct-aiw { display: none; }
 #at-a-glance > .ct-ans.ct-aiw-on[data-kind="nosnip"] > .ct-ans-label { display: none; }
 .ct-aiw { box-sizing: border-box; padding: 16px; border-radius: 18px; background: var(--ct-ai-box); color: var(--text-primary); }
@@ -1380,7 +1375,7 @@ img.ct-ld { opacity: 0 !important; }
 .ct-aiw-text.ct-aiw-wait > .ct-ai-line:last-child { width: 62%; }
 .ct-aiw-p { margin: 0 0 10px; }
 .ct-aiw-p:last-child { margin-bottom: 0; }
-/* task 309: a follow-up's checked table, in the compare rows' look; columns share the box's width, words wrap (no sideways scroll) */
+/* a follow-up's checked table, in the compare rows' look; columns share the box's width, words wrap (no sideways scroll) */
 .ct-aiw-tb { display: grid; grid-template-columns: fit-content(34%) repeat(var(--ct-tb-n, 3), minmax(0, 1fr)); column-gap: 12px; font-size: var(--ct-b); line-height: 22px; margin: 2px 0 4px; }
 .ct-aiw-tb.ct-aiw-tb2 { grid-template-columns: minmax(0, 1fr) fit-content(34%) minmax(0, 1fr); column-gap: 16px; }
 .ct-aiw-tb > .ct-cmp-r { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--border-light); }
@@ -1417,18 +1412,18 @@ img.ct-ld { opacity: 0 !important; }
 .ct-aiw-in { flex: 1 1 auto; min-width: 0; height: 44px; border: 0; outline: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: var(--ct-b); }
 .ct-aiw-in::placeholder { color: var(--text-secondary); }
 .ct-aiw-go { flex: none; width: 32px; height: 32px; border: 0; border-radius: 16px; background: var(--bg-light); color: var(--text-primary); font-size: 16px; cursor: pointer; position: relative }
-/* task 306: the arrow looks 32 px but its touch area is 44 x 44: out to the field's right and top and bottom edges, and into the 8 px gap before it (never over the text field) */
+/* the arrow looks 32 px but its touch area is 44 x 44: out to the field's right and top and bottom edges, and into the 8 px gap before it (never over the text field) */
 .ct-aiw-go::before { content: ""; position: absolute; inset: -6px; }
 .ct-aiw-err { color: var(--text-secondary); }
 .ct-aiw-err::before { content: none !important; }
 .ct-aiw-again { margin-left: 4px; padding: 0; border: 0; background: none; color: var(--text-link); font: inherit; cursor: pointer; }
-/* v282 (task 42, SPEC.md The card): the fact the search asks for ("golden gate bridge height"), highlighted where it is:
-   same card, same rows, same order; its value on a soft tint of the link colour, bold */
+/* (SPEC.md The card): the fact the search asks for ("golden gate bridge height"), highlighted where it is:
+ same card, same rows, same order; its value on a soft tint of the link colour, bold */
 .ct-tb-f.ct-tb-asked > b { font-weight: 700; color: var(--text-primary); background: color-mix(in srgb, var(--text-link) 20%, transparent); border-radius: 4px; padding: 0 4px; margin-left: -4px; }
-/* Task 139 (a) ⚑ "the more toggle is too big and attention-grabbing: smaller, quieter, blended, clean and unified": every
-   "more" control (site/unrelated folds, the AI box's Show more) is one quiet text control:
-   13px, secondary gray, no fill, border or shadow, a small chevron; it darkens on hover. The tap area stays 44 px
-   (an invisible ::after), so only the look shrinks. */
+/* (a) ⚑ "the more toggle is too big and attention-grabbing: smaller, quieter, blended, clean and unified": every
+ "more" control (site/unrelated folds, the AI box's Show more) is one quiet text control:
+ 13px, secondary gray, no fill, border or shadow, a small chevron; it darkens on hover. The tap area stays 44 px
+ (an invisible ::after), so only the look shrinks. */
 .ct-fold-b, .ct-fold-unrel .ct-fold-b, .ct-fold-img .ct-fold-b { position: relative; gap: 6px; min-height: 24px; padding: 0; border: 0; border-radius: 0; background: none; line-height: 18px; font-weight: 400; color: var(--text-secondary); }
 .ct-fold-b:hover, .ct-fold-unrel .ct-fold-b:hover, .ct-fold-img .ct-fold-b:hover { background: none; color: var(--text-primary); }
 .ct-fold-b::after { content: ""; position: absolute; inset: -10px -4px; }
@@ -1440,21 +1435,21 @@ img.ct-ld { opacity: 0 !important; }
 .ct-aiw-more::after { inset: -10px -4px; }
 .ct-aiw.ct-aiw-open .ct-aiw-more { display: inline-flex; margin: 6px 0 0; }
 .ct-aiw-more[hidden] { display: none; }
-/* Task 139 (e) ⚑ "AI request failed" on a site: search and a random-letters search, with a blank band under it:
-   ai-summary's own panel (its error line and its reserved room) showed whenever our AI pass did not run for that search
-   (plain-list searches return before it). It is never shown, by CSS too, whatever runs or not. */
+/* (e) ⚑ "AI request failed" on a site: search and a random-letters search, with a blank band under it:
+ ai-summary's own panel (its error line and its reserved room) showed whenever our AI pass did not run for that search
+ (plain-list searches return before it). It is never shown, by CSS too, whatever runs or not. */
 #at-a-glance .glance-ai, #at-a-glance > :has(.glance-ai):not(.ct-ai, .ct-ans) { display: none !important; }
-/* (task 139 a) the quiet Show more has no fill: the line under it fades out fully, so no letters show through it */
+/* (a) the quiet Show more has no fill: the line under it fades out fully, so no letters show through it */
 .ct-aiw-text.ct-aiw-clip { -webkit-mask-image: linear-gradient(to bottom, #000 calc(var(--ct-aiw-cut, calc(100% - 24px)) - 28px), transparent var(--ct-aiw-cut, calc(100% - 24px))); mask-image: linear-gradient(to bottom, #000 calc(var(--ct-aiw-cut, calc(100% - 24px)) - 28px), transparent var(--ct-aiw-cut, calc(100% - 24px))); }
 
-/* task 179: the x in the search box gets a 44 px touch area on a phone without growing the bar (the box and results stay put) */
+/* the x in the search box gets a 44 px touch area on a phone without growing the bar (the box and results stay put) */
 @media (pointer: coarse) {
   #results-search-clear-btn { position: relative; }
   #results-search-clear-btn::after { content: ""; position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); }
 }
 
-/* task 175: the picture card (SPEC.md The picture card): flat, 18 px corners, 16 px padding, theme colours. Picture 104 px
-   wide, 12 px corners (poster 2:3; album, place, product, person square), its frame there before the picture is. */
+/* the picture card (SPEC.md The picture card): flat, 18 px corners, 16 px padding, theme colours. Picture 104 px
+ wide, 12 px corners (poster 2:3; album, place, product, person square), its frame there before the picture is. */
 #at-a-glance .ct-ans.ct-pc { cursor: pointer; }
 .ct-pc-main { display: flex; gap: 16px; align-items: flex-start; min-width: 0; }
 .ct-pc-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
@@ -1463,11 +1458,11 @@ a.ct-pc-name:hover { text-decoration: underline; }
 .ct-pc-line { font-size: var(--ct-m); line-height: 18px; color: var(--text-secondary); }
 
 /* ===== Task 220 (Alex 2026-12-23, "yes i love d"; SPEC.md The card, The AI answer) =====
-   One look for every facts box (text card, picture card, glance card): #262a40 (--bg-light 55% over --bg), 18 px
-   corners, 16 px padding, and under the facts, 12 px down, the AI box's own "Ask a follow-up" field (44 px). What is
-   asked lands under the facts over a thin line, the field under it; nothing opens or swaps. The AI box (a search
-   with no good card) is the same box tinted blue (#293149-ish: link blue mixed in) with "✦ AI answer" on top from its
-   loading lines on, so nothing moves. Neither is padded to the other's height. */
+ One look for every facts box (text card, picture card, glance card): #262a40 (--bg-light 55% over --bg), 18 px
+ corners, 16 px padding, and under the facts, 12 px down, the AI box's own "Ask a follow-up" field (44 px). What is
+ asked lands under the facts over a thin line, the field under it; nothing opens or swaps. The AI box (a search
+ with no good card) is the same box tinted blue (#293149-ish: link blue mixed in) with "✦ AI answer" on top from its
+ loading lines on, so nothing moves. Neither is padded to the other's height. */
 #at-a-glance > .ct-ans[data-kind="info"]:not(.ct-aiw-on), #at-a-glance .ct-ans.ct-pc, .ct-glance { box-sizing: border-box; padding: 16px; border: 0; border-radius: 18px; background: var(--ct-fact-box); }
 #at-a-glance > .ct-ans[data-kind="info"]:not(.ct-aiw-on) > .ct-ans-label { top: 16px; right: 16px; }
 .ct-fa { margin-top: 12px; cursor: default; }
@@ -1475,11 +1470,11 @@ a.ct-pc-name:hover { text-decoration: underline; }
 .ct-fa-log:empty { display: none; }
 .ct-fa-log { margin-bottom: 12px; }
 .ct-fa-turn { color: var(--text-primary); overflow-wrap: anywhere; }
-.ct-fa-a > .ct-aiw-p:first-child::before { content: "º6 a0"; color: var(--text-link); }
+.ct-fa-a > .ct-aiw-p:first-child::before { content: "\2726\00a0"; color: var(--text-link); }
 .ct-fa-a > .ct-aiw-err:first-child::before { content: none; }
-/* task 221 (SPEC.md The card, Alex 2026-12-24 "go"): one look for every facts box but film/show/album: the picture card's
-   top (name 21/26 500, what it is 13/18 quiet 4 px under, the kind's buttons 10 px under that), then 12 px under it up to
-   4 facts, always showing: 15/24, quiet label, value 600; the label column as wide as its widest label + 12 px. */
+/* (SPEC.md The card, Alex 2026-12-24 "go"): one look for every facts box but film/show/album: the picture card's
+ top (name 21/26 500, what it is 13/18 quiet 4 px under, the kind's buttons 10 px under that), then 12 px under it up to
+ 4 facts, always showing: 15/24, quiet label, value 600; the label column as wide as its widest label + 12 px. */
 #at-a-glance .ct-ans.ct-fc { cursor: default; }
 .ct-fc-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 12px; margin: 12px 0 0; font-size: var(--ct-b); line-height: 24px; }
 .ct-fc-f { display: contents; }

@@ -1,5 +1,5 @@
 // ----- page/09n-place.js: where the card goes (ansPass), the slot deadline, tap to copy -----
-// task 358: a card's rows are fitted after the browser lays it out, before paint (fitting in the pass forced a layout mid-pass)
+// a card's rows are fitted after the browser lays it out, before paint (fitting in the pass forced a layout mid-pass)
 const fitAll = (el) => { el.querySelectorAll(".ct-fit").forEach(fitLine); el.querySelectorAll(".ct-snip").forEach(snipFit); };
 const fitRO = typeof ResizeObserver === "function" ? new ResizeObserver((es) => es.forEach((e) => fitAll(e.target))) : null, fitOn = (el) => (fitRO ? fitRO.observe(el) : fitAll(el));
 // Where a card goes on the one scale (answer card, info panel): before the first shown result worth less, or null =
@@ -20,7 +20,7 @@ const ansPass = () => {
     let q = "";
     try { q = (keyURL(key).searchParams.get("q") || "").trim(); } catch {}
     ansVal = webTab && page <= 1 && SHOW.ans !== false ? CT.answer(q, Date.now(), { fx: FX }) : null;
-    // task 240: a card that is not worth the box (CT.cardUseful) is never drawn: the AI answer has it, before paint
+    // a card that is not worth the box (CT.cardUseful) is never drawn: the AI answer has it, before paint
     if (ansVal && CT.cardUseful(ansVal, q, { off: liveOff })) ansVal = null;
     aiVal = webTab && page <= 1 && !ansVal && aiWanted(q);
     g.querySelectorAll(".ct-ans, .ct-ai").forEach((x) => x.remove());
@@ -32,11 +32,11 @@ const ansPass = () => {
     let q = "";
     try { q = keyURL(key).searchParams.get("q") || ""; } catch {}
     const j = ready("eol", key), w = ready("wd", key), cm = ready("cmu", key), fd = ready("food", key);
-    // task 332: food calories and nutrients, only when USDA had the exact food by the time the results draw (none = no box)
+    // food calories and nutrients, only when USDA had the exact food by the time the results draw (none = no box)
     const fa = fd && fd.f && webTab && page <= 1 && SHOW.ans !== false ? CT.foodAnswer(CT.foodQuery(q), fd) : null;
-    // task 335: sun, moon, eclipses, public holidays, on this day: the same way (source down or nothing found = no box)
+    // sun, moon, eclipses, public holidays, on this day: the same way (source down or nothing found = no box)
     const cd = !fa && webTab && page <= 1 && SHOW.ans !== false ? ready("cal", key) : null, ca = cd && cd.c ? CT.calAnswer(CT.calQuery(q), cd.c) : null;
-    // task 336: a physical constant, the same way (NIST down = no box)
+    // a physical constant, the same way (NIST down = no box)
     const cs = !fa && !ca && webTab && page <= 1 && SHOW.ans !== false ? ready("cst", key) : null, csa = cs && cs.c ? CT.cstAnswer(CT.cstQuery(q), cs.c) : null;
     if (fa) ansVal = fa;
     else if (ca) ansVal = ca;
@@ -47,11 +47,11 @@ const ansPass = () => {
     else if (ready("dict", key)?.d) { const dq = CT.dictQuery(q); ansVal = CT.dictAnswer(ready("dict", key).d, dq ? dq.mode : "def"); }
     if (!ansVal && webTab && page <= 1 && SHOW.ans !== false && SHOW.kp !== false && recipeSearch(q)) ansVal = rcpFirst(key, q);
     if (!ansVal && !(j && j.cycles) && !(w && w.d) && !(cm && cm.c)) {
-      // Round 5 weather (task 85): in hand -> the card; still coming -> its slot reserved now at its final size
+      // Round 5 weather: in hand -> the card; still coming -> its slot reserved now at its final size
       const wx = early.get("wx");
       if (wx && wx.key === key && wx.data === undefined) ansVal = { kind: "wx", wait: true, label: (() => { try { return JSON.parse(wx.sig).p; } catch { return ""; } })(), src: "Open-Meteo" };
       else if (wx && wx.key === key && wx.data && wx.data.w) ansVal = wxVal(wx.data.w);
-      // Round 5 stock card (task 85): the same way (in hand -> the card; still coming -> its slot at its final size)
+      // Round 5 stock card: the same way (in hand -> the card; still coming -> its slot at its final size)
       const sk = early.get("stk");
       if (!ansVal && sk && sk.key === key && sk.data === undefined) ansVal = { kind: "stk", wait: true, label: (() => { try { return JSON.parse(sk.sig).p.replace(/^\$/, ""); } catch { return ""; } })(), src: "" };
       else if (!ansVal && sk && sk.key === key && sk.data && sk.data.s) ansVal = stkVal(sk.data.s, sk);
@@ -64,8 +64,8 @@ const ansPass = () => {
     }
     // Featured snippet (fact / how-to wording): a whole sentence from one of the first results now on the page,
     // drawn in this same pass. Not on page 2+, plain-list searches, or when an answer above came first.
-    if (ansVal && CT.cardUseful(ansVal, q, { off: liveOff })) ansVal = null; // task 240: same gate for the cards with data
-    // v187 ⚑ (the user: the quote "sucks", no quote fallback): no quoted sentence anywhere. Every Web search the
+    if (ansVal && CT.cardUseful(ansVal, q, { off: liveOff })) ansVal = null; // same gate for the cards with data
+    // (the user: the quote "sucks", no quote fallback): no quoted sentence anywhere. Every Web search the
     // answers above don't cover gets the top box (one fixed size), opened on loading lines, then the at-a-glance facts
     // for the format that fits the search (gone v349); no facts -> the AI's answer; no AI -> this line.
     if (!ansVal && SHOW.ans !== false && webTab && !TYPE_WORDS.test(q) && !shaped(q) && page <= 1
@@ -79,18 +79,18 @@ const ansPass = () => {
   // the next search is loading (its address may still be the old one): the finished search's box is over with it
   if (drawnFor === key && document.querySelector("#results-list > :is(.skeleton-results:not(.skeleton-results--more), .skeleton-image-grid)")) return;
   const had = BOXES.has(ansVal), card = boxFor(ansVal);
-  // Always the first thing under the tabs (v146 ⚑, the user: "snippet should be top result always, and if no
+  // Always the first thing under the tabs (the user: "snippet should be top result always, and if no
   // snippet then the AI summary"): it is the answer, so it never goes below a result by worth any more. It takes the
   // AI summary's spot (above), so the AI summary is on top only when there is no answer or snippet.
   g.style.display = ""; g.prepend(card);
   seen(card);
   fitOn(card);
-  // v282 (task 42): no card = the AI answer at once, streamed (no glance facts first: model-filled cards were 1 in the
+  // no card = the AI answer at once, streamed (no glance facts first: model-filled cards were 1 in the
   // v278 sample, and waiting for them was most of the box's 3.7 s)
-  // task 220: a facts box never turns into the AI answer (its follow-up field asks under the facts)
+  // a facts box never turns into the AI answer (its follow-up field asks under the facts)
   if (ansVal.kind === "nosnip" && !had) { card._auto = true; aiOpen(card); }
 };
-// Task 49 (SPEC.md AI answer: a slot never loads forever): the box's loading lines end by a deadline, whatever
+// (SPEC.md AI answer: a slot never loads forever): the box's loading lines end by a deadline, whatever
 // the server does (its model calls can each wait up to 20-90 s). Past it: the same as no answer (the AI answer next,
 // or no box at all; your tap says "unavailable"). A late answer still lands in the server's cache for the next load.
 const SLOT_MS = globalThis.CT_SLOT_MS || 30000; // (a test sets CT_SLOT_MS)

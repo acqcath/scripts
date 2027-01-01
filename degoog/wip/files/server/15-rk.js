@@ -1,28 +1,28 @@
-// ----- server/15-rk.js: are Web rankings helpful? measured, not eyeballed (NEXT task 14, v207) -----
+// ----- server/15-rk.js: are Web rankings helpful? measured, not eyeballed -----
 // Alex (2026-12-07): "can u review that the rankings for shit are actually helpful". For every page-1 Web search the
 // result that best serves the search's intent is picked WITHOUT looking at any order (rkTarget):
-//   nav  = the search is a site's name (core navName, "asura scans" -> asurascans): that site's first result
-//   item = a Wikipedia article named exactly like the search (address /wiki/<Search>, "(…)" qualifier allowed): it
-//   info = otherwise the result the reranker scores highest (ctRel) among the first 20, when the reranker answered
+// nav = the search is a site's name (core navName, "asura scans" -> asurascans): that site's first result
+// item = a Wikipedia article named exactly like the search (address /wiki/<Search>, "(…)" qualifier allowed): it
+// info = otherwise the result the reranker scores highest (ctRel) among the first 20, when the reranker answered
 // and whether it sits in the top 3 of each order a stage could produce (counts only; never a search or an address):
-//   sp   = Startpage's (Google's) own order (ctPos)       vote = degoog's merge (score) order, before googleLead
-//   bing = Bing's own order (fallback candidate)          dg   = what the server sends (googleLead, site rules, lists)
-//   pg   = what the page really shows: slots = results and boxes in #results-list (page/08 rkReport -> /rkp)
-// v211 (task 14, first read): a search naming a site that some engine has in its top 3 gets that site first (server/11
+// sp = Startpage's (Google's) own order (ctPos) vote = degoog's merge (score) order, before googleLead
+// bing = Bing's own order (fallback candidate) dg = what the server sends (googleLead, site rules, lists)
+// pg = what the page really shows: slots = results and boxes in #results-list (page/08 rkReport -> /rkp)
+// (first read): a search naming a site that some engine has in its top 3 gets that site first (server/11
 // googleLead navLead); see CODE.md "Ranking check" for the numbers each decision came from.
-// Kill signal (task 14): dg or pg top-3 rate below sp's = the stage between them moves good results down: vote<sp
+// Kill signal: dg or pg top-3 rate below sp's = the stage between them moves good results down: vote<sp
 // on searches Startpage missed = the fallback; dg<sp where sp answered = googleLead's tiers; pg<dg = the page
 // (site cap/copies, boxes above: `box` counts page reports with a box above a target the server had in its top 3).
 // Real searches count in RK, the fixed probe searches (16-probe.js, now with sites/known items added) in RKP
 // (status `rk.pr`); the installer's self-check nowhere. Saved across restarts with the other counters (16-probe).
-// v211: a nav target is the SITE (its host), not one page of it: "Startpage had the site's home page 1st" used to
+// a nav target is the SITE (its host), not one page of it: "Startpage had the site's home page 1st" used to
 // miss when the merge's first page of that site was another page (nav sp 5/13 vs bing 12/13 on 2026-12-07).
 // pgDg = the server had the target top 3 on searches the page reported (pg vs dg on the same searches);
 // hid = page misses where the target was on the page but hidden (site cap, folded copy/look-alike).
-// task 248: which box sat above a lost target (cols 13+): RKB names, then col 13+RKB.length = lost with no box and not hidden
+// which box sat above a lost target (cols 13+): RKB names, then col 13+RKB.length = lost with no box and not hidden
 export const RKB = ["forum", "video", "news", "paper", "site", "sl", "paa", "kp", "fold", "other"];
 const RKL = 13 + RKB.length + 1;
-// task 248 (found/243): the site lift (ctWhy "scope") on web page-1 searches: n fired of all; info = with a reranker pick;
+// (found/243): the site lift (ctWhy "scope") on web page-1 searches: n fired of all; info = with a reranker pick;
 // dg/sp = pick in top 3 of the server's / Startpage's order; multi = lifted hits from 2+ domains; led = first lifted is not Startpage's first
 export const RKSC = { n: 0, all: 0, info: 0, dg: 0, sp: 0, multi: 0, led: 0 };
 const rkNew = () => ({ nav: Array(RKL).fill(0), item: Array(RKL).fill(0), info: Array(RKL).fill(0) });
@@ -33,8 +33,8 @@ const rkKey = (u) => { try { const x = new URL(u); return (x.hostname.replace(/^
 const rkWiki = (u) => { try { const x = new URL(u); return /(^|\.)wikipedia\.org$/i.test(x.hostname) && x.pathname.startsWith("/wiki/") ? decodeURIComponent(x.pathname.slice(6)) : ""; } catch { return ""; } };
 const rkHost = (u) => { try { return "@" + new URL(u).hostname.replace(/^(www|m)\./, "").toLowerCase(); } catch { return ""; } };
 const rkK = (k, u) => (k === "nav" ? rkHost(u) : rkKey(u));
-// counters read back from an older save: padded to RKL; v207's nav counts compared pages, not sites: dropped
-export const rkFix = (old) => { for (const R of [RK, RKP]) for (const k in R) { if (old === "v207" && k === "nav") R[k] = Array(RKL).fill(0); while (R[k].length < RKL) R[k].push(0); } };
+// counters read back from an older save: padded to RKL
+export const rkFix = () => { for (const R of [RK, RKP]) for (const k in R) while (R[k].length < RKL) R[k].push(0); };
 const rkNorm = (s) => String(s || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 // rs = results in degoog's merge order (vote). Returns {k, key} or null (no target = not counted)
 export const rkTarget = (q, rs) => {
@@ -47,7 +47,7 @@ export const rkTarget = (q, rs) => {
   }
   const n = rkNorm(q), n2 = n.replace(/^the /, "");
   if (n) {
-    const w = xs.find((r) => { const t = rkNorm(rkWiki(r.url).replace(/_/g, " ").replace(/\s*\([^)]*\)\s*$/, "")); return t && (t === n || t === n2 || t.replace(/^the /, "") === n2); }); // v239: "beatles" = "The Beatles"
+    const w = xs.find((r) => { const t = rkNorm(rkWiki(r.url).replace(/_/g, " ").replace(/\s*\([^)]*\)\s*$/, "")); return t && (t === n || t === n2 || t.replace(/^the /, "") === n2); }); // "beatles" = "The Beatles"
     if (w) return { k: "item", key: rkKey(w.url) };
   }
   let best = null;
@@ -91,7 +91,7 @@ export const rkAdd = (result, query, params, pre, pk) => {
   try { ctrSave(); } catch {}
 };
 // The page's report (route /rkp): slots = [[address, ...] per result or box, top to bottom], first 10; hid = addresses
-// of results the page hid (cap, copies, look-alikes; v211). Counted once.
+// of results the page hid (cap, copies, look-alikes). Counted once.
 const rkBoxOf = (s) => { const t = String(s[0]).startsWith("box:") ? String(s[0]).slice(4) : ""; const i = RKB.indexOf(t); return i < 0 ? RKB.length - 1 : i; };
 export const rkPage = (q, slots, hid) => {
   const c = RKC.get(rkNorm(q));
@@ -115,4 +115,4 @@ export const rkPage = (q, slots, hid) => {
   return true;
 };
 const rkSum = (R) => Object.fromEntries(Object.entries(R).filter(([, c]) => c[0]).map(([k, c]) => [k, { n: c[0], sp: `${c[2]}/${c[1]}`, dg: `${c[3]}/${c[0]}`, dgSp: `${c[4]}/${c[1]}`, vote: `${c[5]}/${c[0]}`, bing: `${c[7]}/${c[6]}`, ...(c[8] ? { pg: `${c[9]}/${c[8]}`, pgDg: `${c[11] || 0}/${c[8]}`, box: c[10], hid: c[12] || 0, ...(c[10] ? { by: Object.fromEntries(RKB.map((b, j) => [b, c[13 + j] || 0]).filter((x) => x[1])) } : {}), unk: c[13 + RKB.length] || 0 } : {}) }]));
-export const rkStatus = () => ({ ...rkSum(RK), pr: rkSum(RKP), navLed: NAVL.n, ...(RKSC.all ? { sc: { ...RKSC } } : {}) }); // navLed: searches navLead moved (v211)
+export const rkStatus = () => ({ ...rkSum(RK), pr: rkSum(RKP), navLed: NAVL.n, ...(RKSC.all ? { sc: { ...RKSC } } : {}) }); // navLed: searches navLead moved

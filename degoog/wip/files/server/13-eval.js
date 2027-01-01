@@ -6,13 +6,13 @@
 // posts only metrics to the status feed (`eval`). Nothing from your searches is read or written here.
 // Sets (all public):
 // - rel: TREC Deep Learning 2019 passage ranking (NIST qrels: grade 0 = off topic, 1 = related, 2-3 = relevant; texts
-//   from MS MARCO's top-1000 file for those queries). On topic = grade >= 1 (the fold line: AI_LOW).
+// from MS MARCO's top-1000 file for those queries). On topic = grade >= 1 (the fold line: AI_LOW).
 // - kind: Multilingual CORE, English dev split (TurkuNLP; register labels): paper = ra (research article), shop = ds
-//   (description with intent to sell), forum = ID (interactive discussion), news = ne (news report). Puzzle, social and
-//   paywall have no labels anywhere public: they stay shadow. CORE has full texts and no addresses, so each document
-//   is shown to the model the way a result is (a title line, the site, then up to 400 characters of snippet).
+// (description with intent to sell), forum = ID (interactive discussion), news = ne (news report). Puzzle, social and
+// paywall have no labels anywhere public: they stay shadow. CORE has full texts and no addresses, so each document
+// is shown to the model the way a result is (a title line, the site, then up to 400 characters of snippet).
 // - seo: no public text-level SEO-spam labels exist (PERSONAL.md research); the probe lists the ECIR-24 corpus files on
-//   Zenodo so a later run can see whether domain labels are among them.
+// Zenodo so a later run can see whether domain labels are among them.
 // Results are cached in eval.json by model + set + prompt signature: a new model or prompt re-runs it, nothing else.
 const EVAL_URL = {
   qrels: "https://trec.nist.gov/data/deep/2019qrels-pass.txt",
@@ -163,8 +163,8 @@ export const evalRun = async () => {
     const res = { model: model.split("/").pop() };
     if (sets.rel.length) {
       const s = await evalScore(sets.rel.map((x) => x.q), sets.rel.map((x) => x.d), null, "rel"), y = sets.rel.map((x) => (x.g >= 1 ? 1 : 0));
-      // v185: the fold line comes from these labels: the highest score whose calibrated P(on topic) <= 0.05 (the 95%
-      // rule); where no score gets there (v183: lowest block .071), the top of the lowest calibrated block while it is
+      // the fold line comes from these labels: the highest score whose calibrated P(on topic) <= 0.05 (the 95%
+      // rule); where no score gets there (lowest block .071), the top of the lowest calibrated block while it is
       // mostly off topic (P < 1/2): the most off-topic line the model can draw, flagged fold95 false. lowN/lowOff = the
       // judged passages at or below it and the share of them really off topic (v183's 0.02 line: 597, .856).
       const bl = evalPav(s, y), c95 = evalCutDown(bl, 0.05), fold = c95 != null ? c95 : bl.length && bl[0].p < 0.5 ? bl[0].hi : null;
@@ -194,7 +194,7 @@ export const evalSchedule = () => {
   // the last eval's cuts apply from the first search after a restart (the installer's self-check searches included);
   // evalRun re-checks the model 2 min later and re-runs only if the model or prompts changed
   try { const j = JSON.parse(fs.readFileSync(evalFile(), "utf8")); if (j && j.res) Object.assign(EVAL, { state: "done", res: j.res, at: j.at, sig: j.sig }); } catch {}
-  const go = () => { evalRun().catch(() => {}); try { probeKick(); } catch {} }; // the m75 measurement rides the same wakes (server/16-probe.js); v189: the engine trial runs after the eval (needs its cut), no-op once done
+  const go = () => { evalRun().catch(() => {}); try { probeKick(); } catch {} }; // the m75 measurement rides the same wakes (server/16-probe.js); the engine trial runs after the eval (needs its cut), no-op once done
   const t = setTimeout(go, 120000); if (t.unref) t.unref();
   const iv = setInterval(go, 6 * 3600e3); if (iv.unref) iv.unref();
 };
@@ -207,11 +207,11 @@ export const evalStatus = () => ({ ...(EVAL.res ? { ...EVAL.res, at: new Date(EV
 // The relevance fold line (page FOLD via /sites, server/11 aiOnTopic): a result the answer AI scores at or below it is
 // folded as not about the search; null (no eval yet, or no mostly-off block) = the AI folds nothing
 export const foldLine = () => { const r = EVAL.res && EVAL.res.rel; return r && typeof r.fold === "number" ? r.fold : null; };
-// Task 161: the line that splits on from off topic best on the same labels (highest F1). A score under it is a weak sign,
+// the line that splits on from off topic best on the same labels (highest F1). A score under it is a weak sign,
 // never a verdict: the page folds on it only together with a second sign (page/02 relPass). null = not known, no fold
 export const weakLine = () => { const r = EVAL.res && EVAL.res.rel; return r && typeof r.bestCut === "number" ? r.bestCut : null; };
 export const kindCut = (k) => { const r = EVAL.res && EVAL.res.kind && EVAL.res.kind[k]; return !r ? 0.5 : r.cut == null ? Infinity : r.cut; };
-// v183: kind k = yes at the eval cut (true P(kind) >= 1/2 with CORE's web base rate). v178 re-estimated the base
+// kind k = yes at the eval cut (true P(kind) >= 1/2 with CORE's web base rate). v178 re-estimated the base
 // rate from live scores by EM, but snippets score higher than CORE's full texts (shop 0.67): cut, CUTS.md.
 export const kindYes = (k, s) => s >= kindCut(k);
 

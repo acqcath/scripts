@@ -22,7 +22,7 @@ const visDown = () => {
   }, 3000);
   if (visPoll.unref) visPoll.unref();
 };
-// Chat (task 278, Alex 2026-12-26: "use its actual capability ... like gpt replacement"; no thinking for degoog): the
+// Chat (Alex 2026-12-26: "use its actual capability ... like gpt replacement"; no thinking for degoog): the
 // AI is the 35B (Qwen4, STQ 3-bit) in ONE Basalt process on Windows, listening on 127.0.0.1 only and started by the PC
 // watcher (autoupdate-job.ps1 Start-Basalt). This container reaches Windows' own 127.0.0.1 through podman's host gateway
 // (192.168.127.254 with user-mode networking, measured on the PC; CT_AI_URL overrides). The key Basalt asks for is the
@@ -110,7 +110,7 @@ const lineTake = (pri, t, signal) => new Promise((res) => {
 const lineGive = () => { LINE.run = Math.max(0, LINE.run - 1); linePump(); };
 export const lineStatus = () => ({ run: LINE.run, wait: LINE.q.length, busy: LINE.busy });
 export const _lineReset = () => { LINE.run = 0; LINE.q = []; LINE.busy = 0; }; // tests
-// task 315: a new search's ranking stops the asks `ok(ask)` picks (they end with why "Preempted", like a newer answer's would do)
+// a new search's ranking stops the asks `ok(ask)` picks (they end with why "Preempted", like a newer answer's would do)
 export const visYield = (ok) => { let n = 0; for (const o of RUN) if (!o.pre && ok(o)) { o.pre = true; o.ac.abort(); n++; } return n; };
 // streamed (the top box): onText(piece) as the model writes. firstMs = no first words by then (30 s when the model has
 // to load first); ms = a stall between pieces. -> {ok: true, meta} or {ok: false, why, got}; why "game" = paused for a game
@@ -173,7 +173,7 @@ export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firs
 // with .m = the model; null when ct-vision is down or has no embed model (callers fall back to exact words).
 const EMBC = new Lru(2000);
 let EMB_M = "";
-// task 158: `task` = the instruction the vectors are made under (ct-vision's own default when empty); kept apart in memory
+// `task` = the instruction the vectors are made under (ct-vision's own default when empty); kept apart in memory
 export const embFor = async (texts, ms = 1500, task = "") => {
   const key = (t) => `${task}\n${String(t || "").slice(0, 400)}`;
   const want = [...new Set(texts.map((t) => String(t || "").slice(0, 400)).filter(Boolean))].filter((t) => !EMBC.has(key(t)));
@@ -222,26 +222,26 @@ export const ctxFor = async (q, prev, alts) => {
   const i = ctxWalk(cos(v[0]), v.slice(1, 1 + ps.length).map(cos));
   return i >= 0 ? String(alts[i].id || "") : "";
 };
-// v194 / task 158 (Alex 2026-12-21: "each pill shows only its own results"): which meaning each
+// v194 / (Alex 2026-12-21: "each pill shows only its own results"): which meaning each
 // result is about, by /embed vectors made under MEAN_TASK. Each meaning's text (label: description + the start of its
 // Wikipedia extract when its card is in hand) and MEAN_KIND under the name ("Mercury: a company or product brand": what a
 // result of no listed meaning is closest to) against each result's title + snippet (cosine). Measured on 376 real
 // results of 12 public names, labelled by hand (test/means-labels.json; tuned on 6 names, reported on the other 6):
 // - Other (fits none of the meanings): the closest kind beats the closest meaning by more than MEAN_OTHER;
 // - else the meaning with the best cosine - MEAN_RANK * ln(1 + its place in Wikidata's order) + MEAN_SHARE * its share
-//   (siblings: "City of Phoenix" is as close to "Phoenix, Oregon" as to "Phoenix, Arizona"; Wikidata lists the one
-//   most people mean first, and the results' own majority leans the same way);
+// (siblings: "City of Phoenix" is as close to "Phoenix, Oregon" as to "Phoenix, Arizona"; Wikidata lists the one
+// most people mean first, and the results' own majority leans the same way);
 // - and the default meaning when it is within MEAN_DEF of the chosen one (a page about the name as a whole stays there).
 // Held-out names: results in a pill not their own 58.7% -> 22.3% (good results alone 48.3% -> 6.8%), good results
 // moved to Other 0.7% (test/means.test.js holds these numbers on the labelled set).
-// Tried and not better (task 211): every meaning described by the start of its own Wikipedia article (fetched for all,
+// Tried and not better: every meaning described by the start of its own Wikipedia article (fetched for all,
 // not only the cards in hand): held-out 22.8% with these margins, 26% and up re-tuned.
 export const MEAN_TASK = "Identify which thing with this name the text is about";
 export const MEAN_KIND = ["a company or product brand", "a website, app or software", "a song, album or band", "a film, show, book or game", "a sports team", "a person", "a shop, restaurant or local business", "a school or organization", "a page listing everything with this name"];
 export const MEAN_OTHER = 0.12, MEAN_RANK = 0.04, MEAN_SHARE = 0.05, MEAN_DEF = 0.02;
 // what a meaning's vector is made of: "label: description" + the start of its Wikipedia extract when its card is in hand
 export const meanTexts = (kp, alts) => alts.map((a) => { const c = (kp.cards && kp.cards[a.id]) || (kp.qid === a.id && kp.title ? kp : null); return `${a.label}: ${a.desc}${c && c.extract ? `. ${String(c.extract).slice(0, 300)}` : ""}`.slice(0, 400); });
-// Task 344.7 (Alex: "more extreme in categorization ... but that doesnt mean cut out too many results"): a result goes to a
+// (Alex: "more extreme in categorization ... but that doesnt mean cut out too many results"): a result goes to a
 // meaning only when it is CLEARLY about it, measured on 575 hand-labelled results of 24 public names (12 tuned on, 12
 // held out; test/means-labels2.json). Clearly = its meaning leads the next one that isn't a near-twin of it (two
 // meanings' own vectors closer than MEAN_SIB: "genus of reptiles" / "family of snakes") by MEAN_SURE, after today's
@@ -327,7 +327,7 @@ const meanRows = async (kp, alts, texts, ms, more = []) => {
   return out;
 };
 const meanHost = (u) => { try { return new URL(String(u)).hostname.replace(/^(www|m|en|en\.m)\./, ""); } catch { return ""; } };
-// {id: share} of the results given (server/11 meanFor: the name's Web, Images and Videos results, task 218); null when
+// {id: share} of the results given (server/11 meanFor: the name's Web, Images and Videos results); null when
 // /embed is down or too few results (the page then uses word coverage). A `more` thing the results are clearly about
 // joins the name's meanings from here on (kp.alts, kept with the name's lookup), so every tab and pill sees it.
 export const meanScores = async (kp, rs) => {
@@ -353,7 +353,7 @@ export const meanOtherLead = (rows, alts, sh, S = meanSort(rows, alts)) => {
   const tot = cnt.reduce((x, y) => x + y, 0) + pri.reduce((x, y) => x + y, 0) + oth;
   return { ...Object.fromEntries(alts.map((a, i) => [a.id, (cnt[i] + pri[i]) / tot])), other: oth / tot };
 };
-// ⚑ 1797665350225 / task 158: each text's place (meaning index, -1 = Other, null = no vector) given the shares `ms`
+// ⚑ 1797665350225 / each text's place (meaning index, -1 = Other, null = no vector) given the shares `ms`
 // ({id: share}); `keep` = the meaning a pill's search asks for; null when /embed is down or slower than `wait`
 export const meanNear = async (kp, texts, ms, wait = 1500, keep = -1) => {
   const alts = kp && Array.isArray(kp.alts) ? kp.alts.slice(0, 64 - MEAN_K) : null;
@@ -363,7 +363,7 @@ export const meanNear = async (kp, texts, ms, wait = 1500, keep = -1) => {
   return rows ? rows.map((r) => (r ? meanAt(r, alts, sh, def, rows.aa, keep) : null)) : null;
 };
 const bodyOf = async (req) => { try { const b = await req.json(); return b && typeof b === "object" ? b : {}; } catch { return {}; } };
-// audit U5 (SB30, SB38; task 129): this server's own address, and ONE length rule for a route's search ("q"): trimmed,
+// audit U5 (SB30, SB38): this server's own address, and ONE length rule for a route's search ("q"): trimmed,
 // first Q_MAX characters, the same cut the results hook keys its bundles by (11-rank: slice(0, 300)), so /kp and the
 // others find the hook's bundle for long searches too (/kp cut at 100 and missed it)
 export const selfUrl = (path = "") => `http://127.0.0.1:${Number(process.env.DEGOOG_PORT) || 4444}${path}`;
@@ -377,12 +377,12 @@ const jsonOut = (o) => new Response(JSON.stringify(o), { headers: { "Content-Typ
 // no AI or too slow -> results go out unchanged and the page uses its word rules. Same search again: from memory.
 const AIC = new Lru(500);
 const stripT = (t) => String(t || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, " ").trim();
-const sentences = (t) => stripT(t).replace(/^[A-Z][a-z]{2,8}\.? \d{1,2}, \d{4}\s*(?:\.\.\.|…|·|-|—)\s*/, "").split(/(?<=[.!?])\s+(?=["“(]?[A-Z0-9])/).map((x) => x.trim()).filter((x) => x.length >= 25 && x.length <= 400 && !/(?:\.\.\.|…)$/.test(x) && !/\s[.!]$/.test(x) && (x.match(/(?:^|\s)\p{Ll}/gu) || []).length >= 2); // v150: no headings / layout fragments ("4 Learning Disjunctions .")
+const sentences = (t) => stripT(t).replace(/^[A-Z][a-z]{2,8}\.? \d{1,2}, \d{4}\s*(?:\.\.\.|…|·|-|—)\s*/, "").split(/(?<=[.!?])\s+(?=["“(]?[A-Z0-9])/).map((x) => x.trim()).filter((x) => x.length >= 25 && x.length <= 400 && !/(?:\.\.\.|…)$/.test(x) && !/\s[.!]$/.test(x) && (x.match(/(?:^|\s)\p{Ll}/gu) || []).length >= 2); // no headings / layout fragments ("4 Learning Disjunctions .")
 const QLIKE = /\?\s*$|^(?:what|whats|what's|how|who|whom|whose|when|where|why|which|is|are|was|were|can|could|does|do|did|should|will|would)\b/i;
 // doi.org results: the DOI prefix (10.xxxx) of a doi.org link
 const DOI_MISS = new Map();
 export const doiPrefixOf = (url) => { try { const u = new URL(url); if (!/^(?:dx\.)?doi\.org$/.test(u.hostname.replace(/^www\./, ""))) return ""; const m = /^\/(10\.\d{4,9})\//.exec(decodeURIComponent(u.pathname)); return m ? m[1] : ""; } catch { return ""; } };
-// v121: the address a DOI leads to (sciencedirect.com, onlinelibrary.wiley.com…) with that site's icon, instead of a
+// the address a DOI leads to (sciencedirect.com, onlinelibrary.wiley.com…) with that site's icon, instead of a
 // publisher name with doi.org's icon: each DOI prefix's landing site is found once (doi.org's redirects followed, plus
 // a page that redirects by meta refresh or a "redirectURL" field), kept in doi-hosts.json (prefix and site only).
 const DOIH = new Map();

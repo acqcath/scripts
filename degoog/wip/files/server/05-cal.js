@@ -4,7 +4,7 @@
 // eclipses), a country and year (Nager.Date), a month and day (Wikipedia's on-this-day feed). answers/12b-cal.js
 // calQuery picks the search, calAnswer draws the card from what calFor returns. Replies are kept a while (sun 6 h, the
 // rest a day; Nager.Date's country list 30 days). Counted in WHY.cal.
-// Task 347: a holiday Nager.Date lists per region but that holds in every region it names anywhere that year is nationwide
+// a holiday Nager.Date lists per region but that holds in every region it names anywhere that year is nationwide
 // (the UK's New Year's Day: England, Wales, Scotland and Northern Ireland, global false); one that holds in over half of
 // them is shown with the few regions it is (not) in, named by Wikidata (ISO 3166-2 code, P300; names down = left out).
 // People born or died on a day: most known first, by the number of languages their Wikipedia page is in (Wikidata

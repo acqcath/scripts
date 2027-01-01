@@ -1,5 +1,5 @@
 // ----- server/12-routes.js: routes: the one route table (every /bridge call lands here) -----
-// ⚑ 1796924592223 (a one-word name's card offered "How do desmo valves work?": the engines' "People also ask" can be
+// (a one-word name's card offered "How do desmo valves work?": the engines' "People also ask" can be
 // about a near-miss word, and the reranker scores it as on topic). A question is kept, for the card's spare lines and
 // the PAA box alike, only when it names what was searched: every word of a short search (1-3 words), at least half of
 // a longer one; a word counts with a plural or possessive ending, never as a shorter or different word.
@@ -11,7 +11,7 @@ export const qsNames = (t, q) => {
   const n = qw.filter((w) => tw.has(w) || tw.has(`${w}s`) || tw.has(`${w}es`)).length;
   return qw.length <= 3 ? n === qw.length : n * 2 >= qw.length;
 };
-// Task 360: one People-also-ask run per search (the questions and their fit), shared by the page's /qs ask (made at
+// one People-also-ask run per search (the questions and their fit), shared by the page's /qs ask (made at
 // page load by the early listener, inline.js) and the search itself: qsWith puts it on the results, so the box is in
 // hand in the pass that draws them even when the results land first. Only a run the page asked starts anything.
 const QSRUN = new Lru(300);
@@ -22,7 +22,7 @@ export const qsFor = (q) => {
   const p = (async () => {
     let qs = [], sc = null;
     try { if (!skip(norm(q))) qs = (await questions(q)).filter((t) => qsNames(t, q)); } catch {}
-    // v199: each question's fit to the search on the results' own scale (the answer AI, same as ctRel), so the page
+    // each question's fit to the search on the results' own scale (the answer AI, same as ctRel), so the page
     // places the box by the same worth rule as every box (page/08 placeAt); no AI in time = no scores (old place)
     if (qs.length) try { const j = await vis("/rank", { q, docs: qs }, 1200); if (j && Array.isArray(j.s) && j.s.length === qs.length) sc = j.s; } catch {}
     return sc ? { q: qs, s: sc } : { q: qs };
@@ -77,7 +77,7 @@ export const routes = [
       F.list.push({ id, t: at, saved: now, ...(cid ? { cid } : {}), ...(shotsWant && cid ? { shotsWant } : {}), q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 20000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap), log: flagLogClean(b.log), glance: flagGlanceClean(b.glance), unshown: flagUnshownClean(b.unshown), srvWhy: flagSrvWhy(WHY),
         page: (Array.isArray(b.page) ? b.page : []).slice(0, 60).map((x) => String(x || "").slice(0, 180)).filter(Boolean),
         top: (Array.isArray(b.top) ? b.top : []).slice(0, 10).map((r) => ({ ai: r && r.ai !== null && r.ai !== "" && Number.isFinite(+r.ai) ? Math.max(0, Math.min(1, +r.ai)) : null, title: String((r && r.title) || "").slice(0, 200), url: String((r && r.url) || "").slice(0, 500), snippet: String((r && r.snippet) || "").slice(0, 300) })).filter((r) => /^https?:\/\//.test(r.url)) });
-      flagKindTrim(F.list[F.list.length - 1], b.kind); // task 153: the kind of problem decides what it carries
+      flagKindTrim(F.list[F.list.length - 1], b.kind); // the kind of problem decides what it carries
       if (F.list.length > 500) { F.list = F.list.slice(-500); shotPrune(F.list); }
       saveFlags(); pcWrite(); statusSoon();
       // its pictures didn't all come: it goes without them once SHOT_WAIT is over (the PC's watcher wakes on pc.json)
@@ -104,7 +104,7 @@ export const routes = [
     async handler(req) {
       // a report still waiting for its pictures (at most SHOT_WAIT) isn't sent yet
       const open = flagOpen().filter((f) => flagReady(f)), i = flagIssue();
-      // The PC job's reason a send failed (v106): shown on /status, so a check from any device sees it (no PC log)
+      // The PC job's reason a send failed: shown on /status, so a check from any device sees it (no PC log)
       const why = new URL(req.url).searchParams.get("why");
       if (why !== null) { FLAG_JOB.why = String(why).slice(0, 300); FLAG_JOB.whyAt = Date.now(); statusSoon(); return jsonOut({ ok: true }); }
       if (new URL(req.url).searchParams.get("sent") === "1") {
@@ -162,7 +162,7 @@ export const routes = [
     method: "get",
     path: "/status",
     async handler(req) {
-      // ?push=1 (the PC job after each run, v111): post now and say how it went; a failure -> the job posts `txt` itself
+      // ?push=1 (the PC job after each run): post now and say how it went; a failure -> the job posts `txt` itself
       const sp = new URL(req.url).searchParams;
       if (sp.get("push") === "1") return jsonOut(await statusPush(true));
       return jsonOut(await statusNow());
@@ -188,15 +188,15 @@ export const routes = [
     async handler(req) { const p = new URL(req.url).searchParams; return jsonOut({ ok: SHOW_LEARN() && learnOpen(qOf(p), String(p.get("k") || "")) }); },
   },
   {
-    // v282 (task 42): the AI answer, streamed by long poll (the command bridge can't stream). Body {q, r, n, f?, h?,
-    // base?, c?: a facts box's card (task 242: its follow-up)} -> {t: the text shown so far, d: 1 when done, x: 1 = no answer (Load again), s: size}; waits up to 8 s for
+    // the AI answer, streamed by long poll (the command bridge can't stream). Body {q, r, n, f?, h?,
+    // base?, c?: a facts box's card (its follow-up)} -> {t: the text shown so far, d: 1 when done, x: 1 = no answer (Load again), s: size}; waits up to 8 s for
     // more than n characters
     method: "post",
     path: "/aiw",
     async handler(req) { const b = await bodyOf(req); return jsonOut(await aiwPoll(b)); },
   },
   {
-    // Task 313: the chat app's (Open WebUI on the PC) web search, in SearXNG's JSON shape: ?q= -> {query, results}
+    // the chat app's (Open WebUI on the PC) web search, in SearXNG's JSON shape: ?q= -> {query, results}
     method: "get",
     path: "/owui",
     async handler(req) { return jsonOut(await owuiSearch(new URL(req.url).searchParams.get("q"))); },
@@ -242,7 +242,7 @@ export const routes = [
       if (u.searchParams.get("keep")) { keep(q); keepOnce(q); _fix.clear(); _fixRun.clear(); }
       if (u.searchParams.get("acc")) { accept(u.searchParams.get("acc").slice(0, 200), q); _fix.clear(); _fixRun.clear(); }
       const { fix, words, dym, via } = await check(q);
-      // task 250: no related searches any more (the row was cut in v229; 1460 sent, 0 tapped): no suggestions fetch here
+      // no related searches row: no suggestions fetch here
       return jsonOut({ fix, words, dym, via });
     },
   },
@@ -250,7 +250,7 @@ export const routes = [
     method: "get",
     path: "/qs",
     async handler(req) {
-      const j = await qsFor(qOf(new URL(req.url).searchParams)); // task 360: the run the search's results carry too
+      const j = await qsFor(qOf(new URL(req.url).searchParams)); // the run the search's results carry too
       return new Response(JSON.stringify(j), { headers: { "Content-Type": "application/json", "Cache-Control": j.q.length ? "private, max-age=3600" : "no-store" } });
     },
   },
@@ -273,7 +273,7 @@ export const routes = [
     },
   },
   {
-    // Task 360: one request at page start (the early script, inline.js) instead of eight: degoog's own start-up asks
+    // one request at page start (the early script, inline.js) instead of eight: degoog's own start-up asks
     // (engines, tabs, tab order, languages, theme, search-bar actions, streaming, commands), read here inside degoog.
     // Each answer is used once; a missing one is asked the usual way.
     method: "get",
@@ -328,10 +328,10 @@ export const routes = [
       const us = (sp.get("u") || "").split("|").map((x) => x.trim()).filter((x) => /^https?:\/\//.test(x)).slice(0, 6);
       // + src: the glance card for a repo/package/paper among the top results (srcFor), which takes the card's place
       if (!q || !us.length) return jsonOut({ v: null, src: null });
-      // task 69: the results hook's run for this search when there is one (prodBundle), so the card is the same either way
+      // the results hook's run for this search when there is one (prodBundle), so the card is the same either way
       return jsonOut(cxSend(await prodBundle(q, async () => {
         const [v, src] = await Promise.all([productFor(q, us), srcFor(us).catch(() => null)]);
-        return { v, src, ld: ldFor(q) }; // v220: + a top page's JSON-LD kind card (recipe, film, book, app, shop)
+        return { v, src, ld: ldFor(q) }; // + a top page's JSON-LD kind card (recipe, film, book, app, shop)
       })));
     },
   },
@@ -378,7 +378,7 @@ export const routes = [
     },
   },
   {
-    // task 167: forum rows' reply counts, asked by the page after the rows are drawn (server/23-cc ccFor, page/02 ccPass)
+    // forum rows' reply counts, asked by the page after the rows are drawn (server/23-cc ccFor, page/02 ccPass)
     method: "get",
     path: "/cc",
     async handler(req) {
@@ -415,7 +415,7 @@ export const routes = [
     },
   },
   {
-    // Round 5 weather card (task 85): the place words only; resolved and forecast on this server (server/05-wx)
+    // Round 5 weather card: the place words only; resolved and forecast on this server (server/05-wx)
     method: "get",
     path: "/wx",
     async handler(req) {
@@ -424,7 +424,7 @@ export const routes = [
     },
   },
   {
-    // Food calories and nutrients (task 332): the food words only (one or two foods); USDA FoodData Central (server/05-food)
+    // Food calories and nutrients: the food words only (one or two foods); USDA FoodData Central (server/05-food)
     method: "get",
     path: "/food",
     async handler(req) {
@@ -435,7 +435,7 @@ export const routes = [
     },
   },
   {
-    // More date answers (task 335): the search's sun / moon / eclipse / holiday / on-this-day words, the browser's day and
+    // More date answers: the search's sun / moon / eclipse / holiday / on-this-day words, the browser's day and
     // time zone (its city is the place of a sun search that names none); looked up at the named source (server/05-cal)
     method: "get",
     path: "/cal",
@@ -445,7 +445,7 @@ export const routes = [
     },
   },
   {
-    // Physical constants (task 336): the search's words only; the value is NIST's CODATA listing's (server/05-cst)
+    // Physical constants: the search's words only; the value is NIST's CODATA listing's (server/05-cst)
     method: "get",
     path: "/cst",
     async handler(req) {
@@ -454,7 +454,7 @@ export const routes = [
     },
   },
   {
-    // Round 5 dictionary card (task 85): the word only (a search that asks about it); Wiktionary, cached forever (server/05-dict)
+    // Round 5 dictionary card: the word only (a search that asks about it); Wiktionary, cached forever (server/05-dict)
     method: "get",
     path: "/dict",
     async handler(req) {
@@ -472,7 +472,7 @@ export const routes = [
     },
   },
   {
-    // The currency card's chart (task 85): one pair and range out of the ECB history kept here (no search words)
+    // The currency card's chart: one pair and range out of the ECB history kept here (no search words)
     method: "get",
     path: "/fxh",
     async handler(req) {
@@ -485,7 +485,7 @@ export const routes = [
     },
   },
   {
-    // Round 5 stock card (task 85): the name/ticker words + a range chip; resolved here, only the symbol goes to Yahoo
+    // Round 5 stock card: the name/ticker words + a range chip; resolved here, only the symbol goes to Yahoo
     method: "get",
     path: "/stk",
     async handler(req) {
@@ -538,7 +538,7 @@ export const routes = [
     handler: () => new Response(histPage(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }),
   },
   {
-    // Task 147: Settings > Result types links here (server/22-demo.js)
+    // Settings > Result types links here (server/22-demo.js)
     method: "get",
     path: "/gallery",
     handler: () => new Response(galleryPage(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }),
@@ -577,13 +577,13 @@ export const routes = [
     handler: () => jsonOut(SHOW),
   },
   {
-    // v213 (task 19): one search's timings as the page saw them (page/04 spdMark), numbers only, never the search
+    // one search's timings as the page saw them (page/04 spdMark), numbers only, never the search
     method: "post",
     path: "/spd",
     async handler(req) { const b = await bodyOf(req); return jsonOut({ ok: spdPage(b) }); },
   },
   {
-    // v207 (task 14): where the intent's best result landed on the page: ?q, body {s: [[address...] per result/box]}
+    // where the intent's best result landed on the page: ?q, body {s: [[address...] per result/box]}
     method: "post",
     path: "/rkp",
     async handler(req) { const b = await bodyOf(req); const q = qOf(new URL(req.url).searchParams); return jsonOut({ ok: !!q && rkPage(q, b && b.s, b && b.h) }); },
@@ -708,14 +708,14 @@ export default {
     if (ctx && ctx.dir) DIR = ctx.dir;
     if (ctx && typeof ctx.signProxyUrl === "function") _sign = ctx.signProxyUrl;
     if (ctx && typeof ctx.fetch === "function") _fetch = ctx.fetch;
-    try { if (!process.env.CT_NO_TIMERS) { const m = setTimeout(() => mtHook(), 1500); if (m.unref) m.unref(); } } catch {} // task 44
-    try { if (!process.env.CT_NO_TIMERS) { const g = setTimeout(() => egRun().catch(() => {}), 60000); if (g.unref) g.unref(); } } catch {} // task 178: once, after degoog has loaded its engines
+    try { if (!process.env.CT_NO_TIMERS) { const m = setTimeout(() => mtHook(), 1500); if (m.unref) m.unref(); } } catch {}
+    try { if (!process.env.CT_NO_TIMERS) { const g = setTimeout(() => egRun().catch(() => {}), 60000); if (g.unref) g.unref(); } } catch {} // once, after degoog has loaded its engines
     ntfyLoad();
-    try { ctrLoad(); } catch {} // v205: blocked-site and ranking counts survive restarts (server/16-probe.js)
+    try { ctrLoad(); } catch {} // blocked-site and ranking counts survive restarts (server/16-probe.js)
     if (!process.env.CT_NO_TIMERS) { aiSchedule(); fxSchedule(); trendSchedule(); evalSchedule(); seoListSchedule(); const t = setTimeout(() => ensureData(), 90000); if (t.unref) t.unref();
       // First search after a restart: read the typo fixer's word lists now (off the request path) instead of on it
       const p = setTimeout(() => { try { load(); } catch {} }, 500); if (p.unref) p.unref();
-      // task 290: count the kept Images thumbnails now, off the request path and without blocking (server/17)
+      // count the kept Images thumbnails now, off the request path and without blocking (server/17)
       const th = setTimeout(() => { thIndexLoad().catch(() => {}); }, 3000); if (th.unref) th.unref();
       // pc.json at start, so reports waiting from before a restart are sent
       const w = setTimeout(() => { try { pcListen(); pcWrite(); } catch {} }, 1000); if (w.unref) w.unref(); }

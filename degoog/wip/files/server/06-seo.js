@@ -13,7 +13,7 @@ let AUTO = null;
 const readAuto = () => { if (AUTO) return AUTO; try { const j = JSON.parse(fs.readFileSync(autoFile(), "utf8")); AUTO = j && typeof j === "object" && !Array.isArray(j) ? j : {}; } catch { AUTO = {}; } return AUTO; };
 const autoList = () => Object.keys(readAuto()).filter((d) => AUTO[d].auto && !AUTO[d].off).sort();
 let _seoHour = 0, _seoCount = 0;
-// v166 (M3b): recent appearances weigh more, at a forgetting rate learned from your own data: every site keeps its
+// (M3b): recent appearances weigh more, at a forgetting rate learned from your own data: every site keeps its
 // counts under each rate in SEO_RATES (1 = never forget); before an appearance updates them, each rate is scored on how
 // well it predicted that appearance's sign (log predictive, uniform Beta prior). The rate that predicts best decides.
 // Self-reversing: an auto-Lowered site whose verdict falls below the bar goes back to Normal (and can earn Lower again).
@@ -43,9 +43,9 @@ export const seoReport = (raw) => queueSites(async () => {
   const mine = lists ? sitesFromLists(lists.domainBlockList, lists.domainScoreList) : {};
   const A = readAuto(), delta = {};
   let gave = false;
-  // v156: counts kept before then included the cut "AI wording" sign: start every site's count over once, and give
+  // counts kept before then included the cut "AI wording" sign: start every site's count over once, and give
   // back sites it lowered (they re-earn Lower from the signs left). Sites you set or switched off are untouched.
-  // v166: the same once more (the bait phrases and essay-site list are gone; the model's judgment replaces them).
+  // the same once more (the bait phrases and essay-site list are gone; the model's judgment replaces them).
   if (A._v !== 3 && lists) {
     const back = Object.keys(A).filter((d) => A[d] && A[d].auto && !A[d].off && mine[d] === "lower");
     for (const d of Object.keys(A)) if (d[0] !== "_" && A[d] && typeof A[d] === "object" && !A[d].off) A[d] = { seen: 0, hits: 0 };
@@ -74,7 +74,7 @@ export const seoReport = (raw) => queueSites(async () => {
   fs.writeFileSync(autoFile(), JSON.stringify(A));
   if ((Object.keys(delta).length || gave) && dg) { const now = await dg.readDomainLists(); await showSites(dg, sitesFromLists(now.domainBlockList, now.domainScoreList)); }
 });
-// v183: the reranker's per-result SEO judgment is gone (CUTS.md). Task 143 (SA20): the idle page-kind shadow (M6:
+// the reranker's per-result SEO judgment is gone (CUTS.md). the idle page-kind shadow (M6:
 // 7 /rank calls per 32 results, counts only in status `kind`) went too; the kind question stays with 13-eval's public
 // labeled set. SEO_BUSY: nothing idle (lists, eval, probes) runs while a search is being answered.
 let SEO_BUSY = 0;
@@ -111,19 +111,19 @@ export const seoGiveBack = () => queueSites(async () => {
   AUTO = {};
   try { fs.rmSync(autoFile(), { force: true }); } catch {}
 });
-// ===== v185: the public anti-SEO lists Lower listed sites at once (the user, 2026-12-04) =====
+// ===== the public anti-SEO lists Lower listed sites at once (the user, 2026-12-04) =====
 // Three curated public lists, in uBlacklist format: popcar2's BadWebsiteBlocklist (spam, misleading and copycat sites),
 // agsimmons' AI Content Blocklist and laylavish's HUGE AI Blocklist. A result whose site (or a parent domain) is on any
 // of them goes below the unlisted results of its page, in Google's order otherwise (server/11 googleLead, the same tier
 // as a site you Lowered); never hidden, no badge, nothing personal (works with Personalized results off). A site you
 // Prefer stays preferred. Checked once a day at idle; downloaded again only when changed (ETag); a list that suddenly
 // parses to under half its last size is kept as it was. Kept in seo-lists.json.
-// Task 91 (ANTISEO.md): plus dev copycat lists (arosh x2, quenhus) and fmhy's unsafe sites. laylavish's is a list of AI
+// (ANTISEO.md): plus dev copycat lists (arosh x2, quenhus) and fmhy's unsafe sites. laylavish's is a list of AI
 // PICTURE sources (whole openai.com, claude.ai, huggingface.co on it): the Images tab only. A site the search names is
 // never lowered by a list (server/11 leadScore).
 // Not built: a learned score for unlisted sites. At the measured base rate (6 listed sites of 4,353 in
 // 300 public searches) 95% precision needs a likelihood ratio near 14,000, and no held-out test on a few thousand
-// normal sites can show more than ~1,500. (The re-check of that arithmetic on each refresh, seoListBase, went in task 143.)
+// normal sites can show more than ~1,500.
 export const SEO_LIST_URLS = [
   "https://raw.githubusercontent.com/popcar2/BadWebsiteBlocklist/refs/heads/main/uBlacklist.txt",
   "https://raw.githubusercontent.com/agsimmons/ai-content-blocklist/refs/heads/main/uBlacklist.txt",
@@ -144,7 +144,7 @@ export const seoRules = (text) => {
   for (const raw of String(text || "").split("\n")) {
     const m = /^\*:\/\/(\*\.)?([a-z0-9.-]+\.[a-z0-9-]{2,})(\/\S*)?(?:\s+#.*)?$/i.exec(raw.trim());
     if (!m) continue;
-    // The whole path is kept: cutting it at its first "*" turned "/*/blog/*" into all of the site (task 91)
+    // The whole path is kept: cutting it at its first "*" turned "/*/blog/*" into all of the site
     const path = (m[3] || "").replace(/\*+$/, ""), h = m[2].toLowerCase().replace(/^www\./, ""), p = path === "/" ? "" : path, k = `${h}|${p}|${m[1] ? 1 : 0}`;
     if (plainHost(h) && !seen.has(k)) { seen.add(k); out.push([h, m[1] ? 1 : 0, p]); }
   }

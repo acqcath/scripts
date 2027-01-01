@@ -6,9 +6,9 @@ const KP_NOT = /^(?:how|what|whats|why|when|where|who|whos|which|is|are|was|do|d
 const KP_ASK = / (?:specs|spec sheet|specifications|tech specs|price|msrp|launch price|release date|discontinued|end of production|lyrics|song lyrics|song meaning|chords|guitar chords)$/i;
 // Model numbers (ps5, s24, m1, rtx4090, a7iv) are names; other letter-digit words (tracking numbers, code) aren't
 const KP_MODEL = /^\p{L}{1,4}\d{1,5}\p{L}{0,3}$/u;
-// Task 274: a place asked about by its size ("population of portugal", "whats the population of canada", "how big is
+// a place asked about by its size ("population of portugal", "whats the population of canada", "how big is
 // texas", "portugal population") is the place: the card's name is the place alone. And a site word ("toaster ovens
-// wikipedia", "wikipedia toaster ovens") is where to look, not part of the name (task 270).
+// wikipedia", "wikipedia toaster ovens") is where to look, not part of the name.
 const KP_PLACE_ASK = [/^(?:what(?:'?s| is| are) )?(?:the )?(?:total )?(?:population|area|land area) (?:of|in) (?:the )?(.+)$/i, /^how (?:big|large) is (?:the )?(.+)$/i, /^how many people (?:live|are) in (?:the )?(.+)$/i, /^(.+?) population$/i];
 const KP_WIKI = /^(?:wikipedia|wiki) (?=\S)|(?<=\S) (?:on |in |from )?(?:wikipedia|wiki)$/i;
 export const kpQuery = (q) => {
@@ -50,7 +50,7 @@ export const kpMatch = (title, urls, hosts = [], desc = "") => {
   });
   return { ok, wiki };
 };
-// v234 (NEXT task 41(d), Alex 2026-12-08: a perfume search got a card about a plant; "theres always a time and
+// (NEXT task 41(d), Alex 2026-12-08: a perfume search got a card about a plant; "theres always a time and
 // place"): a Wikidata card shows only when the page-1 results clearly agree on the thing AND its kind. items: the top
 // results in page order, [{url, text}] (text = title + snippet). Most of the top 5 must be about it: the thing's own
 // encyclopedia page or official site (kpMatch), or a result whose title, snippet or address names it (the name's
@@ -66,7 +66,7 @@ export const kpAgree = (kp, items, q = "") => {
   const hosts = [...(kp.hosts || []), ...(sh ? [sh] : [])];
   const skip = new Set([...meanWords(kp.name), ...meanWords(q)]);
   const own = new Set([...meanWords(kp.desc)].filter((w) => !skip.has(w)));
-  // task 213: results about a place (Iceland, Kyoto) say what it is by travel talk, seldom by its description's words
+  // results about a place (Iceland, Kyoto) say what it is by travel talk, seldom by its description's words
   if (kp.type === "place") for (const w of meanWords("travel visit tourism tourist guide hotels flights attractions population capital")) if (!skip.has(w)) own.add(w);
   const path = (h) => { try { const p = new URL(h).pathname; try { return decodeURIComponent(p); } catch { return p; } } catch { return ""; } };
   let about = 0, named = 0, kind = 0;
@@ -79,7 +79,7 @@ export const kpAgree = (kp, items, q = "") => {
   }
   return about * 2 > top.length && (named === 0 || kind > 0);
 };
-// v194: the card's thing comes from the RESULTS, not from trimming the search (v193 kpShorter cut "<name> <what>"
+// the card's thing comes from the RESULTS, not from trimming the search (kpShorter cut "<name> <what>"
 // searches by word count, so "how did <name> die" never got a card). Most of the top results' titles name it:
 // (1) an encyclopedia article among the top 10 (English Wikipedia / Wikiwand) whose title most of the top 6 results
 // carry in their title or address -> {wiki: its title}; (2) else the longest run of 2-4 words most of the top 6 titles carry -> {name}.
@@ -110,17 +110,17 @@ export const kpFromResults = (items) => {
   return best ? { name: best } : null;
 };
 
-// ----- Glance card (v104, the mockup the user approved): name, a muted what-it-is line, a few decision facts, one
+// ----- Glance card (the mockup the user approved): name, a muted what-it-is line, a few decision facts, one
 // action + the source. GLANCE_ROWS is that layout's fact slots (4-5 rows in all), not a cutoff on worth.
-export const GLANCE_ROWS = 4; // v140: a song's artist, album, year and length
-// v220 (NEXT task 21, Alex 2026-12-07: "i dont want random snippet info every time i want the same info for every
+export const GLANCE_ROWS = 4; // a song's artist, album, year and length
+// (Alex 2026-12-07: "i dont want random snippet info every time i want the same info for every
 // search"; SPEC.md The card): every card of a kind shows the SAME fields in the SAME order, whatever the
 // search's wording and whichever source filled it (Wikidata/Wikipedia, the pages' JSON-LD, GitHub/npm/PyPI, or the
 // PC's model for a search no structured source covers). A field with no value is simply not a row (never a gap).
 // Keys: the kinds server/03 KP_TYPES (Wikidata), qvFrom (JSON-LD) and the model (GLANCE_SYS) name; the labels are the
 // row labels. A fact whose key isn't one of its kind's fields (or an alias of one) never shows.
 export const CARD_KINDS = {
-  // v231 (task 41, SPEC.md The card + task 41(c)): one label per meaning everywhere (Length for every duration,
+  // (SPEC.md The card + task 41(c)): one label per meaning everywhere (Length for every duration,
   // Made by for every maker, Price for the current price); Founders, Built, List/Launch price, Running time,
   // Developer/Manufacturer, Discontinued/Predecessor/Successor, Occupation, Genre/Label extras gone; app + language
   // folded into software. Product: its 4 fields, then at most 4 specs (PRODUCT_SPECS) in this order.
@@ -131,7 +131,7 @@ export const CARD_KINDS = {
   band: ["Origin", "Formed", "Genre"],
   recipe: ["Total time", "Serves", "Calories", "Rating"],
 };
-// Kinds sources or the model name that are one of the kinds above (v231: app + language are software)
+// Kinds sources or the model name that are one of the kinds above (app + language are software)
 export const KIND_ALIAS = { landmark: "structure", building: "structure" };
 export const cardKind = (k) => { const t = String(k || "").toLowerCase().trim(); return CARD_KINDS[t] ? t : KIND_ALIAS[t] || ""; };
 // Other names sources use for the same field (lowercase -> label); per kind where a word means different fields
@@ -155,7 +155,7 @@ const CARD_ALIAS = {
 const kindKey = (t) => String(t || "").toLowerCase().replace(/[:_]+/g, " ").replace(/\s+/g, " ").trim();
 // facts [{k, v}] -> the kind's fields only, in the kind's order, labelled the kind's way; an unknown kind keeps the
 // source's own order (Wikidata's generic list for things of no known kind: fixed per thing, see server/03 KP_ANY)
-// v282 (task 42; SPEC.md The card, Alex: "the same exact card no priority in order. simply highlighted clenly"): the
+// (SPEC.md The card, Alex: "the same exact card no priority in order. simply highlighted clenly"): the
 // card row the search asks for, from the search words: the row's own label, one of its other names (CARD_ALIAS), or a
 // question that asks for it ("how tall" = Height). The card keeps its rows and their order; only that row is marked.
 const ASK_FIELD = [[/ how (?:tall|high) /, ["Height"]], [/ how old | age /, ["Born"]], [/ how much | cost /, ["Price"]], [/ how long /, ["Length", "Total time"]], [/ who (?:wrote|is the author) /, ["Author", "Written by"]], [/ who (?:stars|starred|plays|played|acts|acted|is in|was in) /, ["Starring"]], [/ who (?:founded|started) /, ["Founded by"]], [/ who (?:owns|owned) /, ["Owned by"]], [/ who produced /, ["Producer"]], [/ who built /, ["Built by"]], [/ (?:who are|who is) .*members? | members /, ["Members"]], [/ married | wife | husband /, ["Spouse"]], [/ where was .* born /, ["Born in"]], [/ what language /, ["Language", "Written in"]], [/ who created /, ["Created by"]], [/ who directed /, ["Director"]], [/ when (?:was|did) .*(?:built|open|opened|completed) /, ["Opened"]], [/ where /, ["Location", "Address", "Headquarters"]], [/ who (?:made|makes) /, ["Made by"]], [/ when (?:was|is) .* born | birthday /, ["Born"]], [/ (?:open|opening|closing) (?:time|times|hours) | open now | hours /, ["Hours"]], [/ how many people /, ["Population"]]];
@@ -178,13 +178,13 @@ export const kindFacts = (kind0, facts) => {
   const out = want.filter((w) => by.has(w)).map((w) => by.get(w));
   return out;
 };
-// The card's rows: the facts in the order given (the kind's order, kindFacts), the first GLANCE_ROWS. v220: never
-// reordered by the search's words (v194 already kept Wikipedia cards in order; product/repo cards still moved a fact
+// The card's rows: the facts in the order given (the kind's order, kindFacts), the first GLANCE_ROWS. never
+// reordered by the search's words (already kept Wikipedia cards in order; product/repo cards still moved a fact
 // the search named to the top, so the same product showed its rows in a different order per wording)
-// v231: up to 2 x GLANCE_ROWS kept here; glanceClean drops what the name line says, THEN keeps the first GLANCE_ROWS
+// up to 2 x GLANCE_ROWS kept here; glanceClean drops what the name line says, THEN keeps the first GLANCE_ROWS
 export const glanceFacts = (facts, q, name) => (facts || []).filter((f) => f && f.k && f.v).slice(0, GLANCE_ROWS * 2);
 const capFirst = (t) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : "");
-// Wikidata's description as the card's what-it-is line, short and plain (v210, NEXT task 13a: "Original song written
+// Wikidata's description as the card's what-it-is line, short and plain (NEXT task 13a: "Original song written
 // and composed by George Harrison" read like a raw description): no leading "original"/"official", any "written and
 // composed by" / "performed by" / "directed by"... becomes "by", and a long one keeps its first clause
 export const shortWhat = (d) => {
@@ -194,10 +194,10 @@ export const shortWhat = (d) => {
   if (t.length > 48) { const m = /^(.{12,}?)(?:[,;]\s| \(| - | – )/.exec(t); if (m) t = m[1]; }
   return t;
 };
-// v238 (Round 2 rules 2 + 4, task 41): keeps up to 2 x GLANCE_ROWS rows; the card draws them in 2 columns on PC when
+// (Round 2 rules 2 + 4): keeps up to 2 x GLANCE_ROWS rows; the card draws them in 2 columns on PC when
 // every value is short (glanceTwo), so the same GLANCE_ROWS lines hold twice the facts; otherwise (phone, long values)
 // only the first GLANCE_ROWS show. Same kind = same height either way.
-// v231 (Round 2 rule 2: "no Made by Yamaha on a Yamaha card"): a fact whose value the name line already says (the
+// (Round 2 rule 2: "no Made by Yamaha on a Yamaha card"): a fact whose value the name line already says (the
 // name or the what-it-is line, whole words) is not a row; every card passes through here before it is drawn
 const glWords = (t) => txtWords(t).join(" ");
 export const GLANCE_SHORT = 22; // a value this long or shorter fits half the PC card next to its label
@@ -207,7 +207,7 @@ export const glanceClean = (g) => {
   if (!g || !Array.isArray(g.facts)) return g;
   const line = ` ${glWords(`${g.name || ""} ${g.what || ""}`)} `;
   const said = (t) => { const v = glWords(t); return v.length >= 3 && /\p{L}/u.test(v) && line.includes(` ${v} `); };
-  // v612 (Alex, 2026-12-31, "American singer-songwriter (born 1989)" over Born "Dec 13, 1989" and Known for "singer-songwriter,
+  // (Alex, 2026-12-31, "American singer-songwriter (born 1989)" over Born "Dec 13, 1989" and Known for "singer-songwriter,
   // singer"): a list keeps only what the name line doesn't say, and the years in brackets go when the rows give them
   const facts = g.facts.map((f) => {
     const xs = String((f && f.v) || "").split(", ");
@@ -219,15 +219,15 @@ export const glanceClean = (g) => {
   if (yrs && [yrs[1], yrs[2]].filter(Boolean).every((y) => facts.some((f) => /^(?:Born|Died)$/.test(f.k) && String(f.v).includes(y)))) return { ...g, what: g.what.slice(0, yrs.index), facts };
   return facts.length === g.facts.length && facts.every((f, i) => f === g.facts[i]) ? g : { ...g, facts };
 };
-// task 165 (SPEC.md When it shows, Alex: "if the snippets are terrible then it should be ai ... proactive stuff to make
+// (SPEC.md When it shows, Alex: "if the snippets are terrible then it should be ai ... proactive stuff to make
 // sure the snippet is just good"): a card that is about the right thing (kpAgree / namesIt) is drawn only when it is
 // also GOOD; else the AI answer keeps the box. Decided from the card's data and the search alone, in the pass that
 // draws (page/10 kpPass / productPass, server smCard), so nothing swaps later. Two checks:
 // (2) it holds what the search asks for: a search naming a field (CARD_ASK: "price", "how tall", "hours"...) needs
-//     that field on the card (a row, or a spare fact it carries: g.more). The card's own name and what-it-is words are
-//     taken out of the search first ("The Price Is Right", "Ice Age", "Thriller album" ask nothing).
+// that field on the card (a row, or a spare fact it carries: g.more). The card's own name and what-it-is words are
+// taken out of the search first ("The Price Is Right", "Ice Age", "Thriller album" ask nothing).
 // (3) it holds what people look its kind up for (CARD_MUST: every group needs one of its fields), whatever is easy to
-//     fill: a product without its price, a business without its hours and address is not worth the box.
+// fill: a product without its price, a business without its hours and address is not worth the box.
 // Counted on the card's facts before glanceClean (a value the name line already says is still on the card).
 // A kind with no entry (repo / package / paper cards) gets only check (2).
 export const CARD_MUST = {
@@ -260,7 +260,7 @@ export const cardAsks = (q, g) => {
 const SRC_KIND = { GitHub: "repo" };
 export const glanceKind = (g, kind0) => cardKind(kind0 || (g && g.kind)) || (g && g.src && SRC_KIND[g.src.t]) || "";
 // "" = good, else why not (for the feed and the tests): "asks Price" / "no Hours" / "off song"
-// off (task 170): the kinds the PC's card exam saw a wrong card of (server/21d cxOff, on the card data): none is drawn
+// off: the kinds the PC's card exam saw a wrong card of (server/21d cxOff, on the card data): none is drawn
 export const cardGood = (g, q, kind0, off) => {
   if (!g || !g.name) return "no card";
   const has = new Set([...(g.facts || []), ...(Array.isArray(g.more) ? g.more : [])].filter((f) => f && f.k && f.v).map((f) => f.k));
@@ -270,10 +270,10 @@ export const cardGood = (g, q, kind0, off) => {
   for (const grp of CARD_MUST[kind] || []) if (!grp.some((l) => has.has(l))) return `no ${grp[0]}`;
   return "";
 };
-// Round 2 rule 5 (task 41, "the two thing comparison looks trash"): "X vs Y" -> two names, each one a card name
+// Round 2 rule 5 ("the two thing comparison looks trash"): "X vs Y" -> two names, each one a card name
 // (CT.kpQuery: no question/task words), or null. The compare card is drawn from the two things' own cards (kpFor),
 // never from a model-written table.
-// task 348: build.py's shared export list (locked for tasks) still names these three; the cut cards' code is gone, so they are empty stand-ins until a system task drops them from it
+// build.py's shared export list (locked for tasks) still names these three; the cut cards' code is gone, so they are empty stand-ins until a system task drops them from it
 export const vsQuery = (q) => {
   const m = /^(.+?)\s+(?:vs\.?|versus|v\.?)\s+(.+)$/i.exec(String(q || "").trim().replace(/\s+/g, " "));
   if (!m) return null;
@@ -281,7 +281,7 @@ export const vsQuery = (q) => {
   return a && b && a.toLowerCase() !== b.toLowerCase() ? [a, b] : null;
 };
 const lyWords = (t) => txtWords(String(t || "").replace(/['’]/g, ""));
-// Round 5 (task 85, SPEC.md The card: "where to listen / watch = the services' icons from the results, one tap each"):
+// Round 5 (SPEC.md The card: "where to listen / watch = the services' icons from the results, one tap each"):
 // a song card's Listen icons and a film card's Watch icons are results that are on a known service AND name the thing
 // (every word of its name, and of the song's artist when the card knows it); one icon per service, at most 4, in the
 // results' order. A service with no such result is simply not shown (every optional piece drops alone).
@@ -308,20 +308,20 @@ export const svcLinks = (kind, name, res, artist) => {
   return out;
 };
 // Knowledge (Wikidata/Wikipedia) -> glance: the official site is the action when there is one, the article otherwise
-// task 86 (f) (⚑ 1796924592223 'desmos': the card's only row was "Runs on Android"): Wikidata's platform list is
+// (f) ('desmos': the card's only row was "Runs on Android"): Wikidata's platform list is
 // often partial, and ONE mobile OS alone reads as "phone-only" for things that run on the web or desktop too (Desmos).
 // A lone Android / iOS / iPadOS value is dropped; two or more values, or a non-mobile one, stay.
 const MOBILE_ONLY = /^(?:android(?: operating system)?|ios|ipados)$/i;
 export const kpTrust = (facts) => (facts || []).filter((f) => !(f && /^(?:runs on|platforms?)$/i.test(f.k) && MOBILE_ONLY.test(String(f.v || "").trim())));
 export const kpGlance = (kp, q, res) => {
   const wiki = `https://en.wikipedia.org/wiki/${encodeURIComponent(String(kp.title).replace(/ /g, "_"))}`;
-  // v194 (the user: the same sourced card as for the plain name, whatever the wording; facts are NOT reordered to
+  // (the user: the same sourced card as for the plain name, whatever the wording; facts are NOT reordered to
   // lead with the asked one): ranked against the thing's own name, i.e. the source's order
-  return { ...(kp.at ? { at: kp.at } : {}), kind: cardKind(kp.type), name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kpTrust(kindFacts(kp.type, kp.facts)), kp.name, kp.name), act: (cardKind(kp.type) === "song" && songAct(kp.name, res, ((kp.facts || []).find((f) => f.k === "Artist") || {}).v)) || (kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }), src: { t: "Wikipedia", u: wiki }, ...(Array.isArray(kp.cast) && kp.cast.length ? { cast: kp.cast.slice(0, 4) } : {}), link: wiki, ...(Array.isArray(kp.more) && kp.more.length ? { more: kp.more.filter((f) => f && f.k && f.v).slice(0, 6) } : {}), x: String(kp.extract || "").slice(0, 1500), pic: (kp.p18 || kp.cover) && kp.photo ? kp.photo : "" }; // task 175: cover = the Cover Art Archive's album cover
+  return { ...(kp.at ? { at: kp.at } : {}), kind: cardKind(kp.type), name: kp.name, what: capFirst(shortWhat(kp.desc)), facts: glanceFacts(kpTrust(kindFacts(kp.type, kp.facts)), kp.name, kp.name), act: (cardKind(kp.type) === "song" && songAct(kp.name, res, ((kp.facts || []).find((f) => f.k === "Artist") || {}).v)) || (kp.site ? { t: "Official site", u: kp.site } : { t: "Read more", u: wiki }), src: { t: "Wikipedia", u: wiki }, ...(Array.isArray(kp.cast) && kp.cast.length ? { cast: kp.cast.slice(0, 4) } : {}), link: wiki, ...(Array.isArray(kp.more) && kp.more.length ? { more: kp.more.filter((f) => f && f.k && f.v).slice(0, 6) } : {}), x: String(kp.extract || "").slice(0, 1500), pic: (kp.p18 || kp.cover) && kp.photo ? kp.photo : "" }; // cover = the Cover Art Archive's album cover
 };
 // Repo card from the server (srcCard) -> glance with its facts ranked the same way
 export const srcGlance = (g, q) => ({ ...g, facts: glanceFacts(g.facts, q, g.name), link: g.src && g.src.u || "" });
-// v220: a top result page whose JSON-LD says what kind of thing it is (a recipe, film, book, app, shop...: server/04
+// a top result page whose JSON-LD says what kind of thing it is (a recipe, film, book, app, shop...: server/04
 // qvFrom, read from the pages the product card already fetches) -> that kind's card, structured, with the results
 const LD_KIND = { recipe: "recipe", movie: "film" };
 const LD_WHAT = { recipe: "Recipe", film: "Film" };

@@ -1,6 +1,6 @@
-// ===== the facts card (task 221; its picture card was cut in task 348) =====
+// ===== the facts card =====
 const picRes = () => [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none").slice(0, 20).map((el) => { const t = el.querySelector("a.result-title"); return { url: (t && t.href) || "", title: (t && t.textContent) || "" }; });
-// ===== task 221 (SPEC.md The card, Alex 2026-12-24 "go"): one look for every facts box, its facts always showing =====
+// ===== (SPEC.md The card, Alex 2026-12-24 "go"): one look for every facts box, its facts always showing =====
 // Every wiki kind but film/show/album (CT.factKind): the picture card's top (the picture only when the kind passed the
 // probe and the card has one; otherwise the same markup without it), then up to 4 facts in one aligned list whose label
 // column is as wide as its widest label. Nothing opens on a tap of the box: no sheet, no second quiet line.

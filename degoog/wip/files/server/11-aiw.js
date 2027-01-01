@@ -1,5 +1,5 @@
-// ----- server/11-aiw.js: the top box's AI answer, streamed (v282) -----
-// ===== The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer) =====
+// ----- server/11-aiw.js: the top box's AI answer, streamed -----
+// ===== The AI answer, streamed and checked (SPEC.md AI answer) =====
 // Alex 2026-12-10: "3.7 seconds is ufcking atrocious"; "it shoudld feel like gemini, possibly better"; "literally do not
 // cite your sources, just have sources". One answer job per search words (+ follow-up), started by the results hook the
 // moment the engines answer (it replaced the glance ask there: model-filled cards were 1 in the v278 sample, and the
@@ -7,7 +7,7 @@
 // long-polls /aiw (degoog's command bridge can't stream) and gets the text shown so far.
 // Checked before shown (D3 C, invisible): each sentence's numbers and names must be in the results (or the search); a
 // sentence that fails is dropped, never shown then removed. Size (core aiSize, SPEC.md AI answer): the page reserved it
-// from the same words; the model is told the budget in words. Kept with the results at temperature 0 (task 39): a
+// from the same words; the model is told the budget in words. Kept with the results at temperature 0: a
 // reload gets the same text from the cache.
 // Never fails visibly (rule 8): no first words in 10 s or an error = ask again at once (greedy: the same words, so only
 // the part past what is shown is used), then ai-summary's own model if set; text already shown always stays. All failed
@@ -22,7 +22,7 @@ const AIW_SIZE = {
 const AIW_FU_TB = "Answer the follow-up question as the table it asks for (its form is given with the question), from the results only.";
 const AIW_FU = "Answer the follow-up question in 1-3 short sentences of plain text, from the results first (say so briefly if they don't settle it). Give only what the earlier answers did not already say.";
 export const AIW = new Lru(300);
-// v321 (task 83): the check's counters live in SPDS.aiwc (saved with the speed counters): before, a restart (every
+// the check's counters live in SPDS.aiwc (saved with the speed counters): before, a restart (every
 // install) zeroed them, so the feed's spd.aiw read n 0 next to 31 answers in spd.ai.aiw. dk = the last 20 dropped
 // sentences' failing number or name ("n:230", "w:Moisseiff"; never the search's words), so task (b) can see whether the
 // check is wrong. Read through aiwS(): ctrApply replaces the object on load.
@@ -30,7 +30,7 @@ export const AIW = new Lru(300);
 // box {n 672, fail 561} on 2026-12-31 mixed months of answers, most from before v404's wait for a loading model
 export const AIW_CTR = "r20261231";
 const aiwS = () => { if (!SPDS.aiwc || SPDS.aiwc.z !== AIW_CTR) SPDS.aiwc = { z: AIW_CTR, since: Date.now() }; const o = SPDS.aiwc; for (const [k, v] of [["n", 0], ["fail", 0], ["kept", 0], ["drop", 0], ["rep", 0], ["d1", 0], ["retry", 0]]) if (typeof o[k] !== "number") o[k] = v; if (!o.sizes || typeof o.sizes !== "object") o.sizes = {}; if (!o.tool || typeof o.tool !== "object") o.tool = { ask: 0, lost: 0, ran: 0, none: 0, back: 0 }; if (!o.rw || typeof o.rw !== "object") o.rw = {}; if (!Array.isArray(o.dk)) o.dk = []; for (const k of ["box", "bg", "fu"]) if (!o[k] || typeof o[k] !== "object") o[k] = { n: 0, fail: 0 }; return o; };
-// task 242 (task 234: 220 of 1028 answers ended empty, but n counted every hook-started answer, looked at or not): box =
+// (220 of 1028 answers ended empty, but n counted every hook-started answer, looked at or not): box =
 // answers a page read to their end (fail = ended with nothing shown: the share Alex sees, target under 2%), fu = the same
 // for follow-ups (AI box and facts box), bg = answers that ended before any page asked for them (probe searches, and
 // searches whose page showed a card instead), so a background failure never reads as a box failure
@@ -44,7 +44,7 @@ const AIW_COMMON = new Set("i it its the a an this that these those you your yes
 const numIn = (raw, n) => { for (let i = raw.indexOf(n); i >= 0; i = raw.indexOf(n, i + 1)) { const a = raw[i - 1] || "", b = raw[i + n.length] || ""; if (!/\d/.test(a) && !/\d/.test(b)) return true; } return false; };
 // aiwWhy: "" = the sentence passes, else what failed ("n:<number>" or "w:<name>" = in no result; "1:<what>" = not all in
 // ONE result; "neg:<word>" = that result says the opposite yes/no)
-// v4xx (task 172, RESEARCH plan 3): pooled, the check passed "Humor writer X died in 2016" (the OTHER X died) and "X has
+// v4xx (RESEARCH plan 3): pooled, the check passed "Humor writer X died in 2016" (the OTHER X died) and "X has
 // not published a book" (a result says X did). Now a sentence's numbers and names must be together in ONE result (the
 // search's own words count anywhere: hay.q), and its yes/no must be that result's: a word the sentence negates ("not",
 // "never", "no longer", "n't", "no") must be negated in the result's clause that matches it best, and the other way
@@ -53,13 +53,13 @@ const numIn = (raw, n) => { for (let i = raw.indexOf(n); i >= 0; i = raw.indexOf
 const AIW_NEG = new Set("not never no none nobody nothing neither nor cannot".split(" "));
 const AIW_STOP = new Set([...AIW_COMMON, ..."has have had was were is are be been being did does do will would can could with from into about than which who whom what where why how his her their them him our out only just more less very also still yet has been ever any all own one two new old per via may get got use let say said put set way too".split(" ")]);
 const aiwWs = (f) => f.replace(/[,;:()]/g, " | ").split(/[^\p{L}\p{N}'’|]+/u).filter(Boolean).map((w) => w.replace(/['’]s$/, "")); // "|" = a comma: a negation never reaches past it
-// task 323: the words split "1.2" into "1","2": a decimal is those two next to each other
+// the words split "1.2" into "1","2": a decimal is those two next to each other
 const aiwWsHas = (ws, n) => ws.includes(n) || (n.includes(".") && ws.some((w, i) => w === n.split(".")[0] && ws[i + 1] === n.split(".").slice(1).join(".")));
 const aiwNegAt = (ws, i) => { for (let j = i - 1; j >= Math.max(0, i - 4) && ws[j] !== "|"; j--) { const w = ws[j]; if ((AIW_NEG.has(w) && !(w === "no" && /^\d/.test(ws[j + 1] || ""))) || /n['’]t$/.test(w)) return true; } return false; };
 const aiwHasNeg = (ws) => ws.some((w, i) => (AIW_NEG.has(w) && !(w === "no" && /^\d/.test(ws[i + 1] || ""))) || /n['’]t$/.test(w));
 const aiwClauses = (f) => f.split(/[.;!?:]\s|\s[-–—]\s|,?\s(?:but|while|although|though|whereas|however)\s/).map(aiwWs).filter((x) => x.length);
 const aiwStem = (w) => w.slice(0, Math.max(3, w.length - 2));
-// task 188: opposite words. "X is still alive" passed when the only result says X died: only not/never/no flipped a
+// opposite words. "X is still alive" passed when the only result says X died: only not/never/no flipped a
 // clause. Measured first on 20 made-up opposite pairs + their 10 right twins + task 172's 39 right sentences (ct-vision,
 // 2026-12-23): the reranker (asked "does the document confirm or contradict the query") scored "still alive" vs "died"
 // 0.98, above 12 of the 39 right sentences, so no line splits them; the embeddings put opposites as close as synonyms
@@ -90,13 +90,13 @@ const AIW_OPPW = new Map(AIW_OPP.flatMap(([a, b], i) => [...a.split(" ").map((w)
 const aiwOpp = (ws) => ws.flatMap((w, i) => { const k = AIW_OPPW.get(w); if (k === undefined) return []; const n = aiwNegAt(ws, i); return [[n ? k ^ 1 : k, n]]; });
 const AIW_TW = String.raw`[\p{Lu}][\p{L}\p{N}'’-]*`;
 const aiwTitles = (s) => [
-  // task 280: quotes are paired in order ("a" ... "finite": the text BETWEEN two quoted words is no title)
+  // quotes are paired in order ("a" ... "finite": the text BETWEEN two quoted words is no title)
   ...[...s.matchAll(/"([^"]*)"|“([^”"]*)[”"]|„([^“”"]*)[“”"]|«([^»]*)»/gu)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4]).filter((x) => x.length >= 3 && x.length <= 80),
   ...[...s.matchAll(new RegExp(String.raw`\b(?:article|page|site|website|entry|post|title|titled|called|named|entitled)\s+(?:(?:titled|called|named|entitled)\s+)?(${AIW_TW}(?:\s+(?:(?:of|the|and|in|for|on|to|a)\s+)*${AIW_TW})+)`, "gu"))].map((m) => m[1]),
 ];
-// task 280: also a list of names (", " before a capital) and joins without numbers: the 35B lists picks from different results
+// also a list of names (", " before a capital) and joins without numbers: the 35B lists picks from different results
 // in one sentence ("Action News 4 and WPXI provide forecasts, while the National Weather Service ..."); each part still
-// has to stand alone, its own names and numbers together in ONE result. Task 320: "vs." too ("$1,299 vs. $999 for the Lumo 3":
+// has to stand alone, its own names and numbers together in ONE result. "vs." too ("$1,299 vs. $999 for the Lumo 3":
 // each number from its own result); it was kept before only because the cut ended a sentence at "vs. "
 const AIW_JOIN = /,?\s+(?:and|while|but|plus|whereas|though|although|vs\.?|versus|compared (?:to|with))\s+|,?\s+(?:with|then|followed by)\s+(?=.*\d)|,\s+(?:then|followed by)\s+|;\s+|,\s+(?=\p{Lu})/u;
 // a result's sentences as word lists; "May 28, 1937: the bridge opens" and "May 27, 1937. The fiesta began" keep their
@@ -107,7 +107,7 @@ const aiwSents = (f) => f.split(/\s*(?:\.\.\.|…)\s*/).flatMap((piece) => {
   for (const x of piece.split(/[.;!?]\s+/)) { if (out.length && AIW_DATE.test(out[out.length - 1])) out[out.length - 1] += `, ${x}`; else out.push(x); }
   return out;
 }).map((x) => aiwWs(x.replace(/(\d),(\d{3})(?!\d)/g, "$1$2")));
-// task 286: a round number the sentence hedges ("around 308,000", "about 2.42 million") stands for the result's exact one
+// a round number the sentence hedges ("around 308,000", "about 2.42 million") stands for the result's exact one
 // it rounds to (308,597; 2,421,992): it is checked as that number, so the 35B's rounding is no made-up number. Only within
 // its last digit's step, rounded or cut (308,000 = 307,500 to 308,999; 2.42 million = 2,415,000 to 2,429,999), never a plain year
 // ("around 2000"), and never unhedged: "308,000 people" alone must be there as written.
@@ -124,12 +124,12 @@ const aiwNear = (s, hay) => s.replace(AIW_HEDGE, (all, h, n0, sc) => {
   for (const x of hay.nums) { const r = Number(x); if (Number.isFinite(r) && r !== v && (Math.abs(r - v) <= step / 2 || (r > v && r < v + step)) && (best === null || Math.abs(r - v) < Math.abs(Number(best) - v))) best = x; }
   return best === null ? all : `${h}${best}`;
 });
-// Task 320: a comparison's difference ("costs $300 more than the Lumo 3" from $1,299 and $999; "about 15 g lighter" from
+// a comparison's difference ("costs $300 more than the Lumo 3" from $1,299 and $999; "about 15 g lighter" from
 // 187 g and 172 g) is in no result: it was dropped as a made-up number, and a follow-up asking why one costs more ended with
 // nothing backed. It stands for those two numbers when the sentence compares (more, lighter, than...) and two numbers of
 // the results with the same currency sign or unit word differ by exactly it; a number with no unit never does.
 const AIW_MORE = /\b(?:more|less|fewer|cheaper|pricier|costlier|lighter|heavier|higher|lower|longer|shorter|bigger|larger|smaller|faster|slower|than|difference|differ|differs|extra)\b/i;
-// task 323: a unit written long or short is one unit ("15 grams" = "172 g")
+// a unit written long or short is one unit ("15 grams" = "172 g")
 const AIW_UNIT = { gram: "g", gramme: "g", kilogram: "kg", kilo: "kg", milligram: "mg", pound: "lb", ounce: "oz", meter: "m", metre: "m", kilometer: "km", kilometre: "km", centimeter: "cm", centimetre: "cm", millimeter: "mm", millimetre: "mm", mile: "mi", inch: "in", foot: "ft", feet: "ft", hour: "h", hr: "h", minute: "min", second: "sec", liter: "l", litre: "l", milliliter: "ml", millilitre: "ml", watt: "w", volt: "v", day: "d" };
 const AIW_CMPST = new Set("more less fewer cheaper pricier costlier lighter heavier higher lower longer shorter bigger larger smaller faster slower compared compare comparison versus".split(" ").map((w) => aiwStem(w)));
 const aiwQty = (t) => [...String(t).matchAll(/([$€£¥])?\s?(\d{1,3}(?:,\d{3})+(?!\d)|\d+)(\.\d+)?(?:\s?([\p{L}%]+))?/gu)].map((m) => {
@@ -157,7 +157,7 @@ export const aiwWhy = (sent, hay, joined = false) => {
     if (!hay.nums.has(n) && !numIn(hay.raw, n)) return `n:${n.slice(0, 20)}`;
     nums.push(n);
   }
-  // task 275: a title the sentence names (in quotes, or after article/page/site called ...) must be a phrase of the results
+  // a title the sentence names (in quotes, or after article/page/site called ...) must be a phrase of the results
   const tp = aiwTitles(s);
   if (tp.length) {
     const flat = ` ${hay.text.replace(/[^\p{L}\p{N}]+/gu, " ")} `;
@@ -165,7 +165,7 @@ export const aiwWhy = (sent, hay, joined = false) => {
   }
   const words = s.split(/\s+/).slice(1);
   for (const w0 of words) {
-    // task 280: a joined word is checked by its capitalized pieces ("HTML-to-PDF", "GPS-free", "USPS.com/move")
+    // a joined word is checked by its capitalized pieces ("HTML-to-PDF", "GPS-free", "USPS.com/move")
     for (const p of w0.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").split(/[-–/.]+(?=\p{L})/u)) {
       const w = p.replace(/[^\p{L}\p{N}]+$/u, "");
       if (w.length < 3 || !/^\p{Lu}/u.test(w) || AIW_COMMON.has(w.toLowerCase())) continue;
@@ -194,7 +194,7 @@ export const aiwWhy = (sent, hay, joined = false) => {
     const one = `1:${need.map((y) => y[1]).join("+").slice(0, 40)}`, parts = joined ? [] : s.split(AIW_JOIN);
     if (parts.length < 2) return one;
     const nm = new Set((s.match(/\p{Lu}[\p{L}'’-]*/gu) || []).map((w) => aiwStem(aiwFold(w)))), all = cls.flatMap((c) => c.st).filter((t) => !nm.has(t)); // a name alone ties nothing: a namesake has it too
-    // task 323: "1.2 kg compared to 12 hours" / "vs." sets two numbers side by side: they must be of one unit (or sign)
+    // "1.2 kg compared to 12 hours" / "vs." sets two numbers side by side: they must be of one unit (or sign)
     for (const m of s.matchAll(/(\d[\d,.]*\d|\d)\s?([\p{L}%]+)?[),]?\s+(?:vs\.?|versus|compared (?:to|with))\s+([$€£¥]?)\s?(\d[\d,.]*\d|\d)\s?([\p{L}%]+)?/giu)) {
       const [a, b] = [aiwQty(`${m[1]} ${m[2] || ""}`)[0], aiwQty(`${m[3]}${m[4]} ${m[5] || ""}`)[0]];
       if (a && b && (a.u !== b.u || (a.c && b.c && a.c !== b.c))) return one;
@@ -204,7 +204,7 @@ export const aiwWhy = (sent, hay, joined = false) => {
       if (aiwWhy(`- . ${x}`, hay, true)) return false; // "." = its first word is checked as a name too
       // "to cars on May 28" leans on the sentence's verb; "traffic beginning on May 28" says its own thing and needs its own word
       const own = /^\s*(?:to|for|on|in|at|by)\s/i.test(x) ? [] : aiwWs(aiwFold(x)).filter((w) => w.length > 2 && !/^\d/.test(w) && !AIW_STOP.has(w) && !/^(?:beg[aiu]n|start)/.test(w)).map(aiwStem).filter((t) => !nm.has(t));
-      // task 323: "lighter at 1.2 kg compared to 1.3 kg": a comparing word ("lighter") is no word a result holds, so with no other
+      // "lighter at 1.2 kg compared to 1.3 kg": a comparing word ("lighter") is no word a result holds, so with no other
       // content word the part is tied by its own unit word ("kg") sitting in the result's sentence next to its number
       const cw = (t) => !AIW_CMPST.has(t);
       const tie0 = (own.length ? own : all).filter(cw);
@@ -220,23 +220,23 @@ export const aiwWhy = (sent, hay, joined = false) => {
     if (!c.st.length) return { v: r.cl.some(aiwHasNeg) ? 1 : 0, o: 0 };
     let best = 0;
     const m = r.cl.map((ws) => {
-      // task 320: also word by word: mis = a word both hold is negated in one only, yes = a word the sentence negates is
+      // also word by word: mis = a word both hold is negated in one only, yes = a word the sentence negates is
       // negated here too
       let o = 0, neg = false, mis = false, yes = false;
       c.st.forEach((t, k) => { const i = ws.findIndex((w) => w.startsWith(t)); if (i >= 0) { o++; const n = aiwNegAt(ws, i); if (n) neg = true; if (n !== c.ng[k]) mis = true; else if (n) yes = true; } });
       if (o > best) best = o;
       return { o, neg, mis, yes };
     });
-    // task 188: a result that holds only the other side of one of the clause's opposite words says the opposite; one
+    // a result that holds only the other side of one of the clause's opposite words says the opposite; one
     // that holds only the side a negated word turns into ("no longer alive" -> died) says the same
     if (c.opp.length) {
       const ro = new Set(r.cl.flatMap((ws) => aiwOpp(ws).map((x) => x[0])));
       if (c.opp.some(([k]) => ro.has(k ^ 1) && !ro.has(k))) return { v: -1, o: Math.max(best, 1) };
       if (c.opp.some(([k, n]) => n && ro.has(k))) return { v: 1, o: Math.max(best, 1) };
     }
-    // task 280: a clause says the opposite only when it shares at least half the sentence clause's words ("PostgreSQL 13
+    // a clause says the opposite only when it shares at least half the sentence clause's words ("PostgreSQL 13
     // does not support MERGE" vs a result's "MERGE came in PostgreSQL 15" shares one of five): else it is silent
-    // Task 320: when a clause of the result negates the very word the sentence negates ("It is not waterproof"), the result
+    // when a clause of the result negates the very word the sentence negates ("It is not waterproof"), the result
     // says the same, and only a clause that flips a word itself says the opposite. Before, its title "Kelso K9 review"
     // (shares "Kelso", negates nothing) read as the opposite of "The Kelso K9 is not waterproof", and the right answer was
     // dropped. Without such a clause the clause as a whole decides, as before ("Arlo Penn ... He died in 2019" refutes
@@ -246,7 +246,7 @@ export const aiwWhy = (sent, hay, joined = false) => {
     return { v: !best ? 0 : opp ? (best * 2 >= c.st.length ? -1 : 0) : 1, o: best };
   };
   // a clause passes in a result that says the same at least as closely as any result says the opposite, and also where
-  // it is silent, if no result says the opposite. Task 280: a negated one too (it needed its result to say so: 35 of the
+  // it is silent, if no result says the opposite. a negated one too (it needed its result to say so: 35 of the
   // 35B's 40 negated sentences dropped on 122 exam searches were right, "Membership is not required", "npm cannot find")
   const no = cls.map((c) => Math.max(0, ...hay.per.map((r) => { const x = say(r, c); return x.v < 0 ? x.o : 0; })));
   let bad = "";
@@ -258,7 +258,7 @@ export const aiwWhy = (sent, hay, joined = false) => {
   return `neg:${bad.slice(0, 30)}`;
 };
 export const aiwCheck = (sent, hay) => !aiwWhy(sent, hay);
-// ----- namesakes (task 172): results about another person or place with the searched name -----
+// ----- namesakes: results about another person or place with the searched name -----
 // A result is about "a" <name> when it holds the search's name (its words written capitalized in the snippets); its
 // sentence with the name gives role, life dates and (for places) where it is. Results whose role, dates or place
 // conflict with the top-ranked ones are another one with the name: the model never sees them, the check never uses them.
@@ -328,7 +328,7 @@ export const aiwSplit = (q, rs) => {
   }
   return { rs: keep, name: other ? name : "" };
 };
-// more (task 307): a follow-up's own search results, added after the namesake split (they answer the question, not the search)
+// more: a follow-up's own search results, added after the namesake split (they answer the question, not the search)
 export const aiwHay = (q, rs0, extra = "", more = []) => {
   const rs = [...aiwSplit(q, rs0).rs, ...more];
   const text = aiwFold(`${q} ${extra} ${rs.map((r) => `${r.t} ${r.s} ${r.u}`).join(" ")}`);
@@ -339,7 +339,7 @@ export const aiwHay = (q, rs0, extra = "", more = []) => {
 };
 // The next whole sentence or line in t from i: ends at . ! ? followed by a space or a line break, or at a line break.
 // Not yet complete (the model is still writing it) -> -1, unless last (the answer ended).
-// Task 320: a "." after a short form ("vs.", "e.g.", "Dr.", an initial) or before a small letter or a digit on the same line
+// a "." after a short form ("vs.", "e.g.", "Dr.", an initial) or before a small letter or a digit on the same line
 // ("vs. 12 hours", "approx. 30") ends no sentence. The 35B wrote "(1.2 kg vs. 1.3 kg) and longer battery life (15 vs. 12
 // hours)": cut at each "vs. ", the middle piece was dropped and the two kept around it read "(1.2 kg vs. 12 hours)".
 const AIW_ABBR = /(?:^|[^\p{L}])(?:vs|e\.g|i\.e|approx|ca|cf|mr|mrs|ms|dr|st|jr|sr|prof|fig|vol|incl|\p{L})$/iu;
@@ -357,7 +357,7 @@ export const aiwCut = (t, i, last) => {
   }
   return last ? t.length : -1;
 };
-// ===== Task 350: the AI answer never says the same thing twice =====
+// ===== the AI answer never says the same thing twice =====
 // Alex 2026-12-30, on what was repetitive: "the ai answer". The medium size asked for "2-3 more" sentences whatever the
 // results held, so the 35B padded with a closing line that said the first again ("Wired headphones are the simplest choice"
 // after listing them); the sentence check read each sentence against the results only. Now the size says "up to 3, each
@@ -413,7 +413,7 @@ export const aiwOwn = (q, rs) => {
   });
 };
 const AIW_OWN = "\n\nNote: the first result is the searched thing's own website, which only advertises it. Do not repeat its pitch. In one plain sentence say what it is, then use the other results for what people actually find: what it costs or its limits, who it suits, and any common complaints or alternatives.";
-// ===== Task 307: a follow-up may search the web (Gemini's way: the model calls search as a tool) =====
+// ===== a follow-up may search the web (Gemini's way: the model calls search as a tool) =====
 // Alex 2026-12-27: "cant it only do a search whenever theres a reason to ... give it more capabilities rather than force it".
 // Task 302 step 4: a follow-up that always searched was 10 better, 2 worse, 8 same of 20 (the 8: the page held the answer),
 // first words 0.8 -> 3.0 s. So the 35B is told it may answer "SEARCH: <words>" (1 line, up to 3 for a question with several
@@ -425,11 +425,11 @@ const AIW_OWN = "\n\nNote: the first result is the searched thing's own website,
 // What he typed is kept (302: the nickname "iphone 2x" was rewritten to another phone; "-pypdf" came back as pypdf): aiwSq.
 // the choice is asked in the question's own turn (on the 20: told in the system line, it wrote "the results don't say" and
 // then a SEARCH line, the first sentence already shown; asked here it decides first)
-// Task 308: a second tool, "OPEN: <result number>" (up to 2): the result's page is read by Quick view's reader (qvFor: never
+// a second tool, "OPEN: <result number>" (up to 2): the result's page is read by Quick view's reader (qvFor: never
 // this server's network, blocked sites skipped) when a result is about the answer but its preview stops short of it
 const AIW_OPEN = " If a result above is about the answer but its short text stops before giving it, reply instead with only \"OPEN: <result number>\" (up to 2 such lines) to read that page.";
 const aiwTool = (open) => `\n\nFirst decide: do the results above (and what was said before) hold the answer to this question? If yes, answer it.${open ? AIW_OPEN : ""} If no result is about it, reply with only "SEARCH: <search words>" (up to 3 such lines when the question has several separate parts) and nothing else: never write that the results don't say it. Write each search as a person would type it, keeping every name or nickname exactly as written in the search or question.`;
-// task 321: the first answer's choice, ending its user turn (the model obeys a choice made in the last user turn), in 31
+// the first answer's choice, ending its user turn (the model obeys a choice made in the last user turn), in 31
 // tokens with as many of the head's taken out ("Never say you can't answer...", "like Google's AI Overview..."): each
 // prompt token costs the 35B ~0.35 ms before its first word (PC, 2026-12-29; its prompt cache saves next to nothing), and the
 // follow-ups' ~150-token text made answers the previews cover ~30 ms later. OPEN and SEARCH may come together (run at once)
@@ -468,7 +468,7 @@ const aiwSearchSelf = async (q, ms) => {
 };
 let aiwSearch = aiwSearchSelf;
 export const _setAiwSearch = (f, ms) => { aiwSearch = f || aiwSearchSelf; if (ms) AIW_TOOL_MS = ms; else AIW_TOOL_MS = 4000; }; // tests
-// Task 313: the chat app's web search (Open WebUI, its "searxng" engine: GET ?q=&format=json -> {results: [{url, title,
+// the chat app's web search (Open WebUI, its "searxng" engine: GET ?q=&format=json -> {results: [{url, title,
 // content, score}]}, sorted by score) from degoog's own search, run like a follow-up's (a probe: never recorded, no AI
 // answer of its own, so a chat's search never queues the 35B twice); degoog's order kept by a falling score
 export const owuiSearch = async (q, ms = 8000) => {
@@ -477,7 +477,7 @@ export const owuiSearch = async (q, ms = 8000) => {
   if (s) try { rs = await aiwSearch(s, ms); } catch {}
   return { query: s, results: (Array.isArray(rs) ? rs : []).filter((r) => r && r.t && /^https?:\/\//.test(String(r.u || ""))).slice(0, 10).map((r, i) => ({ url: String(r.u), title: String(r.t), content: String(r.s || ""), score: 10 - i })) };
 };
-// task 308: the model's held reply -> the result numbers it opens (at most 2, distinct, of the n it has)
+// the model's held reply -> the result numbers it opens (at most 2, distinct, of the n it has)
 export const aiwOpens = (t, n) => [...new Set(String(t || "").split("\n").map((l) => Number((l.match(/^\s*open:\s*(?:result\s*)?#?(\d{1,2})\b/i) || [])[1])).filter((x) => x >= 1 && x <= n))].slice(0, 2);
 // Quick view's answer {title, facts, lists, text} -> plain text for the model (3000 characters at most); the tools' own
 // lines and the quote markers are taken out so a page can't pose as the model's reply or end its own quote
@@ -559,7 +559,7 @@ const aiwSearchAll = async (job, calls) => {
   }
   return more.slice(0, 10);
 };
-// ===== Task 309: a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups) =====
+// ===== a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups) =====
 // Alex 2026-12-27 ("this shit should be like gemini ... i cut them because they were shit"). 244 went wrong three ways: the
 // reranker picked the shape (a how-to got a compare table), the model copied the prompt's "Option A / Option B", and no cell
 // was checked. Now: the shape is read from his question by rule (aiwShape: he asks for a table, or it compares 2+ named
@@ -669,13 +669,13 @@ const aiwTblEnd = async (job) => {
   if (raw.trim() && !raw.includes("|")) { job.raw = raw; aiwFeed(job, true); return null; } // it wrote text: checked as text
   return aiwAsk(job, false);
 };
-// the model's messages and token cap for a job (v335: also the llama.cpp probe's, server/20-llmp.js, from {q, rs, size})
+// the model's messages and token cap for a job (also the llama.cpp probe's, server/20-llmp.js, from {q, rs, size})
 export const aiwMsgs = (job) => {
   const sz = AIW_SIZE[job.size] || AIW_SIZE.medium;
-  // task 172: when results about other people or places with the searched name were split off (aiwSplit), the model is told
+  // when results about other people or places with the searched name were split off (aiwSplit), the model is told
   const many = job.many ? `\n\nNote: other people or places are also named ${job.many}; these results are about one of them. Answer only about this one, and add one short sentence saying there are others with the name.` : "";
   const user = `Search: ${job.q}${job.rs.length ? `\n\nResults:\n${resText(job.rs)}` : ""}${many}${!job.f && aiwOwn(job.q, job.rs) ? AIW_OWN : ""}`;
-  // task 242: a facts box's follow-up (job.card): the card's facts are its first "result" (the check reads them as one), the
+  // a facts box's follow-up (job.card): the card's facts are its first "result" (the check reads them as one), the
   // earlier questions are told only so the model knows what this one means (their answers are never a base)
   if (job.card) {
     const said = job.h.map(([x]) => x).filter(Boolean);
@@ -692,30 +692,30 @@ export const aiwMsgs = (job) => {
 const aiwAsk = async (job, tool) => {
   const { msgs, n } = aiwMsgs(job);
   let meta = null, last = "";
-  // v323 (task 19): a run stopped for a newer search's answer (why "Preempted") asks again without using up a try
-  // v332 (task 87): a re-ask after Preempted waits behind the newer answer by design, so it gets 60 s for its first
+  // a run stopped for a newer search's answer (why "Preempted") asks again without using up a try
+  // a re-ask after Preempted waits behind the newer answer by design, so it gets 60 s for its first
   // words (10 s gave it up while queued: it then counted as a retry and could end as "Couldn't write an answer yet")
   for (let k = 0, p = 0; k < 2 && !meta; k++) {
     let a = "";
     if (k) job.retry = true;
-    if (job.sent == null) job.sent = Date.now() - job.t0; // v332: was !job.sent, so a 0 ms send was overwritten by the retry's (feed sent p90 10000)
+    if (job.sent == null) job.sent = Date.now() - job.t0; // was !job.sent, so a 0 ms send was overwritten by the retry's (feed sent p90 10000)
     // greedy (temperature 0): a second ask writes the same words, so only the part past the text already read is new.
     // audit SB26: it only has to agree with the part already passed to the page (raw up to pos); a retry that wrote
     // other words after that point used to be ignored, leaving the half answer final. One that changed shown words
     // can't be used (the page only appends) and is counted as rw.div
-    const r = await visChatStream(msgs, tool ? Math.max(n, 90) : n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; last = a; if (tool) { const t = a.trimStart(), tl = t.toLowerCase(); if (/^(?:search|open):/i.test(t)) { job.calls = t; return; } if (t.length < 7 && ("search:".startsWith(tl) || "open:".startsWith(tl))) return; } if (job.tbl) { job.raw = a; return; } if (a.length > job.raw.length && a.startsWith(job.raw.slice(0, job.pos))) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0, job, ...(p ? { firstMs: 60000 } : {}) }); // v321: probe searches never queue ahead of a person's answer
+    const r = await visChatStream(msgs, tool ? Math.max(n, 90) : n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; last = a; if (tool) { const t = a.trimStart(), tl = t.toLowerCase(); if (/^(?:search|open):/i.test(t)) { job.calls = t; return; } if (t.length < 7 && ("search:".startsWith(tl) || "open:".startsWith(tl))) return; } if (job.tbl) { job.raw = a; return; } if (a.length > job.raw.length && a.startsWith(job.raw.slice(0, job.pos))) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0, job, ...(p ? { firstMs: 60000 } : {}) }); // probe searches never queue ahead of a person's answer
     const nb = r.busy || (r.meta && r.meta.busy) || 0; if (nb && job.mine) { const rw = aiwS().rw; rw.wait503 = (rw.wait503 || 0) + nb; } // waited for a busy Basalt
     if (r.ok) { meta = r.meta; if (k && job.mine && !a.startsWith(job.raw.slice(0, job.pos))) { const rw = aiwS().rw; rw.div = (rw.div || 0) + 1; } }
     else {
       job.why = r.why;
-      // task 257: the model is off the GPU while a game runs: say so at once (Alex: no smaller model in its place)
+      // the model is off the GPU while a game runs: say so at once (Alex: no smaller model in its place)
       if (r.why === "game") { job.game = true; break; }
-      // task 278: Basalt not running (or not reachable): the box says the AI isn't available at once (g: 2)
+      // Basalt not running (or not reachable): the box says the AI isn't available at once (g: 2)
       if (r.why === "down") { job.off = true; break; }
       if (r.why === "Preempted" && p++ < 4) { if (job.hold) { await job.hold; job.hold = null; } job.pre = (job.pre || 0) + 1; k--; job.retry = false; }
-      // v404: model loading or parked = wait for it (a person's answer only; at most once), then ask again without using a try
+      // model loading or parked = wait for it (a person's answer only; at most once), then ask again without using a try
       else if (r.why === "http 503" && job.mine && !job.w503 && !a) { job.w503 = true; const rw = aiwS().rw; rw.wait503 = (rw.wait503 || 0) + 1; if (await visChatReady()) { k--; job.retry = false; } else rw[r.why] = (rw[r.why] || 0) + 1; }
-      else if (job.mine) { // v332 (task 87): why asks fail (v331 feed: retry on 31 of 70 answers, reasons unknown)
+      else if (job.mine) { // why asks fail (feed: retry on 31 of 70 answers, reasons unknown)
         const w = r.why === "AbortError" ? (r.got ? "stall" : "nofirst") : String(r.why || "?").slice(0, 24), rw = aiwS().rw;
         rw[w] = (rw[w] || 0) + 1;
       }
@@ -723,19 +723,19 @@ const aiwAsk = async (job, tool) => {
   }
   // a reply too short to tell whether it was a search ("SEA") was held: it is the answer
   if (tool && !job.calls && last.length > job.raw.length && last.startsWith(job.raw.slice(0, job.pos))) job.raw = last;
-  // task 278: no last route to another model (ai-summary's): only the 35B answers, else the box says it isn't available
+  // no last route to another model (ai-summary's): only the 35B answers, else the box says it isn't available
   // an answer that broke off (every ask failed) or hit the cap: a half sentence at its end is never shown
-  if (job.tbl) return meta; // task 309: a table is read whole at the end (aiwTblEnd; a cut-off last line is no row)
+  if (job.tbl) return meta; // a table is read whole at the end (aiwTblEnd; a cut-off last line is no row)
   if ((!meta || meta.cut) && !/[^\d\s][.!?]["')\]]?\s*$/.test(job.raw)) job.raw = job.raw.slice(0, job.pos);
   aiwFeed(job, true);
   return meta;
 };
 const aiwFresh = (job) => { job.raw = ""; job.pos = 0; job.kept = 0; job.drop = 0; job.d1 = false; job.calls = ""; };
-// Task 311 (PC, 2026-12-27, 30 searches each: ranking p50/p90 116/153 ms 35B off, 117/187 loaded and idle, 255/382 while it
+// (PC, 2026-12-27, 30 searches each: ranking p50/p90 116/153 ms 35B off, 117/187 loaded and idle, 255/382 while it
 // writes that search's answer, 255/395 with a runner task too): an answer started by the results hook (job.after = its
 // ranking done) asks only once that ranking is done or AIW_GATE_MS passed, so the two never share the card
 export const AIW_GATE_MS = 400;
-// Task 315 (PC: ranking p50 255 ms while the PREVIOUS search's answer was still being written, 117 ms otherwise): a new
+// (PC: ranking p50 255 ms while the PREVIOUS search's answer was still being written, 117 ms otherwise): a new
 // search's ranking stops the older answers' asks (and background asks) before it starts; each asks again once `gate` (that
 // ranking done, at most AIW_GATE_MS) opens, writing the same words (greedy), so nothing shown is cut. Never: a follow-up (job.f), an
 // ask of no job (the chat), an answer a page polled in the last AIW_WATCH_MS (another tab or device still looking at it).
@@ -754,15 +754,15 @@ export const aiwYield = (gate) => {
 const aiwRun = async (job) => {
   if (job.after) { let t; await Promise.race([job.after, new Promise((r) => { t = setTimeout(r, AIW_GATE_MS); })]); clearTimeout(t); job.after = null; }
   let meta;
-  // task 321: the first answer of a person's search gets the follow-ups' tools too (open up to 2 results, then search),
+  // the first answer of a person's search gets the follow-ups' tools too (open up to 2 results, then search),
   // used only when the previews don't hold what was asked: an answer they cover streams as before (only a reply that
   // starts "SEARCH:"/"OPEN:" is held, and the box keeps its reading state meanwhile). Probe searches: none (no load).
   if (!job.f && !job.mine) meta = await aiwAsk(job, false);
   else {
-    // task 307: the follow-up may search (its reply "SEARCH: ..." is held); else its page-only answer lost every sentence
+    // the follow-up may search (its reply "SEARCH: ..." is held); else its page-only answer lost every sentence
     job.mode = "tool"; job.calls = "";
     meta = await aiwAsk(job, true);
-    // task 308: or open up to 2 of the results it has (OPEN lines); both kinds run at once
+    // or open up to 2 of the results it has (OPEN lines); both kinds run at once
     let calls = aiwCalls(job.calls), opens = aiwOpens(job.calls, job.rs.length), held = calls.length + opens.length > 0;
     const T = aiwS().tool;
     const tbBad = () => { const tb = aiwTblMake(job); return !tb || tb.ok * 2 < tb.n; };
@@ -798,7 +798,7 @@ const aiwRun = async (job) => {
         // the sentence check reads the opened pages' text as well
         const hayOf = (mm) => aiwHay(job.q, job.card ? [job.card, ...job.rs0] : job.rs0, job.card ? job.f : job.f ? `${job.f} ${job.base}` : "", [...mm, ...pages.map((x) => ({ t: x.t, s: x.x, u: x.u }))]);
         job.hay = hayOf(more);
-        // task 321: the first answer opens pages first, then searches: an opened page that lacks it too may still search
+        // the first answer opens pages first, then searches: an opened page that lacks it too may still search
         // (only words sharing one with his search count, so a planted line in the page can't send it elsewhere)
         const then = !job.f && pages.length && !calls.length && !job.game && !job.off;
         if (then) job.mode = "then";
@@ -829,7 +829,7 @@ const aiwRun = async (job) => {
   }
   if (job.tbl && !job.game && !job.off) { const m2 = await aiwTblEnd(job); if (m2) meta = m2; }
   job.done = true; job.ms = Date.now() - job.t0;
-  // nothing passed the check counts as no answer. Task 280: when the model did write and the check dropped every sentence,
+  // nothing passed the check counts as no answer. when the model did write and the check dropped every sentence,
   // the job stays (the same words get the same line, never a Load again that asks for the same dropped text): g 3
   if (!job.shown.trim()) { job.fail = true; if (job.drop && !job.kept && !job.game && !job.off) job.nb = true; else AIW.delete(job.key); }
   if (!job.seen) aiwTally("bg", job);
@@ -839,18 +839,18 @@ const aiwRun = async (job) => {
   if (!job.f) { const z = S.sizes[job.size] || (S.sizes[job.size] = { n: 0, w: [] }); z.n++; z.w.push(job.shown.split(/\s+/).filter(Boolean).length); if (z.w.length > 100) z.w.shift(); }
   const o = SPDS.ai.aiw || (SPDS.ai.aiw = { n: 0, look: 0 });
   o.n++; if (meta && meta.lookup) o.look++;
-  // v323: held = what the answer waited behind on the GPU (-1 nothing, 0 another person's answer, 1 facts, 2 probes);
+  // held = what the answer waited behind on the GPU (-1 nothing, 0 another person's answer, 1 facts, 2 probes);
   // pre = answers stopped for a newer search's (they finish after it: Alex had left them, so no timings from them)
   if (meta && meta.held != null) { const h = o.held || (o.held = {}); h[meta.held] = (h[meta.held] || 0) + 1; }
   if (job.pre) { o.pre = (o.pre || 0) + 1; try { ctrSave(); } catch {} return aiwWake(job); }
-  if (!job.f && !job.fail && job.rs.length) try { llpRec(job); } catch {} // v335 (task 95): the llama.cpp probe's prompts
+  if (!job.f && !job.fail && job.rs.length) try { llpRec(job); } catch {} // the llama.cpp probe's prompts
   if (job.first) spdPush(o, "first", job.first);
-  if (job.first && !job.f && (job.more || (job.pages && job.pages.length))) spdPush(o, job.pages && job.pages.length ? "a0P" : "a0S", job.first); // task 321: first answers that read further
+  if (job.first && !job.f && (job.more || (job.pages && job.pages.length))) spdPush(o, job.pages && job.pages.length ? "a0P" : "a0S", job.first); // first answers that read further
   if (job.first && job.f) spdPush(o, job.pages && job.pages.length ? "fuP" : job.more ? "fuS" : "fu0", job.first); // task 307/308: follow-up first words with an opened page / its own search / neither
-  // v332 (task 87): first on answers asked once (first0) and first - piece (fp = writing the first checked sentence)
+  // first on answers asked once (first0) and first - piece (fp = writing the first checked sentence)
   if (job.first && !job.retry) spdPush(o, "first0", job.first);
   if (job.first && job.piece && !job.retry) spdPush(o, "fp", job.first - job.piece);
-  // v321 (task 83 d): where "first" goes. sent = hook -> ask sent to ct-vision, piece = hook -> first words arrived
+  // (d): where "first" goes. sent = hook -> ask sent to ct-vision, piece = hook -> first words arrived
   if (job.sent != null) spdPush(o, "sent", job.sent);
   if (job.piece) spdPush(o, "piece", job.piece);
   spdPush(o, "done", job.ms);
@@ -860,7 +860,7 @@ const aiwRun = async (job) => {
   try { ctrSave(); } catch {}
   aiwWake(job);
 };
-// task 242: the facts box's card {name, what, facts: [{k, v}], x: summary} -> one result-like entry {t, s, u} (null = none)
+// the facts box's card {name, what, facts: [{k, v}], x: summary} -> one result-like entry {t, s, u} (null = none)
 export const aiwCard = (c) => {
   if (!c || typeof c !== "object" || !String(c.name || "").trim()) return null;
   const facts = (Array.isArray(c.facts) ? c.facts : []).slice(0, 8).map((x) => `${String((x && x.k) || "").slice(0, 40)}: ${String((x && x.v) || "").slice(0, 160)}`).filter((x) => x.length > 2);
@@ -870,18 +870,18 @@ export const aiwCard = (c) => {
 export const aiwJob = (b) => {
   let q = String((b && b.q) || "").trim().slice(0, 300);
   if (!q) return null;
-  q = readAs(q) || q; // task 163: asked as meant, by the hook and the page alike (one job)
+  q = readAs(q) || q; // asked as meant, by the hook and the page alike (one job)
   const f = String((b && b.f) || "").trim().slice(0, 300);
   const h = (Array.isArray(b.h) ? b.h : []).slice(-4).filter((x) => Array.isArray(x) && x[0] && x[1]).map(([x, y]) => [String(x).slice(0, 300), String(y).slice(0, 800)]);
   const card = f ? aiwCard(b && b.c) : null;
   const key = `${q.toLowerCase()}|${f.toLowerCase()}|${h.map((x) => x[0].toLowerCase()).join("|")}${card ? `|c:${card.t.toLowerCase()}` : ""}`;
   const had = AIW.get(key);
   if (had) return had;
-  const sp = aiwSplit(q, resIn(b || {})), rs = sp.rs; // task 172: the model gets only the results about the searched one
-  // task 242: a card follow-up is checked against the card + results with only the question's own words besides (no base)
+  const sp = aiwSplit(q, resIn(b || {})), rs = sp.rs; // the model gets only the results about the searched one
+  // a card follow-up is checked against the card + results with only the question's own words besides (no base)
   const hay = card ? aiwHay(q, [card, ...resIn(b || {})], f) : aiwHay(q, rs, f ? `${f} ${String((b && b.base) || "")}` : "");
   const job = { tbl: false, tb0: null, key, q, q0: String((b && b.q) || "").trim().slice(0, 300), rs0: card ? resIn(b || {}) : rs, f, h, card, many: card ? "" : sp.name, base: card ? "" : String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay, raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q), after: b && b.after && typeof b.after.then === "function" ? b.after : null };
-  if (f) { job.tb0 = aiwShape(f, q, card ? [card, ...rs] : rs); job.tbl = !!job.tb0; } // task 309: never the first answer
+  if (f) { job.tb0 = aiwShape(f, q, card ? [card, ...rs] : rs); job.tbl = !!job.tb0; } // never the first answer
   AIW.set(key, job);
   aiwRun(job).catch(() => { job.done = true; if (!job.shown.trim()) { job.fail = true; AIW.delete(key); } aiwWake(job); });
   return job;

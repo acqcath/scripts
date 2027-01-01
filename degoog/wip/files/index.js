@@ -5045,7 +5045,7 @@ import { createHash, createCipheriv, createDecipheriv, randomBytes, generateKeyP
 import { lookup } from "node:dns/promises";
 import { createServer as netServer } from "node:net";
 
-// task 240: the one card gate and the live types' rules, shared with the page (answers/13-snip.js puts them on cardGood)
+// the one card gate and the live types' rules, shared with the page (answers/13-snip.js puts them on cardGood)
 export const { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity, cstQuery, cstAnswer } = cardGood.live;
 
 const INFO_HTML =
@@ -5075,7 +5075,7 @@ const braveOriginal = (u) => {
   return /^https?:\/\/[^\s]+$/i.test(out) ? out : null;
 };
 
-// ===== One bounded cache (audit U1: SA4, SA23, SB32; task 129) =====
+// ===== One bounded cache (audit U1: SA4, SB32) =====
 // Lru(n): a Map that keeps its n most recently used entries: get and set refresh an entry, the least recently used one
 // goes past n (one at a time: never the old whole-cache clear() that dropped every hit at once, and no FIFO by accident).
 // memoHit/memoPut: the {t, v} entry the lookup caches keep: fresh for ttl, a failure (no v) for NEG_MS (10 min) only.
@@ -5148,7 +5148,7 @@ export const pagePartMissing = (html, exists = (p) => fs.existsSync(p)) => {
   if (html.includes('<script type="module" id="ct-inline">')) return false; // older installs: page script inline
   const c = /<script type="module" src="\/public\/ct\/(ct\.[0-9a-f]+\.js)" id="ct-inline"><\/script>/.exec(html);
   if (!c || !exists(`/app/src/public/ct/${c[1]}`)) return true;
-  const s = /<link rel="stylesheet" href="\/public\/ct\/(css\.[0-9a-f]+\.css)" id="ct-css">/.exec(html); // v335: custom.css as a file
+  const s = /<link rel="stylesheet" href="\/public\/ct\/(css\.[0-9a-f]+\.css)" id="ct-css">/.exec(html); // custom.css as a file
   return !!s && !exists(`/app/src/public/ct/${s[1]}`);
 };
 let _pageHtml; try { _pageHtml = fs.readFileSync(PAGE_FILE, "utf8"); } catch {}
@@ -5172,7 +5172,7 @@ export const sitesOfRows = (raw) => {
   const out = {};
   for (const r of rows) {
     const d = cleanSite(r && r.site), c = String((r && r.choice) || "").toLowerCase();
-    if (plainHost(d) && c === "hide") out[d] = c; // task 88: Hide only (an old Prefer/Lower row reads as Normal)
+    if (plainHost(d) && c === "hide") out[d] = c; // Hide only (an old Prefer/Lower row reads as Normal)
   }
   return out;
 };
@@ -5180,7 +5180,7 @@ export const rowsOfSites = (sites) => JSON.stringify(Object.keys(sites).sort().m
 const sameSites = (a, b) => rowsOfSites(a) === rowsOfSites(b);
 // The lists' text with each changed site set to its new choice; every other line (patterns, comments) untouched.
 // Each choice edits one list: hide/show your block list, lower/normal the score lines anti-SEO's auto-Lower writes
-// (server/06). So showing a site never erases a "domain|N" line saved before task 88 (SA2). Score lines change no
+// (server/06). So showing a site never erases a "domain|N" line saved before task 88. Score lines change no
 // order: degoog adds them only with domainScoreEnabled, which the install leaves off; they stay readable (reversible).
 export const SEO_LOWER = -40;
 export const applySites = (block, score, delta) => {
@@ -5219,7 +5219,7 @@ const mirrorFile = () => `${DIR}/sites-mirror.json`;
 const readMirror = () => { try { const j = JSON.parse(fs.readFileSync(mirrorFile(), "utf8")); return j && typeof j === "object" && !Array.isArray(j) ? j : null; } catch { return null; } };
 let _sitesQ = Promise.resolve();
 const queueSites = (fn) => (_sitesQ = _sitesQ.then(fn).catch(() => {}));
-// Task 88: the Settings list shows Hide only; stored Prefer/Lower rows stay in degoog's score list untouched (unapplied)
+// the Settings list shows Hide only; stored Prefer/Lower rows stay in degoog's score list untouched (unapplied)
 export const hideOnly = (sites) => Object.fromEntries(Object.entries(sites || {}).filter(([, c]) => c === "hide"));
 const showSites = async (dg, sites) => { const h = hideOnly(sites); await dg.setSettings(SID, { sites: rowsOfSites(h) }); fs.writeFileSync(mirrorFile(), JSON.stringify(h)); };
 // The Settings list shows these sites from now on (after a page load read the lists)
@@ -5229,7 +5229,7 @@ export const mirrorTo = (sites) => queueSites(async () => {
   const dg = await degoog();
   if (dg) await showSites(dg, sites);
 });
-// Task 287 (Alex 2026-12-27: "we shouldnt have wikipedia completely blocked ... it was only bad because it took up
+// (Alex 2026-12-27: "we shouldnt have wikipedia completely blocked ... it was only bad because it took up
 // space in results where it did not belong"): Wikipedia is never hidden as a site and never lifted; it keeps the
 // place the engines gave it, and an off-point article folds like any other off-point row. The lists' text without
 // a plain wikipedia.org line (any subdomain, block and score lists); patterns and every other line untouched.
@@ -5396,7 +5396,7 @@ export const fxRefresh = async (now = Date.now()) => {
   if (r.status === 200) { const p = parseEcb(r.text); if (p) { FX = { ...p, etag: r.etag }; try { fs.writeFileSync(fxFile(), JSON.stringify(FX)); } catch {} } }
   return readFx();
 };
-// Task 331: currencies the ECB doesn't publish (AED, VND, NGN...): ExchangeRate-API's open daily rates
+// currencies the ECB doesn't publish (AED, VND, NGN...): ExchangeRate-API's open daily rates
 // (open.er-api.com, no key, USD base, ~166 currencies, one update a day). Asked again only after its own
 // time_next_update; kept in fxo.json and sent to the page beside the ECB's. Rates older than 3 days get no answer
 // on the page (source down = no box). The ECB stays the source whenever it has both currencies.
@@ -5428,7 +5428,7 @@ export const fxPage = () => {
   if (!e.rates && !o.rates) return null;
   return { date: e.date || "", rates: e.rates || null, ...(o.rates ? { o: { date: o.date, rates: o.rates } } : {}) };
 };
-// History for the currency card's chart (Round 5 5.1.4, task 85): the ECB's own history files, 5 years kept in
+// History for the currency card's chart (Round 5 5.1.4): the ECB's own history files, 5 years kept in
 // fxh.json. The whole file once (or after a gap past 80 days), then the 90-day one whenever the daily rates are newer
 // than what's kept; a failed try waits 10 minutes. The page asks this server for one pair: nothing about a search
 // leaves the PC. WHY.fxh says what the last download gave.
@@ -5532,7 +5532,7 @@ export const eolFor = async (slug) => {
 export const WHY = {};
 const why = (k, r) => { WHY[k] = r; return null; };
 const WD = { height: "P2048", population: "P1082", born: "P569", age: "P569", died: "P570", founded: "P571", ceo: "P169", released: "P577", distance: "P625",
-  // task 334: p = the asked property (or the first of these the item has), x = a few more shown on the detail line,
+  // p = the asked property (or the first of these the item has), x = a few more shown on the detail line,
   // cur = the current claim only (an ended one is never shown), n = how many values, hit = the item must be described so,
   // top = the name's first meaning must be the item (not for runtime, length, codes, elements: the fact itself says what kind of thing it is)
   capital: { p: ["P36"], cur: 1, n: 3, top: 1 }, currency: { p: ["P38"], cur: 1, n: 3, top: 1 }, president: { p: ["P35"], cur: 1, top: 1 }, pm: { p: ["P6"], cur: 1, top: 1 },
@@ -5675,7 +5675,7 @@ const wdRev = async (sp, val) => {
   if (Object.keys(x).length) out.x = x;
   return out;
 };
-// Molar mass (task 334): PubChem (NIH) by the compound's name or formula; only the name goes out
+// Molar mass: PubChem (NIH) by the compound's name or formula; only the name goes out
 export const pubchemFor = async (name) => {
   const r = await net(`https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/${encodeURIComponent(name)}/property/MolecularFormula,MolecularWeight,Title/JSON`, { timeout: 5000, max: 200_000, accept: "application/json" }).catch(() => null);
   if (!r || r.status !== 200) return why("wd", `pubchem ${r ? r.status : "no answer"}`);
@@ -5685,7 +5685,7 @@ export const pubchemFor = async (name) => {
   if (!p || !Number.isFinite(mw) || mw <= 0) return why("wd", "pubchem no weight");
   return { label: String(p.Title || name), desc: "", v: [{ amount: String(mw), unit: "g/mol", f: String(p.MolecularFormula || "") }], src: "PubChem" };
 };
-// Moons (task 334): NASA's own page for the planet ("Saturn has 274 confirmed moons..."), its count sentence only
+// Moons: NASA's own page for the planet ("Saturn has 274 confirmed moons..."), its count sentence only
 export const nasaMoons = async (name) => {
   if (!/^[a-z]{3,12}$/.test(name)) return null;
   const r = await net(`https://science.nasa.gov/${name}/moons/`, { timeout: 6000, max: 2_000_000, accept: "text/html" }).catch(() => null);
@@ -5751,13 +5751,13 @@ const KP_TYPES = [
   ["person", ["Q5"], [["Born", "P569"], ["Died", "P570"], ["Known for", "P800|P106", 2]]],
   ["structure", ["Q41176", "Q811979", "Q12518", "Q12280", "Q570116", "Q2319498", "Q839954"], [["Location", "P131"], ["Height", "P2048"], ["Opened", "P1619|P571"], ["Architect", "P84"]]],
   ["film", ["Q11424"], [["Released", "P577"], ["Director", "P57"], ["Length", "P2047"]]],
-  // v231 (task 41(c)): apps, programs and programming languages are one kind, software (task 176: + software library,
+  // (task 41(c)): apps, programs and programming languages are one kind, software (+ software library,
   // so "JavaScript library" items like Lodash reach it by the subclass walk)
-  // v234 (Round 2 rule 10): animal (taxon) and "any other" kinds are cut: no card fields, only the meanings row data
+  // (Round 2 rule 10): animal (taxon) and "any other" kinds are cut: no card fields, only the meanings row data
   ["game", ["Q7889"], [["Made by", "P178"], ["Released", "P577", 1, "year"], ["Platforms", "P400", 3]]],
   ["band", ["Q215380", "Q2088357", "Q5741069"], [["Origin", "P740"], ["Formed", "P571", 1, "year"], ["Genre", "P136", 2]]],
 ];
-// v296 (task 72, SPEC.md The card, spare lines): per kind, the next facts people ask about a thing
+// (SPEC.md The card, spare lines): per kind, the next facts people ask about a thing
 // that its card rows don't hold (who wrote it, who is in it, its capital...). Read from the SAME item claims the card
 // already fetched, their labels in the same labels ask (no extra request). The page shows one only on a whole line the
 // card leaves empty, and only when a shown result says that value (page/09l snipMore); never a card row.
@@ -5786,7 +5786,7 @@ export const kpPlan = (ent, up0) => {
   const cl = (ent && ent.claims) || {};
   const p31 = wdBest(cl.P31).map(wdValue).filter((v) => v && v.id).map((v) => v.id);
   const t = KP_TYPES.find(([, ids]) => p31.some((x) => ids.includes(x))) || KP_TYPES.find(([, ids]) => p31.some((x) => (up[x] || []).some((y) => ids.includes(y)))); // after the subclass walk (kpCard passes up)
-  const rows = kpRows(cl, t ? t[2] : []); // v234: no KP_ANY, the "other" kind is cut (rule 10)
+  const rows = kpRows(cl, t ? t[2] : []); // no KP_ANY, the "other" kind is cut (rule 10)
   const spare = t ? kpRows(cl, KP_SPARE[t[0]]) : [];
   const site = wdBest(cl.P856).map(wdValue).find((x) => typeof x === "string") || "";
   const img = wdBest(cl.P18).map((c) => c.mainsnak.datavalue.value).find((x) => typeof x === "string");
@@ -5820,7 +5820,7 @@ export const kpText = (row, labels) => row.vals.map((v) => {
   return "";
 }).filter(Boolean).join(", ");
 const _kp = new Lru(1000);
-// v220 (NEXT task 21): how often each kind's fields get a value, per source (s = structured: Wikidata/
+// how often each kind's fields get a value, per source (s = structured: Wikidata/
 // Wikipedia/JSON-LD/APIs, a = the PC's model), counted once per card made (cache hits not counted). Feed `fill`:
 // kind -> "n<cards> <Field>=<filled>...". The fill-rate rule (SPEC.md The card): a field filled rarely leaves its kind.
 export const FILL = { s: {}, a: {} };
@@ -5863,7 +5863,7 @@ const kpCard = async (h, ent) => {
     let facts = plan.rows.map((r) => ({ k: r.k, v: kpText(r, labels) })).filter((f) => f.v);
     let more = (plan.spare || []).map((r) => ({ k: r.k, v: kpText(r, labels) })).filter((f) => f.v);
     why("kp", [!plan.type && "type not known", !facts.length && "no facts", !(sj && sj.extract) && `Wikipedia summary ${sum.status ? `http ${sum.status}` : "no answer"}`].filter(Boolean).join(", ") || "ok");
-    // v234 (Round 2 rule 10): a cut kind (no KP_TYPES / product type: taxa, planets, concepts...) keeps qid, title,
+    // (Round 2 rule 10): a cut kind (no KP_TYPES / product type: taxa, planets, concepts...) keeps qid, title,
     // name, desc and extract (the meanings row and its shares use them) but has no card fields: the page shows no card
     if (!plan.type) facts = more = [];
     try { if (plan.type && !probeKind(h.label || plan.title)) { fillAdd("s", plan.type, kindFacts(plan.type, facts)); fillAdd("m", plan.type, more); } } catch {}
@@ -5871,7 +5871,7 @@ const kpCard = async (h, ent) => {
   }
   return v;
 };
-// A meaning tapped in the card's row (v135): the same card, by its Wikidata id
+// A meaning tapped in the card's row: the same card, by its Wikidata id
 export const kpById = async (id) => {
   if (!/^Q\d{1,12}$/.test(String(id || ""))) return null;
   const key = `kpid\n${id}`, hit = _kp.get(key);
@@ -5882,11 +5882,11 @@ export const kpById = async (id) => {
     const ent = e && e.entities && e.entities[id];
     if (ent) v = await kpCard({ id, label: ent.labels && ent.labels.en && ent.labels.en.value || "", description: ent.descriptions && ent.descriptions.en && ent.descriptions.en.value || "" }, ent);
   } catch (err) { v = why("kp", `by id: ${String(err && err.message || err).slice(0, 80)}`); }
-  if (v && typeof v === "object" && !v.at) v.at = Date.now(); // task 240: when its facts were read (cardUseful: a CEO or a population is of today)
+  if (v && typeof v === "object" && !v.at) v.at = Date.now(); // when its facts were read (cardUseful: a CEO or a population is of today)
   _kp.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
   return v;
 };
-// v247 (task 56): the card data if this name's lookup is already in hand (never asks), for the engine query's sync hook
+// the card data if this name's lookup is already in hand (never asks), for the engine query's sync hook
 export const kpSeed = (q, v) => _kp.set(createHash("sha256").update(`kp2\n${String(q).trim().slice(0, 80).toLowerCase()}`).digest("hex").slice(0, 24), { t: Date.now(), v }); // tests
 export const kpPeek = (q) => {
   const name = String(q || "").trim().slice(0, 80);
@@ -5894,7 +5894,7 @@ export const kpPeek = (q) => {
   const hit = _kp.get(createHash("sha256").update(`kp2\n${name.toLowerCase()}`).digest("hex").slice(0, 24));
   return hit && Date.now() - hit.t < TTL ? hit.v : null;
 };
-// The same name asked twice at once (the results hook and the page's own ask, v140) shares one run
+// The same name asked twice at once (the results hook and the page's own ask) shares one run
 const _kpRun = new Map();
 export const kpFor = (q) => {
   const name = String(q || "").trim().slice(0, 80);
@@ -5906,7 +5906,7 @@ export const kpFor = (q) => {
   if (!run) { const t0 = Date.now(); run = kpRun(name, key).finally(() => { _kpRun.delete(key); speedAdd(SPEED.kp, Date.now() - t0); }); _kpRun.set(key, run); }
   return run;
 };
-// v194: the card for an encyclopedia article the results hold (server/11 ctResults, answers.js kpFromResults): its
+// the card for an encyclopedia article the results hold (server/11 ctResults, answers.js kpFromResults): its
 // Wikidata item by the enwiki title (sitelink), same card as kpById. Replaces v193 kpShorter (leading words of the
 // search tried as the name: worked only for "<name> <what>" wordings).
 export const kpByTitle = async (title) => {
@@ -5920,11 +5920,11 @@ export const kpByTitle = async (title) => {
     const ent = e && e.entities && Object.values(e.entities).find((x) => x && /^Q\d+$/.test(String(x.id || "")));
     if (ent) v = await kpCard({ id: ent.id, label: ent.labels && ent.labels.en && ent.labels.en.value || "", description: ent.descriptions && ent.descriptions.en && ent.descriptions.en.value || "" }, ent);
   } catch (err) { v = why("kp", `by title: ${String(err && err.message || err).slice(0, 80)}`); }
-  if (v && typeof v === "object" && !v.at) v.at = Date.now(); // task 240: when its facts were read (cardUseful: a CEO or a population is of today)
+  if (v && typeof v === "object" && !v.at) v.at = Date.now(); // when its facts were read (cardUseful: a CEO or a population is of today)
   _kp.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
   return v;
 };
-// Task 227 ("iceland": the country Q189 and its island Q3740828 split the card vote): a meaning that is an island
+// ("iceland": the country Q189 and its island Q3740828 split the card vote): a meaning that is an island
 // (P31 Q23442) of a country meaning with the same name (the country lists it as its land, P706, or the island is in
 // that country, P17) is marked `of` the country's id, and the card vote (answers meanLead) counts the two as one.
 // Read from the claims of the items already fetched for the cards; an island in some other country is not marked.
@@ -5948,7 +5948,7 @@ const kpRun = async (name, key) => {
     const want = nf(name);
     const okD = (x) => x && x.id && x.label && x.description && !/disambiguation|wikimedia|family name|given name|surname|scholarly article|list of/i.test(x.description);
     const cand = (s && Array.isArray(s.search) ? s.search : []).filter((x) => okD(x) && (nf(x.label) === want || nf(x.match && x.match.text) === want));
-    // task 344.7: things whose name starts with the search ("Delta Air Lines" for "delta"), from the same answer and the
+    // things whose name starts with the search ("Delta Air Lines" for "delta"), from the same answer and the
     // same sitelinks ask (no added wait): server/08 meanSort adds one as a meaning when several results from different
     // sites are clearly about it
     const pre = (s && Array.isArray(s.search) ? s.search : []).filter((x) => okD(x) && !cand.includes(x) && nf(x.label).startsWith(`${want} `)).slice(0, Math.max(0, 50 - cand.length));
@@ -5963,7 +5963,7 @@ const kpRun = async (name, key) => {
     if (!s) why("kp", wdGet.last); else if (!h) why("kp", "no Wikidata item"); else if (!ent) why("kp", wdGet.last || "item not returned");
     if (ent) v = await kpCard(h, ent);
     // The next likely meanings' cards come in the same answer (their items were fetched with the top one), so the
-    // page can show the one its results are about before paint, whichever it is (v135)
+    // page can show the one its results are about before paint, whichever it is
     const more = alts.filter((a) => a.id !== (h && h.id) && e && e.entities && e.entities[a.id]).slice(0, KP_MORE);
     if (more.length) {
       const got = await Promise.all(more.map((a) => kpCard({ id: a.id, label: a.label, description: a.desc }, e.entities[a.id]).catch(() => null)));
@@ -6125,14 +6125,14 @@ export const qvFrom = (html, base = "", n = 4) => {
       fact("By", ldTxt(pick.author, 80)); fact("Published", ldDay(pick.datePublished)); fact("Reading time", words > 0 ? `${Math.max(1, Math.round(words / 230))} min` : "");
       if (pick.isAccessibleForFree === false || String(pick.isAccessibleForFree).toLowerCase() === "false") fact("Access", "Paywall");
     }
-    if (facts.length || lists.length) return { kind, title, facts, lists, drink, ...(ldImg(pick.image) ? { img: ldImg(pick.image) } : {}), text: kind === "article" || n > 4 ? mainText(html, n) : [] }; // n > 4: the AI's read gets the page text too (task 327: a Product/FAQ block alone held none of a comparison's figures)
+    if (facts.length || lists.length) return { kind, title, facts, lists, drink, ...(ldImg(pick.image) ? { img: ldImg(pick.image) } : {}), text: kind === "article" || n > 4 ? mainText(html, n) : [] }; // n > 4: the AI's read gets the page text too (a Product/FAQ block alone held none of a comparison's figures)
   }
   const text = mainText(html, n);
   return text.length ? { kind: "page", title: "", facts, lists, text } : null;
 };
 // Readability-like: paragraphs of real sentences from <article>/<main> (else the whole body), the first few (n: 4 for
 // Quick view; task 308's AI follow-up reads more of the same page)
-// Task 327 (spec comparison pages gave the AI nothing): a paragraph ends at its </p> or where HTML itself ends it,
+// (spec comparison pages gave the AI nothing): a paragraph ends at its </p> or where HTML itself ends it,
 // the next block tag (pcmag writes <p> without </p>: the old <p>...</p> match ran on through figures and tables and
 // was dropped), and the AI's deeper read (n > 4) also gets the page's tables in page order, one row per line
 // ("Display | 6.3 in | 6.1 in"): spec sheets keep their figures in table cells, not sentences. Quick view (n 4)
@@ -6156,7 +6156,7 @@ export const mainText = (html, n = 4) => {
   const seen = new Set(best);
   return best.concat(scriptText(html, n - best.length).filter((t) => !seen.has(t))).slice(0, n);
 };
-// Script-built pages (task 327: rtings' comparisons are Vue data-props, Next.js pages __NEXT_DATA__): the AI's read of
+// Script-built pages (rtings' comparisons are Vue data-props, Next.js pages __NEXT_DATA__): the AI's read of
 // a page whose HTML gives under 500 characters takes the sentences in its embedded JSON (<script type=
 // "application/json"> and JSON attribute values), the same paragraph rule (80+ characters ending a sentence)
 const attrDec = (s) => s.replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -6227,7 +6227,7 @@ let _lookup = lookup;
 export const _setLookup = (f) => { _lookup = f || lookup; _pub.clear(); };
 const _qv = new Lru(300);
 const QV_UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", "Accept-Language": "en-US,en;q=0.9" };
-// ===== Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead =====
+// ===== Blocked sites: never fight a block, skip it and read the other results instead =====
 // A page fetch is blocked when the site refuses (401/403/429/503, after net()'s curl-impersonate retry) or answers 200
 // with a robot check: an anti-bot challenge (Cloudflare, Akamai, PerimeterX, DataDome, Imperva: their page title or
 // challenge script) or, when the result's title is known, a page title sharing no word with it.
@@ -6236,7 +6236,7 @@ const QV_UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWe
 // cards keep using the engines' snippets, and the product panel reads the next result pages in their place.
 // Status `blk`: hosts skipped right now, blocked/fetched pages, skipped fetches, alt = product panels that lost a
 // page to a block and still had >= 2 facts / all such panels (the task 4 probe: is "other results" enough?).
-// v203 (NEXT task 2): `alt` counts every Web search that lost a page, product or not (productFor runs on every page-1
+// `alt` counts every Web search that lost a page, product or not (productFor runs on every page-1
 // Web search), so 0/23 can't tell "other results aren't enough" from "no product to show". `altP` = the same, only
 // for product searches (the other pages gave a product, or a lost host has given a product page before: PROD_H),
 // `base` = product panels that lost nothing and had >= 2 facts / all of them (what 60% is measured against).
@@ -6251,7 +6251,7 @@ export const pageBlocked = (status, html, resTitle = "") => {
   const want = pgWords(resTitle), got = pgWords(title);
   return want.size > 0 && got.size > 0 && ![...want].some((w) => got.has(w));
 };
-// v205 (NEXT task 11): PB persists across restarts (server/16-probe.js); the probe searches' panels count in PBP
+// PB persists across restarts (server/16-probe.js); the probe searches' panels count in PBP
 // (status `blk.pr`), the installer's self-check searches' panels nowhere (page fetch counts stay shared: a site's
 // blocking doesn't depend on who searched)
 const pbNew = () => ({ fetched: 0, blocked: 0, skipped: 0, prod: 0, prod2: 0, prodP: 0, prodP2: 0, base: 0, base2: 0 });
@@ -6293,7 +6293,7 @@ export const qvFor = async (u, check = publicUrl, n = 4) => {
   return v;
 };
 
-// ===== M6: product panel (⚑ 2026-11-28 "yamaha dbr10 release"): when the needs call rates a product panel, the
+// ===== M6: product panel (2026-11-28 "yamaha dbr10 release"): when the needs call rates a product panel, the
 // top results' pages are read for schema.org Product data (+ og:/product: meta tags) and merged into one panel:
 // name, picture, brand, price range across sellers, rating, key specs, release date. The maker's page leads.
 const ldNum = (x) => { const n = Number(String(x == null ? "" : x).replace(/[^\d.]/g, "")); return Number.isFinite(n) && n > 0 ? n : null; };
@@ -6334,12 +6334,12 @@ const nameKey = (t) => txtWords(t).join(" ");
 // Merge the pages' products into one panel. score[i] = the AI's fit of page i's product name to the search (or null):
 // the best-fitting product is the panel; another page joins it when it is the same product (same gtin/mpn, or every
 // word of one name is in the other). The maker's own page (host carries the brand) leads name, picture, specs.
-// The maker's own list price (v104, the user: no store prices): its page's lowest offer in its main currency; no maker
+// The maker's own list price (the user: no store prices): its page's lowest offer in its main currency; no maker
 // page = no price
 // a product page's result URL (the one shown in the list), else its own
 const pgUrl = (m) => (m && (m.ru || m.url)) || "";
 const listPrice = (m) => { const o = m && m.offers && m.offers.length ? [...m.offers].sort((a, b) => a.p - b.p)[0] : null; return o ? { lo: o.p, hi: o.p, cur: o.cur, list: true, us: [pgUrl(m)].filter(Boolean) } : null; };
-// v231 (SPEC.md The card: product Price was filled 2/16 times): no maker page = the shops' JSON-LD offers
+// (SPEC.md The card: product Price was filled 2/16 times): no maker page = the shops' JSON-LD offers
 // among the results, one price per page (its lowest) in the most common currency; a clear majority (more than half the
 // pages) = that price, otherwise the range lo–hi, never one shop at random
 export const shopPrice = (ps) => {
@@ -6351,7 +6351,7 @@ export const shopPrice = (ps) => {
   const med = all[Math.floor(all.length / 2)], xs = all.filter((x) => x >= med / 2 && x <= med * 2);
   const vn = {}; for (const x of xs) vn[x] = (vn[x] || 0) + 1;
   const top = Object.keys(vn).sort((a, b) => vn[b] - vn[a])[0];
-  // task 41 (Round 2 rule 13, tap a fact = the result it came from): us = the pages whose price made the value
+  // (Round 2 rule 13, tap a fact = the result it came from): us = the pages whose price made the value
   const at = (ok) => (ps || []).filter((m, i) => one.includes(m && m._lo) && ok(m._lo)).map(pgUrl).filter(Boolean);
   if (vn[top] * 2 > xs.length) return { lo: Number(top), hi: Number(top), cur, list: true, us: at((o) => o.cur === cur && o.p === Number(top)) };
   return { lo: Math.min(...xs), hi: Math.max(...xs), cur, list: true, us: at((o) => o.cur === cur && xs.includes(o.p)) };
@@ -6373,7 +6373,7 @@ export const productMerge = (items, score = []) => {
   for (const p of [lead, ...same.filter((x) => x !== lead)]) for (const [k, v] of p.specs) if (specs.length < 10 && !specs.some(([a]) => a.toLowerCase() === k.toLowerCase())) { specs.push([k, v]); su[k] = [pgUrl(p)]; }
   const relP = same.filter((p) => p.rel).sort((a, b) => Date.parse(a.rel) - Date.parse(b.rel))[0];
   const brandP = lead.brand ? lead : best;
-  // task 41 (Round 2 rule 13): u = each fact's source pages (result URLs), so a tap on the fact lights that result
+  // (Round 2 rule 13): u = each fact's source pages (result URLs), so a tap on the fact lights that result
   const price = maker ? listPrice(maker) : shopPrice(same);
   const u = { Price: price && price.us, Rating: rated && [pgUrl(rated)], Released: relP && [pgUrl(relP)], "Made by": brandP.brand && [pgUrl(brandP)], ...su };
   for (const k of Object.keys(u)) if (!u[k] || !u[k].length) delete u[k];
@@ -6400,7 +6400,7 @@ const pageHtml = async (u, check = publicUrl, t = "") => {
 const _prod = new Lru(300);
 // urls: the top result pages in order (up to 10; titles[i] = result i's title, for the robot-check rule): the first 6
 // whose hosts aren't being skipped for blocking are read, so a blocked store's place goes to the next result
-// v213 (task 19): the results no longer wait for this (server/11 ctResults), so the page's own ask (its top 6, a
+// the results no longer wait for this (server/11 ctResults), so the page's own ask (its top 6, a
 // different list) comes while the results hook's run for the same search is still reading pages: it gets that run
 // (same search within 2 min, its pages among that run's) instead of reading the same pages a second time
 const _prodQ = new Lru(200);
@@ -6418,12 +6418,12 @@ export const productFor = async (q, urls, check = publicUrl, titles = []) => {
 const LD_KINDS = { recipe: "recipe", movie: "film" };
 const LDQ = new Lru(300);
 export const ldFor = (q) => LDQ.get(String(q || "").toLowerCase()) || null;
-// Round 5 recipes (task 85, SPEC.md Category cards 11): an "x recipe" search compares recipes, not one recipe's facts: up to 3
+// Round 5 recipes (SPEC.md Category cards 11): an "x recipe" search compares recipes, not one recipe's facts: up to 3
 // of the top pages' own Recipe data, in the results' order, each with at least a rating, time or calories. Under 2
 // there is nothing to compare: no card. Every such search counted in WHY.rcp (kill signal: < 70% give a list).
 export const recipeRow = (d, u, drinkQ) => {
   if (!d || d.kind !== "recipe" || !d.title) return null;
-  if (d.drink || drinkQ) { // task 99: a drink leads with what goes in (amounts kept) and one line of method; no time, serves or rating
+  if (d.drink || drinkQ) { // a drink leads with what goes in (amounts kept) and one line of method; no time, serves or rating
     const ing = ((d.lists || []).find((l) => l.label === "ingredients") || { items: [] }).items.slice(0, 8).map((x) => String(x).slice(0, 80));
     const st = ((d.lists || []).find((l) => l.label === "steps") || { items: [] }).items[0] || "";
     const m = (/^.*?[.!?](?=\s|$)/.exec(st) || [st])[0].slice(0, 160);
@@ -6434,7 +6434,7 @@ export const recipeRow = (d, u, drinkQ) => {
 };
 export const recipeList = (rows) => { const list = rows.filter(Boolean).slice(0, 3); return list.length >= (list.some((x) => x.drink) ? 1 : 2) ? { kind: "recipes", list } : null; };
 const RST = { n: 0, ok: 0 };
-// Round 5 films (task 85, SPEC.md Category cards 13): the film card's "Ratings" fact "8.1 IMDb · 93% RT · 74 Metacritic", each
+// Round 5 films (SPEC.md Category cards 13): the film card's "Ratings" fact "8.1 IMDb · 93% RT · 74 Metacritic", each
 // number off that site's own result page (its Movie/TVSeries aggregateRating, shown as the site shows it: IMDb /10, RT %,
 // Metacritic /100). A site not in the results, blocked or without the data drops out of the line; none = no fact.
 const FILM_SITES = [["imdb.com", "IMDb", ""], ["rottentomatoes.com", "RT", "%"], ["metacritic.com", "Metacritic", ""]];
@@ -6461,13 +6461,13 @@ const productRun = async (q, urls, check, key, titles = []) => {
     const pg = await pageHtml(x.u, check, x.t).catch(() => null);
     if (pg && pg.blocked) { lost = true; lostH.push(x.h); return null; }
     const p = pg ? productFrom(pg.html, pg.url) : null;
-    if (p) p.ru = x.u; // task 41 rule 13: the result it came from (pg.url may be a redirect's end)
+    if (p) p.ru = x.u; // the result it came from (pg.url may be a redirect's end)
     if (p) { PROD_H.add(x.h); if (PROD_H.size > 2000) PROD_H.delete(PROD_H.values().next().value); }
     if (pg && pg.html) try { frs[us.indexOf(x)] = filmRating(pg.html, x.h); } catch {}
     if (pg && pg.html && (!p || rcp)) try { const d = qvFrom(pg.html, pg.url); if (rcp) rcs[us.indexOf(x)] = recipeRow(d, x.u, DRINK_RE.test(q)); if (!p && d && LD_KINDS[d.kind] && d.title && d.facts.length >= 2) lds[us.indexOf(x)] = { kind: d.kind, title: d.title, facts: d.facts.slice(0, 8), url: pg.url, ru: x.u }; } catch {}
     return p;
   }));
-  // v220 (NEXT task 21): the first top page (in the results' order) whose JSON-LD names its kind (a recipe, film, book,
+  // the first top page (in the results' order) whose JSON-LD names its kind (a recipe, film, book,
   // app, shop...) gives that kind's card, structured, with the results (no model): page/10 prodCard -> CT.ldGlance
   const ld = lds.find(Boolean) || null, many = rcp ? recipeList(rcs) : null;
   if (ld && ld.kind === "movie") {
@@ -6486,7 +6486,7 @@ const productRun = async (q, urls, check, key, titles = []) => {
     const j = await vis("/rank", { q, docs: got.map((p) => [p.brand, p.name].filter(Boolean).join(" ")) }, 2000);
     v = productMerge(got, j && Array.isArray(j.s) ? j.s : got.map((_, i) => -i));
   }
-  // task 249: the page product cards count in the feed's fill too (kind "product page": which fields the pages gave)
+  // the page product cards count in the feed's fill too (kind "product page": which fields the pages gave)
   if (v && !probeKind(q)) try { fillAdd("s", "product page", [v.price && { k: "Price", v: 1 }, v.rating && { k: "Rating", v: 1 }, v.rel && { k: "Released", v: 1 }, v.brand && { k: "Made by", v: 1 }, ...v.specs.map((x) => ({ k: x[0], v: 1 }))].filter(Boolean)); } catch {}
   const two = !!v && (v.price ? 1 : 0) + (v.rating ? 1 : 0) + v.specs.length + (v.rel ? 1 : 0) >= 2;
   const pk = probeKind(q), C = pk === "probe" ? PBP : PB;
@@ -6520,7 +6520,7 @@ export const starsFor = async (urls, check = publicUrl) => {
 };
 
 
-// ===== Glance card source for software (v104): a top result that IS a repo (task 348: packages and papers were cut) =====
+// ===== Glance card source for software: a top result that IS a repo (packages and papers were cut) =====
 // The top results decide (the search is about that thing when its own page ranks there); one API call each, cached
 // like every card. -> {name, what, facts: [{k, v}], act: {t, u}, src: {t, u}} or null
 export const srcKind = (u) => {
@@ -6540,7 +6540,7 @@ export const srcCard = (kind, id, j, extra = {}, now = Date.now()) => {
 const _src = new Lru(300);
 export const srcFor = async (urls) => {
   // Only when the top result itself is a repo/package/paper: then that is what the search is about. When another page
-  // ranks first (the product's own site for "tailscale"), the search is about that, not its code (v111: the
+  // ranks first (the product's own site for "tailscale"), the search is about that, not its code (the
   // tailscale/tailscale repo card showed for a plain "tailscale")
   const hit = srcKind(urls[0] || "");
   if (!hit) return null;
@@ -6559,7 +6559,7 @@ export const srcFor = async (urls) => {
 // eclipses), a country and year (Nager.Date), a month and day (Wikipedia's on-this-day feed). answers/12b-cal.js
 // calQuery picks the search, calAnswer draws the card from what calFor returns. Replies are kept a while (sun 6 h, the
 // rest a day; Nager.Date's country list 30 days). Counted in WHY.cal.
-// Task 347: a holiday Nager.Date lists per region but that holds in every region it names anywhere that year is nationwide
+// a holiday Nager.Date lists per region but that holds in every region it names anywhere that year is nationwide
 // (the UK's New Year's Day: England, Wales, Scotland and Northern Ireland, global false); one that holds in over half of
 // them is shown with the few regions it is (not) in, named by Wikidata (ISO 3166-2 code, P300; names down = left out).
 // People born or died on a day: most known first, by the number of languages their Wikipedia page is in (Wikidata
@@ -6682,7 +6682,7 @@ export const calFor = async (cq, o = {}, now = Date.now()) => {
   return null;
 };
 export const _calReset = () => _cal.clear(); // tests
-// ----- server/05-cst.js: physical constants (task 336): NIST's CODATA listing, looked up live when searched -----
+// ----- server/05-cst.js: physical constants: NIST's CODATA listing, looked up live when searched -----
 // Alex 2026-12-29: no fact tables in the code; the box names its source; source down = no box. answers/12c-calc.js
 // cstQuery maps the search's words to NIST's own name of the quantity; this reads that one line of NIST's complete
 // listing (a plain text table, the same file for every constant: nothing of the search goes out) and cstAnswer draws
@@ -6714,7 +6714,7 @@ export const cstFor = async (cq, now = Date.now()) => {
   return _cst.tb[cq.n] || why("cst", `not in the listing: ${cq.n}`);
 };
 export const _cstReset = () => { _cst = null; }; // tests
-// ----- server/05-dict.js: dictionary card data (Round 5 5.1.9, task 85): the word -> Wiktionary, cached forever -----
+// ----- server/05-dict.js: dictionary card data (Round 5 5.1.9): the word -> Wiktionary, cached forever -----
 // SPEC.md Category cards 9 + the 2026-12-07 rule (only on a search that asks about the word: core dictAsk + answers
 // dictQuery decide that on the page; only the word comes here). Meanings + examples from Wiktionary's REST
 // definitions (no key); IPA, the audio file's name and synonyms from the same page's English wikitext (the REST
@@ -6838,7 +6838,7 @@ export const dictAudio = async (file) => {
   }
   return null;
 };
-// ----- server/05-food.js: food calories and nutrients (task 332): USDA FoodData Central, looked up live -----
+// ----- server/05-food.js: food calories and nutrients: USDA FoodData Central, looked up live -----
 // Alex 2026-12-29: no fact tables in the code; a fact is looked up live at a named official source when searched and the
 // box names it; source down = no box. Only the food's words go out (with the public DEMO_KEY), one SR Legacy search a food
 // (+ its portions when one food is asked about). Only an exact generic food is answered: the entry's name starts with the
@@ -6846,7 +6846,7 @@ export const dictAudio = async (file) => {
 // baby food or a dried/canned/cooked form. DEMO_KEY allows few asks (USDA: 30 an hour, 50 a day; the reply's header said
 // 10 an hour on 2026-12-30), so answers are kept 30 days (USDA's SR Legacy no longer changes), "no such food" 7 days,
 // asks are counted under both caps, and a refusal (429) stops asking for an hour. Counted in WHY.food.
-// Task 347: everyday foods USDA keeps only by kind or as eaten (rice, bread, milk, tomato, bell pepper) have no plain raw
+// everyday foods USDA keeps only by kind or as eaten (rice, bread, milk, tomato, bell pepper) have no plain raw
 // SR Legacy entry; then the food is looked up in USDA's survey foods (FNDDS, what people eat), whose entry named only by the
 // food with "raw" or USDA's own "not further specified" mark (NFS, "NS as to ...") is the food as people mean it; the card
 // names what it is made of ("Rice, white, cooked"). The weekly answer-box check (server/21d-exam) may use 3 asks a day.
@@ -6858,7 +6858,7 @@ const fdcWords = (s) => String(s || "").toLowerCase().replace(/\([^)]*\)/g, " ")
 const FDC_FORM = /^(?:babyfood|dried|dehydrated|canned|frozen|juice|juiced|sweetened|breaded|added|fried|stewed|boiled|microwave|microwaved|braised|cooked|roasted|grilled|baked|without|powder|mix|prepared|enriched|salted|pickled|candied|cured|smoked|solution|chip|sauce|spread|drink|beverage|dessert|pie|fast|imitation|substitute)$/;
 // a segment naming only a part people don't mean by the food ("Potatoes, raw, skin"), or the plain food itself
 const FDC_PART = /^(?:skin|skin only|peel|seeds?|separable fat|giblets|leaves|stems?)$/, FDC_PLAIN = /^(?:raw|whole|fresh|all .*)$/;
-// right after the food's name, not a kind of it (task 354): the whole food as eaten ("Potatoes, flesh and skin", "Cucumber,
+// right after the food's name, not a kind of it: the whole food as eaten ("Potatoes, flesh and skin", "Cucumber,
 // with peel") and USDA's own default class of a meat ("Chicken, broilers or fryers", which the box's name drops too)
 const FDC_WHOLE = /^(?:with (?:skin|peel)|flesh and skin)$/, FDC_DEFAULT = /^broilers? or fryers$/i;
 // The search's food words + USDA's search rows -> the one exact generic entry, or null
@@ -6875,7 +6875,7 @@ export const foodPick = (name, foods) => {
     if (!head.length || head.some((w) => !qs.has(w)) || q.some((w) => !all.includes(w))) continue;
     if (all.some((w) => !qs.has(w) && FDC_FORM.test(w)) || segs.some((x) => FDC_PART.test(x))) continue;
     // anything right after the food's name but its plain form is a kind of it ("Pepper, banana", "Lettuce, red leaf",
-    // "Lettuce, iceberg (includes ...)"): one kind is not the food people mean (task 354: "lettuce" showed red leaf), so
+    // "Lettuce, iceberg (includes ...)"): one kind is not the food people mean ("lettuce" showed red leaf), so
     // no SR entry; the survey foods' plain one ("Lettuce, raw") is asked next, else no box. The whole food as eaten and USDA's
     // default class of a meat are not kinds (FDC_WHOLE, FDC_DEFAULT).
     if (segs[1] && !FDC_PLAIN.test(segs[1]) && !FDC_WHOLE.test(segs[1]) && !FDC_DEFAULT.test(segs[1]) && !fdcWords(segs[1]).every((w) => qs.has(w))) continue;
@@ -6928,7 +6928,7 @@ export const foodNutr = (f) => {
   return n;
 };
 // a food's portions -> the one a person means by "a banana": "medium", else one named by the food's own word ("breast")
-// (task 347: a survey food's "1 whole" / "1 regular" is that too: "1 plum tomato" is one kind's)
+// (a survey food's "1 whole" / "1 regular" is that too: "1 plum tomato" is one kind's)
 export const foodPortion = (portions, name, survey = false) => {
   const q = fdcWords(name), ps = (Array.isArray(portions) ? portions : []).filter((p) => p && p.gramWeight > 0 && p.amount > 0 && typeof p.modifier === "string");
   const t = (p) => p.modifier.replace(/\s*\([^)]*\)/g, "").replace(/\s*\d+(?:-\d+\/\d+)?"[^,]*/g, "").split(",")[0].trim();
@@ -7081,7 +7081,7 @@ export const sportsFor = async (q, now = Date.now()) => {
     const evs = r.status === 200 ? JSON.parse(r.text).events : null;
     const ev = evs ? pickGame(evs, now) : null;
     let g = ev && espnGame(ev, _sign);
-    // Round 5 sports (task 85): the day's scoreboard for a live or just-finished game (line score, last play)
+    // Round 5 sports: the day's scoreboard for a live or just-finished game (line score, last play)
     let board = "";
     if (g && g.id && (g.state === "in" || (g.state === "post" && now - Date.parse(g.date) < 30 * 3600000))) {
       const b = await net(`${ESPN}/${t.league}/scoreboard?dates=${etDay(Date.parse(g.date))}`, { timeout: 2500, max: 8_000_000, accept: "application/json", headers: QV_UA, imp: true });
@@ -7101,13 +7101,13 @@ export const sportsFor = async (q, now = Date.now()) => {
 };
 
 // ===== Is the AI on? (so the page reserves the AI spot only when an answer can come) =====
-// Task 132: our own models only (Settings aiBase + aiModel, or ct-vision's chat model): ai-summary's settings are no
+// our own models only (Settings aiBase + aiModel, or ct-vision's chat model): ai-summary's settings are no
 // longer read (safeoff.js switches it off; its panel isn't the AI spot's text any more). Only yes/no leaves the server.
 export const aiStatus = () => { const model = !!(AICL.base && AICL.model); return { on: model, model }; };
-// v172: ct-vision's own chat model answers too (server/08a aiAsk, server/11 /aiw), so the AI isn't "off"
+// ct-vision's own chat model answers too (server/08a aiAsk, server/11 /aiw), so the AI isn't "off"
 export const aiWith = (st, chat = visChatName) => { const m = st.model || !!chat(); return { ...st, on: m, model: m }; };
 
-// ----- server/05-stk.js: stock / index / crypto card data (Round 5 5.1.1, task 85): name -> symbol on this server, Yahoo chart -----
+// ----- server/05-stk.js: stock / index / crypto card data (Round 5 5.1.1): name -> symbol on this server, Yahoo chart -----
 // SPEC.md Category cards 1 + V5: the words ("apple", "aapl", "dow", "bitcoin") are resolved HERE: company names from
 // Nasdaq Trader's symbol directory (every US-listed security, no key, downloaded once and kept a week in the data
 // dir), indices and coins from the short lists below. Only the symbol goes to Yahoo's chart JSON (no key, like ESPN).
@@ -7282,7 +7282,7 @@ export const stkFor = async (words, r = "1d", now = Date.now()) => {
   if (s) { const v = { at: now, ...s }; _stk.set(key, v); return { ...at, ...v, name: at.name || s.name }; }
   return hit ? { ...at, ...hit, name: at.name || hit.name } : null; // Yahoo down: the last answer, with its own time
 };
-// ----- server/05-wx.js: weather card data (Round 5, task 85): place -> position on this server, Open-Meteo forecast -----
+// ----- server/05-wx.js: weather card data (Round 5): place -> position on this server, Open-Meteo forecast -----
 // SPEC.md Category cards 2 + V5: the place word is resolved HERE from GeoNames' cities file (cities over 15,000 people,
 // downloaded once, kept in the data dir, refreshed monthly); Open-Meteo's geocoder only for a place not in it (then
 // kept forever in wx-geo.json). Only a position rounded to 0.1° (~10 km) goes to Open-Meteo; replies are cached per
@@ -7436,7 +7436,7 @@ let AUTO = null;
 const readAuto = () => { if (AUTO) return AUTO; try { const j = JSON.parse(fs.readFileSync(autoFile(), "utf8")); AUTO = j && typeof j === "object" && !Array.isArray(j) ? j : {}; } catch { AUTO = {}; } return AUTO; };
 const autoList = () => Object.keys(readAuto()).filter((d) => AUTO[d].auto && !AUTO[d].off).sort();
 let _seoHour = 0, _seoCount = 0;
-// v166 (M3b): recent appearances weigh more, at a forgetting rate learned from your own data: every site keeps its
+// (M3b): recent appearances weigh more, at a forgetting rate learned from your own data: every site keeps its
 // counts under each rate in SEO_RATES (1 = never forget); before an appearance updates them, each rate is scored on how
 // well it predicted that appearance's sign (log predictive, uniform Beta prior). The rate that predicts best decides.
 // Self-reversing: an auto-Lowered site whose verdict falls below the bar goes back to Normal (and can earn Lower again).
@@ -7466,9 +7466,9 @@ export const seoReport = (raw) => queueSites(async () => {
   const mine = lists ? sitesFromLists(lists.domainBlockList, lists.domainScoreList) : {};
   const A = readAuto(), delta = {};
   let gave = false;
-  // v156: counts kept before then included the cut "AI wording" sign: start every site's count over once, and give
+  // counts kept before then included the cut "AI wording" sign: start every site's count over once, and give
   // back sites it lowered (they re-earn Lower from the signs left). Sites you set or switched off are untouched.
-  // v166: the same once more (the bait phrases and essay-site list are gone; the model's judgment replaces them).
+  // the same once more (the bait phrases and essay-site list are gone; the model's judgment replaces them).
   if (A._v !== 3 && lists) {
     const back = Object.keys(A).filter((d) => A[d] && A[d].auto && !A[d].off && mine[d] === "lower");
     for (const d of Object.keys(A)) if (d[0] !== "_" && A[d] && typeof A[d] === "object" && !A[d].off) A[d] = { seen: 0, hits: 0 };
@@ -7497,7 +7497,7 @@ export const seoReport = (raw) => queueSites(async () => {
   fs.writeFileSync(autoFile(), JSON.stringify(A));
   if ((Object.keys(delta).length || gave) && dg) { const now = await dg.readDomainLists(); await showSites(dg, sitesFromLists(now.domainBlockList, now.domainScoreList)); }
 });
-// v183: the reranker's per-result SEO judgment is gone (CUTS.md). Task 143 (SA20): the idle page-kind shadow (M6:
+// the reranker's per-result SEO judgment is gone (CUTS.md). the idle page-kind shadow (M6:
 // 7 /rank calls per 32 results, counts only in status `kind`) went too; the kind question stays with 13-eval's public
 // labeled set. SEO_BUSY: nothing idle (lists, eval, probes) runs while a search is being answered.
 let SEO_BUSY = 0;
@@ -7534,19 +7534,19 @@ export const seoGiveBack = () => queueSites(async () => {
   AUTO = {};
   try { fs.rmSync(autoFile(), { force: true }); } catch {}
 });
-// ===== v185: the public anti-SEO lists Lower listed sites at once (the user, 2026-12-04) =====
+// ===== the public anti-SEO lists Lower listed sites at once (the user, 2026-12-04) =====
 // Three curated public lists, in uBlacklist format: popcar2's BadWebsiteBlocklist (spam, misleading and copycat sites),
 // agsimmons' AI Content Blocklist and laylavish's HUGE AI Blocklist. A result whose site (or a parent domain) is on any
 // of them goes below the unlisted results of its page, in Google's order otherwise (server/11 googleLead, the same tier
 // as a site you Lowered); never hidden, no badge, nothing personal (works with Personalized results off). A site you
 // Prefer stays preferred. Checked once a day at idle; downloaded again only when changed (ETag); a list that suddenly
 // parses to under half its last size is kept as it was. Kept in seo-lists.json.
-// Task 91 (ANTISEO.md): plus dev copycat lists (arosh x2, quenhus) and fmhy's unsafe sites. laylavish's is a list of AI
+// (ANTISEO.md): plus dev copycat lists (arosh x2, quenhus) and fmhy's unsafe sites. laylavish's is a list of AI
 // PICTURE sources (whole openai.com, claude.ai, huggingface.co on it): the Images tab only. A site the search names is
 // never lowered by a list (server/11 leadScore).
 // Not built: a learned score for unlisted sites. At the measured base rate (6 listed sites of 4,353 in
 // 300 public searches) 95% precision needs a likelihood ratio near 14,000, and no held-out test on a few thousand
-// normal sites can show more than ~1,500. (The re-check of that arithmetic on each refresh, seoListBase, went in task 143.)
+// normal sites can show more than ~1,500.
 export const SEO_LIST_URLS = [
   "https://raw.githubusercontent.com/popcar2/BadWebsiteBlocklist/refs/heads/main/uBlacklist.txt",
   "https://raw.githubusercontent.com/agsimmons/ai-content-blocklist/refs/heads/main/uBlacklist.txt",
@@ -7567,7 +7567,7 @@ export const seoRules = (text) => {
   for (const raw of String(text || "").split("\n")) {
     const m = /^\*:\/\/(\*\.)?([a-z0-9.-]+\.[a-z0-9-]{2,})(\/\S*)?(?:\s+#.*)?$/i.exec(raw.trim());
     if (!m) continue;
-    // The whole path is kept: cutting it at its first "*" turned "/*/blog/*" into all of the site (task 91)
+    // The whole path is kept: cutting it at its first "*" turned "/*/blog/*" into all of the site
     const path = (m[3] || "").replace(/\*+$/, ""), h = m[2].toLowerCase().replace(/^www\./, ""), p = path === "/" ? "" : path, k = `${h}|${p}|${m[1] ? 1 : 0}`;
     if (plainHost(h) && !seen.has(k)) { seen.add(k); out.push([h, m[1] ? 1 : 0, p]); }
   }
@@ -7728,7 +7728,7 @@ const save = () => {
 const SYMSPELL = "https://raw.githubusercontent.com/wolfgarbe/SymSpell/master/SymSpell";
 const DATA_FILES = [["words.txt", `${SYMSPELL}/frequency_dictionary_en_82_765.txt`, 50000], ["pairs.txt", `${SYMSPELL}/frequency_bigramdictionary_en_243_342.txt`, 200000]];
 // Everyday words that list lacks (it holds British spellings only, and nothing newer than its books): American
-// spellings and today's things, by how common they are. Without them "jewelrybox" or "gpucooler" can't be read (task 163)
+// spellings and today's things, by how common they are. Without them "jewelrybox" or "gpucooler" can't be read
 const MORE = [[3e7, "color colors favorite favorites center centers theater theaters neighbor neighbors neighborhood jewelry airplane airplanes aluminum catalog gray fiber fibers harbor humor labor flavor flavors armor tumor diarrhea pediatric whiskey mustache donut donuts traveling traveler organizer organizers cozy chili pajamas specialty analyze mom moms mens womens tonights todays diy bbq usa"],
   [1e7, "gps usb hdmi dvd dvds lcd led cpu gpu ssd pcb suv suvs atv rgb nfc vpn pdf html css sql api seo url ios xbox iphone ipad macbook imac airpods airtag android wifi bluetooth smartphone smartphones smartwatch ebook ebooks podcast podcasts hashtag emoji emojis selfie blog vlog playstation nintendo minecraft roblox fortnite youtube instagram facebook tiktok reddit netflix spotify airbnb uber bitcoin crypto airfryer burrito burritos tacos taco ramen sushi smoothie avocado gluten vegan paleo keto cbd yoga pilates crossfit sunscreen moisturizer earbuds headphones backsplash countertop dishwasher nightstand xmas"]];
 const moreWords = () => { if (TOTAL) for (const [n, l] of MORE) for (const w of l.split(" ")) if (!WORDS.has(w)) WORDS.set(w, n); };
@@ -7896,7 +7896,7 @@ const suggestions0 = async (key) => {
 
 const skip = (qn) => qn.length < 3 || qn.length > 80 || /["!:\/\\@#]|https?|(^| )-\S|^[\d\s.,+\-*x^%()=]+$/.test(qn);
 
-// task 251: a fix never brings a plural (or a singular) that wasn't typed: a word the typed one only reaches through its
+// a fix never brings a plural (or a singular) that wasn't typed: a word the typed one only reaches through its
 // ending ("acount" -> "accounts") is that word in the typed number, when English has it ("account")
 const numAsTyped = (w, c) => {
   if (!w || !c || w === c || /\d/.test(c)) return c;
@@ -7914,13 +7914,13 @@ const bingFix = (qn, sl) => {
     const w = s.split(" ");
     for (const k of [qw.length - 1, qw.length, qw.length + 1]) {
       if (k < 1 || k > w.length) continue;
-      // task 251: a word keeps the number it was typed in ("bank acount" is not "bank accounts" because people search that)
+      // a word keeps the number it was typed in ("bank acount" is not "bank accounts" because people search that)
       const cw = w.slice(0, k).map((x, i) => (k === qw.length ? numAsTyped(qw[i], x) : x)), cand = cw.join(" "), cs = cand.replace(/ /g, "");
       if (cand === qn) continue;
-      // v276 (task 73d): a word you kept with "Search instead" (Personalized results on) is never changed, by any opinion
+      // (task 73d): a word you kept with "Search instead" (Personalized results on) is never changed, by any opinion
       if (qw.some((x) => learned.keep[x] && !cw.includes(x))) continue;
       const joined = cs === qs;
-      // task 255: a changed word that is another real word, further from the typed one than a real word one edit away
+      // a changed word that is another real word, further from the typed one than a real word one edit away
       // ("recieve" -> "receiver" while "receive" is one swap away), never wins: the closer word is the slip's fix
       if (!joined && cw.length === qw.length && qw.some((x, p) => x !== cw[p] && x.length >= 4 && /^[a-z]+$/.test(x) && !WORDS.has(x) && !isName(x) && dist(x, cw[p]) > 1 && WORDS.has(cw[p]) && [...edits(x)].some((z) => WORDS.has(z) && z !== cw[p] && (WORDS.get(z) || 0) >= 1000))) continue;
       const qOnly = qw.filter((x) => !cw.includes(x)), cOnly = cw.filter((x) => !qw.includes(x));
@@ -7967,7 +7967,7 @@ const byLen = () => {
   return _byLen;
 };
 // Which letters a word has, as bits: one edit changes at most two of them, so a word differing in more than four can't
-// be two edits away. Checked before the distance (task 163: 40-90 ms a word -> a few)
+// be two edits away. Checked before the distance (40-90 ms a word -> a few)
 let _byMask = new Map();
 const maskOf = (w) => { let m = 0; for (let i = 0; i < w.length; i++) { const c = w.charCodeAt(i) - 97; if (c >= 0 && c < 26) m |= 1 << c; } return m; };
 const bits = (x) => { x -= (x >>> 1) & 0x55555555; x = (x & 0x33333333) + ((x >>> 2) & 0x33333333); return (((x + (x >>> 4)) & 0x0f0f0f0f) * 0x01010101) >>> 24; };
@@ -8017,7 +8017,7 @@ const slip = (a, b) => {
   const p = keyAt[x], q = keyAt[y];
   return !!(p && q && Math.abs(p[0] - q[0]) <= 1.5 && Math.abs(p[1] - q[1]) <= 1);
 };
-// ===== One reading of the whole search (task 163, Alex: "lock in for the fixing spaces") =====
+// ===== One reading of the whole search (Alex: "lock in for the fixing spaces") =====
 // Every word no list knows gets all its likely readings at once: where the missing spaces go (up to 5 words) x how
 // each part is spelled (right, an everyday informal form, one or two letters off, by sound) x its form (plural,
 // possessive, -ing/-ed of a known word). Each is scored as log10 of how likely it is to be meant and typed that way:
@@ -8145,8 +8145,8 @@ const localFix = (qn, extra) => {
   const words = [];
   for (const w of qn.split(" ")) {
     const prev = words[words.length - 1], j = prev + w;
-    // v276 (task 73b): or when the first half is no word at all and the joined one is ("ipho ne 15" -> "iphone 15")
-    // (task 163: never a prefix, "multi stage", nor a small word taken into a name, "chick fil a")
+    // (task 73b): or when the first half is no word at all and the joined one is ("ipho ne 15" -> "iphone 15")
+    // (never a prefix, "multi stage", nor a small word taken into a name, "chick fil a")
     const apart = /^(?:multi|semi|anti|auto|mini|non|pre|post)$/.test(prev || "") || (isFunc(w) && (WORDS.get(j) || 0) < 1000000);
     const half = prev && !WORDS.has(prev) && !isName(prev) && !learned.keep[prev] && (!WORDS.has(w) || w.length <= 2) && ((WORDS.get(j) || 0) >= 10000 || extra.has(j));
     if (prev && !apart && !/\d/.test(j) && (half || ((WORDS.get(j) || 0) >= 100000 && !(WORDS.has(prev) && WORDS.has(w) && (PAIRS.get(`${prev} ${w}`) || 0) > 0)))) words[words.length - 1] = j;
@@ -8159,7 +8159,7 @@ const localFix = (qn, extra) => {
     const prev = i ? out[i - 1] : "", next = words[i + 1] || "";
     if (/\d/.test(w) || /^\W+$/.test(w)) return w;
     if (learned.fix[w]) return learned.fix[w];
-    // Task 163: a word only Wikipedia's titles hold (they hold common misspellings and joined words too) stays as typed,
+    // a word only Wikipedia's titles hold (they hold common misspellings and joined words too) stays as typed,
     // but its other readings go along: the results decide
     if (isName(w) && !WORDS.has(w) && !mine(w) && !TREND.has(w) && !learned.keep[w] && !((learned.cap && learned.cap[w]) >= 2) && !formOf(w, known0)) { const c = (reads.get(i) || []).slice(0, 4).map((x) => x.t); if (c.length) unknown.push({ w, c }); return w; }
     if (isName(w)) return w;
@@ -8204,11 +8204,11 @@ const localFix = (qn, extra) => {
     // Stuck keys ("bllendderr" -> "blender")
     const once = w.replace(/(.)\1+/g, "$1");
     if (once !== w && once.length >= 3) { if (known(once)) consider(once, -0.5, 1); for (const c of edits(once)) if (known(c)) consider(c, -1, 2); }
-    // Words typed as one, in any spelling (task 163): the readings of the whole search, best first (readings above).
+    // Words typed as one, in any spelling: the readings of the whole search, best first (readings above).
     // Sure only when nothing but the space is missing and English (or your results) puts the parts side by side
     const rd = reads.get(i) || [];
     for (const x of rd) if (x.t.includes(" ")) { const ps = x.t.split(" "), ok = x.k === 0 && ps.every((y, k) => !k || pair(ps[k - 1], y) > 0); consider(x.t, ok ? 2 : -1.5, x.k === 0 && ok ? 1 : 2); }
-    // v276 (task 73a): spelled by sound ("fonetic", "sikology", "fizzics"): sound-alike words always join the
+    // (task 73a): spelled by sound ("fonetic", "sikology", "fizzics"): sound-alike words always join the
     // candidates, and a closest-in-letters word they don't back is never fixed before searching ("sikology" is not "biology")
     const snd = soundAlike(w);
     if (!scored.size) { if (snd.length) unknown.push({ w, c: snd }); return w; }
@@ -8254,7 +8254,7 @@ const soundAlike = (w) => {
   }
   return (SOUND.get(sk(w)) || []).filter((x) => dist(w, x) <= Math.max(3, Math.ceil(w.length / 2))).sort((a, b) => WORDS.get(b) - WORDS.get(a)).slice(0, 6);
 };
-// v276 (task 73c): real words in the wrong place ("their is a problem", "loose weight", "where to by shoes", "form here
+// (task 73c): real words in the wrong place ("their is a problem", "loose weight", "where to by shoes", "form here
 // to there"). Each word is tried against the words it is commonly confused with, and the WHOLE search is scored: how
 // well every neighbouring pair reads as English. gain = how many times (log10) better the best one-word swap reads
 const CONF = (() => {
@@ -8286,7 +8286,7 @@ const WH2 = /^(what|how|why|when|where|who|which) (?!(is|are|was|were|do|does|di
 const broken = (s) => WH2.test(s);
 const questions = async (q) => {
   const qn = norm(q);
-  // v256 (task 58 ⚑ "Why is it called tailgating?" on "why is it called <product>"): only the search's content words
+  // ("Why is it called tailgating?" on "why is it called <product>"): only the search's content words
   // count (core relWords drops a question's frame: why, is, it, called), matched as words, not inside other words
   const want = relWords(qn);
   const lists = await Promise.all(["", "what ", "what is ", "what does ", "how ", "how to ", "how do ", "why ", "who is ", "when ", "is ", "can "].map((p) => suggestions(p + qn)));
@@ -8332,7 +8332,7 @@ export const forceFix = (qn, fix) => {
   // is offered ("Did you mean") and the results decide: meantSwap switches only when they're about the other word
   const far = (x, y) => !y || dist(x, y) > 1 || !slip(x, y);
   const unsure = qw.length === bw.length && qw.some((x, i) => x !== bw[i] && !/\d/.test(x) && (mash(x) || far(x, bw[i]) || (x.length <= 5 && (x.length !== bw[i].length || !slip(x, bw[i])))));
-  // Task 140 (d) ⚑ ("for real we gotta rethink the autocorrect thing": a right search lost a word): fewer words was
+  // (d) ⚑ ("for real we gotta rethink the autocorrect thing": a right search lost a word): fewer words was
   // always forced. Now a join is forced only when a half is no word at all ("blen der" -> "blender"); two real words
   // or names ("sun day", a brand's two words) are only offered, and a word gone with no join to explain it never forces.
   if (bw.length < qw.length) {
@@ -8363,7 +8363,7 @@ const check0 = async (q) => {
     if (b) r = { fix: b, words: [], via: "bing-suggest" };
     else {
       r = localFix(qn, new Set(sl.flatMap((s) => s.split(" ")))); r.via = "local";
-      // Task 140 (d): a word the web knows as a search of its own (a brand, a product) is never rewritten by the word
+      // (d): a word the web knows as a search of its own (a brand, a product) is never rewritten by the word
       // lists before searching: the change is only offered ("Did you mean"), and the results decide (meantSwap)
       if (r.fix) {
         const fw = new Set(r.fix.split(" ")), gone = qn.split(" ").filter((w) => w.length >= 3 && !/\d/.test(w) && !fw.has(w)).slice(0, 3);
@@ -8376,7 +8376,7 @@ const check0 = async (q) => {
   // Sure enough to change the search only for clear slips. A short word changed by an added or missing letter
   // ("mx" -> "max") or a key-mash ("dfsdf") could be meant, so it's searched as typed with "Did you mean" instead
   if (r.fix && r.fix !== qn && !forceFix(qn, r.fix)) r = { fix: null, words: r.words || [], dym: r.fix, via: r.via };
-  // Task 149 (Alex 2026-12-19, autocorrect rethink option 1): the typed search is replaced before searching only on a
+  // (Alex 2026-12-19, autocorrect rethink option 1): the typed search is replaced before searching only on a
   // strong signal: the suggestion engines agree with the fix (their own suggestion is the fix: bing-suggest; they know
   // the slip-free spelling and not the typed one: web-slip; or they know the fixed search as one people type: checked
   // here for a word-list fix). A word-list fix the engines don't back is searched as typed with "Did you mean", and
@@ -8401,7 +8401,7 @@ const check0 = async (q) => {
 };
 export const _typoCheck = (q) => check(q); // tests
 
-// ===== v272: keyboard slips the web knows (⚑ 1796881522305: an app name with one stray key, and the results were pages about
+// ===== keyboard slips the web knows (an app name with one stray key, and the results were pages about
 // something else entirely) =====
 // A word no list knows (not English, not a name, not from your results, not in the search's own suggestions) is
 // tried against the spellings one keyboard slip away, most likely slip first: a key pressed together with its
@@ -8445,7 +8445,7 @@ export const webSlip = async (w, sug = suggestions) => {
   _slip.set(w, r);
   return r;
 };
-// task 251 ("sikology" -> "skiology", a word no list holds): a word that sounds like an English word (soundAlike) was
+// ("sikology" -> "skiology", a word no list holds): a word that sounds like an English word (soundAlike) was
 // spelled by ear, not slipped on a key, so the web's spellings one key away are never tried for it: the word lists' readings go to the results
 const slipFix = async (qn, r, sl) => {
   if (r.fix) return r;
@@ -8461,7 +8461,7 @@ const slipFix = async (qn, r, sl) => {
   return sure ? { fix: f, words: [], via: "web-slip" } : { fix: null, words: r.words || [], dym: f, via: "web-slip" };
 };
 
-// ===== What you meant, read from the results (v189) =====
+// ===== What you meant, read from the results =====
 // The user: "can the search just understand what i mean no matter how many misspellings ... and also actual words that
 // are just niche". Google already searches what people mean (the engines' results for "grookie" or "grookeie pokemon"
 // are about Grookey), so the results are the signal, not a word list: a typed word that isn't everyday English, which
@@ -8470,7 +8470,7 @@ const slipFix = async (qn, r, sl) => {
 // with "Search instead" one tap away. A niche real word stays: when the results use it themselves, nothing changes.
 // The page-side Did-you-mean check stays for the rest. Nothing is stored: KEPT (Search instead) lives in memory.
 export const KEPT = new Set();
-export const MEANT = { n: 0, sw: 0, kept: 0, gn: 0, g: 0, gsw: 0, gk: "", loc: 0, few: 0, rd: 0 }; // g*: task 75 (Google's correction); loc/few: task 149; rd: task 163
+export const MEANT = { n: 0, sw: 0, kept: 0, gn: 0, g: 0, gsw: 0, gk: "", loc: 0, few: 0, rd: 0 }; // g*: (Google's correction); loc/few: task 149; rd: task 163
 export const keepOnce = (q) => { const qn = norm(q); if (!qn) return; KEPT.add(qn); _fix.delete(qn); READ.delete(qn); MEANT.kept++; if (KEPT.size > 300) KEPT.delete(KEPT.values().next().value); };
 const MW = (s) => String(s || "").toLowerCase().replace(/<[^>]*>/g, " ").split(/[^\p{L}\p{N}']+/u).map((x) => x.replace(/^'+|'+$/g, "").replace(/'s$/, "")).filter(Boolean);
 const nearMeant = (w, y) => {
@@ -8492,7 +8492,7 @@ export const meantFrom = (q, rs, common = meantCommon) => {
   if (docs.length < 5 || qw.length > 8) return null;
   let changed = false;
   const out = qw.map((w) => {
-    if (w.length < 4 || /[\d"]/.test(w) || common(w) || learned.keep[w]) return w; // v276: kept words stay
+    if (w.length < 4 || /[\d"]/.test(w) || common(w) || learned.keep[w]) return w; // kept words stay
     const typed = docs.filter((d) => d.has(w) || [...d].some((y) => y.replace(/ /g, "") === w)).length;
     const cnt = new Map();
     for (const d of docs) for (const y of d) { const y1 = y.replace(/ /g, ""); if (y1 !== w && nearMeant(w, y1) && !(y.includes(" ") && (y.split(" ").some((z) => z.length < 2) || (w.length - y1.length >= 3 && w.includes(y1))))) cnt.set(y, (cnt.get(y) || 0) + 1); }
@@ -8500,11 +8500,11 @@ export const meantFrom = (q, rs, common = meantCommon) => {
     for (const [y, n] of cnt) { const d = dist(w, y.replace(/ /g, "")); if (n > bn || (n === bn && d < bd)) { best = y; bn = n; bd = d; } }
     if (!best || bn < 4 || bn * 2 < docs.length || bn < 3 * typed) return w;
     changed = true;
-    return best.includes(" ") ? best : numAsTyped(w, best); // task 251: in the number it was typed in
+    return best.includes(" ") ? best : numAsTyped(w, best); // in the number it was typed in
   });
   return changed ? out.join(" ") : null;
 };
-// ===== The reading the results agree on (task 163) =====
+// ===== The reading the results agree on =====
 // meantFrom sees only words close in letters. Here every reading the typo check found (localFix `words`, its "Did you
 // mean") is held against the first results: when none of them holds the typed word but most hold all the words of one
 // reading, the engines understood it as that, so that is what was meant. Nothing is searched again (these ARE its
@@ -8550,9 +8550,9 @@ export const readMeant = (q, rs, r, info = {}) => {
 };
 // What a search was read as (a fix, a swap, or the results' reading): the AI answer's job is the same for both spellings
 export const readAs = (q) => { const k = norm(q); return KEPT.has(k) ? "" : READ.get(k) || (_fix.get(k) || {}).fix || ""; };
-// ===== Google's own correction (task 75, Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe) =====
+// ===== Google's own correction (Alex 2026-12-10: "the strongest autocorrect signal", privacy-safe) =====
 // Read from the Startpage answer degoog already fetches through WARP (server/18 hands it over): no new request, no new
-// party, never a Google suggest endpoint. SA22 (task 143): the live feed (v353: g 5 of gn 100) found it in one place
+// party, never a Google suggest endpoint. the live feed (g 5 of gn 100) found it in one place
 // only, render.presenter.regions.mainline, the block whose display_type starts "spellsuggest" (the guessing walk over
 // every key is gone). Its text fields are read and only a search close to the typed one is kept (same words but 1-3
 // changed, each close in letters or sound, or the same letters spaced differently). Status `typo`: gn = Startpage
@@ -8607,10 +8607,10 @@ export const gspPut = (q, j) => {
 };
 export const gspGet = (q) => { const x = GSP.get(norm(q)); return x && Date.now() - x.t < GSP_MS ? x.to : null; };
 export const _gspClear = () => { GSP.clear(); GSPW.clear(); }; // tests
-const GSPW = new Lru(300); // task 78: norm(search) -> why Google's correction was or wasn't used (probe m75 `gb` only)
+const GSPW = new Lru(300); // norm(search) -> why Google's correction was or wasn't used (probe m75 `gb` only)
 export const gspWhy = (q) => GSPW.get(norm(q)) || "";
 // Google's correction `to` for the search `q`, kept only when the results back it (null otherwise)
-// task 78: `out.why` says which check refused it (the probe's `gb`: docsN, spc, common:<w>, short:<w>, t<n>c<n>:<w>)
+// `out.why` says which check refused it (the probe's `gb`: docsN, spc, common:<w>, short:<w>, t<n>c<n>:<w>)
 export const gspBacked = (q, to, rs, common = meantCommon, out = {}) => {
   const qn = norm(q), docs = meantDocs(rs);
   if (!to || docs.length < 5) { out.why = `docs${docs.length}`; return null; }
@@ -8634,21 +8634,21 @@ export const gspBacked = (q, to, rs, common = meantCommon, out = {}) => {
     if (common(a[i])) { out.why = `common:${a[i].slice(0, 20)}`; return null; } // a word the web knows as typed stays
     const tn = has(a[i]);
     let cn = has(b[i]);
-    // task 224 (m75 v3): the corrected word on fewer than 3 pages counts the pages with its plural too (restraunt: 1 page
+    // (m75 v3): the corrected word on fewer than 3 pages counts the pages with its plural too (restraunt: 1 page
     // "restaurant", more with "restaurants"); a word on 3 or more pages is counted as before
     if (cn < 3 && !b[i].includes(" ")) {
       const w = b[i], pl = /(s|x|z|ch|sh)$/.test(w) ? `${w}es` : /[^aeiou]y$/.test(w) ? `${w.slice(0, -1)}ies` : `${w}s`;
       cn = docs.filter((d) => d.has(w) || d.has(pl)).length;
     }
     out.why = `t${tn}c${cn}`;
-    // task 84 (m75 v2): a common misspelling sits on a few pages too (recieve t3c6): up to 3 of 10 typed, if the
+    // (m75 v2): a common misspelling sits on a few pages too (recieve t3c6): up to 3 of 10 typed, if the
     // corrected word is on at least twice as many. Never with the corrected word on few pages (restraunt t0c1,
     // dyabeetus t8c0 stay refused)
     if (tn > 3 || cn < 3 || cn < 2 * tn) { out.why += `:${a[i].slice(0, 20)}`; return null; }
   }
   return changed ? b.join(" ") : null;
 };
-// Task 251 ("recieve pakage tracking" -> "recieve package tracking": half fixed). A reading of the results fixes the words
+// ("recieve pakage tracking" -> "recieve package tracking": half fixed). A reading of the results fixes the words
 // it sees clearly; a word it left as typed that no list knows, and that Google's correction or the word lists' own fix
 // (sure fix, or best reading of an unsure word) spell otherwise, gets that spelling too when the results back it (gspBacked's word rule: few pages use the typed word,
 // at least twice as many the fixed one). Every broken word gets its fix or none do by guess.
@@ -8669,7 +8669,7 @@ const meantAll = (qn, m, rs) => {
   }
   return out.join(" ");
 };
-// Task 251 ("dyabeetus diet" stayed): a word no list knows that NONE of the first results use, as typed, joined or as a
+// ("dyabeetus diet" stayed): a word no list knows that NONE of the first results use, as typed, joined or as a
 // plural, wasn't found by the engines at all; the word lists' best reading of it (an everyday word) is then searched,
 // and kept only when its own results use it (meantSwap checks). A word the results use ("fizzics", a brand) stays.
 const UNSEEN_MIN = 1000000; // the reading: an everyday word (how common, words.txt counts)
@@ -8702,28 +8702,28 @@ export const meantSwap = async (result, query, params, hs) => {
   READ.delete(qn);
   const rs = result.results.map((r) => ({ title: r.title, snippet: r.snippet, url: r.url }));
   let m = meantFrom(qn, rs), via = "results";
-  if (!probeKind(query)) MEANT.n++; // v205: probe/self-check searches aren't Alex's typing
-  // Task 163: a reading most of the results already share needs no second search (the engines understood it by
+  if (!probeKind(query)) MEANT.n++; // probe/self-check searches aren't Alex's typing
+  // a reading most of the results already share needs no second search (the engines understood it by
   // themselves); with fewer behind it, the second search meantFrom would do anyway runs with the whole reading
   // (meantFrom sees at most two words: "newyorkpizza" was "york pizza")
   const ri = {}, lr = _fix.get(qn) || localFix(qn, new Set());
   let rd = readMeant(qn, rs, lr, ri);
-  if (rd && rd !== qn) rd = meantAll(qn, rd, rs); // task 251: every broken word, not only the ones the reading saw
+  if (rd && rd !== qn) rd = meantAll(qn, rd, rs); // every broken word, not only the ones the reading saw
   if (rd && rd !== qn && (!m || ri.share >= 0.75)) { READ.set(qn, rd); GSPW.set(qn, "read"); result.ctMeant = { q: qn, to: rd }; if (!probeKind(query)) MEANT.rd++; return; }
   if (rd && m) m = rd;
   const gw = {};
-  if (!m) { const g = gspGet(qn), b = g && gspBacked(qn, g, rs, meantCommon, gw); if (b) { m = b; via = "google"; } else if (!g) gw.why = "nog"; } // task 75; task 151: "nog" = Google's correction wasn't in hand when the results came
+  if (!m) { const g = gspGet(qn), b = g && gspBacked(qn, g, rs, meantCommon, gw); if (b) { m = b; via = "google"; } else if (!g) gw.why = "nog"; } // "nog" = Google's correction wasn't in hand when the results came
   else gw.why = "res"; // the results alone said it
-  if (!m) { const u = unseenRead(qn, rs, lr); if (u) { m = u; via = "unseen"; gw.why = "unseen"; } } // task 251
-  if (m) m = meantAll(qn, m, rs); // task 251
-  // Task 149: a "Did you mean" whose typed search found (almost) nothing is searched as meant (the strong signal after
+  if (!m) { const u = unseenRead(qn, rs, lr); if (u) { m = u; via = "unseen"; gw.why = "unseen"; } }
+  if (m) m = meantAll(qn, m, rs);
+  // a "Did you mean" whose typed search found (almost) nothing is searched as meant (the strong signal after
   // searching). The typo check started before the engines (server/11 __ctPre), so it is normally in hand already
   if (!m && result.results.length <= FEW_N) {
     let c = _fix.get(qn);
     if (!c) { const cap = new Promise((ok) => { const t = setTimeout(() => ok(null), 1000); if (t.unref) t.unref(); }); c = await Promise.race([check(query).catch(() => null), cap]); }
     if (c && !c.fix && c.dym && norm(c.dym) !== qn) { m = norm(c.dym); via = "few"; }
   }
-  // Task 319: the interceptor no longer holds the engines for the typo check, so a sure fix (the one it used to apply
+  // the interceptor no longer holds the engines for the typo check, so a sure fix (the one it used to apply
   // before searching) is applied here: the check has run since before the engines, so it is normally in hand
   if (!m) {
     let c = _fix.get(qn);
@@ -8735,7 +8735,7 @@ export const meantSwap = async (result, query, params, hs) => {
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), MEANT_MS); if (t.unref) t.unref(); });
   const r2 = await Promise.race([Promise.resolve(hs({ query: m, ...(params || {}) })).catch(() => null), cap]);
   if (!r2 || !Array.isArray(r2.results) || r2.results.length < 3 || (via === "few" && r2.results.length <= result.results.length)) return;
-  if (via === "unseen" && !usedBy(qn, m, r2.results)) return; // task 251: its own results must use the reading
+  if (via === "unseen" && !usedBy(qn, m, r2.results)) return; // its own results must use the reading
   result.results = r2.results;
   if (r2.engineTimings) result.engineTimings = r2.engineTimings;
   result.ctMeant = { q: qn, to: m };
@@ -8747,7 +8747,7 @@ export const meantSwap = async (result, query, params, hs) => {
 
 export const interceptor = {
   name: "Clean Titles typo fixer",
-  // v246 (task 18): it learns only with Personalized results on (LEARN), the default is off, so say so (principle: Honest)
+  // it learns only with Personalized results on (LEARN), the default is off, so say so (principle: Honest)
   description: "Fixes typos before searching, like Google's 'Showing results for'. With Personalized results on, it also learns the names you search for.",
   init(ctx) {
     if (ctx && typeof ctx.fetch === "function" && !_fetch) _fetch = ctx.fetch;
@@ -8756,7 +8756,7 @@ export const interceptor = {
   },
   async intercept(query, context) {
     if (!_fetch && context && typeof context.fetch === "function") _fetch = context.fetch;
-    // Task 319: the engines start at once on the typed search; the check runs alongside (it is already running from
+    // the engines start at once on the typed search; the check runs alongside (it is already running from
     // __ctPre) and meantSwap searches the fix when it finds one. Only a fix already in hand changes the search here.
     try {
       const qn = norm(query), c = _fix.get(qn);
@@ -8790,7 +8790,7 @@ const visDown = () => {
   }, 3000);
   if (visPoll.unref) visPoll.unref();
 };
-// Chat (task 278, Alex 2026-12-26: "use its actual capability ... like gpt replacement"; no thinking for degoog): the
+// Chat (Alex 2026-12-26: "use its actual capability ... like gpt replacement"; no thinking for degoog): the
 // AI is the 35B (Qwen4, STQ 3-bit) in ONE Basalt process on Windows, listening on 127.0.0.1 only and started by the PC
 // watcher (autoupdate-job.ps1 Start-Basalt). This container reaches Windows' own 127.0.0.1 through podman's host gateway
 // (192.168.127.254 with user-mode networking, measured on the PC; CT_AI_URL overrides). The key Basalt asks for is the
@@ -8878,7 +8878,7 @@ const lineTake = (pri, t, signal) => new Promise((res) => {
 const lineGive = () => { LINE.run = Math.max(0, LINE.run - 1); linePump(); };
 export const lineStatus = () => ({ run: LINE.run, wait: LINE.q.length, busy: LINE.busy });
 export const _lineReset = () => { LINE.run = 0; LINE.q = []; LINE.busy = 0; }; // tests
-// task 315: a new search's ranking stops the asks `ok(ask)` picks (they end with why "Preempted", like a newer answer's would do)
+// a new search's ranking stops the asks `ok(ask)` picks (they end with why "Preempted", like a newer answer's would do)
 export const visYield = (ok) => { let n = 0; for (const o of RUN) if (!o.pre && ok(o)) { o.pre = true; o.ac.abort(); n++; } return n; };
 // streamed (the top box): onText(piece) as the model writes. firstMs = no first words by then (30 s when the model has
 // to load first); ms = a stall between pieces. -> {ok: true, meta} or {ok: false, why, got}; why "game" = paused for a game
@@ -8941,7 +8941,7 @@ export const visChatStream = async (messages, maxTokens, onText, { pri = 0, firs
 // with .m = the model; null when ct-vision is down or has no embed model (callers fall back to exact words).
 const EMBC = new Lru(2000);
 let EMB_M = "";
-// task 158: `task` = the instruction the vectors are made under (ct-vision's own default when empty); kept apart in memory
+// `task` = the instruction the vectors are made under (ct-vision's own default when empty); kept apart in memory
 export const embFor = async (texts, ms = 1500, task = "") => {
   const key = (t) => `${task}\n${String(t || "").slice(0, 400)}`;
   const want = [...new Set(texts.map((t) => String(t || "").slice(0, 400)).filter(Boolean))].filter((t) => !EMBC.has(key(t)));
@@ -8990,26 +8990,26 @@ export const ctxFor = async (q, prev, alts) => {
   const i = ctxWalk(cos(v[0]), v.slice(1, 1 + ps.length).map(cos));
   return i >= 0 ? String(alts[i].id || "") : "";
 };
-// v194 / task 158 (Alex 2026-12-21: "each pill shows only its own results"): which meaning each
+// v194 / (Alex 2026-12-21: "each pill shows only its own results"): which meaning each
 // result is about, by /embed vectors made under MEAN_TASK. Each meaning's text (label: description + the start of its
 // Wikipedia extract when its card is in hand) and MEAN_KIND under the name ("Mercury: a company or product brand": what a
 // result of no listed meaning is closest to) against each result's title + snippet (cosine). Measured on 376 real
 // results of 12 public names, labelled by hand (test/means-labels.json; tuned on 6 names, reported on the other 6):
 // - Other (fits none of the meanings): the closest kind beats the closest meaning by more than MEAN_OTHER;
 // - else the meaning with the best cosine - MEAN_RANK * ln(1 + its place in Wikidata's order) + MEAN_SHARE * its share
-//   (siblings: "City of Phoenix" is as close to "Phoenix, Oregon" as to "Phoenix, Arizona"; Wikidata lists the one
-//   most people mean first, and the results' own majority leans the same way);
+// (siblings: "City of Phoenix" is as close to "Phoenix, Oregon" as to "Phoenix, Arizona"; Wikidata lists the one
+// most people mean first, and the results' own majority leans the same way);
 // - and the default meaning when it is within MEAN_DEF of the chosen one (a page about the name as a whole stays there).
 // Held-out names: results in a pill not their own 58.7% -> 22.3% (good results alone 48.3% -> 6.8%), good results
 // moved to Other 0.7% (test/means.test.js holds these numbers on the labelled set).
-// Tried and not better (task 211): every meaning described by the start of its own Wikipedia article (fetched for all,
+// Tried and not better: every meaning described by the start of its own Wikipedia article (fetched for all,
 // not only the cards in hand): held-out 22.8% with these margins, 26% and up re-tuned.
 export const MEAN_TASK = "Identify which thing with this name the text is about";
 export const MEAN_KIND = ["a company or product brand", "a website, app or software", "a song, album or band", "a film, show, book or game", "a sports team", "a person", "a shop, restaurant or local business", "a school or organization", "a page listing everything with this name"];
 export const MEAN_OTHER = 0.12, MEAN_RANK = 0.04, MEAN_SHARE = 0.05, MEAN_DEF = 0.02;
 // what a meaning's vector is made of: "label: description" + the start of its Wikipedia extract when its card is in hand
 export const meanTexts = (kp, alts) => alts.map((a) => { const c = (kp.cards && kp.cards[a.id]) || (kp.qid === a.id && kp.title ? kp : null); return `${a.label}: ${a.desc}${c && c.extract ? `. ${String(c.extract).slice(0, 300)}` : ""}`.slice(0, 400); });
-// Task 344.7 (Alex: "more extreme in categorization ... but that doesnt mean cut out too many results"): a result goes to a
+// (Alex: "more extreme in categorization ... but that doesnt mean cut out too many results"): a result goes to a
 // meaning only when it is CLEARLY about it, measured on 575 hand-labelled results of 24 public names (12 tuned on, 12
 // held out; test/means-labels2.json). Clearly = its meaning leads the next one that isn't a near-twin of it (two
 // meanings' own vectors closer than MEAN_SIB: "genus of reptiles" / "family of snakes") by MEAN_SURE, after today's
@@ -9095,7 +9095,7 @@ const meanRows = async (kp, alts, texts, ms, more = []) => {
   return out;
 };
 const meanHost = (u) => { try { return new URL(String(u)).hostname.replace(/^(www|m|en|en\.m)\./, ""); } catch { return ""; } };
-// {id: share} of the results given (server/11 meanFor: the name's Web, Images and Videos results, task 218); null when
+// {id: share} of the results given (server/11 meanFor: the name's Web, Images and Videos results); null when
 // /embed is down or too few results (the page then uses word coverage). A `more` thing the results are clearly about
 // joins the name's meanings from here on (kp.alts, kept with the name's lookup), so every tab and pill sees it.
 export const meanScores = async (kp, rs) => {
@@ -9121,7 +9121,7 @@ export const meanOtherLead = (rows, alts, sh, S = meanSort(rows, alts)) => {
   const tot = cnt.reduce((x, y) => x + y, 0) + pri.reduce((x, y) => x + y, 0) + oth;
   return { ...Object.fromEntries(alts.map((a, i) => [a.id, (cnt[i] + pri[i]) / tot])), other: oth / tot };
 };
-// ⚑ 1797665350225 / task 158: each text's place (meaning index, -1 = Other, null = no vector) given the shares `ms`
+// ⚑ 1797665350225 / each text's place (meaning index, -1 = Other, null = no vector) given the shares `ms`
 // ({id: share}); `keep` = the meaning a pill's search asks for; null when /embed is down or slower than `wait`
 export const meanNear = async (kp, texts, ms, wait = 1500, keep = -1) => {
   const alts = kp && Array.isArray(kp.alts) ? kp.alts.slice(0, 64 - MEAN_K) : null;
@@ -9131,7 +9131,7 @@ export const meanNear = async (kp, texts, ms, wait = 1500, keep = -1) => {
   return rows ? rows.map((r) => (r ? meanAt(r, alts, sh, def, rows.aa, keep) : null)) : null;
 };
 const bodyOf = async (req) => { try { const b = await req.json(); return b && typeof b === "object" ? b : {}; } catch { return {}; } };
-// audit U5 (SB30, SB38; task 129): this server's own address, and ONE length rule for a route's search ("q"): trimmed,
+// audit U5 (SB30, SB38): this server's own address, and ONE length rule for a route's search ("q"): trimmed,
 // first Q_MAX characters, the same cut the results hook keys its bundles by (11-rank: slice(0, 300)), so /kp and the
 // others find the hook's bundle for long searches too (/kp cut at 100 and missed it)
 export const selfUrl = (path = "") => `http://127.0.0.1:${Number(process.env.DEGOOG_PORT) || 4444}${path}`;
@@ -9145,12 +9145,12 @@ const jsonOut = (o) => new Response(JSON.stringify(o), { headers: { "Content-Typ
 // no AI or too slow -> results go out unchanged and the page uses its word rules. Same search again: from memory.
 const AIC = new Lru(500);
 const stripT = (t) => String(t || "").replace(/<[^>]+>/g, " ").replace(/&nbsp;|&#160;/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, " ").trim();
-const sentences = (t) => stripT(t).replace(/^[A-Z][a-z]{2,8}\.? \d{1,2}, \d{4}\s*(?:\.\.\.|…|·|-|—)\s*/, "").split(/(?<=[.!?])\s+(?=["“(]?[A-Z0-9])/).map((x) => x.trim()).filter((x) => x.length >= 25 && x.length <= 400 && !/(?:\.\.\.|…)$/.test(x) && !/\s[.!]$/.test(x) && (x.match(/(?:^|\s)\p{Ll}/gu) || []).length >= 2); // v150: no headings / layout fragments ("4 Learning Disjunctions .")
+const sentences = (t) => stripT(t).replace(/^[A-Z][a-z]{2,8}\.? \d{1,2}, \d{4}\s*(?:\.\.\.|…|·|-|—)\s*/, "").split(/(?<=[.!?])\s+(?=["“(]?[A-Z0-9])/).map((x) => x.trim()).filter((x) => x.length >= 25 && x.length <= 400 && !/(?:\.\.\.|…)$/.test(x) && !/\s[.!]$/.test(x) && (x.match(/(?:^|\s)\p{Ll}/gu) || []).length >= 2); // no headings / layout fragments ("4 Learning Disjunctions .")
 const QLIKE = /\?\s*$|^(?:what|whats|what's|how|who|whom|whose|when|where|why|which|is|are|was|were|can|could|does|do|did|should|will|would)\b/i;
 // doi.org results: the DOI prefix (10.xxxx) of a doi.org link
 const DOI_MISS = new Map();
 export const doiPrefixOf = (url) => { try { const u = new URL(url); if (!/^(?:dx\.)?doi\.org$/.test(u.hostname.replace(/^www\./, ""))) return ""; const m = /^\/(10\.\d{4,9})\//.exec(decodeURIComponent(u.pathname)); return m ? m[1] : ""; } catch { return ""; } };
-// v121: the address a DOI leads to (sciencedirect.com, onlinelibrary.wiley.com…) with that site's icon, instead of a
+// the address a DOI leads to (sciencedirect.com, onlinelibrary.wiley.com…) with that site's icon, instead of a
 // publisher name with doi.org's icon: each DOI prefix's landing site is found once (doi.org's redirects followed, plus
 // a page that redirects by meta refresh or a "redirectURL" field), kept in doi-hosts.json (prefix and site only).
 const DOIH = new Map();
@@ -9194,15 +9194,15 @@ const doiNames = async (rs) => {
 // ===== AI ask: English-only rule, own client (AICL), ct-vision fallback =====
 // The model ai-summary is set to (on this PC, free), called through ai-summary's own provider code, so every
 // provider it supports works here with its URL, key and model. null when ai-summary isn't installed or has no model.
-// v172 ⚑ ("the ai summary shouldnt be off"): no ai-summary model (or it fails) -> ct-vision's own chat model
-// v237 ⚑ ("my ai should always be in english"): every text the AI writes for the page is English, whatever the
+// ("the ai summary shouldnt be off"): no ai-summary model (or it fails) -> ct-vision's own chat model
+// ("my ai should always be in english"): every text the AI writes for the page is English, whatever the
 // language of the search or of the results it reads (names and quoted titles stay as written)
 export const EN_RULE = " Always write in English, whatever the language of the search or the results; names and titles stay as written.";
 export const enMsgs = (messages) => { let done = false; const out = messages.map((m) => (!done && m.role === "system" && (done = true) ? { ...m, content: String(m.content) + EN_RULE } : m)); return done ? out : [{ role: "system", content: EN_RULE.trim() }, ...out]; };
-// task 278 (Alex: only the 35B answers; "if the big one not available then just say on degoog it aint avialble"): every
+// (Alex: only the 35B answers; "if the big one not available then just say on degoog it aint avialble"): every
 // ask goes to the 35B in Basalt (server/08-vision visChat); no other model steps in, so ai-summary's model is not asked
 const aiAsk = async (messages, maxTokens = 1500, meta = null) => visChat(enMsgs(messages), Math.min(maxTokens, 800), 60000, meta);
-// Our own small OpenAI-compatible client (task 123): base URL, key, model and timeout are this plugin's Settings fields
+// Our own small OpenAI-compatible client: base URL, key, model and timeout are this plugin's Settings fields
 // (AICL, set in configure); no read of ai-summary's folder or its provider code, so a degoog update can't break it.
 // No model set -> null (aiAsk then falls to ct-vision's chat model). No thinking: a fallback answer must be quick.
 export const AICL = { base: "", key: "", model: "", timeout: 60 }; // empty until configure() sets it (schema defaults: Ollama on this PC)
@@ -9241,7 +9241,7 @@ const flagsFile = () => `${DIR}/flags.json`, issueFile = () => `${DIR}/update-is
 // The installer's last "install timing (s)" line (written by ../install.ps1 after its self-check), shown in status and reports
 const installTiming = () => { try { return fs.readFileSync(`${DIR}/install-timing.txt`, "utf8").trim().slice(0, 300); } catch { return ""; } };
 let FLAGS = null;
-// One-time re-send (NEXT task 47): reports marked sent but not fixed count as unsent again, once per token, so the PC
+// One-time re-send: reports marked sent but not fixed count as unsent again, once per token, so the PC
 // sends them to the current reports session (2026-12-09: sends since the Claude account switch went to the old
 // account's reports chat, which nobody reads). A new token = one more re-send; told/fixed reports stay handled.
 export const FLAG_RESEND = "2026-12-09-account";
@@ -9271,21 +9271,21 @@ export const issueCut = (text, max = 3000) => {
   return (cut ? `${out.join("\n")}\n(${cut} more lines cut)` : out.join("\n")).slice(0, max);
 };
 // Waiting = not sent yet. A report a release already fixed (in CT_FIXED) was handled whatever the job marked: never
-// waiting (v104: 6 fixed reports stayed "waiting" forever because the job's sent mark never landed)
-// Task 153: only Fix now reports are sent to Claude. One saved with Fix now unchecked (cats ["brainstorm"]) waits for
+// waiting (6 fixed reports stayed "waiting" forever because the job's sent mark never landed)
+// only Fix now reports are sent to Claude. One saved with Fix now unchecked (cats ["brainstorm"]) waits for
 // the control chat instead (flagBrainstorm -> the status feed's `bs`, shown in the dg chat), no Claude run.
 export const flagParked = (f) => { const c = (f && f.cats) || []; return c.includes("brainstorm") && !c.includes("fix"); };
 const flagOpen = () => readFlags().list.filter((f) => !f.handed && !flagParked(f) && !(typeof CT_FIXED === "object" && CT_FIXED[String(f.id)]));
 // When the PC job last asked for the prompt and last marked a send, so live-test shows where sending stops
-const FLAG_JOB = { prompt: 0, sent: 0, why: "", whyAt: 0, pchars: 0, cost: null, chars: 0 }; // cost/chars: the last good send (USD from claude -p, prompt chars; NEXT task 6) // why: the PC job's last reason a send failed (v106)
+const FLAG_JOB = { prompt: 0, sent: 0, why: "", whyAt: 0, pchars: 0, cost: null, chars: 0 }; // cost/chars: the last good send (USD from claude -p, prompt chars) // why: the PC job's last reason a send failed
 // The ⚑ chips' ids (same list as core.js FLAG_CATS, which draws them: test/flag.test.js checks they agree)
-// task 153: no longer drawn as chips: the box's "Fix now" checkbox sends ["fix"] when checked, ["brainstorm"] (= waits for
+// no longer drawn as chips: the box's "Fix now" checkbox sends ["fix"] when checked, ["brainstorm"] (= waits for
 // the control chat) when not; the ids stay so stored reports and stale pages keep working
 export const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]];
 // One value, kept as a one-item list so stored reports keep one shape (old reports may hold both: readers print what is there).
 // A stale page that still sends both, or none (the old "none = fix now"), counts as Fix now.
 export const flagCats = (a) => { const v = (Array.isArray(a) ? a : []).map(String); return [v.includes("fix") || (Array.isArray(a) && !v.includes("brainstorm")) ? "fix" : v.includes("brainstorm") ? "brainstorm" : null].filter(Boolean); };
-// Task 153: what kind of problem (the box's optional pill, core.js FLAG_KINDS) decides what the report carries:
+// what kind of problem (the box's optional pill, core.js FLAG_KINDS) decides what the report carries:
 // looks = pictures + layout snapshots, results = the result list + why-notes (no pictures), loading = timings, event log,
 // errors; none (or a stale page that sends none) = everything, as before. Applied to the stored report (rec) in place.
 export const flagKind = (k) => (FLAG_KINDS.some((x) => x[0] === k) ? k : "");
@@ -9304,7 +9304,7 @@ export const flagKindTrim = (rec, kind) => {
 export const flagBrainstorm = (list, fixed, now = Date.now(), n = 6) => (list || [])
   .filter((f) => flagParked(f) && !f.handed && !f.told && !(fixed && fixed[String(f.id)]) && now - (+f.t || 0) < 30 * 864e5)
   .slice(-n).reverse().map((f) => ({ id: f.id, ...(f.kind ? { kind: f.kind } : {}), note: String(f.note || "").replace(/\s+/g, " ").trim().slice(0, 300) }));
-// Task 100: the page's own why-notes (ctx.why: search rewrite, AI spot decision, scored count, card data) kept as small JSON
+// the page's own why-notes (ctx.why: search rewrite, AI spot decision, scored count, card data) kept as small JSON
 const flagWhyClean = (w) => { try { const j = JSON.parse(JSON.stringify(w && typeof w === "object" ? w : {}).slice(0, 1500)); return Object.keys(j).length ? j : undefined; } catch { return undefined; } };
 // The server's why-log (WHY: why the last lookup of each kind came back as it did) copied into the report when it is saved
 export const flagSrvWhy = (W) => Object.fromEntries(Object.entries(W && typeof W === "object" ? W : {}).slice(0, 40).map(([k, v]) => [String(k).slice(0, 20), String(v === undefined ? "" : typeof v === "string" ? v : JSON.stringify(v)).slice(0, 200)]));
@@ -9330,7 +9330,7 @@ export const flagSnapClean = (a) => (Array.isArray(a) ? a : []).slice(0, 2).filt
   return { state: String(x.state || "").slice(0, 10), view: String(x.view || "").slice(0, 120), ua: String(x.ua || "").slice(0, 160), gap: Number.isFinite(+x.gap) && x.gap !== null ? Math.round(+x.gap) : null,
     bugs: strs(x.bugs, 30, 200), errors: strs(x.errors, 10, 200), shifts: strs(x.shifts, 8, 300), items: strs(x.items, 160, 140) };
 });
-// The interaction log from the page (v111, page/06 recPush): {at, base: {vv, sc}, ev: [[ms, kind, ...]]}, kinds and
+// The interaction log from the page (page/06 recPush): {at, base: {vv, sc}, ev: [[ms, kind, ...]]}, kinds and
 // fields checked, numbers rounded, text clipped, repeats dropped (changes only), capped at the last 300 entries
 const LOG_K = { vv: "nn", sc: "n", f: "s", b: "s", d: "nnss", c: "s", m: "snn", x: "nsnn", e: "s" };
 export const flagLogClean = (g) => {
@@ -9348,18 +9348,18 @@ export const flagLogClean = (g) => {
   for (const k of ["vv", "sc"]) if (g.base && Array.isArray(g.base[k])) base[k] = g.base[k].slice(0, 2).map(n);
   return { at: Math.max(0, Math.min(60000, Math.round(+g.at || 0))), base, ev: out.slice(-300) };
 };
-// The prompt the PC job sends into the reports session (on stdin, kept under 30,000 characters (v184): snippets and the
+// The prompt the PC job sends into the reports session (on stdin, kept under 30,000 characters: snippets and the
 // older reports' snapshot item lists are dropped first, then the oldest waiting flags; the newest flag always stays)
 // flagPick also returns the ids of the flags that went in, so only those are marked sent (the rest stay waiting
 // and go in the next send)
-// v184 (the user: "concise yet extensive and efficient with tokens"): nothing the page sent is dropped from the newest
+// (the user: "concise yet extensive and efficient with tokens"): nothing the page sent is dropped from the newest
 // report, only repeats: the open-box snapshot carries just the items that differ from the closed one (`itemsNew`; the
 // rest = same as closed), addresses lose https://, www. and tracking parameters, a result already in `page` keeps
 // only its address and AI score in `top`, empty/zero context fields go, times are to the minute. 30,000-character cap
 // (was 60,000): older reports lose items, page and snippets first, the newest always stays whole.
 const flagUrl = (u) => String(u || "").replace(/^https?:\/\/(?:www\.)?/, "").replace(/([?&])(?:utm_\w+|fbclid|gclid|msclkid|ref|ref_src|si)=[^&#]*&?/g, "$1").replace(/[?&]$/, "");
 export const flagPick = (flags, issue, max = 30000) => {
-  // Kept short (v110: the whole prompt is read on every send): what to do is in the runner's REPORT text, the report data is
+  // Kept short (the whole prompt is read on every send): what to do is in the runner's REPORT text, the report data is
   // compacted (no logo letters, device line once, empty lists and page-load timings dropped, snippets only when the
   // report is about which results came, cut to 160 characters)
   const head = "degoog clean-titles ⚑ reports (searches stay out of the repo).\n"
@@ -9386,9 +9386,9 @@ export const flagPick = (flags, issue, max = 30000) => {
     o.snap = (f.snap || []).map((x, k, a) => snapC(x, k, full, k ? a[0] : null));
     o.top = (f.top || []).map((r) => topC(r, inPage, snip && rel));
     if (page.length) o.page = page;
-    // the interaction log (v111): the newest report's only (replay it with test/headless/replay.cjs)
+    // the interaction log: the newest report's only (replay it with test/headless/replay.cjs)
     if (f.log && f.log.ev && f.log.ev.length && i === fl.length - 1) o.log = f.log; return o; }), ...(issue ? { updateIssue: issue } : {}) });
-  // the newest flag stays whole JSON: if even it is over max, drop its optional parts one by one before any cut (audit SA16)
+  // the newest flag stays whole JSON: if even it is over max, drop its optional parts one by one before any cut
   const trim = (s) => { if (s.length <= max) return s; const i = s.indexOf("{"); if (i < 0) return s.slice(0, max);
     let o; try { o = JSON.parse(s.slice(i)); } catch { return s.slice(0, max); }
     const steps = [(f) => delete f.log, (f) => (f.snap || []).forEach((x) => { delete x.items; delete x.itemsNew; }), (f) => delete f.page, (f) => delete f.top, (f) => delete f.snap];
@@ -9428,10 +9428,10 @@ export const fixedNews = (list, fixed, now = Date.now()) => {
 };
 // A report is cleared from the server once it was handled and that release is installed (told above), so recorded
 // searches don't pile up; still waiting, or sent but not handled yet, stays
-// (task 153: a brainstorm report nobody took up goes after 30 days, the same time it leaves the feed)
+// (a brainstorm report nobody took up goes after 30 days, the same time it leaves the feed)
 export const flagPrune = (list, now = Date.now()) => (list || []).filter((f) => !f.told && !(flagParked(f) && now - (+f.t || 0) >= 30 * 864e5));
 // ----- server/09b-shots.js: ⚑ pictures of the screen (parts, ntfy links) -----
-// ===== Pictures of the screen (NEXT task 36, v236) =====
+// ===== Pictures of the screen =====
 // Each ⚑ says how many pictures follow (`shots`, page/06 shotSend); they come as base64 parts through /flagshot and are
 // kept as <DIR>/shots/<flag id>-<closed|open>.png, never in flags.json (nor the repo, nor the status feed). A report
 // waits for its pictures at most SHOT_WAIT after it was saved, then goes without the missing ones.
@@ -9447,7 +9447,7 @@ export const shotPart = (F, b, now = Date.now()) => {
   const cid = String((b && b.cid) || "").slice(0, 40), state = b && b.state === "open" ? "open" : "closed";
   const f = cid && F.list.find((x) => x.cid === cid);
   if (!f) return "no report";
-  if (f.kind === "results" || f.kind === "loading") return "done"; // task 153: these kinds carry no pictures
+  if (f.kind === "results" || f.kind === "loading") return "done"; // these kinds carry no pictures
   f.shots = f.shots || {};
   if (f.shots[state]) return "done";
   const ms = Number.isFinite(+b.ms) ? Math.max(0, Math.min(60000, Math.round(+b.ms))) : null;
@@ -9475,7 +9475,7 @@ export const shotPrune = (list, now = Date.now()) => {
 // Handing a picture to a task: encrypted here (AES-256-GCM, a fresh key per picture: iv 12 bytes | ciphertext | tag 16 bytes) and posted
 // to ntfy.sh as an attachment (kept 3 h); the prompt carries its link and key, ../runner.js `reportText` opens it on the PC. ntfy only
 // ever holds random bytes.
-// Task 111 (audit SA17): the topic used to sit in this public repo, so anyone could fill it or read the ciphertext.
+// the topic used to sit in this public repo, so anyone could fill it or read the ciphertext.
 // Now it is derived from the PC's private feed key (12-routes feedKey, never leaves the PC): nobody else can name it.
 // Links reach the task chat only inside the server's own signed-off report prompt (url + key), never from the topic.
 export const shotTopic = () => `degoog-ct-shots-${createHash("sha256").update("shots\n").update(feedKey().priv.export({ type: "pkcs8", format: "der" })).digest("hex").slice(0, 32)}`;
@@ -9504,7 +9504,7 @@ export const shotLinks = async (f, put, now = Date.now()) => {
   }
   return out;
 };
-// Quota (task 59): ntfy.sh counts every message (a picture too) against ~250 per IP in a ROLLING 24 h (not reset at
+// Quota: ntfy.sh counts every message (a picture too) against ~250 per IP in a ROLLING 24 h (not reset at
 // 00:00 UTC: v240 resumed at 00:00 and hit 429 again 31 min later). Every send is logged here; the status feed
 // (12-routes.js) may use FEED_DAY of them, so the rest stays for pictures; a 429 from either stops the feed for 3 h.
 // Kept in a file (2026-12-23): in memory it began at 0 after every install, so on a day with 22 releases the limit never held,
@@ -9527,14 +9527,14 @@ export const shotPut = async (blob) => {
 // ----- server/09c-pcwake.js: what the PC job sleeps on (pc.json + socket), its needs.json notes and waits -----
 // ===== The PC job's wake: needs.json notes and waits, pc.json, the socket =====
 // The PC job's part of the status feed (needs.json): its own notes (`pc`, feed `needsPc`), lane starts, waits. Only for
-// the control chat: nothing from it is ever shown on degoog's pages (Alex, 2026-12-07, NEXT task 31).
+// the control chat: nothing from it is ever shown on degoog's pages (Alex, 2026-12-07).
 export const needsRead = () => {
   try {
     const j = JSON.parse(fs.readFileSync(`${DIR}/needs.json`, "utf8")), clean = (a) => (Array.isArray(a) ? a : []).map((x) => String((x && x.value !== undefined ? x.value : x) || "").trim().slice(0, 600)).filter(Boolean).slice(0, 20);
-    return { pc: clean(j.pc), lanes: clean(j.lanes).map((x) => x.slice(0, 300)).slice(-8), waits: (Array.isArray(j.waits) ? j.waits : []).filter((w) => w && w.n && w.when).map((w) => ({ n: String(w.n), when: String(w.when) })).slice(0, 40) , at: /^\d{4}-\d\d-\d\dT[\d:.]+Z?$/.test(String(j.at || "")) ? String(j.at) : "" }; // at (task 138): when the PC job last wrote this, /status job.at (the dg chat flags a dead job) // lanes (v219, NEXT task 26): the PC's last lane-start decisions, on /status as job.lanes
+    return { pc: clean(j.pc), lanes: clean(j.lanes).map((x) => x.slice(0, 300)).slice(-8), waits: (Array.isArray(j.waits) ? j.waits : []).filter((w) => w && w.n && w.when).map((w) => ({ n: String(w.n), when: String(w.when) })).slice(0, 40) , at: /^\d{4}-\d\d-\d\dT[\d:.]+Z?$/.test(String(j.at || "")) ? String(j.at) : "" }; // at: when the PC job last wrote this, /status job.at (the dg chat flags a dead job) // lanes: the PC's last lane-start decisions, on /status as job.lanes
   } catch { return { pc: [], lanes: [], waits: [], at: "" }; }
 };
-// NEXT task 28: a task's "[wait: ...; when: <expr>]" checked against the status, so a wait met with nothing merged still
+// a task's "[wait: ...; when: <expr>]" checked against the status, so a wait met with nothing merged still
 // starts its task. Clauses joined by " or ": a.b>=30 | a.b=text | a.b~text | a.*>=30 x5 (5+ children pass). A number
 // is read from 30, "n30 ...", "7/30" (the 30) or {n: 30}.
 const waitNum = (v) => typeof v === "number" ? v : v && typeof v.n === "number" ? v.n : typeof v === "string" ? +((/^n(\d+)\b/.exec(v) || /^\d+\/(\d+)$/.exec(v) || /^(\d+(?:\.\d+)?)$/.exec(v) || [])[1] ?? NaN) : NaN;
@@ -9559,7 +9559,7 @@ const waitsCheck = (st) => {
 const pcWrite = () => {
   const open = flagOpen().filter((f) => flagReady(f)), i = flagIssue();
   const rev = flagDue(open, i) ? `${open.length ? Math.max(...open.map((f) => f.id)) : 0}|${i ? i.t : 0}` : "";
-  // task 28: waits that are met change rev too, so the PC job wakes and starts them (it reads `met`)
+  // waits that are met change rev too, so the PC job wakes and starts them (it reads `met`)
   const j = JSON.stringify({ rev: WAITS_MET ? `${rev || "0|0"}|w:${WAITS_MET}` : rev, last: LAST_SEARCH, met: WAITS_MET ? WAITS_MET.split(",") : [] });
   try { fs.writeFileSync(`${DIR}/pc.json.tmp`, j); fs.renameSync(`${DIR}/pc.json.tmp`, `${DIR}/pc.json`); } catch {}
   for (const c of PC_SOCKS) { try { c.write(j + "\n"); } catch {} }
@@ -9688,7 +9688,7 @@ export const histImport = async (buf) => {
 const histLines = () => { try { return fs.readFileSync(HIST_IMP(), "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; } };
 export const histCount = () => histLines().length;
 // The page Settings links to: import a file, delete everything kept.
-// v246 (task 18, principle Consistency 2): degoog itself is always Catppuccin Mocha (custom.css top block, whatever
+// (principle Consistency 2): degoog itself is always Catppuccin Mocha (custom.css top block, whatever
 // the device's light/dark setting), so this page uses the same colours and pill-shaped buttons like its others,
 // instead of Google's palette that turned white on a light-mode device.
 export const histPage = () => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Browser history</title>
@@ -9710,7 +9710,6 @@ document.getElementById("d").onclick=async()=>{if(!confirm("Delete everything Pe
 // the page can fetch and place blocks (Videos, Images, Forums, Top stories, Papers, info panel, answer card) on one
 // scale with the results. Each question is a described option scored with its own instruction; no word lists.
 // Groups: f = format shares (sum 1), n = needs (each 0..1, independent), b = block fits (each 0..1). Cached per search.
-// (s = answer shape, for the shaped AI answers, was cut in task 244.)
 const NEED_TASK = "Given a web search query, judge whether the searcher needs this to be satisfied";
 const FMT_TASK = "Given a web search query, judge whether this kind of result is the best way to give the searcher what they need";
 const BLOCK_TASK = "Given a web search query, judge whether this block of results would help the searcher";
@@ -9838,7 +9837,7 @@ export const _learnReset = (x) => { UNS = x || { log: [], stat: {} }; };
 export const armCounts = (log, R) => { const c = [0, 0, 0, 0]; for (const e of log || []) if (e.a && e.a[R] != null && e.ok != null) c[(e.a[R] ? 0 : 2) + (e.ok ? 0 : 1)]++; return c; }; // [solved with, unsolved with, solved without, unsolved without]
 export const armPick = (log, R, rnd = Math.random) => { const [s1, f1, s0, f0] = armCounts(log, R); return betaDraw(1 + s1, 1 + f1, rnd) >= betaDraw(1 + s0, 1 + f0, rnd) ? 1 : 0; };
 // The arms for this search: only rules that would change something get one; a reload of the same words keeps its arms
-// Task 69: the coins are seeded by the words and the stored record's counts (seedRnd), never per load
+// the coins are seeded by the words and the stored record's counts (seedRnd), never per load
 export const layoutArms = (n, q, rnd = null) => {
   const L = learnLoad(), last = L.log[L.log.length - 1];
   if (last && last.q.toLowerCase() === String(q).toLowerCase()) return last.a || {};
@@ -10000,17 +9999,17 @@ export const persSet = (on) => {
 // in the shadow and replays your own history to decide whether it would have helped.
 // Every number comes from your data, none is fixed:
 // - position baseline: how often you keep the result at each place on searches nobody reordered, made non-increasing
-//   (pool-adjacent-violators), so with no other evidence Google's order stays exactly as it is;
+// (pool-adjacent-violators), so with no other evidence Google's order stays exactly as it is;
 // - lift over that baseline, shrunk level by level (empirical Bayes, Gamma-Poisson): this page in this topic
-//   (re-finding) -> this site in this topic -> this site overall -> 1. Each level's prior strength is estimated from
-//   how much its groups really differ (method of moments); no spread = no movement;
+// (re-finding) -> this site in this topic -> this site overall -> 1. Each level's prior strength is estimated from
+// how much its groups really differ (method of moments); no spread = no movement;
 // - topic = meaning, no clusters: each past search weighted by a Gaussian kernel of its embedding distance to the
-//   current search (and to this sitting's searches, weighted by their own closeness); the kernel width is the median
-//   distance from your searches to their nearest neighbour;
+// current search (and to this sitting's searches, weighted by their own closeness); the kernel width is the median
+// distance from your searches to their nearest neighbour;
 // - kept = you didn't come back to open another result of that search or search the same meaning again; when a
-//   2-component fit of your own times away is preferred by BIC, a long stay counts as kept and a short one as not;
+// 2-component fit of your own times away is preferred by BIC, a long stay counts as kept and a short one as not;
 // - a sitting ends at a gap read the same way from your own gaps between searches (no clear split: each search
-//   stands alone); the same search repeated within a sitting counts once.
+// stands alone); the same search repeated within a sitting counts once.
 // Never: adds or removes results, moves across Google-lead tiers (pictures, Prefer, Normal, Lower stay in their tier),
 // boosts Wikipedia, learns from a reordered impression.
 // Proof (Dou, Song, Wen, WWW 2007 log replay): every finished search with a kept result is re-ranked using only the
@@ -10019,7 +10018,7 @@ export const persSet = (on) => {
 
 const PERS_GATE = () => `${persDir()}/gate.json`;
 // A Prefer/Lower site rule or a picture puts a result in its own tier (googleLead): the logged order keeps it
-export const persTier = (r) => (r && r.visual ? -1 : 1); // task 88: site rules no longer make tiers, pictures still do
+export const persTier = (r) => (r && r.visual ? -1 : 1); // site rules no longer make tiers, pictures still do
 const persHost = (u) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
 const WIKI = /(^|\.)wikipedia\.org$/;
 
@@ -10137,7 +10136,7 @@ export const persHistory = (lines) => {
 };
 
 // ----- Model: counts over a set of finished units -----
-// v360 (audit P1): one width per history (persModel runs once per sitting in a replay and per shadow run; the vectors
+// (audit P1): one width per history (persModel runs once per sitting in a replay and per shadow run; the vectors
 // are the same each time), recomputed only when that Map's size changed
 const KW = new WeakMap();
 const kernelWidth = (vec) => {
@@ -10206,14 +10205,14 @@ const persWeights = (M, q, ctx, vq0) => {
   };
 };
 
-// Task 77: the rules that keep personal order bounded, per topic and free of echo.
+// the rules that keep personal order bounded, per topic and free of echo.
 // - cold start: a topic (the kernel-weighted past searches) needs PERS_MIN_SIGNALS clear keeps before anything moves;
-//   an unseen topic is Google's order, and a site's lift never carries over from another topic (no site-wide level);
+// an unseen topic is Google's order, and a site's lift never carries over from another topic (no site-wide level);
 // - bounded: place 1 is never changed, no result moves more than PERS_MOVE places either way (near ties of Google's
-//   order), tiers and pinned Wikipedia hold; never adds or drops a result;
+// order), tiers and pinned Wikipedia hold; never adds or drops a result;
 // - anti-echo, relevance first: at most PERS_SITECAP results of one site are lifted inside the first 10 (a lift past
-//   the cap is skipped, never swapped for a worse result), and one discovery slot in places 4-8 goes back to the best
-//   Google-ranked result of a site you have never kept when a familiar site's lift pushed it down.
+// the cap is skipped, never swapped for a worse result), and one discovery slot in places 4-8 goes back to the best
+// Google-ranked result of a site you have never kept when a familiar site's lift pushed it down.
 export const PERS_MIN_SIGNALS = 5, PERS_MOVE = 3, PERS_SITECAP = 2;
 export const persBound = (order, hosts, pin, familiar = () => true) => {
   const n = order.length, rank = new Map(order.map((g, r) => [g, r]));
@@ -10360,7 +10359,7 @@ export const persQuick = () => (PERSONAL && PQUICK.size ? { has: (d) => quickHas
 export const _persQuickSet = (a) => { PQUICK = new Set(a || []); };
 const gateRead = () => { if (PGATE) return PGATE; try { PGATE = JSON.parse(fs.readFileSync(PERS_GATE(), "utf8")); } catch {} if (!PGATE || typeof PGATE !== "object") PGATE = { w: 0, l: 0, t: 0 }; return PGATE; };
 const persLines = () => persLogLines().concat(histLines());
-// v360 (audit P1): the log is append-only between caps, so only the text after the last parsed newline is parsed again;
+// (audit P1): the log is append-only between caps, so only the text after the last parsed newline is parsed again;
 // a log that no longer starts with the cached text (cap rewrite, new file) is parsed whole
 let PLT = "", PLP = [];
 const parseLine = (l) => { try { return JSON.parse(l); } catch { return null; } };
@@ -10397,7 +10396,7 @@ export const persShadow = () => {
 };
 const persShadowSoon = () => { if (process.env.CT_NO_TIMERS) return; const t = setTimeout(() => persShadow().catch(() => {}), 2000); if (t.unref) t.unref(); };
 const r3 = (x) => Math.round(x * 1000) / 1000;
-// Numbers only (task 77): gain = mean reciprocal rank of the kept result, personal vs Google; echo = share of the first
+// Numbers only: gain = mean reciprocal rank of the kept result, personal vs Google; echo = share of the first
 // 10 from your 3 most-kept sites and distinct sites in the first 10; discovery = share of kept results from sites first
 // kept within 30 days is added by the live feed when it has them
 const persNums = (g) => (g.n ? { n: g.n, mrr: [r3(g.mrrP / g.n), r3(g.mrrG / g.n)], top3: [r3(g.echoP / g.n), r3(g.echoG / g.n)], sites: [r3(g.divP / g.n), r3(g.divG / g.n)] } : null);
@@ -10487,7 +10486,7 @@ export const persLive = (result, query, params, vq = null, now = Date.now(), rnd
   const rows = top.map((x) => [String(x.url).slice(0, 500), gPos(x), persTier(x)]);
   const pr = persOrder(M, q, rows, ctx, false, v);
   if (!pr.moved) return null;
-  // task 69: the interleaving coin is seeded by the words (a reload of the same search gets the same order)
+  // the interleaving coin is seeded by the words (a reload of the same search gets the same order)
   const { out, team } = teamDraft(rows.map((_, i) => i), pr.order, rnd || seedRnd(`il|${q}`));
   const moved = new Set();
   out.forEach((g, at) => { if (g !== at) moved.add(g); });
@@ -10512,11 +10511,11 @@ export const persLiveFrom = (lines) => persLiveModel(persHistory(lines));
 // ===== M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on) =====
 // Per finished search with a kept result (the M3 definition):
 // - seo (results judged mass-produced, lowered within the page) and lower (sites anti-SEO lowered by itself): a loss
-//   when the kept result was one of them, a win when some were shown and you kept another;
+// when the kept result was one of them, a win when some were shown and you kept another;
 // - fold (folds and stacks: the page's "N more" groups): a loss when the kept result had to be dug out of one (opened
-//   from an expanded group), a win otherwise;
+// from an expanded group), a win otherwise;
 // - widen (results added for thin searches): used / searches where it added any (it adds at the end, it can't lose
-//   a place for anything else);
+// a place for anything else);
 // - personalized order: its own replay and interleaving counts (pers.replay, pers.il).
 // A rule whose wins share is below one half with 95% posterior probability is flagged (status pers.prove.flag): fix it
 // or cut it with a CUTS.md row. With Personalized results off nothing is kept, so the proof is the public test suite.
@@ -10535,8 +10534,8 @@ export const proveFrom = (H, gate = null) => {
   if (gate && gate.w + gate.l > 0 && betaAbove(gate.w + gate.l, gate.w) <= 0.05) flag.push("pers");
   return { seo: c.seo.join("/"), lower: c.lower.join("/"), fold: c.fold.join("/"), widen: c.widen.join("/"), flag };
 };
-// ----- server/11-aiw.js: the top box's AI answer, streamed (v282) -----
-// ===== The AI answer, streamed and checked (v282, NEXT task 42; SPEC.md AI answer) =====
+// ----- server/11-aiw.js: the top box's AI answer, streamed -----
+// ===== The AI answer, streamed and checked (SPEC.md AI answer) =====
 // Alex 2026-12-10: "3.7 seconds is ufcking atrocious"; "it shoudld feel like gemini, possibly better"; "literally do not
 // cite your sources, just have sources". One answer job per search words (+ follow-up), started by the results hook the
 // moment the engines answer (it replaced the glance ask there: model-filled cards were 1 in the v278 sample, and the
@@ -10544,7 +10543,7 @@ export const proveFrom = (H, gate = null) => {
 // long-polls /aiw (degoog's command bridge can't stream) and gets the text shown so far.
 // Checked before shown (D3 C, invisible): each sentence's numbers and names must be in the results (or the search); a
 // sentence that fails is dropped, never shown then removed. Size (core aiSize, SPEC.md AI answer): the page reserved it
-// from the same words; the model is told the budget in words. Kept with the results at temperature 0 (task 39): a
+// from the same words; the model is told the budget in words. Kept with the results at temperature 0: a
 // reload gets the same text from the cache.
 // Never fails visibly (rule 8): no first words in 10 s or an error = ask again at once (greedy: the same words, so only
 // the part past what is shown is used), then ai-summary's own model if set; text already shown always stays. All failed
@@ -10559,7 +10558,7 @@ const AIW_SIZE = {
 const AIW_FU_TB = "Answer the follow-up question as the table it asks for (its form is given with the question), from the results only.";
 const AIW_FU = "Answer the follow-up question in 1-3 short sentences of plain text, from the results first (say so briefly if they don't settle it). Give only what the earlier answers did not already say.";
 export const AIW = new Lru(300);
-// v321 (task 83): the check's counters live in SPDS.aiwc (saved with the speed counters): before, a restart (every
+// the check's counters live in SPDS.aiwc (saved with the speed counters): before, a restart (every
 // install) zeroed them, so the feed's spd.aiw read n 0 next to 31 answers in spd.ai.aiw. dk = the last 20 dropped
 // sentences' failing number or name ("n:230", "w:Moisseiff"; never the search's words), so task (b) can see whether the
 // check is wrong. Read through aiwS(): ctrApply replaces the object on load.
@@ -10567,7 +10566,7 @@ export const AIW = new Lru(300);
 // box {n 672, fail 561} on 2026-12-31 mixed months of answers, most from before v404's wait for a loading model
 export const AIW_CTR = "r20261231";
 const aiwS = () => { if (!SPDS.aiwc || SPDS.aiwc.z !== AIW_CTR) SPDS.aiwc = { z: AIW_CTR, since: Date.now() }; const o = SPDS.aiwc; for (const [k, v] of [["n", 0], ["fail", 0], ["kept", 0], ["drop", 0], ["rep", 0], ["d1", 0], ["retry", 0]]) if (typeof o[k] !== "number") o[k] = v; if (!o.sizes || typeof o.sizes !== "object") o.sizes = {}; if (!o.tool || typeof o.tool !== "object") o.tool = { ask: 0, lost: 0, ran: 0, none: 0, back: 0 }; if (!o.rw || typeof o.rw !== "object") o.rw = {}; if (!Array.isArray(o.dk)) o.dk = []; for (const k of ["box", "bg", "fu"]) if (!o[k] || typeof o[k] !== "object") o[k] = { n: 0, fail: 0 }; return o; };
-// task 242 (task 234: 220 of 1028 answers ended empty, but n counted every hook-started answer, looked at or not): box =
+// (220 of 1028 answers ended empty, but n counted every hook-started answer, looked at or not): box =
 // answers a page read to their end (fail = ended with nothing shown: the share Alex sees, target under 2%), fu = the same
 // for follow-ups (AI box and facts box), bg = answers that ended before any page asked for them (probe searches, and
 // searches whose page showed a card instead), so a background failure never reads as a box failure
@@ -10581,7 +10580,7 @@ const AIW_COMMON = new Set("i it its the a an this that these those you your yes
 const numIn = (raw, n) => { for (let i = raw.indexOf(n); i >= 0; i = raw.indexOf(n, i + 1)) { const a = raw[i - 1] || "", b = raw[i + n.length] || ""; if (!/\d/.test(a) && !/\d/.test(b)) return true; } return false; };
 // aiwWhy: "" = the sentence passes, else what failed ("n:<number>" or "w:<name>" = in no result; "1:<what>" = not all in
 // ONE result; "neg:<word>" = that result says the opposite yes/no)
-// v4xx (task 172, RESEARCH plan 3): pooled, the check passed "Humor writer X died in 2016" (the OTHER X died) and "X has
+// v4xx (RESEARCH plan 3): pooled, the check passed "Humor writer X died in 2016" (the OTHER X died) and "X has
 // not published a book" (a result says X did). Now a sentence's numbers and names must be together in ONE result (the
 // search's own words count anywhere: hay.q), and its yes/no must be that result's: a word the sentence negates ("not",
 // "never", "no longer", "n't", "no") must be negated in the result's clause that matches it best, and the other way
@@ -10590,13 +10589,13 @@ const numIn = (raw, n) => { for (let i = raw.indexOf(n); i >= 0; i = raw.indexOf
 const AIW_NEG = new Set("not never no none nobody nothing neither nor cannot".split(" "));
 const AIW_STOP = new Set([...AIW_COMMON, ..."has have had was were is are be been being did does do will would can could with from into about than which who whom what where why how his her their them him our out only just more less very also still yet has been ever any all own one two new old per via may get got use let say said put set way too".split(" ")]);
 const aiwWs = (f) => f.replace(/[,;:()]/g, " | ").split(/[^\p{L}\p{N}'’|]+/u).filter(Boolean).map((w) => w.replace(/['’]s$/, "")); // "|" = a comma: a negation never reaches past it
-// task 323: the words split "1.2" into "1","2": a decimal is those two next to each other
+// the words split "1.2" into "1","2": a decimal is those two next to each other
 const aiwWsHas = (ws, n) => ws.includes(n) || (n.includes(".") && ws.some((w, i) => w === n.split(".")[0] && ws[i + 1] === n.split(".").slice(1).join(".")));
 const aiwNegAt = (ws, i) => { for (let j = i - 1; j >= Math.max(0, i - 4) && ws[j] !== "|"; j--) { const w = ws[j]; if ((AIW_NEG.has(w) && !(w === "no" && /^\d/.test(ws[j + 1] || ""))) || /n['’]t$/.test(w)) return true; } return false; };
 const aiwHasNeg = (ws) => ws.some((w, i) => (AIW_NEG.has(w) && !(w === "no" && /^\d/.test(ws[i + 1] || ""))) || /n['’]t$/.test(w));
 const aiwClauses = (f) => f.split(/[.;!?:]\s|\s[-–—]\s|,?\s(?:but|while|although|though|whereas|however)\s/).map(aiwWs).filter((x) => x.length);
 const aiwStem = (w) => w.slice(0, Math.max(3, w.length - 2));
-// task 188: opposite words. "X is still alive" passed when the only result says X died: only not/never/no flipped a
+// opposite words. "X is still alive" passed when the only result says X died: only not/never/no flipped a
 // clause. Measured first on 20 made-up opposite pairs + their 10 right twins + task 172's 39 right sentences (ct-vision,
 // 2026-12-23): the reranker (asked "does the document confirm or contradict the query") scored "still alive" vs "died"
 // 0.98, above 12 of the 39 right sentences, so no line splits them; the embeddings put opposites as close as synonyms
@@ -10627,13 +10626,13 @@ const AIW_OPPW = new Map(AIW_OPP.flatMap(([a, b], i) => [...a.split(" ").map((w)
 const aiwOpp = (ws) => ws.flatMap((w, i) => { const k = AIW_OPPW.get(w); if (k === undefined) return []; const n = aiwNegAt(ws, i); return [[n ? k ^ 1 : k, n]]; });
 const AIW_TW = String.raw`[\p{Lu}][\p{L}\p{N}'’-]*`;
 const aiwTitles = (s) => [
-  // task 280: quotes are paired in order ("a" ... "finite": the text BETWEEN two quoted words is no title)
+  // quotes are paired in order ("a" ... "finite": the text BETWEEN two quoted words is no title)
   ...[...s.matchAll(/"([^"]*)"|“([^”"]*)[”"]|„([^“”"]*)[“”"]|«([^»]*)»/gu)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4]).filter((x) => x.length >= 3 && x.length <= 80),
   ...[...s.matchAll(new RegExp(String.raw`\b(?:article|page|site|website|entry|post|title|titled|called|named|entitled)\s+(?:(?:titled|called|named|entitled)\s+)?(${AIW_TW}(?:\s+(?:(?:of|the|and|in|for|on|to|a)\s+)*${AIW_TW})+)`, "gu"))].map((m) => m[1]),
 ];
-// task 280: also a list of names (", " before a capital) and joins without numbers: the 35B lists picks from different results
+// also a list of names (", " before a capital) and joins without numbers: the 35B lists picks from different results
 // in one sentence ("Action News 4 and WPXI provide forecasts, while the National Weather Service ..."); each part still
-// has to stand alone, its own names and numbers together in ONE result. Task 320: "vs." too ("$1,299 vs. $999 for the Lumo 3":
+// has to stand alone, its own names and numbers together in ONE result. "vs." too ("$1,299 vs. $999 for the Lumo 3":
 // each number from its own result); it was kept before only because the cut ended a sentence at "vs. "
 const AIW_JOIN = /,?\s+(?:and|while|but|plus|whereas|though|although|vs\.?|versus|compared (?:to|with))\s+|,?\s+(?:with|then|followed by)\s+(?=.*\d)|,\s+(?:then|followed by)\s+|;\s+|,\s+(?=\p{Lu})/u;
 // a result's sentences as word lists; "May 28, 1937: the bridge opens" and "May 27, 1937. The fiesta began" keep their
@@ -10644,7 +10643,7 @@ const aiwSents = (f) => f.split(/\s*(?:\.\.\.|…)\s*/).flatMap((piece) => {
   for (const x of piece.split(/[.;!?]\s+/)) { if (out.length && AIW_DATE.test(out[out.length - 1])) out[out.length - 1] += `, ${x}`; else out.push(x); }
   return out;
 }).map((x) => aiwWs(x.replace(/(\d),(\d{3})(?!\d)/g, "$1$2")));
-// task 286: a round number the sentence hedges ("around 308,000", "about 2.42 million") stands for the result's exact one
+// a round number the sentence hedges ("around 308,000", "about 2.42 million") stands for the result's exact one
 // it rounds to (308,597; 2,421,992): it is checked as that number, so the 35B's rounding is no made-up number. Only within
 // its last digit's step, rounded or cut (308,000 = 307,500 to 308,999; 2.42 million = 2,415,000 to 2,429,999), never a plain year
 // ("around 2000"), and never unhedged: "308,000 people" alone must be there as written.
@@ -10661,12 +10660,12 @@ const aiwNear = (s, hay) => s.replace(AIW_HEDGE, (all, h, n0, sc) => {
   for (const x of hay.nums) { const r = Number(x); if (Number.isFinite(r) && r !== v && (Math.abs(r - v) <= step / 2 || (r > v && r < v + step)) && (best === null || Math.abs(r - v) < Math.abs(Number(best) - v))) best = x; }
   return best === null ? all : `${h}${best}`;
 });
-// Task 320: a comparison's difference ("costs $300 more than the Lumo 3" from $1,299 and $999; "about 15 g lighter" from
+// a comparison's difference ("costs $300 more than the Lumo 3" from $1,299 and $999; "about 15 g lighter" from
 // 187 g and 172 g) is in no result: it was dropped as a made-up number, and a follow-up asking why one costs more ended with
 // nothing backed. It stands for those two numbers when the sentence compares (more, lighter, than...) and two numbers of
 // the results with the same currency sign or unit word differ by exactly it; a number with no unit never does.
 const AIW_MORE = /\b(?:more|less|fewer|cheaper|pricier|costlier|lighter|heavier|higher|lower|longer|shorter|bigger|larger|smaller|faster|slower|than|difference|differ|differs|extra)\b/i;
-// task 323: a unit written long or short is one unit ("15 grams" = "172 g")
+// a unit written long or short is one unit ("15 grams" = "172 g")
 const AIW_UNIT = { gram: "g", gramme: "g", kilogram: "kg", kilo: "kg", milligram: "mg", pound: "lb", ounce: "oz", meter: "m", metre: "m", kilometer: "km", kilometre: "km", centimeter: "cm", centimetre: "cm", millimeter: "mm", millimetre: "mm", mile: "mi", inch: "in", foot: "ft", feet: "ft", hour: "h", hr: "h", minute: "min", second: "sec", liter: "l", litre: "l", milliliter: "ml", millilitre: "ml", watt: "w", volt: "v", day: "d" };
 const AIW_CMPST = new Set("more less fewer cheaper pricier costlier lighter heavier higher lower longer shorter bigger larger smaller faster slower compared compare comparison versus".split(" ").map((w) => aiwStem(w)));
 const aiwQty = (t) => [...String(t).matchAll(/([$€£¥])?\s?(\d{1,3}(?:,\d{3})+(?!\d)|\d+)(\.\d+)?(?:\s?([\p{L}%]+))?/gu)].map((m) => {
@@ -10694,7 +10693,7 @@ export const aiwWhy = (sent, hay, joined = false) => {
     if (!hay.nums.has(n) && !numIn(hay.raw, n)) return `n:${n.slice(0, 20)}`;
     nums.push(n);
   }
-  // task 275: a title the sentence names (in quotes, or after article/page/site called ...) must be a phrase of the results
+  // a title the sentence names (in quotes, or after article/page/site called ...) must be a phrase of the results
   const tp = aiwTitles(s);
   if (tp.length) {
     const flat = ` ${hay.text.replace(/[^\p{L}\p{N}]+/gu, " ")} `;
@@ -10702,7 +10701,7 @@ export const aiwWhy = (sent, hay, joined = false) => {
   }
   const words = s.split(/\s+/).slice(1);
   for (const w0 of words) {
-    // task 280: a joined word is checked by its capitalized pieces ("HTML-to-PDF", "GPS-free", "USPS.com/move")
+    // a joined word is checked by its capitalized pieces ("HTML-to-PDF", "GPS-free", "USPS.com/move")
     for (const p of w0.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").split(/[-–/.]+(?=\p{L})/u)) {
       const w = p.replace(/[^\p{L}\p{N}]+$/u, "");
       if (w.length < 3 || !/^\p{Lu}/u.test(w) || AIW_COMMON.has(w.toLowerCase())) continue;
@@ -10731,7 +10730,7 @@ export const aiwWhy = (sent, hay, joined = false) => {
     const one = `1:${need.map((y) => y[1]).join("+").slice(0, 40)}`, parts = joined ? [] : s.split(AIW_JOIN);
     if (parts.length < 2) return one;
     const nm = new Set((s.match(/\p{Lu}[\p{L}'’-]*/gu) || []).map((w) => aiwStem(aiwFold(w)))), all = cls.flatMap((c) => c.st).filter((t) => !nm.has(t)); // a name alone ties nothing: a namesake has it too
-    // task 323: "1.2 kg compared to 12 hours" / "vs." sets two numbers side by side: they must be of one unit (or sign)
+    // "1.2 kg compared to 12 hours" / "vs." sets two numbers side by side: they must be of one unit (or sign)
     for (const m of s.matchAll(/(\d[\d,.]*\d|\d)\s?([\p{L}%]+)?[),]?\s+(?:vs\.?|versus|compared (?:to|with))\s+([$€£¥]?)\s?(\d[\d,.]*\d|\d)\s?([\p{L}%]+)?/giu)) {
       const [a, b] = [aiwQty(`${m[1]} ${m[2] || ""}`)[0], aiwQty(`${m[3]}${m[4]} ${m[5] || ""}`)[0]];
       if (a && b && (a.u !== b.u || (a.c && b.c && a.c !== b.c))) return one;
@@ -10741,7 +10740,7 @@ export const aiwWhy = (sent, hay, joined = false) => {
       if (aiwWhy(`- . ${x}`, hay, true)) return false; // "." = its first word is checked as a name too
       // "to cars on May 28" leans on the sentence's verb; "traffic beginning on May 28" says its own thing and needs its own word
       const own = /^\s*(?:to|for|on|in|at|by)\s/i.test(x) ? [] : aiwWs(aiwFold(x)).filter((w) => w.length > 2 && !/^\d/.test(w) && !AIW_STOP.has(w) && !/^(?:beg[aiu]n|start)/.test(w)).map(aiwStem).filter((t) => !nm.has(t));
-      // task 323: "lighter at 1.2 kg compared to 1.3 kg": a comparing word ("lighter") is no word a result holds, so with no other
+      // "lighter at 1.2 kg compared to 1.3 kg": a comparing word ("lighter") is no word a result holds, so with no other
       // content word the part is tied by its own unit word ("kg") sitting in the result's sentence next to its number
       const cw = (t) => !AIW_CMPST.has(t);
       const tie0 = (own.length ? own : all).filter(cw);
@@ -10757,23 +10756,23 @@ export const aiwWhy = (sent, hay, joined = false) => {
     if (!c.st.length) return { v: r.cl.some(aiwHasNeg) ? 1 : 0, o: 0 };
     let best = 0;
     const m = r.cl.map((ws) => {
-      // task 320: also word by word: mis = a word both hold is negated in one only, yes = a word the sentence negates is
+      // also word by word: mis = a word both hold is negated in one only, yes = a word the sentence negates is
       // negated here too
       let o = 0, neg = false, mis = false, yes = false;
       c.st.forEach((t, k) => { const i = ws.findIndex((w) => w.startsWith(t)); if (i >= 0) { o++; const n = aiwNegAt(ws, i); if (n) neg = true; if (n !== c.ng[k]) mis = true; else if (n) yes = true; } });
       if (o > best) best = o;
       return { o, neg, mis, yes };
     });
-    // task 188: a result that holds only the other side of one of the clause's opposite words says the opposite; one
+    // a result that holds only the other side of one of the clause's opposite words says the opposite; one
     // that holds only the side a negated word turns into ("no longer alive" -> died) says the same
     if (c.opp.length) {
       const ro = new Set(r.cl.flatMap((ws) => aiwOpp(ws).map((x) => x[0])));
       if (c.opp.some(([k]) => ro.has(k ^ 1) && !ro.has(k))) return { v: -1, o: Math.max(best, 1) };
       if (c.opp.some(([k, n]) => n && ro.has(k))) return { v: 1, o: Math.max(best, 1) };
     }
-    // task 280: a clause says the opposite only when it shares at least half the sentence clause's words ("PostgreSQL 13
+    // a clause says the opposite only when it shares at least half the sentence clause's words ("PostgreSQL 13
     // does not support MERGE" vs a result's "MERGE came in PostgreSQL 15" shares one of five): else it is silent
-    // Task 320: when a clause of the result negates the very word the sentence negates ("It is not waterproof"), the result
+    // when a clause of the result negates the very word the sentence negates ("It is not waterproof"), the result
     // says the same, and only a clause that flips a word itself says the opposite. Before, its title "Kelso K9 review"
     // (shares "Kelso", negates nothing) read as the opposite of "The Kelso K9 is not waterproof", and the right answer was
     // dropped. Without such a clause the clause as a whole decides, as before ("Arlo Penn ... He died in 2019" refutes
@@ -10783,7 +10782,7 @@ export const aiwWhy = (sent, hay, joined = false) => {
     return { v: !best ? 0 : opp ? (best * 2 >= c.st.length ? -1 : 0) : 1, o: best };
   };
   // a clause passes in a result that says the same at least as closely as any result says the opposite, and also where
-  // it is silent, if no result says the opposite. Task 280: a negated one too (it needed its result to say so: 35 of the
+  // it is silent, if no result says the opposite. a negated one too (it needed its result to say so: 35 of the
   // 35B's 40 negated sentences dropped on 122 exam searches were right, "Membership is not required", "npm cannot find")
   const no = cls.map((c) => Math.max(0, ...hay.per.map((r) => { const x = say(r, c); return x.v < 0 ? x.o : 0; })));
   let bad = "";
@@ -10795,7 +10794,7 @@ export const aiwWhy = (sent, hay, joined = false) => {
   return `neg:${bad.slice(0, 30)}`;
 };
 export const aiwCheck = (sent, hay) => !aiwWhy(sent, hay);
-// ----- namesakes (task 172): results about another person or place with the searched name -----
+// ----- namesakes: results about another person or place with the searched name -----
 // A result is about "a" <name> when it holds the search's name (its words written capitalized in the snippets); its
 // sentence with the name gives role, life dates and (for places) where it is. Results whose role, dates or place
 // conflict with the top-ranked ones are another one with the name: the model never sees them, the check never uses them.
@@ -10865,7 +10864,7 @@ export const aiwSplit = (q, rs) => {
   }
   return { rs: keep, name: other ? name : "" };
 };
-// more (task 307): a follow-up's own search results, added after the namesake split (they answer the question, not the search)
+// more: a follow-up's own search results, added after the namesake split (they answer the question, not the search)
 export const aiwHay = (q, rs0, extra = "", more = []) => {
   const rs = [...aiwSplit(q, rs0).rs, ...more];
   const text = aiwFold(`${q} ${extra} ${rs.map((r) => `${r.t} ${r.s} ${r.u}`).join(" ")}`);
@@ -10876,7 +10875,7 @@ export const aiwHay = (q, rs0, extra = "", more = []) => {
 };
 // The next whole sentence or line in t from i: ends at . ! ? followed by a space or a line break, or at a line break.
 // Not yet complete (the model is still writing it) -> -1, unless last (the answer ended).
-// Task 320: a "." after a short form ("vs.", "e.g.", "Dr.", an initial) or before a small letter or a digit on the same line
+// a "." after a short form ("vs.", "e.g.", "Dr.", an initial) or before a small letter or a digit on the same line
 // ("vs. 12 hours", "approx. 30") ends no sentence. The 35B wrote "(1.2 kg vs. 1.3 kg) and longer battery life (15 vs. 12
 // hours)": cut at each "vs. ", the middle piece was dropped and the two kept around it read "(1.2 kg vs. 12 hours)".
 const AIW_ABBR = /(?:^|[^\p{L}])(?:vs|e\.g|i\.e|approx|ca|cf|mr|mrs|ms|dr|st|jr|sr|prof|fig|vol|incl|\p{L})$/iu;
@@ -10894,7 +10893,7 @@ export const aiwCut = (t, i, last) => {
   }
   return last ? t.length : -1;
 };
-// ===== Task 350: the AI answer never says the same thing twice =====
+// ===== the AI answer never says the same thing twice =====
 // Alex 2026-12-30, on what was repetitive: "the ai answer". The medium size asked for "2-3 more" sentences whatever the
 // results held, so the 35B padded with a closing line that said the first again ("Wired headphones are the simplest choice"
 // after listing them); the sentence check read each sentence against the results only. Now the size says "up to 3, each
@@ -10950,7 +10949,7 @@ export const aiwOwn = (q, rs) => {
   });
 };
 const AIW_OWN = "\n\nNote: the first result is the searched thing's own website, which only advertises it. Do not repeat its pitch. In one plain sentence say what it is, then use the other results for what people actually find: what it costs or its limits, who it suits, and any common complaints or alternatives.";
-// ===== Task 307: a follow-up may search the web (Gemini's way: the model calls search as a tool) =====
+// ===== a follow-up may search the web (Gemini's way: the model calls search as a tool) =====
 // Alex 2026-12-27: "cant it only do a search whenever theres a reason to ... give it more capabilities rather than force it".
 // Task 302 step 4: a follow-up that always searched was 10 better, 2 worse, 8 same of 20 (the 8: the page held the answer),
 // first words 0.8 -> 3.0 s. So the 35B is told it may answer "SEARCH: <words>" (1 line, up to 3 for a question with several
@@ -10962,11 +10961,11 @@ const AIW_OWN = "\n\nNote: the first result is the searched thing's own website,
 // What he typed is kept (302: the nickname "iphone 2x" was rewritten to another phone; "-pypdf" came back as pypdf): aiwSq.
 // the choice is asked in the question's own turn (on the 20: told in the system line, it wrote "the results don't say" and
 // then a SEARCH line, the first sentence already shown; asked here it decides first)
-// Task 308: a second tool, "OPEN: <result number>" (up to 2): the result's page is read by Quick view's reader (qvFor: never
+// a second tool, "OPEN: <result number>" (up to 2): the result's page is read by Quick view's reader (qvFor: never
 // this server's network, blocked sites skipped) when a result is about the answer but its preview stops short of it
 const AIW_OPEN = " If a result above is about the answer but its short text stops before giving it, reply instead with only \"OPEN: <result number>\" (up to 2 such lines) to read that page.";
 const aiwTool = (open) => `\n\nFirst decide: do the results above (and what was said before) hold the answer to this question? If yes, answer it.${open ? AIW_OPEN : ""} If no result is about it, reply with only "SEARCH: <search words>" (up to 3 such lines when the question has several separate parts) and nothing else: never write that the results don't say it. Write each search as a person would type it, keeping every name or nickname exactly as written in the search or question.`;
-// task 321: the first answer's choice, ending its user turn (the model obeys a choice made in the last user turn), in 31
+// the first answer's choice, ending its user turn (the model obeys a choice made in the last user turn), in 31
 // tokens with as many of the head's taken out ("Never say you can't answer...", "like Google's AI Overview..."): each
 // prompt token costs the 35B ~0.35 ms before its first word (PC, 2026-12-29; its prompt cache saves next to nothing), and the
 // follow-ups' ~150-token text made answers the previews cover ~30 ms later. OPEN and SEARCH may come together (run at once)
@@ -11005,7 +11004,7 @@ const aiwSearchSelf = async (q, ms) => {
 };
 let aiwSearch = aiwSearchSelf;
 export const _setAiwSearch = (f, ms) => { aiwSearch = f || aiwSearchSelf; if (ms) AIW_TOOL_MS = ms; else AIW_TOOL_MS = 4000; }; // tests
-// Task 313: the chat app's web search (Open WebUI, its "searxng" engine: GET ?q=&format=json -> {results: [{url, title,
+// the chat app's web search (Open WebUI, its "searxng" engine: GET ?q=&format=json -> {results: [{url, title,
 // content, score}]}, sorted by score) from degoog's own search, run like a follow-up's (a probe: never recorded, no AI
 // answer of its own, so a chat's search never queues the 35B twice); degoog's order kept by a falling score
 export const owuiSearch = async (q, ms = 8000) => {
@@ -11014,7 +11013,7 @@ export const owuiSearch = async (q, ms = 8000) => {
   if (s) try { rs = await aiwSearch(s, ms); } catch {}
   return { query: s, results: (Array.isArray(rs) ? rs : []).filter((r) => r && r.t && /^https?:\/\//.test(String(r.u || ""))).slice(0, 10).map((r, i) => ({ url: String(r.u), title: String(r.t), content: String(r.s || ""), score: 10 - i })) };
 };
-// task 308: the model's held reply -> the result numbers it opens (at most 2, distinct, of the n it has)
+// the model's held reply -> the result numbers it opens (at most 2, distinct, of the n it has)
 export const aiwOpens = (t, n) => [...new Set(String(t || "").split("\n").map((l) => Number((l.match(/^\s*open:\s*(?:result\s*)?#?(\d{1,2})\b/i) || [])[1])).filter((x) => x >= 1 && x <= n))].slice(0, 2);
 // Quick view's answer {title, facts, lists, text} -> plain text for the model (3000 characters at most); the tools' own
 // lines and the quote markers are taken out so a page can't pose as the model's reply or end its own quote
@@ -11096,7 +11095,7 @@ const aiwSearchAll = async (job, calls) => {
   }
   return more.slice(0, 10);
 };
-// ===== Task 309: a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups) =====
+// ===== a follow-up may answer with a fact-checked table (SPEC.md The AI answer; replaces task 244's cut for follow-ups) =====
 // Alex 2026-12-27 ("this shit should be like gemini ... i cut them because they were shit"). 244 went wrong three ways: the
 // reranker picked the shape (a how-to got a compare table), the model copied the prompt's "Option A / Option B", and no cell
 // was checked. Now: the shape is read from his question by rule (aiwShape: he asks for a table, or it compares 2+ named
@@ -11206,13 +11205,13 @@ const aiwTblEnd = async (job) => {
   if (raw.trim() && !raw.includes("|")) { job.raw = raw; aiwFeed(job, true); return null; } // it wrote text: checked as text
   return aiwAsk(job, false);
 };
-// the model's messages and token cap for a job (v335: also the llama.cpp probe's, server/20-llmp.js, from {q, rs, size})
+// the model's messages and token cap for a job (also the llama.cpp probe's, server/20-llmp.js, from {q, rs, size})
 export const aiwMsgs = (job) => {
   const sz = AIW_SIZE[job.size] || AIW_SIZE.medium;
-  // task 172: when results about other people or places with the searched name were split off (aiwSplit), the model is told
+  // when results about other people or places with the searched name were split off (aiwSplit), the model is told
   const many = job.many ? `\n\nNote: other people or places are also named ${job.many}; these results are about one of them. Answer only about this one, and add one short sentence saying there are others with the name.` : "";
   const user = `Search: ${job.q}${job.rs.length ? `\n\nResults:\n${resText(job.rs)}` : ""}${many}${!job.f && aiwOwn(job.q, job.rs) ? AIW_OWN : ""}`;
-  // task 242: a facts box's follow-up (job.card): the card's facts are its first "result" (the check reads them as one), the
+  // a facts box's follow-up (job.card): the card's facts are its first "result" (the check reads them as one), the
   // earlier questions are told only so the model knows what this one means (their answers are never a base)
   if (job.card) {
     const said = job.h.map(([x]) => x).filter(Boolean);
@@ -11229,30 +11228,30 @@ export const aiwMsgs = (job) => {
 const aiwAsk = async (job, tool) => {
   const { msgs, n } = aiwMsgs(job);
   let meta = null, last = "";
-  // v323 (task 19): a run stopped for a newer search's answer (why "Preempted") asks again without using up a try
-  // v332 (task 87): a re-ask after Preempted waits behind the newer answer by design, so it gets 60 s for its first
+  // a run stopped for a newer search's answer (why "Preempted") asks again without using up a try
+  // a re-ask after Preempted waits behind the newer answer by design, so it gets 60 s for its first
   // words (10 s gave it up while queued: it then counted as a retry and could end as "Couldn't write an answer yet")
   for (let k = 0, p = 0; k < 2 && !meta; k++) {
     let a = "";
     if (k) job.retry = true;
-    if (job.sent == null) job.sent = Date.now() - job.t0; // v332: was !job.sent, so a 0 ms send was overwritten by the retry's (feed sent p90 10000)
+    if (job.sent == null) job.sent = Date.now() - job.t0; // was !job.sent, so a 0 ms send was overwritten by the retry's (feed sent p90 10000)
     // greedy (temperature 0): a second ask writes the same words, so only the part past the text already read is new.
     // audit SB26: it only has to agree with the part already passed to the page (raw up to pos); a retry that wrote
     // other words after that point used to be ignored, leaving the half answer final. One that changed shown words
     // can't be used (the page only appends) and is counted as rw.div
-    const r = await visChatStream(msgs, tool ? Math.max(n, 90) : n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; last = a; if (tool) { const t = a.trimStart(), tl = t.toLowerCase(); if (/^(?:search|open):/i.test(t)) { job.calls = t; return; } if (t.length < 7 && ("search:".startsWith(tl) || "open:".startsWith(tl))) return; } if (job.tbl) { job.raw = a; return; } if (a.length > job.raw.length && a.startsWith(job.raw.slice(0, job.pos))) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0, job, ...(p ? { firstMs: 60000 } : {}) }); // v321: probe searches never queue ahead of a person's answer
+    const r = await visChatStream(msgs, tool ? Math.max(n, 90) : n, (d) => { if (!job.piece) job.piece = Date.now() - job.t0; a += d; last = a; if (tool) { const t = a.trimStart(), tl = t.toLowerCase(); if (/^(?:search|open):/i.test(t)) { job.calls = t; return; } if (t.length < 7 && ("search:".startsWith(tl) || "open:".startsWith(tl))) return; } if (job.tbl) { job.raw = a; return; } if (a.length > job.raw.length && a.startsWith(job.raw.slice(0, job.pos))) { job.raw = a; aiwFeed(job); aiwWake(job); } }, { pri: job.mine ? 0 : 2, since: job.t0, job, ...(p ? { firstMs: 60000 } : {}) }); // probe searches never queue ahead of a person's answer
     const nb = r.busy || (r.meta && r.meta.busy) || 0; if (nb && job.mine) { const rw = aiwS().rw; rw.wait503 = (rw.wait503 || 0) + nb; } // waited for a busy Basalt
     if (r.ok) { meta = r.meta; if (k && job.mine && !a.startsWith(job.raw.slice(0, job.pos))) { const rw = aiwS().rw; rw.div = (rw.div || 0) + 1; } }
     else {
       job.why = r.why;
-      // task 257: the model is off the GPU while a game runs: say so at once (Alex: no smaller model in its place)
+      // the model is off the GPU while a game runs: say so at once (Alex: no smaller model in its place)
       if (r.why === "game") { job.game = true; break; }
-      // task 278: Basalt not running (or not reachable): the box says the AI isn't available at once (g: 2)
+      // Basalt not running (or not reachable): the box says the AI isn't available at once (g: 2)
       if (r.why === "down") { job.off = true; break; }
       if (r.why === "Preempted" && p++ < 4) { if (job.hold) { await job.hold; job.hold = null; } job.pre = (job.pre || 0) + 1; k--; job.retry = false; }
-      // v404: model loading or parked = wait for it (a person's answer only; at most once), then ask again without using a try
+      // model loading or parked = wait for it (a person's answer only; at most once), then ask again without using a try
       else if (r.why === "http 503" && job.mine && !job.w503 && !a) { job.w503 = true; const rw = aiwS().rw; rw.wait503 = (rw.wait503 || 0) + 1; if (await visChatReady()) { k--; job.retry = false; } else rw[r.why] = (rw[r.why] || 0) + 1; }
-      else if (job.mine) { // v332 (task 87): why asks fail (v331 feed: retry on 31 of 70 answers, reasons unknown)
+      else if (job.mine) { // why asks fail (feed: retry on 31 of 70 answers, reasons unknown)
         const w = r.why === "AbortError" ? (r.got ? "stall" : "nofirst") : String(r.why || "?").slice(0, 24), rw = aiwS().rw;
         rw[w] = (rw[w] || 0) + 1;
       }
@@ -11260,19 +11259,19 @@ const aiwAsk = async (job, tool) => {
   }
   // a reply too short to tell whether it was a search ("SEA") was held: it is the answer
   if (tool && !job.calls && last.length > job.raw.length && last.startsWith(job.raw.slice(0, job.pos))) job.raw = last;
-  // task 278: no last route to another model (ai-summary's): only the 35B answers, else the box says it isn't available
+  // no last route to another model (ai-summary's): only the 35B answers, else the box says it isn't available
   // an answer that broke off (every ask failed) or hit the cap: a half sentence at its end is never shown
-  if (job.tbl) return meta; // task 309: a table is read whole at the end (aiwTblEnd; a cut-off last line is no row)
+  if (job.tbl) return meta; // a table is read whole at the end (aiwTblEnd; a cut-off last line is no row)
   if ((!meta || meta.cut) && !/[^\d\s][.!?]["')\]]?\s*$/.test(job.raw)) job.raw = job.raw.slice(0, job.pos);
   aiwFeed(job, true);
   return meta;
 };
 const aiwFresh = (job) => { job.raw = ""; job.pos = 0; job.kept = 0; job.drop = 0; job.d1 = false; job.calls = ""; };
-// Task 311 (PC, 2026-12-27, 30 searches each: ranking p50/p90 116/153 ms 35B off, 117/187 loaded and idle, 255/382 while it
+// (PC, 2026-12-27, 30 searches each: ranking p50/p90 116/153 ms 35B off, 117/187 loaded and idle, 255/382 while it
 // writes that search's answer, 255/395 with a runner task too): an answer started by the results hook (job.after = its
 // ranking done) asks only once that ranking is done or AIW_GATE_MS passed, so the two never share the card
 export const AIW_GATE_MS = 400;
-// Task 315 (PC: ranking p50 255 ms while the PREVIOUS search's answer was still being written, 117 ms otherwise): a new
+// (PC: ranking p50 255 ms while the PREVIOUS search's answer was still being written, 117 ms otherwise): a new
 // search's ranking stops the older answers' asks (and background asks) before it starts; each asks again once `gate` (that
 // ranking done, at most AIW_GATE_MS) opens, writing the same words (greedy), so nothing shown is cut. Never: a follow-up (job.f), an
 // ask of no job (the chat), an answer a page polled in the last AIW_WATCH_MS (another tab or device still looking at it).
@@ -11291,15 +11290,15 @@ export const aiwYield = (gate) => {
 const aiwRun = async (job) => {
   if (job.after) { let t; await Promise.race([job.after, new Promise((r) => { t = setTimeout(r, AIW_GATE_MS); })]); clearTimeout(t); job.after = null; }
   let meta;
-  // task 321: the first answer of a person's search gets the follow-ups' tools too (open up to 2 results, then search),
+  // the first answer of a person's search gets the follow-ups' tools too (open up to 2 results, then search),
   // used only when the previews don't hold what was asked: an answer they cover streams as before (only a reply that
   // starts "SEARCH:"/"OPEN:" is held, and the box keeps its reading state meanwhile). Probe searches: none (no load).
   if (!job.f && !job.mine) meta = await aiwAsk(job, false);
   else {
-    // task 307: the follow-up may search (its reply "SEARCH: ..." is held); else its page-only answer lost every sentence
+    // the follow-up may search (its reply "SEARCH: ..." is held); else its page-only answer lost every sentence
     job.mode = "tool"; job.calls = "";
     meta = await aiwAsk(job, true);
-    // task 308: or open up to 2 of the results it has (OPEN lines); both kinds run at once
+    // or open up to 2 of the results it has (OPEN lines); both kinds run at once
     let calls = aiwCalls(job.calls), opens = aiwOpens(job.calls, job.rs.length), held = calls.length + opens.length > 0;
     const T = aiwS().tool;
     const tbBad = () => { const tb = aiwTblMake(job); return !tb || tb.ok * 2 < tb.n; };
@@ -11335,7 +11334,7 @@ const aiwRun = async (job) => {
         // the sentence check reads the opened pages' text as well
         const hayOf = (mm) => aiwHay(job.q, job.card ? [job.card, ...job.rs0] : job.rs0, job.card ? job.f : job.f ? `${job.f} ${job.base}` : "", [...mm, ...pages.map((x) => ({ t: x.t, s: x.x, u: x.u }))]);
         job.hay = hayOf(more);
-        // task 321: the first answer opens pages first, then searches: an opened page that lacks it too may still search
+        // the first answer opens pages first, then searches: an opened page that lacks it too may still search
         // (only words sharing one with his search count, so a planted line in the page can't send it elsewhere)
         const then = !job.f && pages.length && !calls.length && !job.game && !job.off;
         if (then) job.mode = "then";
@@ -11366,7 +11365,7 @@ const aiwRun = async (job) => {
   }
   if (job.tbl && !job.game && !job.off) { const m2 = await aiwTblEnd(job); if (m2) meta = m2; }
   job.done = true; job.ms = Date.now() - job.t0;
-  // nothing passed the check counts as no answer. Task 280: when the model did write and the check dropped every sentence,
+  // nothing passed the check counts as no answer. when the model did write and the check dropped every sentence,
   // the job stays (the same words get the same line, never a Load again that asks for the same dropped text): g 3
   if (!job.shown.trim()) { job.fail = true; if (job.drop && !job.kept && !job.game && !job.off) job.nb = true; else AIW.delete(job.key); }
   if (!job.seen) aiwTally("bg", job);
@@ -11376,18 +11375,18 @@ const aiwRun = async (job) => {
   if (!job.f) { const z = S.sizes[job.size] || (S.sizes[job.size] = { n: 0, w: [] }); z.n++; z.w.push(job.shown.split(/\s+/).filter(Boolean).length); if (z.w.length > 100) z.w.shift(); }
   const o = SPDS.ai.aiw || (SPDS.ai.aiw = { n: 0, look: 0 });
   o.n++; if (meta && meta.lookup) o.look++;
-  // v323: held = what the answer waited behind on the GPU (-1 nothing, 0 another person's answer, 1 facts, 2 probes);
+  // held = what the answer waited behind on the GPU (-1 nothing, 0 another person's answer, 1 facts, 2 probes);
   // pre = answers stopped for a newer search's (they finish after it: Alex had left them, so no timings from them)
   if (meta && meta.held != null) { const h = o.held || (o.held = {}); h[meta.held] = (h[meta.held] || 0) + 1; }
   if (job.pre) { o.pre = (o.pre || 0) + 1; try { ctrSave(); } catch {} return aiwWake(job); }
-  if (!job.f && !job.fail && job.rs.length) try { llpRec(job); } catch {} // v335 (task 95): the llama.cpp probe's prompts
+  if (!job.f && !job.fail && job.rs.length) try { llpRec(job); } catch {} // the llama.cpp probe's prompts
   if (job.first) spdPush(o, "first", job.first);
-  if (job.first && !job.f && (job.more || (job.pages && job.pages.length))) spdPush(o, job.pages && job.pages.length ? "a0P" : "a0S", job.first); // task 321: first answers that read further
+  if (job.first && !job.f && (job.more || (job.pages && job.pages.length))) spdPush(o, job.pages && job.pages.length ? "a0P" : "a0S", job.first); // first answers that read further
   if (job.first && job.f) spdPush(o, job.pages && job.pages.length ? "fuP" : job.more ? "fuS" : "fu0", job.first); // task 307/308: follow-up first words with an opened page / its own search / neither
-  // v332 (task 87): first on answers asked once (first0) and first - piece (fp = writing the first checked sentence)
+  // first on answers asked once (first0) and first - piece (fp = writing the first checked sentence)
   if (job.first && !job.retry) spdPush(o, "first0", job.first);
   if (job.first && job.piece && !job.retry) spdPush(o, "fp", job.first - job.piece);
-  // v321 (task 83 d): where "first" goes. sent = hook -> ask sent to ct-vision, piece = hook -> first words arrived
+  // (d): where "first" goes. sent = hook -> ask sent to ct-vision, piece = hook -> first words arrived
   if (job.sent != null) spdPush(o, "sent", job.sent);
   if (job.piece) spdPush(o, "piece", job.piece);
   spdPush(o, "done", job.ms);
@@ -11397,7 +11396,7 @@ const aiwRun = async (job) => {
   try { ctrSave(); } catch {}
   aiwWake(job);
 };
-// task 242: the facts box's card {name, what, facts: [{k, v}], x: summary} -> one result-like entry {t, s, u} (null = none)
+// the facts box's card {name, what, facts: [{k, v}], x: summary} -> one result-like entry {t, s, u} (null = none)
 export const aiwCard = (c) => {
   if (!c || typeof c !== "object" || !String(c.name || "").trim()) return null;
   const facts = (Array.isArray(c.facts) ? c.facts : []).slice(0, 8).map((x) => `${String((x && x.k) || "").slice(0, 40)}: ${String((x && x.v) || "").slice(0, 160)}`).filter((x) => x.length > 2);
@@ -11407,18 +11406,18 @@ export const aiwCard = (c) => {
 export const aiwJob = (b) => {
   let q = String((b && b.q) || "").trim().slice(0, 300);
   if (!q) return null;
-  q = readAs(q) || q; // task 163: asked as meant, by the hook and the page alike (one job)
+  q = readAs(q) || q; // asked as meant, by the hook and the page alike (one job)
   const f = String((b && b.f) || "").trim().slice(0, 300);
   const h = (Array.isArray(b.h) ? b.h : []).slice(-4).filter((x) => Array.isArray(x) && x[0] && x[1]).map(([x, y]) => [String(x).slice(0, 300), String(y).slice(0, 800)]);
   const card = f ? aiwCard(b && b.c) : null;
   const key = `${q.toLowerCase()}|${f.toLowerCase()}|${h.map((x) => x[0].toLowerCase()).join("|")}${card ? `|c:${card.t.toLowerCase()}` : ""}`;
   const had = AIW.get(key);
   if (had) return had;
-  const sp = aiwSplit(q, resIn(b || {})), rs = sp.rs; // task 172: the model gets only the results about the searched one
-  // task 242: a card follow-up is checked against the card + results with only the question's own words besides (no base)
+  const sp = aiwSplit(q, resIn(b || {})), rs = sp.rs; // the model gets only the results about the searched one
+  // a card follow-up is checked against the card + results with only the question's own words besides (no base)
   const hay = card ? aiwHay(q, [card, ...resIn(b || {})], f) : aiwHay(q, rs, f ? `${f} ${String((b && b.base) || "")}` : "");
   const job = { tbl: false, tb0: null, key, q, q0: String((b && b.q) || "").trim().slice(0, 300), rs0: card ? resIn(b || {}) : rs, f, h, card, many: card ? "" : sp.name, base: card ? "" : String((b && b.base) || "").slice(0, 1500), rs, size: aiSize(q).k, hay, raw: "", pos: 0, shown: "", kept: 0, drop: 0, done: false, fail: false, why: "", t0: Date.now(), first: 0, ms: 0, wait: new Set(), mine: !probeKind(q), after: b && b.after && typeof b.after.then === "function" ? b.after : null };
-  if (f) { job.tb0 = aiwShape(f, q, card ? [card, ...rs] : rs); job.tbl = !!job.tb0; } // task 309: never the first answer
+  if (f) { job.tb0 = aiwShape(f, q, card ? [card, ...rs] : rs); job.tbl = !!job.tb0; } // never the first answer
   AIW.set(key, job);
   aiwRun(job).catch(() => { job.done = true; if (!job.shown.trim()) { job.fail = true; AIW.delete(key); } aiwWake(job); });
   return job;
@@ -11437,18 +11436,16 @@ export const aiwPoll = async (b, ms = 8000) => {
 export const aiwStatus = () => { const S = aiwS(); return { since: S.since, n: S.n, fail: S.fail, kept: S.kept, drop: S.drop, rep: S.rep, d1: S.d1, retry: S.retry, box: { ...S.box }, fu: { ...S.fu }, tool: { ...S.tool }, bg: { ...S.bg }, rw: { ...S.rw }, dk: S.dk.slice(-20), words: Object.fromEntries(Object.entries(S.sizes).map(([k, z]) => [k, { n: z.n, w: [quantile(z.w, 0.5), quantile(z.w, 0.9)] }])) }; };
 // ----- server/11-rank.js: results text for the model, the results hook __ctResults (reranker scores, featured snippet) -----
 // ===== Results as ai-summary's model reads them (used by /aiw and the samples probe) =====
-// (M4's shaped answers, /shape with SHAPE_SYS / shapeFor / shapeParse, were cut in task 244: unchecked tables, timelines
-// and charts; an X-vs-Y or how-to search gets the plain checked answer. /sides went in v350.)
 const cell = (x, n = 80) => String(x == null ? "" : x).replace(/\s+/g, " ").trim().slice(0, n);
 const resText = (rs) => rs.map((r, i) => `${i + 1}. ${cell(r.t, 200)} (${(() => { try { return new URL(r.u).hostname.replace(/^www\./, ""); } catch { return ""; } })()}): ${cell(r.s, 400)}`).join("\n");
 const resIn = (b) => (Array.isArray(b.r) ? b.r : []).slice(0, 8).map((r) => ({ t: String((r && r.t) || ""), s: String((r && r.s) || ""), u: /^https?:\/\//.test(String((r && r.u) || "")) ? String(r.u) : "" })).filter((r) => r.t && r.u);
-// v140's /askai (askFor: unchecked, "answer from what you know") is gone: the facts box asks /aiw with its card (task 242)
+// The facts box asks /aiw with its card
 
 // A slow answer is never thrown away: the rank call keeps running past the wait below and fills AIC when it lands, so
 // the very next request for the same results (a tab switch, a reload) already has it. Same request twice at once
 // shares one run (INFL).
 const INFL = new Map();
-// Task 312 (Alex 2026-12-27, "make everything faster"): the results wait at most RANK_WAIT_MS for this search's scores
+// (Alex 2026-12-27, "make everything faster"): the results wait at most RANK_WAIT_MS for this search's scores
 // (was 1.6 s: feed spd v532 PC hook p90 1607 ms, every late ranking held the results the full cap). Snapshot replay of
 // made-up searches with the page's parallel tab fetches: Web rankings landed 36% by 300 ms, 74% by 500, 93% by 700,
 // 98% by 1000. Google's order leads without scores (test/replay.js, the exam's top 3 don't read them); a late score
@@ -11465,17 +11462,17 @@ export const sideWait = (runs) => { const m = median(runs); return runs.length >
 // the scores are kept for the next request.
 const SPEED = { rank: [], hook: [], gpu: [], queue: [], kp: [], prod: [] };
 const speedAdd = (a, ms) => { a.push(ms); if (a.length > 50) a.shift(); };
-// ===== Speed where Alex waits (v213, NEXT task 19) =====
+// ===== Speed where Alex waits =====
 // Real searches only (never probe or self-check ones). srv: per tab, the engines' wait (slowest engine's time, from
 // degoog's engineTimings) and the results hook's time and its parts (meant = typo re-search, rank = reranker + side
 // asks, widen = extra searches when few results are on topic). pg: per tab and phone/PC, what the page saw (page/04
 // spdMark -> /spd): first results drawn, top box filled, request time, answer size, page load. Last 100 each, saved
 // across restarts (server/16 ctrSave, tag spd); status `spd` = [p50, p90] and n. late = page-1 Web searches whose
-// card/product data came after the results (v213: they no longer wait for it).
-// ai (v217): the top box's model answers on ct-vision's chat model, per kind (aiw = the streamed answer): gen = the model's own ms, wait = queued behind another chat answer, toks = tokens
+// card/product data came after the results (they no longer wait for it).
+// ai: the top box's model answers on ct-vision's chat model, per kind (aiw = the streamed answer): gen = the model's own ms, wait = queued behind another chat answer, toks = tokens
 // written, mpt = ms per token with prompt lookup decoding, mptOff = without (every 5th answer, 20 per ct-vision start:
 // the A/B that judges it), look = answers that used it.
-export const SPDS = { late: 0, srv: {}, pg: {}, ai: {}, pred: {}, hedge: { n: 0, hedged: 0, retried: 0, saved: 0 }, th: { hit: 0, miss: 0, wait: 0, fail: 0 }, aiwc: { n: 0, fail: 0, kept: 0, drop: 0, d1: 0, retry: 0, sizes: {}, dk: [] }, mean: { mn: 0, mmiss: 0, mw: [] } }; // aiwc: server/11-aiw check counters (v321) // th: server/17 thumbnails kept on the PC
+export const SPDS = { late: 0, srv: {}, pg: {}, ai: {}, pred: {}, hedge: { n: 0, hedged: 0, retried: 0, saved: 0 }, th: { hit: 0, miss: 0, wait: 0, fail: 0 }, aiwc: { n: 0, fail: 0, kept: 0, drop: 0, d1: 0, retry: 0, sizes: {}, dk: [] }, mean: { mn: 0, mmiss: 0, mw: [] } }; // aiwc: server/11-aiw check counters // th: server/17 thumbnails kept on the PC
 const spdPush = (o, k, v) => { if (typeof v !== "number" || !isFinite(v)) return; const a = o[k] || (o[k] = []); a.push(Math.round(v)); if (a.length > 100) a.shift(); };
 export const spdHook = (result, params, pk, h, ph) => {
   const e = Math.max(0, ...((result && result.engineTimings) || []).map((t) => (t && +t.time) || 0));
@@ -11488,7 +11485,7 @@ export const spdHook = (result, params, pk, h, ph) => {
 };
 export const spdPage = (b) => {
   if (!b || typeof b !== "object") return false;
-  if (b.bg != null) { // task 276: a background fetch's own time (News, Forums, Science), one list per kind, feed spd.bg
+  if (b.bg != null) { // a background fetch's own time (News, Forums, Science), one list per kind, feed spd.bg
     const k = String(b.bg).replace(/[^a-z]/g, "").slice(0, 12); if (!k || typeof b.ms !== "number") return false;
     const o = SPDS.bg || (SPDS.bg = {}), a = o[k] || (o[k] = { n: 0 }); a.n++; spdPush(a, "ms", b.ms);
     try { ctrSave(); } catch {}
@@ -11500,17 +11497,17 @@ export const spdPage = (b) => {
   if (b.kpLate) o.kpLate++;
   if (b.noBox) o.noBox++;
   if (b.load != null) spdPush(o, "load", +b.load);
-  // task 157: ph = page start -> placeholder on screen (address-bar searches; the early listener's replay), nph = such
+  // ph = page start -> placeholder on screen (address-bar searches; the early listener's replay), nph = such
   // searches with none (nothing kept yet for this tab and width), hph = switches with results in hand that drew one (0)
   if (b.ph != null) spdPush(o, "ph", +b.ph);
   if (b.nph) o.nph = (o.nph || 0) + 1;
   if (b.hit) { o.hit++; if (b.hph) o.hph = (o.hph || 0) + 1; } else { for (const f of ["first", "box", "net", "e", "h", "kb"]) if (b[f] != null) spdPush(o, f, +b[f]); }
   spdPred(k, b);
-  if (b.th != null) spdPush(o, "th", +b.th); // v243 (task 40): first screen's thumbnails, this search's p50 (cached searches too)
+  if (b.th != null) spdPush(o, "th", +b.th); // first screen's thumbnails, this search's p50 (cached searches too)
   try { ctrSave(); } catch {}
   return true;
 };
-// task 76: the skeleton's prediction vs the final page, per tab|phone/PC: n searches with a skeleton,
+// the skeleton's prediction vs the final page, per tab|phone/PC: n searches with a skeleton,
 // skt = ms from the request to the skeleton on screen, sh = the first result's shift from where the skeleton put it (px),
 // per word class (page CT.predClass): m = meanings row predicted and right / predicted / n, t = searches whose offset
 // was predicted; cols = picture grid columns right / n. Status: rates and the shift's p50/p90 + mean.
@@ -11537,7 +11534,7 @@ const predSum = (o) => ({
   cls: Object.fromEntries(Object.entries(o.cls || {}).map(([c, v]) => [c, { n: v.n, mRate: v.m ? Math.round((v.mOk / v.m) * 100) / 100 : null, mPred: v.m, tPred: v.t, shMean: v.n ? Math.round(v.sh / v.n) : null, bRate: v.b ? Math.round((v.bOk / v.b) * 100) / 100 : null, bPred: v.b || 0, bhMean: v.bhN ? Math.round(v.bh / v.bhN) : null }])),
 });
 const spdSum = (o) => { const r = {}; for (const [k, v] of Object.entries(o)) r[k] = Array.isArray(v) ? [quantile(v, 0.5), quantile(v, 0.9)] : v; return r; };
-// task 224: the pill row's wait. mn = real searches that waited for the meanings row's data, mmiss = how many of them
+// the pill row's wait. mn = real searches that waited for the meanings row's data, mmiss = how many of them
 // went on without it (the timer won), mw = ms the results waited for it [p50, p90]. Own feed field `spd.mean`.
 const meanSum = () => { const o = SPDS.mean || {}; return { mn: o.mn || 0, mmiss: o.mmiss || 0, mw: [quantile(o.mw || [], 0.5), quantile(o.mw || [], 0.9)] }; };
 export const meanWaited = (ms, missed) => { const o = SPDS.mean && typeof SPDS.mean === "object" ? SPDS.mean : (SPDS.mean = { mn: 0, mmiss: 0, mw: [] }); if (!Array.isArray(o.mw)) o.mw = []; o.mn = (o.mn || 0) + 1; if (missed) o.mmiss = (o.mmiss || 0) + 1; spdPush(o, "mw", ms); };
@@ -11549,7 +11546,7 @@ export const spdStatus = () => {
 // waiting 1.6 s on every search, audit SB16). A quick failure (model down, refused) says nothing about speed: none.
 export const rankSample = (ok, ms) => (ok || ms >= RANK_RUN_MS - 100 ? ms : null);
 export const rankWait = (runs) => { const m = median(runs); return m != null && runs.length >= 5 && m > RANK_WAIT_MS ? 0 : RANK_WAIT_MS; };
-// v216 (NEXT task 17; SPEC.md Dictionary-like things): dictionary pages (core dictOff) are dropped from the results on every tab
+// (SPEC.md Dictionary-like things): dictionary pages (core dictOff) are dropped from the results on every tab
 // unless the search asks about the word; never folded. Status `dict`: searches that lost one, pages dropped
 export const DICTN = { s: 0, n: 0 };
 const dictDrop = (result, query) => {
@@ -11559,10 +11556,10 @@ const dictDrop = (result, query) => {
   if (!d) return;
   result.results = keep; DICTN.s++; DICTN.n += d;
 };
-// v256 (task 58 ⚑ "why is it called <product>": "<artist> - Why (Official Music Video)" 7th, "Why - YouTube" 9th, and
+// ("why is it called <product>": "<artist> - Why (Official Music Video)" 7th, "Why - YouTube" 9th, and
 // most rows below the 4 answers were generic "what is <product>" pages). One rule for every tab (core qOnly):
 // a result that shares only the question's frame ("why", "called") and none of its content words is dropped, like
-// a dictionary page: it matched the wording, not the thing. Status `qa`. Task 169: the second half (pages stating the
+// a dictionary page: it matched the wording, not the thing. Status `qa`. the second half (pages stating the
 // reason moved above the others) is gone: probe m89 had it 2 wins / 6 losses against Google's order.
 export const QAN = { drop: 0 };
 export const qOnlyDrop = (result, query) => {
@@ -11571,66 +11568,66 @@ export const qOnlyDrop = (result, query) => {
   QAN.drop += result.results.length - keep.length;
   result.results = keep;
 };
-// Task 311: a search's results -> opens the gate its AI answer waits behind (set by the hook, opened once its ranking is done)
+// a search's results -> opens the gate its AI answer waits behind (set by the hook, opened once its ranking is done)
 const RKGATE = new WeakMap();
 const rkOpen = (result) => { const f = RKGATE.get(result); if (f) { RKGATE.delete(result); f(); } };
 globalThis.__ctResults = async (result, query, params, hs) => {
   const t0 = Date.now();
-  if (hs) MEAN_HS = hs; // task 218: degoog's own engine search, for a name's other tabs (meanSide)
+  if (hs) MEAN_HS = hs; // degoog's own engine search, for a name's other tabs (meanSide)
   seoBusy(1); // idle work (lists, the eval) waits while any search is being answered
-  // v205 (NEXT task 11): a probe or self-check search (server/16-probe.js) is not degoog in use: it never moves the
+  // a probe or self-check search (server/16-probe.js) is not degoog in use: it never moves the
   // last-search time (installs and idle work don't wait on it) and is never recorded or personalized
   const pk = (() => { try { return probeKind(query); } catch { return ""; } })();
   try { if (!pk) searchSeen(); } catch {}
-  // Never "No results found" just because engines were slow (v127; v137: every tab reaches this, see inline.js early): an empty result where an engine timed out or
+  // Never "No results found" just because engines were slow (every tab reaches this, see inline.js early): an empty result where an engine timed out or
   // errored is asked again once (engines that answered are cached, so only the slow ones run again)
   try {
-    const bad = (result.engineTimings || []).some((t) => t && ((t.status && t.status !== "ok") || t.errorReason)); // v137: an error reason with an "ok" status counts too
-    // task 44: "asks again for longer": a second ask when the first retry still got nothing (not past 6 s)
+    const bad = (result.engineTimings || []).some((t) => t && ((t.status && t.status !== "ok") || t.errorReason)); // an error reason with an "ok" status counts too
+    // "asks again for longer": a second ask when the first retry still got nothing (not past 6 s)
     for (let i = 0; i < 2 && hs && Array.isArray(result.results) && !result.results.length && bad && Date.now() - t0 < 6000; i++) {
-      const r2 = await hs({ query: meanQual(query, mtType(params), params && params.page), ...(params || {}) }); // v247: as the engines were first asked
+      const r2 = await hs({ query: meanQual(query, mtType(params), params && params.page), ...(params || {}) }); // as the engines were first asked
       if (r2 && Array.isArray(r2.results) && r2.results.length) { result.results = r2.results; if (r2.engineTimings) result.engineTimings = r2.engineTimings; }
     }
   } catch {}
-  try { thWarm(result, params); } catch {} // v243 (task 40): Images thumbnails start downloading to the PC now (server/17)
+  try { thWarm(result, params); } catch {} // Images thumbnails start downloading to the PC now (server/17)
   if (mtType(params) === "web" && Number((params && params.page) || 1) <= 1) { const tm = teamNow(query); if (tm) result.ctTeam = tm; }
-  const fxP = fixWith(result, query, params, t0).catch(() => {}); // v262: alongside everything below, awaited before the end
+  const fxP = fixWith(result, query, params, t0).catch(() => {}); // alongside everything below, awaited before the end
   const tm = Date.now();
-  try { await meantSwap(result, query, params, hs); } catch {} // v189: the search as meant, read from its results
-  // Task 163: everything that judges by the search's words judges by the meant ones (nobody writes the typed one)
+  try { await meantSwap(result, query, params, hs); } catch {} // the search as meant, read from its results
+  // everything that judges by the search's words judges by the meant ones (nobody writes the typed one)
   const jq = result.ctMeant ? result.ctMeant.to : query;
-  try { dictDrop(result, jq); } catch {} // v216 (task 17): dictionary pages never reach any tab, box or AI input
-  try { qOnlyDrop(result, jq); } catch {} // v256 (task 58): results sharing only the question's frame leave
-  const tab = mtType(params); // task 44 (server/18): Videos holds only videos; an empty tab gets the next best thing
+  try { dictDrop(result, jq); } catch {} // dictionary pages never reach any tab, box or AI input
+  try { qOnlyDrop(result, jq); } catch {} // results sharing only the question's frame leave
+  const tab = mtType(params); // (server/18): Videos holds only videos; an empty tab gets the next best thing
   try { mtVideosOnly(result, tab); } catch {}
-  try { ccProbe(result); } catch {} // task 167: which engines' Reddit results carry a comment count (status cc.eng)
+  try { ccProbe(result); } catch {} // which engines' Reddit results carry a comment count (status cc.eng)
   try { if (!pk && !result.results.length) { await mtFill(result, jq, params, hs); dictDrop(result, jq); } } catch {}
-  try { minusDrop(result, query); } catch {} // task 171: excluded words, before the AI answer's input and the ranking
-  try { exactFold(result, query); } catch {} // task 226: what the search insists on, before the AI answer's input
-  const ph = { meant: Date.now() - tm, rank: 0, widen: 0 }; // v213 (task 19): where the hook's time goes
+  try { minusDrop(result, query); } catch {} // excluded words, before the AI answer's input and the ranking
+  try { exactFold(result, query); } catch {} // what the search insists on, before the AI answer's input
+  const ph = { meant: Date.now() - tm, rank: 0, widen: 0 }; // where the hook's time goes
   try { engAdd(result.engineTimings); } catch {}
-  let rkp = null; try { rkp = rkPre(result); } catch {} // v207 (task 14): degoog's merge order, for server/15-rk
+  let rkp = null; try { rkp = rkPre(result); } catch {} // degoog's merge order, for server/15-rk
   try { if (googleLead(result, jq, tab)) LEAD.led++; LEAD.n++; } catch {}
   // M4: the search's meaning vector is asked alongside the reranker (cached; also what the recorder stores).
-  // Task 69 (rule 4: personal order from the stored profile + the words only, never timing): the personalized order
+  // (rule 4: personal order from the stored profile + the words only, never timing): the personalized order
   // waits for that ask to settle (embFor's own timeout, no race), so a first load and a reload use the same vector.
   // It runs beside the reranker + widen, so it adds no wait unless the embed model is slower than both.
   const pv = {};
   let pvP = null;
   try { if (!pk && persLiveReady()) pvP = embFor([normQ(query)]).then((e) => { if (e && e[0]) pv.v = f16(e[0]); }, () => {}); } catch {}
   try {
-    // v187: the top box's model work starts as soon as the engines answered (Web page 1), in parallel with the reranker's
-    // wait (hook median 0.8 s), so the page's ask finds it running or done (cached per search words). v282 (task 42):
+    // the top box's model work starts as soon as the engines answered (Web page 1), in parallel with the reranker's
+    // wait (hook median 0.8 s), so the page's ask finds it running or done (cached per search words). 
     // the streamed AI answer (server/11-aiw), no longer the glance facts (model-filled cards: 1 in the v278 sample; the
     // glance ask held the GPU ahead of the answer)
     try {
       const gq = String(query || "").trim();
-      // task 311: the answer's ask waits until this search's reranker is done (aiwRun, at most AIW_GATE_MS): writing it on
+      // the answer's ask waits until this search's reranker is done (aiwRun, at most AIW_GATE_MS): writing it on
       // the same card at that moment made the ranking 2.2x slower (PC: 116 -> 255 ms p50), the loaded 35B alone nothing
       if (gq && !gq.startsWith("!") && !aiwToolQ(gq) && mtType(params) === "web" && Number((params && params.page) || 1) <= 1 && Array.isArray(result.results) && result.results.length >= 2)
       {
         const after = new Promise((res) => RKGATE.set(result, res));
-        try { aiwYield(after); } catch {} // task 315: older answers' asks step aside for this ranking
+        try { aiwYield(after); } catch {} // older answers' asks step aside for this ranking
         aiwJob({ q: gq, r: result.results.filter((r) => !r.ctMiss).slice(0, 6).map((r) => ({ t: stripT(r.title || ""), s: stripT(r.snippet || ""), u: r.url })), after });
       }
     } catch {}
@@ -11640,17 +11637,17 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     if (!result.ctFall) try { mtVideosOnly(result, tab); } catch {} // widen can bring more
     try { mtApply(result, tab); } catch {}
     try { dictDrop(result, jq); } catch {} // widen can bring more
-    try { minusDrop(result, query); } catch {} // task 171: so can it here
-    try { await notFold(result, query); } catch {} // task 189: "without x" folds the pages that have x (after the scores)
-    try { exactFold(result, query, true); } catch {} // task 226: again after widen, with the score that keeps them out of boxes
-    try { rkAdd(result, query, params, rkp, pk); } catch {} // v207: is the best result for the intent in the top 3, per order
+    try { minusDrop(result, query); } catch {} // so can it here
+    try { await notFold(result, query); } catch {} // "without x" folds the pages that have x (after the scores)
+    try { exactFold(result, query, true); } catch {} // again after widen, with the score that keeps them out of boxes
+    try { rkAdd(result, query, params, rkp, pk); } catch {} // is the best result for the intent in the top 3, per order
     let live = null;
     if (pvP) await pvP;
     if (!pk) try { live = persLive(result, query, params, pv.v || null); } catch {}
     if (!pk) try { recSearch(result, query, params, Date.now(), live); } catch {} // Personalized results on only (Settings); nothing otherwise
   } finally {
     await fxP;
-    try { await qsWith(result, query, params); } catch {} // task 360: People also ask, in hand with the results
+    try { await qsWith(result, query, params); } catch {} // People also ask, in hand with the results
     // v189 meantSwap searched what was meant: that is the line, whatever the typo check said
     if (result.ctMeant && result.ctFix) delete result.ctFix;
     try { thWarm(result, params); } catch {} // a typo re-search or widen brought other pictures
@@ -11660,13 +11657,13 @@ globalThis.__ctResults = async (result, query, params, hs) => {
   }
 };
 
-// ===== Video channels (v164) =====
+// ===== Video channels =====
 // The user: related results stack "thru very specific category like same website or same channel ... pick the best
 // category". Engines don't say whose channel a video is, so each YouTube result's channel comes from YouTube's public
 // oEmbed answer (only the video's own address is sent, never the search), cached per video for the server's life;
 // asked side by side with the reranker and waited for no longer than CH_WAIT_MS (a late answer fills the cache for
 // the next look). result.results[i].ctCh = channel name -> inline.js keeps it (__ctCHW) for the page's stacking.
-// task 44: 1200 -> 250 ms (the Videos hook's p50 was this wait); most channels now come with the engines' answers (18)
+// 1200 -> 250 ms (the Videos hook's p50 was this wait); most channels now come with the engines' answers (18)
 const CH_WAIT_MS = 250, CHC = new Lru(5000);
 export const ytId = (u) => {
   try {
@@ -11689,7 +11686,7 @@ const chOf = (id, get) => {
   CHC.set(id, p);
   return p;
 };
-// Task 69: `also` = the rest of the results hook (rank + widen). While it still runs, waiting costs nothing, so channels
+// `also` = the rest of the results hook (rank + widen). While it still runs, waiting costs nothing, so channels
 // are waited for until it ends (never less than `wait`): the Web list's per-channel stacks match a reload's far more often.
 export const chWith = async (result, get = net, wait = CH_WAIT_MS, also = null) => {
   const rs = (result && Array.isArray(result.results) ? result.results.slice(0, 60) : []).filter((r) => r && !r.ctCh && ytId(r.url));
@@ -11708,7 +11705,7 @@ export const chFor = async (ids, get = net) => {
   return out;
 };
 
-// ===== Thin Web results look wider (v160) =====
+// ===== Thin Web results look wider =====
 // A niche subtopic (a game feature asked as a question) got two off-topic Web results while the same search's Top
 // stories had the right pages: the engines' web index matched the question words, not the topic. When the reranker
 // finds fewer than WIDE_MIN results about the search on Web page 1, the same search is asked again in plain words
@@ -11723,7 +11720,7 @@ export const relaxQ = (q) => {
   s = s.replace(/\s+/g, " ").trim();
   return s.split(" ").length >= 2 && s.toLowerCase() !== String(q || "").trim().toLowerCase() ? s : "";
 };
-// v185: on topic = above the eval's fold line (server/13 foldLine, the page's FOLD: at or below it a result is folded);
+// on topic = above the eval's fold line (server/13 foldLine, the page's FOLD: at or below it a result is folded);
 // no eval yet = every scored result counts as on topic, as the page folds none by the AI then
 const aiOnTopic = (s) => { const f = foldLine(); return f == null || s > f; };
 export const widen = async (result, query, params, hs, rank = rankPart) => {
@@ -11756,7 +11753,7 @@ export const widen = async (result, query, params, hs, rank = rankPart) => {
   result.results = [...on, ...keep, ...off];
 };
 
-// ===== Google's order leads (v153) =====
+// ===== Google's order leads =====
 // The user wants Google's big-data ranking, not degoog's vote count: Google (Startpage) found the right explainer
 // first while degoog's merge (+5 for each extra engine that has a result) let pages two engines agreed on outrank it.
 // With the merge's own per-engine positions (ctPos, patched in by inline.js) every result Google ranked comes first in
@@ -11765,13 +11762,13 @@ export const widen = async (result, query, params, hs, rank = rankPart) => {
 // the reranker's score moves nothing (relLead removed by task 152: probe m89, 11 wins vs 15 losses on fixed labels).
 const GOOGLE = /startpage|google/i;
 const LEAD = { n: 0, led: 0 };
-// v211 (NEXT task 14): a search that is a site's name gets that site first (navLead): Alex's screenshot
+// a search that is a site's name gets that site first (navLead): Alex's screenshot
 // "something borrowed blooms" had 2 reddit threads above the brand's own site, and the ranking check (rk.nav, 2026-12-07)
 // had the named site in Startpage's top 3 on 5 of 13 such searches, Bing's on 12 of 13. Only when some engine (any)
 // has that site in its own top 3, so a look-alike name deep in the list never jumps up; pictures stay first. Its first result moves; the rest of the order is unchanged.
 // v300-v305 added more terms (agreement, anti-SEO list, social, stale text, Prefer/Lower, forum-by-intent, reranker);
-// task 88 (Alex 2026-12-11 "rework this thing entirely") replayed each alone on test/replay.js (14 searches
-// incl. every ranking complaint) and read feed rk (v327: info dgSp 652/1590 vs Google 665/1590 = no gain; nav dgSp
+// (Alex 2026-12-11 "rework this thing entirely") replayed each alone on test/replay.js (14 searches
+// incl. every ranking complaint) and read feed rk (info dgSp 652/1590 vs Google 665/1590 = no gain; nav dgSp
 // 62/84 vs 56/84 = gain). The named-site lift clearly helped (12/14 vs Google's 8/14); agreement (4/14), forum (9/14,
 // wrong on opinion searches), social and stale text (rows where they fire: no gain) and Prefer/Lower (Alex's plan) are
 // deleted. Kept although the replay can't judge them (Alex 06:55 UTC: anti-SEO "never be dropped"; a push the replay
@@ -11780,14 +11777,14 @@ const LEAD = { n: 0, led: 0 };
 // Order = Google's own positions; results Google didn't rank follow in degoog's merge order WITHOUT site rules
 // (ctBase, the score before your stored Prefer/Lower: those are kept in degoog's list but no longer applied).
 // Hide is degoog's own filter. Pictures stay first. ONE place decides order: here; the page never reorders.
-// Task 232 (a flagged "how to use <tool> <school>" search: the school's own page about the tool sat under forum threads
+// (a flagged "how to use <tool> <school>" search: the school's own page about the tool sat under forum threads
 // and other schools' pages): a search word that names a result's own site (a host label: "cmu" -> cmu.edu) scopes the
 // search to that site when the rest of the search's topic words (4+ letters, question frame dropped) are all in that
 // result's title or address. Those results (up to SCOPE_MAX, their order kept) lead; a word that names a site whose
 // page lacks the topic ("apple pie" -> apple.com) or a search with no other topic word moves nothing.
 export const LEADW = { nav: 12, seo: 8, scope: 1000 };
 const SCOPE_MAX = 3;
-// Task 303 (Alex 2026-12-27: "wiki is good, needs natural lagnauge, also extended to things not just wiki possibly"):
+// (Alex 2026-12-27: "wiki is good, needs natural lagnauge, also extended to things not just wiki possibly"):
 // a source named in plain words, anywhere and however it is said ("wiki page for X", "X on wikipedia", "the reddit
 // thread about X", "X youtube video", "what does mayo clinic say about X"), counts like task 232's site word. A word
 // (or two side by side: "mayo clinic" -> mayoclinic.org) is a source only when it is a result's own site name (a host
@@ -11904,7 +11901,7 @@ export const leadScore = (rs, q = "", tab = "web") => {
   const nav = q ? navName(q) : "";
   const named = (h) => !!nav && h.split(".").slice(0, -1).filter((l) => l !== "www").some((l) => navDist(nav, l) <= 1);
   const gs = rs.map(gPos), maxG = Math.max(-1, ...gs.filter((g) => g != null));
-  // The named site: some engine (any) has it in its own top 3, so a look-alike deep in the list never jumps (v211)
+  // The named site: some engine (any) has it in its own top 3, so a look-alike deep in the list never jumps
   let navSite = "", navP = 3;
   if (nav) rs.forEach((r) => { const h = leadHost(r); if (h && !r.visual && named(h)) for (const p of engPos(r)) if (p < navP) { navP = p; navSite = h; } });
   // Not ranked by Google: degoog's merge order without your stored site rules (ctBase), then the merge order itself
@@ -11920,7 +11917,7 @@ export const leadScore = (rs, q = "", tab = "web") => {
     try { sig = seoSigns(rs.filter((r) => !r.visual).map((r) => ({ url: r.url, title: r.title || "", snippet: r.snippet || r.description || "", mass: !!r.ctSeo })), null).urls; } catch {}
     try { auto = new Set(autoList()); } catch {}
   }
-  // Task 91: a sign lowers that result only, never its site's other results; a list never lowers the site the search
+  // a sign lowers that result only, never its site's other results; a list never lowers the site the search
   // names ("easeus", "wondershare filmora"); a year the search asks for is not a stale list
   const words = new Set([...String(q || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 4), nav]);
   const years = String(q || "").match(/\b20\d\d\b/g) || [];
@@ -11936,9 +11933,9 @@ export const leadScore = (rs, q = "", tab = "web") => {
   // Only the named site's best-placed result moves up; the rest of the order is unchanged
   const nx = navSite ? ks.filter((x) => !x.r.visual && !x.listed && leadHost(x.r) === navSite).sort((a, b) => a.e - b.e || a.i - b.i)[0] : null;
   if (nx) { nx.e -= LEADW.nav; nx.nav = true; nx.why.push("nav"); }
-  // Task 270: the article a search names Wikipedia for (wikiNamed: checked by its title or the redirect it matched) leads
+  // the article a search names Wikipedia for (wikiNamed: checked by its title or the redirect it matched) leads
   for (const x of ks) if (x.r.ctNamed && !x.listed) { x.e -= LEADW.scope; x.why.push("named"); }
-  // Task 232: a site the search is scoped to by one of its words leads with its on-topic pages (never on a site search)
+  // a site the search is scoped to by one of its words leads with its on-topic pages (never on a site search)
   if (!navSite) {
     const sc = new Set(scopeHits(rs, q));
     ks.filter((x) => sc.has(x.i) && !x.listed).sort((a, b) => a.e - b.e || a.i - b.i).slice(0, SCOPE_MAX).forEach((x) => { x.e -= LEADW.scope; x.why.push("scope"); });
@@ -11946,7 +11943,7 @@ export const leadScore = (rs, q = "", tab = "web") => {
   if (!/^(images?|videos?)$/i.test(tab)) vsLift(ks, q);
   return ks;
 };
-// Task 328 (Alex, "macbook air m3 vs dell xps 13 price and weight": the top 8 were all Apple and store pages, no Dell page
+// (Alex, "macbook air m3 vs dell xps 13 price and weight": the top 8 were all Apple and store pages, no Dell page
 // and no comparison page): an X-vs-Y search whose top VS_TOP results never name one side gets that side in. The best
 // placed result further down that names it (a page naming every side first: the comparison) takes place VS_AT; nothing is
 // fetched, nothing leaves, an SEO-lowered result never moves, and a search whose top already names every side is untouched.
@@ -12023,7 +12020,7 @@ export const googleLead = (result, q = "", tab = "web") => {
 export const NAVL = { n: 0 };
 export const leadStatus = () => (LEAD.n ? `${LEAD.led}/${LEAD.n}` : "");
 
-// ===== Engine health from your own searches (v152) =====
+// ===== Engine health from your own searches =====
 // Which engines actually answered each search, from degoog's own engineTimings ({name, time, resultCount, status,
 // errorReason}): no extra requests and nothing about the searches themselves. Kept per engine over its last 50 answers,
 // shown on /status as eng: {name: {n, empty, ms, why}} so a dropped engine (Startpage blocked through WARP, a
@@ -12044,7 +12041,7 @@ const engAdd = (timings) => {
   // An engine starting or stopping to answer is news: the status feed gets it now, not at the next 6-hourly post
   if (engFailing() !== before) globalThis.__ctStatusSoon?.();
 };
-// task 250: kept with the saved counters (server/16 ctrSnap), so the last 50 answers survive an install (a release every
+// kept with the saved counters (server/16 ctrSnap), so the last 50 answers survive an install (a release every
 // ~10 min had kept n at a handful: "always empty" could never be confirmed)
 export const engSnap = () => Object.fromEntries(ENG);
 export const engPut = (j) => {
@@ -12055,7 +12052,7 @@ export const engStatus = () => Object.fromEntries([...ENG].sort().map(([n, a]) =
   n: a.length,
   empty: a.filter((x) => !x.ok).length,
   ms: median(a.filter((x) => x.ok).map((x) => x.ms)),
-  // task 250: the wait each engine costs a search, timeouts and empty answers included (ms above is answers only)
+  // the wait each engine costs a search, timeouts and empty answers included (ms above is answers only)
   p90: Math.round(quantile(a.map((x) => x.ms), 0.9) || 0),
   ...(a.findLast((x) => x.why) ? { why: a.findLast((x) => x.why).why } : {}),
 }]));
@@ -12064,7 +12061,7 @@ const ctResults = async (result, query, params, judge = query) => {
     try { const q = String(query || "").trim().slice(0, 300), kn = kpQuery(q); kpbOpen([kn && kn.toLowerCase(), q.toLowerCase()]); } catch {}
   }
 };
-// Task 139 (d) ⚑ "a site:wikipedia.org search showed zero Wikipedia results, all travel sites": degoog hands the
+// (d) ⚑ "a site:wikipedia.org search showed zero Wikipedia results, all travel sites": degoog hands the
 // words to every engine as they are; engines that ignore the operator answer the rest of the words, so their pages
 // filled the list. The operator is honored here, after the engines: only the named site's pages (and its subdomains)
 // stay. For Wikipedia (its own engine reads "site:" as words and finds nothing) the article search is asked
@@ -12097,8 +12094,8 @@ export const siteOnly = async (result, q, params, ask = net) => {
   result.results = keep;
   return true;
 };
-// Task 270 (⚑ 1798337340498, "wiki should show up when i say wiki"): a search that names Wikipedia by a word ("<thing>
-// wiki", "<thing> wikipedia"; task 303: any wording, sourceOf) wants the article, whose title may be another name for the same thing
+// ("wiki should show up when i say wiki"): a search that names Wikipedia by a word ("<thing>
+// wiki", "<thing> wikipedia"; any wording, sourceOf) wants the article, whose title may be another name for the same thing
 // (the article under its main name, the searched name only a redirect to it: the engines' titles and the reranker
 // never see that the two are one). Wikipedia's own search follows its redirects and says which one it matched
 // (redirecttitle), so its article is the one whose title OR matched redirect carries every topic word of the search
@@ -12110,7 +12107,7 @@ const wikiHit = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && (a.start
 const wikiKey = (u) => { try { const x = new URL(u); if (!/^en\.(?:m\.)?wikipedia\.org$/.test(x.hostname.replace(/^www\./, ""))) return ""; const m = /^\/wiki\/([^/?#]+)$/.exec(decodeURIComponent(x.pathname)); return m ? m[1].replace(/_/g, " ").toLowerCase() : ""; } catch { return ""; } };
 export const wikiNamed = async (result, q, params, ask = net) => {
   if (!result || !Array.isArray(result.results) || Number((params && params.page) || 1) > 1) return false;
-  // task 303: named in plain words anywhere (sourceOf: the source-saying words leave, never when Wikipedia is the
+  // named in plain words anywhere (sourceOf: the source-saying words leave, never when Wikipedia is the
   // thing itself); "wiki" asks Wikipedia only when Google ranks no other wiki above it
   const cs = sourceOf(result.results, q), c = cs.find((x) => x.name === "wikipedia") || cs.find((x) => x.name === "wiki");
   if (!c) return false;
@@ -12127,7 +12124,7 @@ export const wikiNamed = async (result, q, params, ask = net) => {
   SITEQ.named++;
   return true;
 };
-// Task 171 (RESEARCH.md exam 'left out words': "headphones -bluetooth" showed "Best Bluetooth headphones" first):
+// (RESEARCH.md exam 'left out words': "headphones -bluetooth" showed "Best Bluetooth headphones" first):
 // an excluded word or phrase as typed (core minusOf: "-word", -"a phrase"; code like "--onto" is not one) is honored
 // here, on every tab, before the AI answer's input and again after widen: a result naming it in its title, address
 // or snippet leaves. Nothing would be left: all stay (an empty page helps no one). Status `minus`.
@@ -12148,7 +12145,7 @@ export const minusDrop = (result, q) => {
   MINUSQ.s++; MINUSQ.n += d; result.results = keep;
   return d;
 };
-// Task 189 (exam rows 28-33: "headphones without bluetooth", "pasta sauce no tomato", "running shoes not nike"): the
+// (exam rows 28-33: "headphones without bluetooth", "pasta sauce no tomato", "running shoes not nike"): the
 // same leaving out, said in words. Read from the search's shape, and only where it clearly leaves something out: the
 // marker (without, no, not, w/o) follows what is searched for (a content word right before it, the search not a
 // question or a sentence: "how to live without sugar", "why does it not start" and "no country for old men" leave
@@ -12184,7 +12181,7 @@ export const notHit = (terms, text) => {
   const same = (a, b) => a === b || base(a) === base(b) || a === `${b}es` || b === `${a}es` || base(a) === b || a === base(b);
   return terms.some((x) => toks.some((_, i) => x.every((w, j) => toks[i + j] != null && same(toks[i + j], w))));
 };
-// Task 189: the same in words ("headphones without bluetooth", notOf above). Naming the thing proves nothing (a
+// the same in words ("headphones without bluetooth", notOf above). Naming the thing proves nothing (a
 // "sugar-free" page is a right one), so each result naming it (notHit) is scored by the reranker twice: against
 // the search as typed and against it with the thing wanted ("headphones bluetooth"). A page that fits the second
 // clearly better (NOT_MARGIN) says it has the thing: its score becomes -1, which every tab, box and the page's fold
@@ -12208,7 +12205,7 @@ export const notFold = async (result, q) => {
   if (n) { result.ctAi = 1; NOTQ.n += n; }
   return n;
 };
-// Task 226 (task 159's exam, fixes 1 and 2; RESEARCH.md row 1): what the search insists on, checked by plain code on
+// (task 159's exam, fixes 1 and 2; RESEARCH.md row 1): what the search insists on, checked by plain code on
 // each result's address, title and snippet, never by a model (models can't be trusted with exactness). A quoted
 // phrase (not an excluded -"x"), site:, and a part or model code (letters and digits, 5+ characters: "LM317T",
 // "AR05CA-LF"; a pure number of 5+ digits only when the search has 2 or fewer other words). Spaces, dashes and dots
@@ -12252,7 +12249,7 @@ export const exactMiss = (q, items) => {
   if (sup.length) xs.forEach((_, i) => { if (!no[i] && !sup.some((c) => has(c, i))) no[i] = sup[0].lab; });
   return no;
 };
-// Task 226 (task 159's exam: Startpage sends nothing for a quoted phrase or site:, and a neighbouring part number
+// (task 159's exam: Startpage sends nothing for a quoted phrase or site:, and a neighbouring part number
 // from the same brand scored 0.99): exactMiss above reads what the search insists on (a quoted phrase, site:, a part
 // code 3+ of the first 10 hold); a result lacking it carries ctMiss (what it lacks: the page folds it under the
 // row that says so, page/02 relPass) and, once the scores are in (fin), the score -1 that keeps it out of every box
@@ -12266,10 +12263,10 @@ export const exactFold = (result, q, fin) => {
   if (fin) { EXACTQ.s++; EXACTQ.n += n; if (n) result.ctAi = 1; }
   return n;
 };
-// judge: the search as meant (task 163); what the page looks up by its own (typed) words keeps those as its key
+// judge: the search as meant; what the page looks up by its own (typed) words keeps those as its key
 const ctResults0 = async (result, query, params, judge = query) => {
   const type = mtType(params);
-  if (!result || !Array.isArray(result.results) || !query) return; // v199: Videos ranked too (relevance on every tab)
+  if (!result || !Array.isArray(result.results) || !query) return; // Videos ranked too (relevance on every tab)
   const typed = String(query).trim().slice(0, 300), q = String(judge).trim().slice(0, 300), same = q === typed, tn = (kpQuery(typed) || typed).toLowerCase();
   if (type === "web") await siteOnly(result, q, params).catch(() => false);
   if (type === "web") await wikiNamed(result, q, params).catch(() => false);
@@ -12277,24 +12274,24 @@ const ctResults0 = async (result, query, params, judge = query) => {
   if (!rs.length || q.startsWith("!")) return;
   // Publisher names and the reranker run side by side (they used to add up)
   const doi = doiNames(result.results).then((n) => { if (n) result.ctPub = 1; }, () => {});
-  // The glance card's data comes with the results (v140): the page has it in the pass that draws them, on a reload and
+  // The glance card's data comes with the results: the page has it in the pass that draws them, on a reload and
   // after a tab switch too, so the top spot is decided before paint (it used to arrive late and the card was skipped).
   // Asked in parallel with the reranker; a slow Wikidata answer only waits sideWait (M7), then lands in the cache.
-  // v194: the name's own card (kpFor, with its meanings) and the card for what the RESULTS are about (kpFromResults:
+  // the name's own card (kpFor, with its meanings) and the card for what the RESULTS are about (kpFromResults:
   // an encyclopedia article most top titles name, else the name most top titles share) are asked side by side; the
   // second rides along as kp.res and the page uses it when the first doesn't pass kpMatch (any wording: "how did
   // <name> die" gets the same card as "<name>"). Meanings get their /embed shares (kp.ms, meanScores) when in time.
-  // v232 (SPEC.md Meanings): the meanings row comes with the results on EVERY tab (page 1) and they wait for it
+  // (SPEC.md Meanings): the meanings row comes with the results on EVERY tab (page 1) and they wait for it
   // (up to sideWait; kpFor already started before the engines, __ctPre), so it is drawn with them, never later.
-  // The meanings' shares are a function of the meanings + the Web results (meanFor, task 69): every tab and device
+  // The meanings' shares are a function of the meanings + the Web results (meanFor): every tab and device
   // orders the pills, and picks the default, the same way.
   const pg1 = Number((params && params.page) || 1) <= 1, p1 = type === "web" && pg1, kn = pg1 ? kpQuery(q) : null;
   const ent = p1 ? kpFromResults(rs.map((r) => ({ url: r && r.url, title: stripT(r && r.title) }))) : null;
   const n = (kn || q).toLowerCase();
   const vP = kn ? kpFor(kn).catch(() => null) : Promise.resolve(null);
-  // task 218: the shares count the name's results on Web, Images and Videos (meanSide asks the tabs this search isn't)
+  // the shares count the name's results on Web, Images and Videos (meanSide asks the tabs this search isn't)
   const msP = vP.then((v) => (v && v.alts && v.alts.length > 1 ? meanFor(n, v, rs, type === "web", meanScores, type, params) : null)).catch(() => null);
-  // Task 69 (sameness): the card's three parts (the name's card, the results' own card, the meanings' shares) make ONE
+  // (sameness): the card's three parts (the name's card, the results' own card, the meanings' shares) make ONE
   // bundle, put on the results only once all three are settled, never a part that beat a timer. A bundle not done by
   // sideWait is kept in flight by name (KPB) and the page's own /kp ask waits for it (kpBundle), so the page ends with
   // the same card and pill order whichever part was quicker (the /kp route alone has no kp.res nor kp.ms).
@@ -12302,28 +12299,28 @@ const ctResults0 = async (result, query, params, judge = query) => {
   const bundle = kn || ent ? Promise.all([vP, entP, msP]).then(([v, rc, ms]) => kpMake(v, rc, ms), () => null) : null;
   if (bundle) kpbPut([n, kn && kn.toLowerCase(), q.toLowerCase(), tn, typed.toLowerCase()], bundle);
   const wait = () => new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.kp)); if (t.unref) t.unref(); });
-  let oth = 0; // task 158: how many of this page's results fit no meaning (the Other pill shows when > 0)
+  let oth = 0; // how many of this page's results fit no meaning (the Other pill shows when > 0)
   const kpw = bundle ? Promise.race([bundle.then((kp) => { if (kp) result.ctKp = { n: same ? n : tn, kp: oth ? { ...cxSend(kp), oth } : cxSend(kp) }; }), wait()]) : null;
   // (a meant search's lookup starts only now, not before the engines: the results never wait for it)
   const meanW = kn && same ? Promise.race([Promise.all([vP, msP]).then(() => false), wait().then(() => true)]) : null;
-  // ⚑ 1797665350225: the default pill is a real filter: another pill's results are dropped (meanDrop), every tab and page
+  // the default pill is a real filter: another pill's results are dropped (meanDrop), every tab and page
   const mdP = !same ? null : Promise.race([meanDrop(q, rs, kn ? vP : null, kn ? msP : null), wait()]);
-  // The product / repo / package / paper card's data rides with the results too (v149 ⚑ "yamaha dbr10": asked only
+  // The product / repo / package / paper card's data rides with the results too ("yamaha dbr10": asked only
   // after paint, the card came late, went below the screen and a store's sales sentence held the top spot instead of
   // the card's specs, rating and list price). Same top pages the card is made from; waits no longer than the
   // reranker already does (they run side by side), a late answer lands in productFor's cache for the page's own ask.
   const pw = type === "web" && Number((params && params.page) || 1) <= 1 ? prodWith(result, q, rs, publicUrl, typed) : null;
-  // v213 (NEXT task 19, Alex: "optimize everything for speed"): the top box's data never holds the results. Whatever
+  // (Alex: "optimize everything for speed"): the top box's data never holds the results. Whatever
   // the card / product asks have by the time the reranker's part is done rides along (they ran side by side); a later
   // answer lands in their caches, the page's own ask gets it and fills the top box in place (page/10 kpPass late,
   // productPass: same size, nothing moves). They used to hold every fresh page-1 Web search up to 1.6 s (sideWait):
   // productFor reads up to 6 result pages (feed median 756 ms) while the reranker needs ~190 ms.
   try { await rankPart(result, meanQual(q, type, params && params.page), rs, type, type === "web" && p1 ? typed.toLowerCase() : ""); } finally {
-    rkOpen(result); // task 311: this search's ranking is done, its AI answer may start writing
+    rkOpen(result); // this search's ranking is done, its AI answer may start writing
     await doi;
-    if (meanW) { // v232: the meanings row's data before the results leave (rule 1)
+    if (meanW) { // the meanings row's data before the results leave (rule 1)
       const w0 = Date.now(), missed = await meanW;
-      if (!(() => { try { return probeKind(query); } catch { return ""; } })()) { meanWaited(Date.now() - w0, missed); try { ctrSave(); } catch {} } // task 224
+      if (!(() => { try { return probeKind(query); } catch { return ""; } })()) { meanWaited(Date.now() - w0, missed); try { ctrSave(); } catch {} }
     }
     const md = await mdP;
     meanCut(result, md); // after the reranker's own reorder, so nothing puts them back
@@ -12335,14 +12332,12 @@ const ctResults0 = async (result, query, params, judge = query) => {
     }
   }
 };
-// ⚑ 1797665350225 (Alex 2026-12-19, "hello" showed Adele's song under the marked "salutation or greeting" pill) and task
+// (Alex 2026-12-19, "hello" showed Adele's song under the marked "salutation or greeting" pill) and task
 // 158 (Alex 2026-12-21: pills truly filter + an Other pill): every result goes to its closest meaning (server/08
 // meanNear: vectors with measured margins) and each pill shows only its own, on every tab and every endless-scroll page:
 // the plain search = the default pill (highest share), "<name> <chip>" = that pill (meanPillOf), "<name> Other" = what
 // fits no meaning (the engines get the plain name: meanQual). A result without a vector stays; /embed down or no
 // shares for the name: unchanged. A filter that would leave nothing changes nothing (never an empty page).
-// Before task 158 only the plain search was filtered, and only when the result also named the other meaning's own
-// words: feed mdrop stayed s:0 n:0 (step 1: the probe saw 31 of 376 results it WOULD drop, real searches none).
 // Status `mdrop`: searches that lost one, results dropped.
 export const MDROP = { s: 0, n: 0 };
 export const MEAN_OTHER_PILL = "Other";
@@ -12370,7 +12365,7 @@ export const meanDrop = async (q, rs, vP, msP, near = meanNear) => {
     const target = p.pill === "def" ? meanDef(v.alts, ms) : p.pill;
     if (target === -1 && p.pill === "def") return;
     const texts = rs.map((r) => `${stripT(r && r.title)}. ${stripT(r && r.snippet)}`.slice(0, 400));
-    // task 344.7: on a pill's own search a result not clearly about another meaning stays (its page keeps what it had)
+    // on a pill's own search a result not clearly about another meaning stays (its page keeps what it had)
     const at = await near(v, texts, ms, SIDE_WAIT_MS, typeof p.pill === "number" && p.pill >= 0 ? p.pill : -1).catch(() => null);
     if (!at) return null;
     const gone = rs.filter((r, i) => typeof at[i] === "number" && at[i] !== target);
@@ -12389,7 +12384,7 @@ export const meanCut = (result, gone) => {
   MDROP.s++; MDROP.n += result.results.length - keep.length;
   result.results = keep;
 };
-// Task 69: the card bundle as ctResults makes it, by name (kpMake: pure, from the three parts). KPB keeps the latest
+// the card bundle as ctResults makes it, by name (kpMake: pure, from the three parts). KPB keeps the latest
 // bundle per name (in flight or done; a newer search for the name replaces it), at most 500 names.
 export const kpMake = (v, rc, ms) => {
   let res = null;
@@ -12419,11 +12414,11 @@ export const kpBundle = async (q, plain) => {
   if (p) { const kp = await Promise.race([p, new Promise((r) => { const t = setTimeout(() => r(undefined), RANK_RUN_MS); if (t.unref) t.unref(); })]); if (kp !== undefined) return kp; }
   return plain();
 };
-// Task 69 (Alex 2026-12-10: sameness by function, never a freeze; replaces v232's "first answer kept 12 h"): the
+// (Alex 2026-12-10: sameness by function, never a freeze; replaces v232's "first answer kept 12 h"): the
 // meanings' shares are a function of meanScores' own input (the name's meanings + the results' titles and snippets),
 // memoised by that input (MEANC). Every tab orders the pills and picks the default the same way: the Web tab's shares
 // for the name (MEANW) are used on the other tabs and by meanQual; a tab with no Web shares for the name yet makes them.
-// Task 218 (Alex: "the first meaning is on by default and pills are ordered by their share of the results"; v458's
+// (Alex: "the first meaning is on by default and pills are ordered by their share of the results"; v458's
 // "mercury" opened on the car brand while most of its results are the planet): the shares counted only Web's top 10,
 // where 6 of mercury's 10 fit no meaning and leaned to Wikidata's first item (the car), while the pills filter every tab
 // and Images/Videos are mostly the planet. Now the shares count what the pills hold: the plain name's first MEAN_TABS
@@ -12466,7 +12461,7 @@ export const meanFor = async (n, v, rs, web = true, score = meanScores, own = we
   if (ms) { MEANW.set(n, ms); }
   return ms;
 };
-// v247 (task 56, Alex 2026-12-09 "something" + "Beatles song" pill showed Something Corporate merch): the meanings row's
+// (Alex 2026-12-09 "something" + "Beatles song" pill showed Something Corporate merch): the meanings row's
 // first pill is the plain search and is on by default; on Images, Videos and News (page 1) the search then carries
 // that meaning ("something Beatles song") to the engines and to the rankers/image AI, so off-meaning pictures are
 // dropped by the same AI rule as Web. Needs the row's data already in hand (the name's card lookup + the shares kept
@@ -12474,7 +12469,7 @@ export const meanFor = async (n, v, rs, web = true, score = meanScores, own = we
 const MEAN_QT = new Set(["images", "videos", "news"]);
 export const meanQual = (q, type, page) => {
   try {
-    const op = meanPillOf(q); // task 158: the Other pill's search asks the engines for the plain name
+    const op = meanPillOf(q); // the Other pill's search asks the engines for the plain name
     if (op && op.pill === -1) return op.base;
     if (!MEAN_QT.has(String(type || "")) || Number(page || 1) > 1) return q;
     const s = String(q || "").trim(), kn = kpQuery(s);
@@ -12489,24 +12484,24 @@ export const meanQual = (q, type, page) => {
   } catch { return q; }
 };
 globalThis.__ctQ = (query, params) => meanQual(query, mtType(params), params && params.page);
-// v232: called by degoog's search route BEFORE the engines are asked (install.ps1 patch): the name's Wikidata lookup
+// called by degoog's search route BEFORE the engines are asked (install.ps1 patch): the name's Wikidata lookup
 // (meanings row + card) runs during the engine wait, so the results rarely wait for it
 globalThis.__ctPre = (query, params) => {
   try {
-    mtHook(); // task 44: the video and science engines keep their answers' channel / journal fields (server/18)
+    mtHook(); // the video and science engines keep their answers' channel / journal fields (server/18)
     const q = String(query || "").trim().slice(0, 300);
     if (!q || q.startsWith("!") || Number((params && params.page) || 1) > 1) return;
     const kn = kpQuery(q);
     if (kn) {
       const t = mtType(params), n = kn.toLowerCase();
-      // task 218: a name with meanings has its other tabs asked during this search's engine wait (meanSide)
+      // a name with meanings has its other tabs asked during this search's engine wait (meanSide)
       kpFor(kn).then((v) => { if (v && Array.isArray(v.alts) && v.alts.length > 1 && !(t !== "web" && MEANW.has(n))) meanSide(n, t, params).catch(() => {}); }, () => {});
       if (t === "web") kpbPend(n);
     }
-    check(q).catch(() => {}); // v262: the typo check too, so it's in hand for the results (fixWith below)
+    check(q).catch(() => {}); // the typo check too, so it's in hand for the results (fixWith below)
   } catch {}
 };
-// v262 ⚑ (1796874798385, phone Images: no "Did you mean" where Web had one): the typo answer comes WITH the results on
+// (phone Images: no "Did you mean" where Web had one): the typo answer comes WITH the results on
 // every tab (page 1), like the card data (ctKp), as result.ctFix {q, j} -> inline.js __ctFIXW -> page/04 ready("fix").
 // The page's own /fix ask stays; this only makes sure a fast tab (Images) has it in the same pass that draws the
 // results. Started before the engines (__ctPre) and cached, so it is normally done already; it never holds the results
@@ -12519,7 +12514,7 @@ export const fixWith = async (result, query, params, t0 = Date.now()) => {
   const j = await Promise.race([check(q).catch(() => null), cap]);
   if (j) result.ctFix = { q: norm(q), j: { fix: j.fix || null, words: j.words || [], dym: j.dym || null, via: j.via || "" } };
 };
-// Task 69 (sameness): the product / repo / JSON-LD card's data per search (PRDB: the latest per search, at most 500).
+// (sameness): the product / repo / JSON-LD card's data per search (PRDB: the latest per search, at most 500).
 // prodWith keeps its run here; the page's own /product ask (when the run missed the results) gets that same run
 // (top 10 with titles, srcFor over the same 6) instead of a second one over its own top 6, so the card no longer
 // depends on which one was quicker. Bounded by RANK_RUN_MS; no run for the search -> the route's own (plain).
@@ -12531,12 +12526,12 @@ export const prodBundle = async (q, plain) => {
   return plain();
 };
 export const prodWith = (result, q, rs, check = publicUrl, typed = q) => {
-  // up to 10 pages: a host skipped for blocking gives its place to the next result (v196, productFor reads 6)
+  // up to 10 pages: a host skipped for blocking gives its place to the next result (productFor reads 6)
   const xs = rs.filter((r) => r && /^https?:\/\//.test(r.url || "")).slice(0, 10), us = xs.map((r) => r.url);
   if (!us.length) return null;
   const data = Promise.all([productFor(q, us, check, xs.map((r) => stripT(r.title))), srcFor(us.slice(0, 6)).catch(() => null)]).then(([v, src]) => ({ v: v || null, src: src || null, ld: ldFor(q) }), () => null);
   prbPut(typed, data);
-  // a recipe search says "nothing" too, so the page never opens its slot for a list that isn't coming (task 85)
+  // a recipe search says "nothing" too, so the page never opens its slot for a list that isn't coming
   const run = data.then((j) => { if (j && (j.v || j.src || j.ld || /\brecipes?\b/i.test(q))) result.ctProd = cxSend({ n: typed.toLowerCase(), v: j.v, src: j.src, ...(j.ld ? { ld: j.ld } : {}) }); });
   return Promise.race([run, new Promise((r) => { const t = setTimeout(r, sideWait(SPEED.prod)); if (t.unref) t.unref(); })]);
 };
@@ -12584,13 +12579,13 @@ const rankPart = async (result, q, rs, type, pub = "") => {
 };
 
 // ----- server/12-feed.js: the status feed (statusNow/statusPush, signed ntfy posts, quota) -----
-// ===== Status feed (v106) =====
-// ----- Status (v106): the same health /status shows, also posted to a public ntfy feed so Claude can check degoog
+// ===== Status feed =====
+// ----- Status: the same health /status shows, also posted to a public ntfy feed so Claude can check degoog
 // from anywhere with no step for the user (the Claude app's browser pane can't load the tailnet address). Counts,
 // times and error text only, never searches. Posted when it changes (a report saved or sent, a send failing) and
 // every 6 h (ntfy keeps 12 h); read with https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=12h (last line = now).
 const STATUS_TOPIC = "degoog-ct-status-8ad2948359f5";
-// Task 143 (audit shared 35): degoog's own time/weather/math/define cards come from optional official extensions now;
+// (audit shared 35): degoog's own time/weather/math/define cards come from optional official extensions now;
 // `nat` = how many of those are installed next to this plugin (folder names only). n 0 -> their custom.css block can go.
 export const natCards = (dir = DIR) => { try { const x = fs.readdirSync(`${dir}/..`).filter((d) => /(?:^|-)(?:time|weather|define)-command$|(?:^|-)math-slot$/.test(d)).sort(); return { n: x.length, ext: x.join(",").slice(0, 200) }; } catch { return null; } };
 const pluginVerStr = () => {
@@ -12612,14 +12607,14 @@ const statusNow = async () => {
   return st;
 };
 let statusT = 0, statusLast = "";
-// Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
+// Why the last post didn't go (posted nothing and every error was swallowed, and a refused post,
 // e.g. ntfy's 429, still counted as posted). Shown on /status, in the feed's next post and in the report prompt, and
 // the PC job posts the status itself from Windows when this is set (autoupdate-job.ps1 `PostStatus`).
 const STATUS_ERR = { why: "", at: 0 };
-// NEXT task 28: ntfy turns a message over 4096 bytes into an attachment that expires after 3 h. The status topic gets
+// ntfy turns a message over 4096 bytes into an attachment that expires after 3 h. The status topic gets
 // one message under that (health first, then whatever still fits); the rest goes to <topic>-stats in parts, each also
 // under it (`more` names the keys there), at most every 30 min.
-const STATUS_MAX = 3700; // + the "#sig" line (task 111: ~170 bytes) stays under ntfy's 4096
+const STATUS_MAX = 3700; // + the "#sig" line (~170 bytes) stays under ntfy's 4096
 const bytes = (o) => Buffer.byteLength(JSON.stringify(o));
 const STATUS_FIRST = ["ver", "pageMissing", "ai", "flags", "bs", "issue", "post", "needsPc", "job", "timing"];
 export const statusSplit = (st) => {
@@ -12631,7 +12626,7 @@ export const statusSplit = (st) => {
   }
   const parts = [];
   let cur = {};
-  // task 224: an entry is cut only as a last resort: first it goes whole (up to STATUS_MAX - 400 bytes), then its own entries
+  // an entry is cut only as a last resort: first it goes whole (up to STATUS_MAX - 400 bytes), then its own entries
   // go one by one (nested, readers merge the parts at every level), only a long string is cut (3000 chars)
   const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
   const deep = (a, b) => (isObj(a) && isObj(b) ? Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((x) => [x, x in b ? deep(a[x], b[x]) : a[x]])) : b);
@@ -12656,7 +12651,7 @@ const statusText = async () => {
 };
 // only the PC's real degoog posts: a test server (bun test, a lane's headless copy) has no needs.json from the PC job
 const statusReal = () => process.env.NODE_ENV !== "test" && !process.env.CT_NO_TIMERS && fs.existsSync(`${DIR}/needs.json`);
-// Feed trust (task 111, audit B2): the ntfy topics are public (anyone can read and post), so every post on them is
+// Feed trust (audit B2): the ntfy topics are public (anyone can read and post), so every post on them is
 // signed. Ed25519, private key only on this machine (DIR/feed-key.pem, made on first use, mode 600); the public key is
 // pinned in the repo (degoog/wip/FEED-PUB.md) and runner.js drops any post that is unsigned, signed by another
 // key or older than 12 h (a replayed old post). The signed bytes name the topic, so a post can't move to another one.
@@ -12694,14 +12689,14 @@ const ntfy = async (topic, payload) => {
   if (r.status === 429) { NTFY.hit = Date.now(); ntfySave(); }
   if (!r.ok) throw new Error(`ntfy http ${r.status} ${(await r.text().catch(() => "")).slice(0, 120)}`);
 };
-// Quota (v237, ⚑ 2026-12-09: "ntfy http 429 daily message quota reached"): ntfy.sh allows ~250 messages a day per
+// Quota (2026-12-09: "ntfy http 429 daily message quota reached"): ntfy.sh allows ~250 messages a day per
 // IP, shared with ⚑ pictures (09b-shots.js) and the PC's own fallback post. Before, every PC job wake forced a post
 // (push=1), an engine flapping posted each flip and the -stats parts went every 30 min. Now: the status topic posts
 // at once only when a key Alex/Claude act on changes (STATUS_NOW keys), anything else at most every 60 min (a force =
-// only "post if changed or > 1 h old"); -stats every 6 h; task 59: gap 1 h, feed capped at FEED_DAY a rolling 24 h, a 429 pauses 3 h (ntfy resets on a rolling window,
+// only "post if changed or > 1 h old"); -stats every 6 h; gap 1 h, feed capped at FEED_DAY a rolling 24 h, a 429 pauses 3 h (ntfy resets on a rolling window,
 // not at 00:00 UTC), the reason stays on /status and the PC is told not to post it from Windows either (same IP, same quota).
-const STATUS_NOW = ["ver", "pageMissing", "ai", "flags", "bs", "issue", "needsPc"]; // bs (task 153): a new brainstorm report posts at once
-const STATUS_GAP = 60 * 60e3; // task 59: was 20 min (72 a day)
+const STATUS_NOW = ["ver", "pageMissing", "ai", "flags", "bs", "issue", "needsPc"]; // bs: a new brainstorm report posts at once
+const STATUS_GAP = 60 * 60e3; // was 20 min (72 a day)
 export const statusKey = (txt) => { try { const o = JSON.parse(txt); return JSON.stringify(STATUS_NOW.map((k) => o[k] ?? null)); } catch { return txt; } };
 export const statusWhen = (now, s) => {
   // -> {post: bool, at?: ms to try again}; s = {txt, last, lastKey, at, quiet, force}
@@ -12711,7 +12706,7 @@ export const statusWhen = (now, s) => {
   if (now - s.at >= STATUS_GAP) return { post: true };
   return { post: false, at: s.at + STATUS_GAP - now };
 };
-const QUIET_429 = 3 * 3600e3; // ntfy's window rolls (task 59), so after a 429 try again in 3 h, not at 00:00 UTC
+const QUIET_429 = 3 * 3600e3; // ntfy's window rolls, so after a 429 try again in 3 h, not at 00:00 UTC
 export const FEED_HARD = 200;
 export const statusStatsFit = (used, n) => used + n + 24 <= FEED_DAY; // 24 = a day of check-ins kept free
 const statusPush = async (force) => {
@@ -12723,7 +12718,7 @@ const statusPush = async (force) => {
     const s = await statusText(); txt = s.core; // first, also when nothing may be posted: it checks the waits
     if (statusPush.quiet && now < statusPush.quiet) return { ok: true, quiet: true, why: STATUS_ERR.why };
     if (NTFY.hit && now - NTFY.hit < QUIET_429) { statusPush.quiet = NTFY.hit + QUIET_429; return { ok: true, quiet: true, why: STATUS_ERR.why }; } // a picture met the 429
-    // task 282: the signed check-in (one message) may go until ntfy's own ~250 a day is nearly used; the -stats parts (up to ~50
+    // the signed check-in (one message) may go until ntfy's own ~250 a day is nearly used; the -stats parts (up to ~50
     // at once on 2026-12-26 = the whole feed budget, so no check-in could go for a day) only if they fit below FEED_DAY
     if (ntfyUsed(now) >= FEED_HARD) return { ok: true, quiet: true, why: `feed budget ${FEED_HARD}/24 h used` };
     const parts = s.parts.join("\n"), age = now - NTFY.st;
@@ -12753,7 +12748,7 @@ const statusSoon = () => { if (!statusT) { statusT = setTimeout(statusPush, 5000
 globalThis.__ctStatusSoon = statusSoon; // engine health (11-rank.js engAdd) posts when an engine starts or stops answering
 { const t = setTimeout(statusSoon, 20000); t.unref && t.unref(); const iv = setInterval(statusSoon, 6 * 3600e3); iv.unref && iv.unref(); }
 // ----- server/12-routes.js: routes: the one route table (every /bridge call lands here) -----
-// ⚑ 1796924592223 (a one-word name's card offered "How do desmo valves work?": the engines' "People also ask" can be
+// (a one-word name's card offered "How do desmo valves work?": the engines' "People also ask" can be
 // about a near-miss word, and the reranker scores it as on topic). A question is kept, for the card's spare lines and
 // the PAA box alike, only when it names what was searched: every word of a short search (1-3 words), at least half of
 // a longer one; a word counts with a plural or possessive ending, never as a shorter or different word.
@@ -12765,7 +12760,7 @@ export const qsNames = (t, q) => {
   const n = qw.filter((w) => tw.has(w) || tw.has(`${w}s`) || tw.has(`${w}es`)).length;
   return qw.length <= 3 ? n === qw.length : n * 2 >= qw.length;
 };
-// Task 360: one People-also-ask run per search (the questions and their fit), shared by the page's /qs ask (made at
+// one People-also-ask run per search (the questions and their fit), shared by the page's /qs ask (made at
 // page load by the early listener, inline.js) and the search itself: qsWith puts it on the results, so the box is in
 // hand in the pass that draws them even when the results land first. Only a run the page asked starts anything.
 const QSRUN = new Lru(300);
@@ -12776,7 +12771,7 @@ export const qsFor = (q) => {
   const p = (async () => {
     let qs = [], sc = null;
     try { if (!skip(norm(q))) qs = (await questions(q)).filter((t) => qsNames(t, q)); } catch {}
-    // v199: each question's fit to the search on the results' own scale (the answer AI, same as ctRel), so the page
+    // each question's fit to the search on the results' own scale (the answer AI, same as ctRel), so the page
     // places the box by the same worth rule as every box (page/08 placeAt); no AI in time = no scores (old place)
     if (qs.length) try { const j = await vis("/rank", { q, docs: qs }, 1200); if (j && Array.isArray(j.s) && j.s.length === qs.length) sc = j.s; } catch {}
     return sc ? { q: qs, s: sc } : { q: qs };
@@ -12831,7 +12826,7 @@ export const routes = [
       F.list.push({ id, t: at, saved: now, ...(cid ? { cid } : {}), ...(shotsWant && cid ? { shotsWant } : {}), q, type: String(b.type || "web").slice(0, 40), cats: flagCats(b.cats), note: String(b.note || "").trim().slice(0, 20000), ctx: flagCtxClean(b.ctx), snap: flagSnapClean(b.snap), log: flagLogClean(b.log), glance: flagGlanceClean(b.glance), unshown: flagUnshownClean(b.unshown), srvWhy: flagSrvWhy(WHY),
         page: (Array.isArray(b.page) ? b.page : []).slice(0, 60).map((x) => String(x || "").slice(0, 180)).filter(Boolean),
         top: (Array.isArray(b.top) ? b.top : []).slice(0, 10).map((r) => ({ ai: r && r.ai !== null && r.ai !== "" && Number.isFinite(+r.ai) ? Math.max(0, Math.min(1, +r.ai)) : null, title: String((r && r.title) || "").slice(0, 200), url: String((r && r.url) || "").slice(0, 500), snippet: String((r && r.snippet) || "").slice(0, 300) })).filter((r) => /^https?:\/\//.test(r.url)) });
-      flagKindTrim(F.list[F.list.length - 1], b.kind); // task 153: the kind of problem decides what it carries
+      flagKindTrim(F.list[F.list.length - 1], b.kind); // the kind of problem decides what it carries
       if (F.list.length > 500) { F.list = F.list.slice(-500); shotPrune(F.list); }
       saveFlags(); pcWrite(); statusSoon();
       // its pictures didn't all come: it goes without them once SHOT_WAIT is over (the PC's watcher wakes on pc.json)
@@ -12858,7 +12853,7 @@ export const routes = [
     async handler(req) {
       // a report still waiting for its pictures (at most SHOT_WAIT) isn't sent yet
       const open = flagOpen().filter((f) => flagReady(f)), i = flagIssue();
-      // The PC job's reason a send failed (v106): shown on /status, so a check from any device sees it (no PC log)
+      // The PC job's reason a send failed: shown on /status, so a check from any device sees it (no PC log)
       const why = new URL(req.url).searchParams.get("why");
       if (why !== null) { FLAG_JOB.why = String(why).slice(0, 300); FLAG_JOB.whyAt = Date.now(); statusSoon(); return jsonOut({ ok: true }); }
       if (new URL(req.url).searchParams.get("sent") === "1") {
@@ -12916,7 +12911,7 @@ export const routes = [
     method: "get",
     path: "/status",
     async handler(req) {
-      // ?push=1 (the PC job after each run, v111): post now and say how it went; a failure -> the job posts `txt` itself
+      // ?push=1 (the PC job after each run): post now and say how it went; a failure -> the job posts `txt` itself
       const sp = new URL(req.url).searchParams;
       if (sp.get("push") === "1") return jsonOut(await statusPush(true));
       return jsonOut(await statusNow());
@@ -12942,15 +12937,15 @@ export const routes = [
     async handler(req) { const p = new URL(req.url).searchParams; return jsonOut({ ok: SHOW_LEARN() && learnOpen(qOf(p), String(p.get("k") || "")) }); },
   },
   {
-    // v282 (task 42): the AI answer, streamed by long poll (the command bridge can't stream). Body {q, r, n, f?, h?,
-    // base?, c?: a facts box's card (task 242: its follow-up)} -> {t: the text shown so far, d: 1 when done, x: 1 = no answer (Load again), s: size}; waits up to 8 s for
+    // the AI answer, streamed by long poll (the command bridge can't stream). Body {q, r, n, f?, h?,
+    // base?, c?: a facts box's card (its follow-up)} -> {t: the text shown so far, d: 1 when done, x: 1 = no answer (Load again), s: size}; waits up to 8 s for
     // more than n characters
     method: "post",
     path: "/aiw",
     async handler(req) { const b = await bodyOf(req); return jsonOut(await aiwPoll(b)); },
   },
   {
-    // Task 313: the chat app's (Open WebUI on the PC) web search, in SearXNG's JSON shape: ?q= -> {query, results}
+    // the chat app's (Open WebUI on the PC) web search, in SearXNG's JSON shape: ?q= -> {query, results}
     method: "get",
     path: "/owui",
     async handler(req) { return jsonOut(await owuiSearch(new URL(req.url).searchParams.get("q"))); },
@@ -12996,7 +12991,7 @@ export const routes = [
       if (u.searchParams.get("keep")) { keep(q); keepOnce(q); _fix.clear(); _fixRun.clear(); }
       if (u.searchParams.get("acc")) { accept(u.searchParams.get("acc").slice(0, 200), q); _fix.clear(); _fixRun.clear(); }
       const { fix, words, dym, via } = await check(q);
-      // task 250: no related searches any more (the row was cut in v229; 1460 sent, 0 tapped): no suggestions fetch here
+      // no related searches row: no suggestions fetch here
       return jsonOut({ fix, words, dym, via });
     },
   },
@@ -13004,7 +12999,7 @@ export const routes = [
     method: "get",
     path: "/qs",
     async handler(req) {
-      const j = await qsFor(qOf(new URL(req.url).searchParams)); // task 360: the run the search's results carry too
+      const j = await qsFor(qOf(new URL(req.url).searchParams)); // the run the search's results carry too
       return new Response(JSON.stringify(j), { headers: { "Content-Type": "application/json", "Cache-Control": j.q.length ? "private, max-age=3600" : "no-store" } });
     },
   },
@@ -13027,7 +13022,7 @@ export const routes = [
     },
   },
   {
-    // Task 360: one request at page start (the early script, inline.js) instead of eight: degoog's own start-up asks
+    // one request at page start (the early script, inline.js) instead of eight: degoog's own start-up asks
     // (engines, tabs, tab order, languages, theme, search-bar actions, streaming, commands), read here inside degoog.
     // Each answer is used once; a missing one is asked the usual way.
     method: "get",
@@ -13082,10 +13077,10 @@ export const routes = [
       const us = (sp.get("u") || "").split("|").map((x) => x.trim()).filter((x) => /^https?:\/\//.test(x)).slice(0, 6);
       // + src: the glance card for a repo/package/paper among the top results (srcFor), which takes the card's place
       if (!q || !us.length) return jsonOut({ v: null, src: null });
-      // task 69: the results hook's run for this search when there is one (prodBundle), so the card is the same either way
+      // the results hook's run for this search when there is one (prodBundle), so the card is the same either way
       return jsonOut(cxSend(await prodBundle(q, async () => {
         const [v, src] = await Promise.all([productFor(q, us), srcFor(us).catch(() => null)]);
-        return { v, src, ld: ldFor(q) }; // v220: + a top page's JSON-LD kind card (recipe, film, book, app, shop)
+        return { v, src, ld: ldFor(q) }; // + a top page's JSON-LD kind card (recipe, film, book, app, shop)
       })));
     },
   },
@@ -13132,7 +13127,7 @@ export const routes = [
     },
   },
   {
-    // task 167: forum rows' reply counts, asked by the page after the rows are drawn (server/23-cc ccFor, page/02 ccPass)
+    // forum rows' reply counts, asked by the page after the rows are drawn (server/23-cc ccFor, page/02 ccPass)
     method: "get",
     path: "/cc",
     async handler(req) {
@@ -13169,7 +13164,7 @@ export const routes = [
     },
   },
   {
-    // Round 5 weather card (task 85): the place words only; resolved and forecast on this server (server/05-wx)
+    // Round 5 weather card: the place words only; resolved and forecast on this server (server/05-wx)
     method: "get",
     path: "/wx",
     async handler(req) {
@@ -13178,7 +13173,7 @@ export const routes = [
     },
   },
   {
-    // Food calories and nutrients (task 332): the food words only (one or two foods); USDA FoodData Central (server/05-food)
+    // Food calories and nutrients: the food words only (one or two foods); USDA FoodData Central (server/05-food)
     method: "get",
     path: "/food",
     async handler(req) {
@@ -13189,7 +13184,7 @@ export const routes = [
     },
   },
   {
-    // More date answers (task 335): the search's sun / moon / eclipse / holiday / on-this-day words, the browser's day and
+    // More date answers: the search's sun / moon / eclipse / holiday / on-this-day words, the browser's day and
     // time zone (its city is the place of a sun search that names none); looked up at the named source (server/05-cal)
     method: "get",
     path: "/cal",
@@ -13199,7 +13194,7 @@ export const routes = [
     },
   },
   {
-    // Physical constants (task 336): the search's words only; the value is NIST's CODATA listing's (server/05-cst)
+    // Physical constants: the search's words only; the value is NIST's CODATA listing's (server/05-cst)
     method: "get",
     path: "/cst",
     async handler(req) {
@@ -13208,7 +13203,7 @@ export const routes = [
     },
   },
   {
-    // Round 5 dictionary card (task 85): the word only (a search that asks about it); Wiktionary, cached forever (server/05-dict)
+    // Round 5 dictionary card: the word only (a search that asks about it); Wiktionary, cached forever (server/05-dict)
     method: "get",
     path: "/dict",
     async handler(req) {
@@ -13226,7 +13221,7 @@ export const routes = [
     },
   },
   {
-    // The currency card's chart (task 85): one pair and range out of the ECB history kept here (no search words)
+    // The currency card's chart: one pair and range out of the ECB history kept here (no search words)
     method: "get",
     path: "/fxh",
     async handler(req) {
@@ -13239,7 +13234,7 @@ export const routes = [
     },
   },
   {
-    // Round 5 stock card (task 85): the name/ticker words + a range chip; resolved here, only the symbol goes to Yahoo
+    // Round 5 stock card: the name/ticker words + a range chip; resolved here, only the symbol goes to Yahoo
     method: "get",
     path: "/stk",
     async handler(req) {
@@ -13292,7 +13287,7 @@ export const routes = [
     handler: () => new Response(histPage(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }),
   },
   {
-    // Task 147: Settings > Result types links here (server/22-demo.js)
+    // Settings > Result types links here (server/22-demo.js)
     method: "get",
     path: "/gallery",
     handler: () => new Response(galleryPage(), { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } }),
@@ -13331,13 +13326,13 @@ export const routes = [
     handler: () => jsonOut(SHOW),
   },
   {
-    // v213 (task 19): one search's timings as the page saw them (page/04 spdMark), numbers only, never the search
+    // one search's timings as the page saw them (page/04 spdMark), numbers only, never the search
     method: "post",
     path: "/spd",
     async handler(req) { const b = await bodyOf(req); return jsonOut({ ok: spdPage(b) }); },
   },
   {
-    // v207 (task 14): where the intent's best result landed on the page: ?q, body {s: [[address...] per result/box]}
+    // where the intent's best result landed on the page: ?q, body {s: [[address...] per result/box]}
     method: "post",
     path: "/rkp",
     async handler(req) { const b = await bodyOf(req); const q = qOf(new URL(req.url).searchParams); return jsonOut({ ok: !!q && rkPage(q, b && b.s, b && b.h) }); },
@@ -13462,14 +13457,14 @@ export default {
     if (ctx && ctx.dir) DIR = ctx.dir;
     if (ctx && typeof ctx.signProxyUrl === "function") _sign = ctx.signProxyUrl;
     if (ctx && typeof ctx.fetch === "function") _fetch = ctx.fetch;
-    try { if (!process.env.CT_NO_TIMERS) { const m = setTimeout(() => mtHook(), 1500); if (m.unref) m.unref(); } } catch {} // task 44
-    try { if (!process.env.CT_NO_TIMERS) { const g = setTimeout(() => egRun().catch(() => {}), 60000); if (g.unref) g.unref(); } } catch {} // task 178: once, after degoog has loaded its engines
+    try { if (!process.env.CT_NO_TIMERS) { const m = setTimeout(() => mtHook(), 1500); if (m.unref) m.unref(); } } catch {}
+    try { if (!process.env.CT_NO_TIMERS) { const g = setTimeout(() => egRun().catch(() => {}), 60000); if (g.unref) g.unref(); } } catch {} // once, after degoog has loaded its engines
     ntfyLoad();
-    try { ctrLoad(); } catch {} // v205: blocked-site and ranking counts survive restarts (server/16-probe.js)
+    try { ctrLoad(); } catch {} // blocked-site and ranking counts survive restarts (server/16-probe.js)
     if (!process.env.CT_NO_TIMERS) { aiSchedule(); fxSchedule(); trendSchedule(); evalSchedule(); seoListSchedule(); const t = setTimeout(() => ensureData(), 90000); if (t.unref) t.unref();
       // First search after a restart: read the typo fixer's word lists now (off the request path) instead of on it
       const p = setTimeout(() => { try { load(); } catch {} }, 500); if (p.unref) p.unref();
-      // task 290: count the kept Images thumbnails now, off the request path and without blocking (server/17)
+      // count the kept Images thumbnails now, off the request path and without blocking (server/17)
       const th = setTimeout(() => { thIndexLoad().catch(() => {}); }, 3000); if (th.unref) th.unref();
       // pc.json at start, so reports waiting from before a restart are sent
       const w = setTimeout(() => { try { pcListen(); pcWrite(); } catch {} }, 1000); if (w.unref) w.unref(); }
@@ -13504,13 +13499,13 @@ export default {
 // posts only metrics to the status feed (`eval`). Nothing from your searches is read or written here.
 // Sets (all public):
 // - rel: TREC Deep Learning 2019 passage ranking (NIST qrels: grade 0 = off topic, 1 = related, 2-3 = relevant; texts
-//   from MS MARCO's top-1000 file for those queries). On topic = grade >= 1 (the fold line: AI_LOW).
+// from MS MARCO's top-1000 file for those queries). On topic = grade >= 1 (the fold line: AI_LOW).
 // - kind: Multilingual CORE, English dev split (TurkuNLP; register labels): paper = ra (research article), shop = ds
-//   (description with intent to sell), forum = ID (interactive discussion), news = ne (news report). Puzzle, social and
-//   paywall have no labels anywhere public: they stay shadow. CORE has full texts and no addresses, so each document
-//   is shown to the model the way a result is (a title line, the site, then up to 400 characters of snippet).
+// (description with intent to sell), forum = ID (interactive discussion), news = ne (news report). Puzzle, social and
+// paywall have no labels anywhere public: they stay shadow. CORE has full texts and no addresses, so each document
+// is shown to the model the way a result is (a title line, the site, then up to 400 characters of snippet).
 // - seo: no public text-level SEO-spam labels exist (PERSONAL.md research); the probe lists the ECIR-24 corpus files on
-//   Zenodo so a later run can see whether domain labels are among them.
+// Zenodo so a later run can see whether domain labels are among them.
 // Results are cached in eval.json by model + set + prompt signature: a new model or prompt re-runs it, nothing else.
 const EVAL_URL = {
   qrels: "https://trec.nist.gov/data/deep/2019qrels-pass.txt",
@@ -13661,8 +13656,8 @@ export const evalRun = async () => {
     const res = { model: model.split("/").pop() };
     if (sets.rel.length) {
       const s = await evalScore(sets.rel.map((x) => x.q), sets.rel.map((x) => x.d), null, "rel"), y = sets.rel.map((x) => (x.g >= 1 ? 1 : 0));
-      // v185: the fold line comes from these labels: the highest score whose calibrated P(on topic) <= 0.05 (the 95%
-      // rule); where no score gets there (v183: lowest block .071), the top of the lowest calibrated block while it is
+      // the fold line comes from these labels: the highest score whose calibrated P(on topic) <= 0.05 (the 95%
+      // rule); where no score gets there (lowest block .071), the top of the lowest calibrated block while it is
       // mostly off topic (P < 1/2): the most off-topic line the model can draw, flagged fold95 false. lowN/lowOff = the
       // judged passages at or below it and the share of them really off topic (v183's 0.02 line: 597, .856).
       const bl = evalPav(s, y), c95 = evalCutDown(bl, 0.05), fold = c95 != null ? c95 : bl.length && bl[0].p < 0.5 ? bl[0].hi : null;
@@ -13692,7 +13687,7 @@ export const evalSchedule = () => {
   // the last eval's cuts apply from the first search after a restart (the installer's self-check searches included);
   // evalRun re-checks the model 2 min later and re-runs only if the model or prompts changed
   try { const j = JSON.parse(fs.readFileSync(evalFile(), "utf8")); if (j && j.res) Object.assign(EVAL, { state: "done", res: j.res, at: j.at, sig: j.sig }); } catch {}
-  const go = () => { evalRun().catch(() => {}); try { probeKick(); } catch {} }; // the m75 measurement rides the same wakes (server/16-probe.js); v189: the engine trial runs after the eval (needs its cut), no-op once done
+  const go = () => { evalRun().catch(() => {}); try { probeKick(); } catch {} }; // the m75 measurement rides the same wakes (server/16-probe.js); the engine trial runs after the eval (needs its cut), no-op once done
   const t = setTimeout(go, 120000); if (t.unref) t.unref();
   const iv = setInterval(go, 6 * 3600e3); if (iv.unref) iv.unref();
 };
@@ -13705,18 +13700,16 @@ export const evalStatus = () => ({ ...(EVAL.res ? { ...EVAL.res, at: new Date(EV
 // The relevance fold line (page FOLD via /sites, server/11 aiOnTopic): a result the answer AI scores at or below it is
 // folded as not about the search; null (no eval yet, or no mostly-off block) = the AI folds nothing
 export const foldLine = () => { const r = EVAL.res && EVAL.res.rel; return r && typeof r.fold === "number" ? r.fold : null; };
-// Task 161: the line that splits on from off topic best on the same labels (highest F1). A score under it is a weak sign,
+// the line that splits on from off topic best on the same labels (highest F1). A score under it is a weak sign,
 // never a verdict: the page folds on it only together with a second sign (page/02 relPass). null = not known, no fold
 export const weakLine = () => { const r = EVAL.res && EVAL.res.rel; return r && typeof r.bestCut === "number" ? r.bestCut : null; };
 export const kindCut = (k) => { const r = EVAL.res && EVAL.res.kind && EVAL.res.kind[k]; return !r ? 0.5 : r.cut == null ? Infinity : r.cut; };
-// v183: kind k = yes at the eval cut (true P(kind) >= 1/2 with CORE's web base rate). v178 re-estimated the base
+// kind k = yes at the eval cut (true P(kind) >= 1/2 with CORE's web base rate). v178 re-estimated the base
 // rate from live scores by EM, but snippets score higher than CORE's full texts (shop 0.67): cut, CUTS.md.
 export const kindYes = (k, s) => s >= kindCut(k);
 
 // ----- server/14-etrial.js: degoog's own engine modules (etrDegoog), for server/18-meta -----
-// v349 (task 113): the engine trial runner (every engine worth trying, measured on the eval's public searches; ran once at
-// v189) is gone with its candidates list, keep rule and metrics; only the handle on degoog's engine
-// modules stays: the engine list for 18-meta.
+// The handle on degoog's engine modules: the engine list for 18-meta.
 let _etrDg = null;
 export const _setEtrDegoog = (x) => { _etrDg = Promise.resolve(x); }; // tests
 const etrDegoog = () => (_etrDg ||= (async () => {
@@ -13731,13 +13724,13 @@ const etrDegoog = () => (_etrDg ||= (async () => {
       return {
         one: (id, q) => srch.searchSingleEngine(id, q, 1, "any", undefined, undefined, undefined, undefined, undefined, undefined, { forceFresh: true, hardTimeout: true }),
         entries: () => load.allEngineEntries().map((e) => ({ id: e.id, name: e.instance && e.instance.name })),
-        instances: () => load.allEngineEntries(), // server/18 (task 44)
+        instances: () => load.allEngineEntries(), // server/18
         layer: async (l) => { const L = reg.compatLayer(l); return L && (await reg.isLayerOn(L)) ? L : null; },
         addRepo: (u) => store[0].addRepo(u).catch((e) => { if (!/already/i.test(String(e && e.message))) throw e; }),
         installItem: (u, p) => store[1].installItem(u, p, "engine"),
         uninstallItem: (u, p) => store[1].uninstallItem(u, p, "engine"),
         removeRepo: (u) => store[0].removeRepo(u),
-        compat: (l) => reg.compatLayer(l) || null, // task 178: a SearX engine's uninstall (server/14b), on or off
+        compat: (l) => reg.compatLayer(l) || null, // a SearX engine's uninstall (server/14b), on or off
         installed: () => store[1].getInstalledItems(),
         setSettings: ps.setSettings,
         reload: () => rs.reloadSync("engine", "bust").catch(() => {}),
@@ -13809,31 +13802,31 @@ export const egRun = async () => {
   } catch (e) { EG = { st: "err", err: String((e && e.message) || e).slice(0, 200) }; } // not saved: tried again at the next start
   return EG;
 };
-// ----- server/15-rk.js: are Web rankings helpful? measured, not eyeballed (NEXT task 14, v207) -----
+// ----- server/15-rk.js: are Web rankings helpful? measured, not eyeballed -----
 // Alex (2026-12-07): "can u review that the rankings for shit are actually helpful". For every page-1 Web search the
 // result that best serves the search's intent is picked WITHOUT looking at any order (rkTarget):
-//   nav  = the search is a site's name (core navName, "asura scans" -> asurascans): that site's first result
-//   item = a Wikipedia article named exactly like the search (address /wiki/<Search>, "(…)" qualifier allowed): it
-//   info = otherwise the result the reranker scores highest (ctRel) among the first 20, when the reranker answered
+// nav = the search is a site's name (core navName, "asura scans" -> asurascans): that site's first result
+// item = a Wikipedia article named exactly like the search (address /wiki/<Search>, "(…)" qualifier allowed): it
+// info = otherwise the result the reranker scores highest (ctRel) among the first 20, when the reranker answered
 // and whether it sits in the top 3 of each order a stage could produce (counts only; never a search or an address):
-//   sp   = Startpage's (Google's) own order (ctPos)       vote = degoog's merge (score) order, before googleLead
-//   bing = Bing's own order (fallback candidate)          dg   = what the server sends (googleLead, site rules, lists)
-//   pg   = what the page really shows: slots = results and boxes in #results-list (page/08 rkReport -> /rkp)
-// v211 (task 14, first read): a search naming a site that some engine has in its top 3 gets that site first (server/11
+// sp = Startpage's (Google's) own order (ctPos) vote = degoog's merge (score) order, before googleLead
+// bing = Bing's own order (fallback candidate) dg = what the server sends (googleLead, site rules, lists)
+// pg = what the page really shows: slots = results and boxes in #results-list (page/08 rkReport -> /rkp)
+// (first read): a search naming a site that some engine has in its top 3 gets that site first (server/11
 // googleLead navLead); see CODE.md "Ranking check" for the numbers each decision came from.
-// Kill signal (task 14): dg or pg top-3 rate below sp's = the stage between them moves good results down: vote<sp
+// Kill signal: dg or pg top-3 rate below sp's = the stage between them moves good results down: vote<sp
 // on searches Startpage missed = the fallback; dg<sp where sp answered = googleLead's tiers; pg<dg = the page
 // (site cap/copies, boxes above: `box` counts page reports with a box above a target the server had in its top 3).
 // Real searches count in RK, the fixed probe searches (16-probe.js, now with sites/known items added) in RKP
 // (status `rk.pr`); the installer's self-check nowhere. Saved across restarts with the other counters (16-probe).
-// v211: a nav target is the SITE (its host), not one page of it: "Startpage had the site's home page 1st" used to
+// a nav target is the SITE (its host), not one page of it: "Startpage had the site's home page 1st" used to
 // miss when the merge's first page of that site was another page (nav sp 5/13 vs bing 12/13 on 2026-12-07).
 // pgDg = the server had the target top 3 on searches the page reported (pg vs dg on the same searches);
 // hid = page misses where the target was on the page but hidden (site cap, folded copy/look-alike).
-// task 248: which box sat above a lost target (cols 13+): RKB names, then col 13+RKB.length = lost with no box and not hidden
+// which box sat above a lost target (cols 13+): RKB names, then col 13+RKB.length = lost with no box and not hidden
 export const RKB = ["forum", "video", "news", "paper", "site", "sl", "paa", "kp", "fold", "other"];
 const RKL = 13 + RKB.length + 1;
-// task 248 (found/243): the site lift (ctWhy "scope") on web page-1 searches: n fired of all; info = with a reranker pick;
+// (found/243): the site lift (ctWhy "scope") on web page-1 searches: n fired of all; info = with a reranker pick;
 // dg/sp = pick in top 3 of the server's / Startpage's order; multi = lifted hits from 2+ domains; led = first lifted is not Startpage's first
 export const RKSC = { n: 0, all: 0, info: 0, dg: 0, sp: 0, multi: 0, led: 0 };
 const rkNew = () => ({ nav: Array(RKL).fill(0), item: Array(RKL).fill(0), info: Array(RKL).fill(0) });
@@ -13844,8 +13837,8 @@ const rkKey = (u) => { try { const x = new URL(u); return (x.hostname.replace(/^
 const rkWiki = (u) => { try { const x = new URL(u); return /(^|\.)wikipedia\.org$/i.test(x.hostname) && x.pathname.startsWith("/wiki/") ? decodeURIComponent(x.pathname.slice(6)) : ""; } catch { return ""; } };
 const rkHost = (u) => { try { return "@" + new URL(u).hostname.replace(/^(www|m)\./, "").toLowerCase(); } catch { return ""; } };
 const rkK = (k, u) => (k === "nav" ? rkHost(u) : rkKey(u));
-// counters read back from an older save: padded to RKL; v207's nav counts compared pages, not sites: dropped
-export const rkFix = (old) => { for (const R of [RK, RKP]) for (const k in R) { if (old === "v207" && k === "nav") R[k] = Array(RKL).fill(0); while (R[k].length < RKL) R[k].push(0); } };
+// counters read back from an older save: padded to RKL
+export const rkFix = () => { for (const R of [RK, RKP]) for (const k in R) while (R[k].length < RKL) R[k].push(0); };
 const rkNorm = (s) => String(s || "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 // rs = results in degoog's merge order (vote). Returns {k, key} or null (no target = not counted)
 export const rkTarget = (q, rs) => {
@@ -13858,7 +13851,7 @@ export const rkTarget = (q, rs) => {
   }
   const n = rkNorm(q), n2 = n.replace(/^the /, "");
   if (n) {
-    const w = xs.find((r) => { const t = rkNorm(rkWiki(r.url).replace(/_/g, " ").replace(/\s*\([^)]*\)\s*$/, "")); return t && (t === n || t === n2 || t.replace(/^the /, "") === n2); }); // v239: "beatles" = "The Beatles"
+    const w = xs.find((r) => { const t = rkNorm(rkWiki(r.url).replace(/_/g, " ").replace(/\s*\([^)]*\)\s*$/, "")); return t && (t === n || t === n2 || t.replace(/^the /, "") === n2); }); // "beatles" = "The Beatles"
     if (w) return { k: "item", key: rkKey(w.url) };
   }
   let best = null;
@@ -13902,7 +13895,7 @@ export const rkAdd = (result, query, params, pre, pk) => {
   try { ctrSave(); } catch {}
 };
 // The page's report (route /rkp): slots = [[address, ...] per result or box, top to bottom], first 10; hid = addresses
-// of results the page hid (cap, copies, look-alikes; v211). Counted once.
+// of results the page hid (cap, copies, look-alikes). Counted once.
 const rkBoxOf = (s) => { const t = String(s[0]).startsWith("box:") ? String(s[0]).slice(4) : ""; const i = RKB.indexOf(t); return i < 0 ? RKB.length - 1 : i; };
 export const rkPage = (q, slots, hid) => {
   const c = RKC.get(rkNorm(q));
@@ -13926,16 +13919,16 @@ export const rkPage = (q, slots, hid) => {
   return true;
 };
 const rkSum = (R) => Object.fromEntries(Object.entries(R).filter(([, c]) => c[0]).map(([k, c]) => [k, { n: c[0], sp: `${c[2]}/${c[1]}`, dg: `${c[3]}/${c[0]}`, dgSp: `${c[4]}/${c[1]}`, vote: `${c[5]}/${c[0]}`, bing: `${c[7]}/${c[6]}`, ...(c[8] ? { pg: `${c[9]}/${c[8]}`, pgDg: `${c[11] || 0}/${c[8]}`, box: c[10], hid: c[12] || 0, ...(c[10] ? { by: Object.fromEntries(RKB.map((b, j) => [b, c[13 + j] || 0]).filter((x) => x[1])) } : {}), unk: c[13 + RKB.length] || 0 } : {}) }]));
-export const rkStatus = () => ({ ...rkSum(RK), pr: rkSum(RKP), navLed: NAVL.n, ...(RKSC.all ? { sc: { ...RKSC } } : {}) }); // navLed: searches navLead moved (v211)
+export const rkStatus = () => ({ ...rkSum(RK), pr: rkSum(RKP), navLed: NAVL.n, ...(RKSC.all ? { sc: { ...RKSC } } : {}) }); // navLed: searches navLead moved
 // ----- server/16-probe.js: probe tagging, saved counters, the m75 measurement set -----
 // 1. ctrSave/ctrLoad: counts only (never a search or an address) are kept in counters.json in the plugin folder and read
-//    back at start. Each group carries the version its meaning was last changed in (CTR_TAGS); a different tag on disk =
-//    that group starts from 0 (a count with a new meaning).
+// back at start. Each group carries the version its meaning was last changed in (CTR_TAGS); a different tag on disk =
+// that group starts from 0 (a count with a new meaning).
 // 2. probeKind: a search that is run by degoog itself (the m75 measurement, below) is tagged "probe" while it runs and its
-//    slow parts finish: it never moves the last-search time, is never recorded or personalized, stays out of the typo
-//    numbers, and counts in its own buckets (`blk.pr`). The installer's self-check searches (ctcheck.js, CT_SELF) are
-//    tagged "self": counted nowhere, never recorded.
-// v349 (task 113): the fixed PROBE_Q searches (PROBE_DAY 0 since v220), the m54/m65 sets (tasks 54/65 closed) and the
+// slow parts finish: it never moves the last-search time, is never recorded or personalized, stays out of the typo
+// numbers, and counts in its own buckets (`blk.pr`). The installer's self-check searches (ctcheck.js, CT_SELF) are
+// tagged "self": counted nowhere, never recorded.
+// the fixed PROBE_Q searches (PROBE_DAY 0 since v220), the m54/m65 sets (tasks 54/65 closed) and the
 // ladder/actw counters are gone.
 // the installer's self-check searches (files/ctcheck.js; test/probe.test.js checks each is still there)
 export const CT_SELF = ["yamaha dbr10", "how to tie a noose", "how to pick a lock", "how many ways are there to skin a cat", "pittsburgh steelers schedule", "how to reset airpods", "python list comprehension", "kalimba", "how tall is the eiffel tower"];
@@ -13964,13 +13957,13 @@ export const ctrApply = (j) => {
   if (!j || typeof j !== "object") return;
   const t = j.tags || {};
   if (t.pb === CTR_TAGS.pb) { ctrPut(PB, j.pb); ctrPut(PBP, j.pbp); }
-  if (t.rk === CTR_TAGS.rk || t.rk === "v207") { ctrPut(RK, j.rk); ctrPut(RKP, j.rkp); rkFix(t.rk); } // v211: v207 kept, nav reset
-  ctrPut(RKSC, j.sc); // task 248
+  if (t.rk === CTR_TAGS.rk) { ctrPut(RK, j.rk); ctrPut(RKP, j.rkp); rkFix(); }
+  ctrPut(RKSC, j.sc);
   if (t.spd === CTR_TAGS.spd) ctrPut(SPDS, j.spd);
-  if (t.fill === CTR_TAGS.fill) ctrPut(FILL, j.fill); // v220 (task 21): fields filled per kind
-  measPut(j.meas); // task 70
-  cxPut(j.cx); // task 170: the card exam
-  engPut(j.eng); // task 250: engine health
+  if (t.fill === CTR_TAGS.fill) ctrPut(FILL, j.fill); // fields filled per kind
+  measPut(j.meas);
+  cxPut(j.cx); // the card exam
+  engPut(j.eng); // engine health
 };
 let _ctrT = null, CTR_LOADED = false;
 export const ctrWrite = () => { try { fs.writeFileSync(`${ctrFile()}.tmp`, JSON.stringify(ctrSnap())); fs.renameSync(`${ctrFile()}.tmp`, ctrFile()); } catch {} };
@@ -13981,16 +13974,16 @@ export const ctrLoad = () => { try { ctrApply(JSON.parse(fs.readFileSync(ctrFile
 // ----- the probe runs -----
 const prSleep = (ms) => new Promise((r) => { if (!ms) return r(); const t = setTimeout(r, ms); if (t.unref) t.unref(); });
 const prIdle = () => !SEO_BUSY && Date.now() - LAST_SEARCH >= PROBE_IDLE;
-// ----- measurement set m75 (NEXT task 70, 75) -----
+// ----- measurement set m75 (75) -----
 // A fixed public list run once per version (bump `v` to measure again) through degoog's own /api/search on the eval's
 // wakes, idle-gated and tagged like the probes above (never recorded or personalized), progress saved in counters.json.
 // Result on the status feed as `probe.m75`; task 84 waits on `.v` and `.n`.
 export const MEAS = {};
-// m75 (task 75): misspellings and right searches (v277's kinds: slips, sound-spelled, spacing, real-word, niche names;
-//   right searches that must stay), each with the search meant. Per search "ok|x g:<Google's correction or -> d:<what
-//   degoog searched>" (g = what Startpage's answer carried for the search it got), so the lane sees on the feed whether
-//   Startpage's answer has the correction at all (g never set = layout not found: see `typo.gn/g`) and whether using it
-//   would win. Public made-up searches, never Alex's.
+// m75: misspellings and right searches (v277's kinds: slips, sound-spelled, spacing, real-word, niche names;
+// right searches that must stay), each with the search meant. Per search "ok|x g:<Google's correction or -> d:<what
+// degoog searched>" (g = what Startpage's answer carried for the search it got), so the lane sees on the feed whether
+// Startpage's answer has the correction at all (g never set = layout not found: see `typo.gn/g`) and whether using it
+// would win. Public made-up searches, never Alex's.
 MEAS.m75 = { v: "v3", type: "web", e: {
   "recieve pakage tracking": "receive package tracking", "accomodation rome": "accommodation rome",
   "definately maybe album": "definitely maybe album", "seperate bank acount": "separate bank account",
@@ -14012,12 +14005,12 @@ MEAS.m75.q = Object.keys(MEAS.m75.e);
 export const measTypo = (q, j, want) => {
   const qn = norm(q), pre = (_fix.get(qn) || {}).fix || (j && j.ctFix && j.ctFix.j && j.ctFix.j.fix) || "";
   const end = norm((j && j.ctMeant && j.ctMeant.to) || pre || qn), g = gspGet(pre || qn) || "";
-  const b = g ? gspWhy(pre || qn) : ""; // task 78: why Google's correction was or wasn't used
+  const b = g ? gspWhy(pre || qn) : ""; // why Google's correction was or wasn't used
   return `${end === norm(want) ? "ok" : "x"} g:${g || "-"} d:${end}${b ? ` b:${b}` : ""}`;
 };
-// task 193: the code a measurement's rule is made of; a saved result made by other code (hash `h` differs) is measured again.
+// the code a measurement's rule is made of; a saved result made by other code (hash `h` differs) is measured again.
 // The plugin version it ran on (`ver`, a number) and when (`at`) go on its status line.
-MEAS.m75.rule = () => [gspBacked, meantDocs, meantCommon, MW, norm, isFunc, meantSwap, meantFrom, readMeant, meantAll, unseenRead, usedBy, numAsTyped, bingFix, slipFix]; // task 251: the whole path a search takes
+MEAS.m75.rule = () => [gspBacked, meantDocs, meantCommon, MW, norm, isFunc, meantSwap, meantFrom, readMeant, meantAll, unseenRead, usedBy, numAsTyped, bingFix, slipFix]; // the whole path a search takes
 export const measHash = (id) => createHash("sha256").update((MEAS[id].rule ? MEAS[id].rule() : []).map((f) => String(f)).join(String.fromCharCode(0))).digest("hex").slice(0, 16);
 const measNew = (id) => ({ v: MEAS[id].v, h: measHash(id), n: 0, s: {} });
 export const MEAS_R = Object.fromEntries(Object.keys(MEAS).map((k) => [k, measNew(k)]));
@@ -14056,7 +14049,7 @@ export const probeKick = () => {
   PRB_RUN = measRun().then(() => mnKick()).then(() => cxRun()).then(() => exKick()).then(() => esKick()).catch((e) => { PRB.err = String((e && e.message) || e).slice(0, 80); }).finally(() => { PRB_RUN = null; });
   return PRB_RUN;
 };
-// task 155: how far each unfinished measuring job is, small enough for the feed's first post: {id: [done, total, since, from]} =
+// how far each unfinished measuring job is, small enough for the feed's first post: {id: [done, total, since, from]} =
 // `from` were done at `since` (ms), when this process first saw it or after a restart of the job; the dg chat's status makes the done-by time
 const PROG = {};
 export const progStatus = (now = Date.now(), st = probeStatus()) => {
@@ -14075,7 +14068,7 @@ export const progStatus = (now = Date.now(), st = probeStatus()) => {
   return out;
 };
 export const probeStatus = () => ({ ...(PRB.at ? { at: new Date(PRB.at).toISOString() } : {}), ...(PRB.err ? { err: PRB.err } : {}), m75: measStatus("m75"), m158: mnStatus(), m165: cxStatus(), m174: exStatus(), m178: egStatus(), m179: esStatus() });
-// ----- server/17-thumbs.js: Images-tab thumbnails fetched and kept on the PC (task 40) -----
+// ----- server/17-thumbs.js: Images-tab thumbnails fetched and kept on the PC -----
 // degoog's image proxy (/api/proxy/image) fetched every thumbnail from its outside host on every ask and kept nothing.
 // Now: the moment an Images answer exists (results hook), its first TH_WARM thumbnails are fetched here, in parallel,
 // while the answer is still on its way to the page, and kept on disk (DIR/thumbs, newest TH_MAX bytes; the engines'
@@ -14092,7 +14085,7 @@ const TH = { idx: null, load: null, bytes: 0, fly: new Map(), known: new Map() }
 const thDir = () => `${DIR}/thumbs`;
 const thHash = (u) => createHash("sha1").update(u).digest("hex");
 const thStat = () => SPDS.th || (SPDS.th = { hit: 0, miss: 0, wait: 0, fail: 0 });
-// Task 250 (feed: fail 352 of ~1400 downloads, reason unknown): every fail is also counted by why, spd.th.why =
+// (feed: fail 352 of ~1400 downloads, reason unknown): every fail is also counted by why, spd.th.why =
 // {pub: host not public, http: the host refused (h4/h5 = 4xx/5xx), type: not a picture, size: empty or over TH_ONE,
 // net: timeout or no connection}. A fail is never a lost picture: thServe answers null and degoog fetches it itself,
 // and degoog's tile falls back to the original picture when that fails too.
@@ -14107,7 +14100,7 @@ const thSniff = (b) => {
   if (at(4, [0x66, 0x74, 0x79, 0x70]) && /^avi[fs]$/.test(String.fromCharCode(...b.slice(8, 12)))) return "image/avif";
   return "";
 };
-// Task 290: the kept thumbnails are counted with the non-blocking disk calls, started when the plugin starts. The
+// the kept thumbnails are counted with the non-blocking disk calls, started when the plugin starts. The
 // sync version (statSync per file) held the whole server 13 s on the first search after every restart: 7000 kept
 // thumbnails on the PC's Windows-mounted data folder at ~2 ms a file, and the first page's Images prefetch landed in it
 // (measured: first paint 11-12 s instead of 0.1 s for whichever page came next). Everything that needs the index
@@ -14205,7 +14198,7 @@ globalThis.__ctImg = thServe;
 export const _thFetch = (u) => thFetch(u);
 export { thIndexLoad };
 export const _thReset = () => { TH.idx = null; TH.load = null; TH.bytes = 0; TH.fly.clear(); TH.known.clear(); SPDS.th = { hit: 0, miss: 0, wait: 0, fail: 0 }; };
-// ----- server/18-meta.js: Round 3 (task 44): channel / upload age / journal / citations read from what the video and
+// ----- server/18-meta.js: Round 3: channel / upload age / journal / citations read from what the video and
 // science engines ALREADY download (no request of our own), the Videos tab's non-videos, and a tab that would be empty -----
 // Each of those engines' executeSearch gets the same context with a `fetch` that also keeps a copy of the answer; after
 // the engine returns, the copy is read here. Any error: the engine behaves exactly as unwrapped.
@@ -14214,7 +14207,7 @@ const MT_ENGINE = /video|youtube|image|crossref|openalex|pubmed|semantic|arxiv|e
 const MT_MAX = 4000, MT_BIG = 3_000_000;
 const MTV = new Lru(MT_MAX); // video address key -> { ch, t }
 const MTS = new Lru(MT_MAX); // paper title key -> { j, y, c }
-const MTI = new Lru(MT_MAX); // task 356: picture address (full or thumbnail) -> height / width
+const MTI = new Lru(MT_MAX); // picture address (full or thumbnail) -> height / width
 const MTN = {}; // status: engine -> { n: results seen, d: with data, shape? }
 
 const mtEnt = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -14266,7 +14259,7 @@ const mtJson = (t) => { try { return JSON.parse(t); } catch { return null; } };
 const mtArr = (x) => (Array.isArray(x) ? x : []);
 const mtJsStr = (s) => { try { return JSON.parse(`"${s}"`); } catch { return s; } };
 
-// Task 356: each picture's size from the Images engines' own answers (degoog's result has none): its tile's shape (page/07 picLoad)
+// each picture's size from the Images engines' own answers (degoog's result has none): its tile's shape (page/07 picLoad)
 const mtPic = (urls, w, h) => { if (w > 0 && h > 0) for (const u of urls) if (u) MTI.set(u, Math.round((h / w) * 1000) / 1000); };
 const mtBingI = (html) => { for (const [a] of html.matchAll(/<a\b[^>]*\bclass="iusc"[^>]*>/g)) { // m="{murl, turl..}" href="..&expw=1920&exph=1440"
   const d = mtJson((/\sm="([^"]*)"/.exec(a) || [])[1]?.replace(/&quot;/g, '"').replace(/&amp;/g, "&")), n = (k) => +(new RegExp(`[?&;]${k}=(\\d+)`).exec(a) || [])[1];
@@ -14383,7 +14376,7 @@ const mtCount = (name, results, sent) => {
 };
 
 // Wrap one engine instance (once)
-// task 75: Startpage's Web engine is wrapped the same way, only to read Google's spelling correction (server/07 gspPut)
+// Startpage's Web engine is wrapped the same way, only to read Google's spelling correction (server/07 gspPut)
 const MT_SPWEB = (s) => /startpage/i.test(s) && !/image|news|video/i.test(s);
 const mtGsp = (query, texts) => {
   for (const [u, t] of texts) {
@@ -14411,7 +14404,7 @@ export const mtWrap = (inst, name = "") => {
       let timer;
       const texts = await Promise.race([Promise.all(seen.map(async ([u, p]) => [u, await p])), new Promise((r) => { timer = setTimeout(() => r(null), 150); if (timer.unref) timer.unref(); })]);
       clearTimeout(timer);
-      if (sp) { if (Number(page || 1) === 1) mtGsp(query, texts || []); return out; } // task 75: Google's correction only
+      if (sp) { if (Number(page || 1) === 1) mtGsp(query, texts || []); return out; } // Google's correction only
       const used = (texts || []).filter(([u, t]) => mtParse(u, t));
       const list = Array.isArray(out) ? out : out && Array.isArray(out.results) ? out.results : [];
       mtCount(String(this.name || name).slice(0, 30), list, used.length ? used : texts || []);
@@ -14499,15 +14492,15 @@ export const mtFill = async (result, query, params, hs, cap = MT_FILL_MS) => {
   result.ctFall = how;
 };
 
-// ===== Sameness (task 69, Alex 2026-12-10): same input -> same page, by function, never a frozen page =====
+// ===== Sameness (Alex 2026-12-10): same input -> same page, by function, never a frozen page =====
 // What the engines return over time is the only allowed change. Two sources of OUR variation are removed here:
 // - per-load randomness: every coin degoog flips (interleaving, layout trials) comes from seedRnd(key), a fixed
-//   sequence per key (the search words, plus the stored profile's counts where they matter), never Math.random;
+// sequence per key (the search words, plus the stored profile's counts where they matter), never Math.random;
 // - which engine answered in time: degoog's search asks each engine through hedge() (install patch in inline.js,
-//   "engine hedge"): a slow engine's second try starts IN PARALLEL at 60% of its timeout (never after it, so no
-//   added wait), a quick transient failure (timeout / network / parse error) is retried once at once, and the first
-//   good answer wins. Transient failures are no longer kept in degoog's engine cache (2 min of pages missing that
-//   engine); a block, captcha or rate limit still is (asking again would only hurt).
+// "engine hedge"): a slow engine's second try starts IN PARALLEL at 60% of its timeout (never after it, so no
+// added wait), a quick transient failure (timeout / network / parse error) is retried once at once, and the first
+// good answer wins. Transient failures are no longer kept in degoog's engine cache (2 min of pages missing that
+// engine); a block, captcha or rate limit still is (asking again would only hurt).
 const fnv = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 export const seedRnd = (key) => mulberry(fnv(key)); // uniforms in [0, 1) seeded by the key's hash
 // task r20261231: parse_error is not transient: the same page comes back at once (Startpage's captcha-block page for the
@@ -14537,7 +14530,7 @@ const restNote = (id, r, now = Date.now()) => {
   restSave();
 };
 export const restStatus = () => Object.fromEntries(Object.entries(restAll()).filter(([, e]) => Date.now() < e.until).map(([id, e]) => [e.name || id, { until: new Date(e.until).toISOString(), status: e.status, n: e.n, skip: e.skip }]));
-// Counters live in SPDS.hedge (saved with the speed counters, task 93): kept in memory only they restarted at 0 on every
+// Counters live in SPDS.hedge (saved with the speed counters): kept in memory only they restarted at 0 on every
 // install (a release every ~10 min), so task 93's "re-read at n >= 150" could never be reached. n counts every engine
 // ask (installer self-check ones included: they time the same engines).
 const hedgeC = () => { const o = SPDS.hedge && typeof SPDS.hedge === "object" ? SPDS.hedge : (SPDS.hedge = {}); for (const k of ["n", "hedged", "retried", "saved"]) if (typeof o[k] !== "number") o[k] = 0; return o; };
@@ -14582,8 +14575,7 @@ const hedge0 = async (run, tP, frac) => {
 globalThis.__ctHedge = hedge;
 export const hedgeStatus = () => { const h = hedgeC(); return h.n ? `${h.hedged}+${h.retried}/${h.n} saved ${h.saved}` : ""; };
 // ----- server/20-llmp.js: real box prompts kept, and the box check's count on an answer -----
-// Task 95's probe (the 4B on llama.cpp vs HF) lived here and was retired in v393 (task 162): Alex dropped the
-// small model. Its file llm-probe-1.json stays: rec = 20 real box prompts ({q, results, size}: what aiwMsgs builds the
+// llm-probe-1.json: rec = 20 real box prompts ({q, results, size}: what aiwMsgs builds the
 // messages from), hf = the 4B's own measured row on them.
 const LLP_V = 1, LLP_N = 20;
 const LLP = { rec: [], hf: [] };
@@ -14612,17 +14604,16 @@ export const llpCheck = (r, text) => {
   return { s: job.kept + job.drop, d: job.drop, w: job.shown.split(/\s+/).filter(Boolean).length };
 };
 // ----- server/21b-card.js: the card the page would show for a search, and one public search with its card data -----
-// Used by the card exam (21d-exam.js). Task 154's samples and task 162's reads, which
-// measured the removed small chat models, lived in this file and 21c-reads.js until task 280.
+// Used by the card exam (21d-exam.js).
 let SM_SEARCH = null;
 export const _smSet = (o) => { ({ search: SM_SEARCH = SM_SEARCH } = o || {}); }; // tests
 // ----- the card the page would show for this answer -----
 // The page's own rules, on data (page/10 kpPass, vsPass, productPass): change them there, change them here.
 // o.off = the kinds with no card now (cxOff); o.held gets {kind, name, why} of a card that was right but not good enough
-// o.lost (task 176): why no card at all, the first step that dropped the name's card (the exam's "none" rows)
+// o.lost: why no card at all, the first step that dropped the name's card (the exam's "none" rows)
 const lose0 = (o, w) => { if (!o.lost) o.lost = w; return null; };
 export const smCard = (q, results, kp0, prod, o = {}) => {
-  const good = (g) => { const why = cardUseful(g, q, { off: o.off, res: rs, at: (kp0 && kp0.at) || (prod && (prod.at || Date.now())) }); // (the pages' data was read for this search) // task 240: the page's one gate
+  const good = (g) => { const why = cardUseful(g, q, { off: o.off, res: rs, at: (kp0 && kp0.at) || (prod && (prod.at || Date.now())) }); // (the pages' data was read for this search) // the page's one gate
     if (why && o.held) o.held.push({ kind: glanceKind(g), name: g.name, why }); return !why; };
   const rs = (results || []).filter((r) => r && r.url), urls = rs.map((r) => r.url), text = rs.map((r) => `${stripT(r.title || "")} ${stripT(r.snippet || "")}`);
   const top5 = rs.slice(0, 5).map((r, i) => ({ url: r.url, text: text[i] }));
@@ -14643,7 +14634,7 @@ export const smCard = (q, results, kp0, prod, o = {}) => {
     if (!agree) return lose(shared ? "meaning" : "results disagree");
     if (!namesIt(q, `${kp.name} ${kp.desc || ""}`, "")) return lose("not named");
     const g = kpGlance(kp, q, []);
-    return good(g) ? g : null; // task 165: the page's own "good" check
+    return good(g) ? g : null; // the page's own "good" check
   })();
   const kpc = out("kp", kpg);
   if (kpc) return kpc;
@@ -14672,7 +14663,7 @@ export const smLook = async (q) => {
 // ones) and 4 look-alikes ("-search") where a card of that kind is wrong.
 // A result, one code per row: "s" the right thing's card showed (another kind's card of the same thing too: "o:film"),
 // "a:no Price" the right card was not good enough, so the AI keeps the box (cardGood's why), "m" no card ("m:no kind": the
-// step that dropped it, smCard o.lost, task 176), "w:song" a WRONG
+// step that dropped it, smCard o.lost), "w:song" a WRONG
 // card of that kind showed (on a look-alike, or about another thing), "-" none, as it should be, "x" the search itself failed.
 // OFF: a kind with a wrong show gets no card (the AI keeps the box) until its rows are run again without one: cxOff goes to
 // the page with the card data (kp.off / prod.off) and to smCard. A low must-show rate alone never turns a kind off: the
@@ -14680,11 +14671,11 @@ export const smLook = async (q) => {
 // kinds are named on the feed (`low`) to be fixed at their source.
 // Each kind is run again after CX_WEEK, one that had a wrong show after CX_DAY. Saved in counters.json (key cx), by row number.
 // Feed: probe.m165 = {v, st, n, off, low, ai: {kind: {"no Price": 3}}, none: {kind: {"no kind": 2}}, k: {kind: "show 4/6 ai 1 none 1 | wrong 0/10"}, bad: ["song: <search>"]}.
-// CX_V 2 (task 176): medicines and free software got a kind (server/03 kpLate) and "none" rows say why: all rows again.
-// CX_V 3 (task 224): + `fail` (the must-show rows that did not show, with their code: m:<step it dropped at>, a:<why held>) and `ms` (the kind's exam time).
-// CX_V 5 (task 335): + almanac (sun, moon, eclipses, public holidays, on this day).
-// CX_V 6 (task 336): + constants (NIST CODATA).
-// CX_V 7 (task 241): the cut types' rows gone (task 348: their code too); versions and
+// CX_V 2: medicines and free software got a kind (server/03 kpLate) and "none" rows say why: all rows again.
+// CX_V 3: + `fail` (the must-show rows that did not show, with their code: m:<step it dropped at>, a:<why held>) and `ms` (the kind's exam time).
+// CX_V 5: + almanac (sun, moon, eclipses, public holidays, on this day).
+// CX_V 6: + constants (NIST CODATA).
+// CX_V 7: the cut types' rows gone (their code too); versions and
 // course read their data the way the page does (the v488 run's 0/8 for both was the exam's own misreading).
 const CX_V = 7, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
 const CX_TEXT = `
@@ -15051,7 +15042,7 @@ const cxParse = (t) => {
   const out = {}; let k = "";
   for (const l of t.split("\n").map((x) => x.trim()).filter(Boolean)) {
     if (l.startsWith("# ")) { k = l.slice(2); out[k] = []; } else if (l.startsWith("-")) out[k].push({ q: l.slice(1) });
-    else { const [q, w] = l.split("|"); out[k].push({ q, want: w ? w.split("/") : [] }); } // task 240: a live type's row names no card
+    else { const [q, w] = l.split("|"); out[k].push({ q, want: w ? w.split("/") : [] }); } // a live type's row names no card
   }
   return out;
 };
@@ -15067,7 +15058,7 @@ const cxWrong = (x) => (x || []).filter((c) => c.startsWith("w:"));
 // the kinds with no card for now: every kind a finished run saw a wrong card of
 export const cxOff = () => [...new Set(Object.values(CXR.k).flatMap((x) => cxWrong(x.r)).map((c) => c.slice(2)))].sort();
 // the card data as the page gets it: + the kinds that are off (nothing off: unchanged)
-// task 240: + at (when it was sent: the server reads its card data at most its cache time before, so a price or CEO on it is of today)
+// + at (when it was sent: the server reads its card data at most its cache time before, so a price or CEO on it is of today)
 export const cxSend = (d) => { if (!d || typeof d !== "object") return d; const off = cxOff(); return { ...d, ...(d.at ? {} : { at: Date.now() }), ...(off.length ? { off } : {}) }; };
 
 // one row's code, from the card shown (smCard's {name, kind}) and the card held back (kind, name, why), if any
@@ -15078,20 +15069,20 @@ export const cxCode = (kind, row, card, held, lost = "") => {
   const h = (held || []).filter((x) => names(x.name)), y = h.find((x) => x.kind === kind) || h[0];
   return y ? `a:${y.why}` : lost ? `m:${lost}` : "m";
 };
-// task 240: the types that are no fact card, each from its own data by the page's own rules: the type the words call
+// the types that are no fact card, each from its own data by the page's own rules: the type the words call
 // for (snipWord, the page's order), the card's answer function, then cardUseful (a card that fails it is not shown:
 // "a:<why>" on a must-show row, nothing wrong on a look-alike). Their must-show rows name no card ("weather in paris").
 const CX_DATA = {
   weather: async (q) => { const w = wxQuery(q); return w ? wxAnswer(await wxFor(w.p)) : null; },
   stocks: async (q) => { const s = stkQuery(q); return s ? stkAnswer(await stkFor(s.p)) : null; },
   dictionary: async (q) => { const d = dictQuery(q); return d ? dictAnswer(await dictFor(d.w), d.mode) : null; },
-  versions: async (q) => { const e = eolQuery(q), c = e ? await eolFor(e.slug) : null; return Array.isArray(c) && c.length ? eolAnswer(e, c) : null; }, // task 241: eolFor gives the cycles themselves
+  versions: async (q) => { const e = eolQuery(q), c = e ? await eolFor(e.slug) : null; return Array.isArray(c) && c.length ? eolAnswer(e, c) : null; }, // eolFor gives the cycles themselves
   facts: async (q) => { const w = wdQuery(q), d = w ? await wdFor(w.fact, w.s, w.s2) : null; return d ? wdAnswer(w, d) : null; },
-  // task 347: the check uses at most 3 of USDA's 50 asks a day (server/05-food); a food it may not ask about isn't judged ("x")
+  // the check uses at most 3 of USDA's 50 asks a day (server/05-food); a food it may not ask about isn't judged ("x")
   food: async (q) => { const f = foodQuery(q), d = f ? await Promise.all(f.foods.map((w) => foodFor(w, f.one && f.foods.length === 1, Date.now(), { exam: true }))) : null; return d && d.some((x) => x && x.skip) ? { skip: true } : d && d.every((x) => x && !x.nf) ? foodAnswer(f, { f: d }) : null; },
   constants: async (q) => { const c = cstQuery(q); return c ? cstAnswer(c, await cstFor(c)) : null; },
   almanac: async (q) => { const c = calQuery(q); return c ? calAnswer(c, await calFor(c)) : null; },
-  course: async (q) => { const id = String(q).trim().replace(/^(\d{2})-?(\d{3})$/, "$1-$2"), c = await cmuFor(id); return c && c.course ? cmuAnswer({ id, level: true, prof: false }, c.course, c.fces) : null; }, // task 241: a bare course number asks about the course (core cmuCourse level)
+  course: async (q) => { const id = String(q).trim().replace(/^(\d{2})-?(\d{3})$/, "$1-$2"), c = await cmuFor(id); return c && c.course ? cmuAnswer({ id, level: true, prof: false }, c.course, c.fces) : null; }, // a bare course number asks about the course (core cmuCourse level)
   sports: async (q) => { const g = await sportsFor(q); return g ? sportsAnswer(g) : null; },
 };
 // the words that send a search to that type's data (sports: the page's own ask, page/04: a short search of words only
@@ -15134,7 +15125,7 @@ export const cxRun = async (now = Date.now) => {
     }
     Object.assign(x, { r: x.n, n: [], at: now() });
     ctrSave();
-    cxPost().catch(() => {}); // task 240: each type's table as soon as its rows are done
+    cxPost().catch(() => {}); // each type's table as soon as its rows are done
   }
   CX_ST = ""; CX_ERR = "";
 };
@@ -15151,7 +15142,7 @@ export const cxStatus = () => {
     const miss = must.filter((c) => c === "m" || c.startsWith("m:"));
     for (const c of miss) { const o = none[k] || (none[k] = {}), w = c.slice(2) || "?"; o[w] = (o[w] || 0) + 1; }
     ks[k] = `show ${show}/${must.length}${other ? ` other ${other}` : ""} ai ${held.length} none ${miss.length} | wrong ${cxWrong(must).length + cxWrong(look).length}/${must.length + look.length}`;
-    // task 240: low = the card shows AND passes cardUseful ("s") on under half of the must-show rows
+    // low = the card shows AND passes cardUseful ("s") on under half of the must-show rows
     if (must.length && show * 2 < must.length) low.push(k);
     tb[k] = `show ${show + other + held.length}/${must.length} wrong ${cxWrong(must).length + cxWrong(look).length}/${must.length + look.length} useful ${show}/${must.length}`;
     r.forEach((c, i) => { if (c.startsWith("w:") && rows[i]) bad.push(`${c.slice(2)}: ${rows[i].q}`); if (rows[i] && rows[i].want && c !== "s" && c !== "x" && !c.startsWith("w:") && !c.startsWith("o:")) fail.push(`${k}: ${rows[i].q} = ${c}`); });
@@ -15160,7 +15151,7 @@ export const cxStatus = () => {
   CX_TB = { tb, bad, fail };
   return { v: CX_V, st: CX_ST || (d >= n ? "done" : "wait"), n: `${d}/${n}`, off: cxOff(), low, ai, none, k: ks, bad, fail, ms, ...(CX_ERR ? { err: CX_ERR } : {}) };
 };
-// task 240: the feed's probe part is dropped when the feed is full, so the per-type table goes out on the -stats topic
+// the feed's probe part is dropped when the feed is full, so the per-type table goes out on the -stats topic
 // as a small entry of its own: {cx, v, st, n, t: {type: "show x/y wrong x/y useful x/y"}, bad, fail (the failing
 // searches with why)}, whenever it changed, else every 11 h, inside the feed's daily budget.
 let CX_TB = null, CX_SENT = { sig: "", at: 0 }, CX_POSTING = false;
@@ -15277,7 +15268,7 @@ export const mnPost = async (now = Date.now(), send = (p) => ntfy(`${STATUS_TOPI
 };
 { const iv = setInterval(() => { mnPost().catch(() => {}); }, 30 * 60000); if (iv.unref) iv.unref(); }
 // ----- server/21e-examrec.js: task 181: record the 122 exam searches' real results on the PC, for task 174 -----
-// Task 174 (fold results that break the search, and a second try) can only be judged on real results. The 122 public
+// (fold results that break the search, and a second try) can only be judged on real results. The 122 public
 // searches of RESEARCH.md "The Exam" (test/fixtures/exam122.txt, copied below as EXAM_TEXT and held to it by the test; never Alex's) are asked
 // like task 170's card exam (21d-exam.js): through degoog's own /api/search, one at a time (never two asks at once to an
 // engine), only while degoog is idle (prIdle), PROBE_GAP (90 s) apart, each tagged by probeMark (never counted in the real
@@ -15509,11 +15500,11 @@ export const exStatus = () => {
 // Two unknowns, measured on public exam searches only (RESEARCH.md "The Exam"; never Alex's), asked like the exam recorder
 // (21e-examrec.js): through degoog's /api/search, one at a time, only while idle (prIdle), PROBE_GAP apart, probeMark-tagged.
 // (1) rows 1-100: Startpage's top 10 (ctPos key /startpage/) against our Bing engine's list (ctPos key /bing/). Per search:
-//     g = Startpage's top-10 results Bing does not list at all (Google-only), both = Bing lists it too, b = Bing's top 10
-//     that Startpage does not list (Bing-only), like = 1 when 8+ of Startpage's top 10 are Bing's AND the shared ones come in
-//     Bing's order (a page that is mostly Bing's). Finding only, no fix: our code still treats every Startpage position as Google's.
+// g = Startpage's top-10 results Bing does not list at all (Google-only), both = Bing lists it too, b = Bing's top 10
+// that Startpage does not list (Bing-only), like = 1 when 8+ of Startpage's top 10 are Bing's AND the shared ones come in
+// Bing's order (a page that is mostly Bing's). Finding only, no fix: our code still treats every Startpage position as Google's.
 // (2) rows 61-73 (official pages) and 107-112 (language, place, local): per engine, the top 10's country (address ending) and
-//     language (stop words of title + snippet; Cyrillic/Ukrainian letters), and the Pittsburgh rows' hits on "Pittsburgh".
+// language (stop words of title + snippet; Cyrillic/Ukrainian letters), and the Pittsburgh rows' hits on "Pittsburgh".
 // Kept in engsplit.json in the plugin folder after every row. Feed: probe.m179 = {st, n: "done/of", sp, eng: {startpage, bing}}.
 const ES_V = 1, ES_TRIES = 3;
 const ES_ROWS = () => EX_ROWS.filter((r) => r.i <= 100 || (r.i >= 107 && r.i <= 112));
@@ -15609,7 +15600,7 @@ export const esStatus = () => {
   }
   return { st: esLeft().length ? "run" : "done", n: `${rows.length}/${n}`, sp, eng, ...(ES.err ? { err: ES.err } : {}) };
 };
-// ----- server/22-demo.js: Result-types gallery page (task 147; Alex 2026-12-19: "show them to me and let's tinker") -----
+// ----- server/22-demo.js: Result-types gallery page (Alex 2026-12-19: "show them to me and let's tinker") -----
 // Settings > Result types links here. Every kind the Web tab can draw, each twice: live inside a results page, and
 // alone on a blank page at the same size and styling. Both are degoog's real search page with made-up results
 // (/search?ctdemo=<kind>, files/demo.js answers the searches and the plugin's calls), framed here; "Open" shows one
@@ -15647,13 +15638,13 @@ const w=document.getElementById("w");let ph=false;try{ph=localStorage.getItem("c
 const set=()=>{document.body.classList.toggle("phone",ph);w.setAttribute("aria-pressed",String(ph))};set();
 w.onclick=()=>{ph=!ph;try{localStorage.setItem("ct-gallery-phone",ph?"1":"0")}catch(e){}set()};
 </script></body></html>`;
-// ----- server/23-cc.js: reply counts for forum rows (task 167; Alex 2026-12-22 "comment counts on every forum row") -----
+// ----- server/23-cc.js: reply counts for forum rows (Alex 2026-12-22 "comment counts on every forum row") -----
 // The page asks AFTER the rows are drawn (route /cc), so no search waits; a row with no count shows nothing (never 0).
 // Sources, each the site's own public API, batched where the API allows, cached 12 h (a failure 10 min, memoPut):
-//   Stack Exchange  api.stackexchange.com/2.3/questions/{id;id;..}?site=  -> answer_count (one call per site, 100 ids)
-//   Hacker News     hacker-news.firebaseio.com/v0/item/{id}.json            -> descendants
-//   Discourse       <host>/t/{id}.json                                      -> posts_count - 1 (the first post is the topic)
-//   Lemmy           <host>/api/v3/post?id={id}                              -> post_view.counts.comments
+// Stack Exchange api.stackexchange.com/2.3/questions/{id;id;..}?site= -> answer_count (one call per site, 100 ids)
+// Hacker News hacker-news.firebaseio.com/v0/item/{id}.json -> descendants
+// Discourse <host>/t/{id}.json -> posts_count - 1 (the first post is the topic)
+// Lemmy <host>/api/v3/post?id={id} -> post_view.counts.comments
 // Reddit is never called (its logged-out .json answers 403 since May 2026): its count comes only from what a search
 // engine's own result carries (core commentCut / commentAny, read by the page).
 // Status `cc` (public feed: site kinds and engine names only, never an address): rows = per kind [rows, with a count]
@@ -15711,7 +15702,7 @@ const ccOne = async (k) => {
   }
   const r = await net(url, { accept: "application/json", timeout: CC_WAIT, max: 400_000, redirect: "manual" });
   const j = r.status === 200 ? ccJson(r.text) : null, n = j ? pick(j) : null;
-  if (n == null) { // the reason a count is missing, for the feed (task 262)
+  if (n == null) { // the reason a count is missing, for the feed
     const a = CCX[k.kind] || (CCX[k.kind] = []);
     a.push({ s: r.status, h: String(r.text || "").replace(/https?:\/\/\S+/g, "<url>").replace(/\s+/g, " ").slice(0, 200), j: !!j });
     if (a.length > 3) a.shift();
@@ -15748,7 +15739,7 @@ export const ccFor = async (urls, have = []) => {
   return out;
 };
 
-// Probe (task 167 part 1): which engines' Reddit results carry a comment count anywhere, and where. Read at the results
+// Probe (part 1): which engines' Reddit results carry a comment count anywhere, and where. Read at the results
 // hook from every text field of the result (degoog keeps one engine's snippet per result: `source`).
 const CC_COUNT = /(\d[\d,.]*[kKmM]?)\+?\s+(?:comments?|replies|reply)\b/i;
 export const ccProbe = (result) => {

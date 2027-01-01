@@ -69,7 +69,7 @@ test("thumbnails: the page's first-screen time goes into spd per tab and device"
 
 test("thumbnails: inline.js patches degoog's real image proxy to ask the plugin first, once", () => {
   const src = fs.readFileSync(`${__dirname}/../files/inline.js`, "utf8");
-  const i = src.indexOf("// v243 (task 40): degoog's image proxy"), j = src.indexOf("// Google's order (v153)");
+  const i = src.indexOf("// degoog's image proxy asks the plugin first"), j = src.indexOf("// Google's order: degoog's merge");
   const part = src.slice(i, j).replace(/\/app\/src\/server\/routes\/proxy\.ts/g, "__PF__");
   const tmp = fwd(path.join(fs.mkdtempSync(path.join(os.tmpdir(), "ct-px-")), "proxy.ts"));
   fs.copyFileSync(`${__dirname}/fixtures/degoog-proxy.ts`, tmp);

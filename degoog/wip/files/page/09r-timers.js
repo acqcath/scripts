@@ -1,4 +1,4 @@
-// ----- page/09r-timers.js: timer, stopwatch, countdown and metronome card (task 333) -----
+// ----- page/09r-timers.js: timer, stopwatch, countdown and metronome card -----
 // ===== Alex 2026-12-29: build, in the existing answer card look: the chance card's frame (head like the weather card,
 // one value row with its pill buttons at the right, one line under it). Everything runs on this page: no server, no
 // AI. The timer beeps at the end (Web Audio, started by the Start tap so the browser allows the sound), the metronome
@@ -31,7 +31,7 @@ const tmDraw = (box) => {
   if (a.t === "timer") {
     const left = a.run ? a.end - now : a.left;
     tmSet(v, CT.tmClock(Math.max(0, left) / 1000));
-    // task 349: the state sits in the head's corner (nothing before the first Start: 5:00 says it), no line under the clock
+    // the state sits in the head's corner (nothing before the first Start: 5:00 says it), no line under the clock
     tmSet(box.querySelector(".ct-wx-src"), a.done ? "Time's up" : a.run ? `Ends at ${tmHm(a.end)}` : a.left < a.sec * 1000 ? "Paused" : "");
     tmSet(go, a.run ? "Pause" : a.done || a.left === a.sec * 1000 ? "Start" : "Resume");
   } else if (a.t === "watch") {
@@ -85,7 +85,7 @@ const tmBody = (box, label, a) => {
     row.append(bs);
   }
   box.append(row);
-  // the stopwatch and timer have no line under them (like the coin; the timer's state is in the corner, task 349)
+  // the stopwatch and timer have no line under them (like the coin; the timer's state is in the corner)
   if (a.t !== "watch" && a.t !== "timer") box.append(mk("div", "ct-ch-d", a.detail || ""));
   tmDraw(box);
   if (a.t === "count") tmTick(box);

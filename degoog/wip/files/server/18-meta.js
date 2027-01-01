@@ -1,4 +1,4 @@
-// ----- server/18-meta.js: Round 3 (task 44): channel / upload age / journal / citations read from what the video and
+// ----- server/18-meta.js: Round 3: channel / upload age / journal / citations read from what the video and
 // science engines ALREADY download (no request of our own), the Videos tab's non-videos, and a tab that would be empty -----
 // Each of those engines' executeSearch gets the same context with a `fetch` that also keeps a copy of the answer; after
 // the engine returns, the copy is read here. Any error: the engine behaves exactly as unwrapped.
@@ -7,7 +7,7 @@ const MT_ENGINE = /video|youtube|image|crossref|openalex|pubmed|semantic|arxiv|e
 const MT_MAX = 4000, MT_BIG = 3_000_000;
 const MTV = new Lru(MT_MAX); // video address key -> { ch, t }
 const MTS = new Lru(MT_MAX); // paper title key -> { j, y, c }
-const MTI = new Lru(MT_MAX); // task 356: picture address (full or thumbnail) -> height / width
+const MTI = new Lru(MT_MAX); // picture address (full or thumbnail) -> height / width
 const MTN = {}; // status: engine -> { n: results seen, d: with data, shape? }
 
 const mtEnt = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
@@ -59,7 +59,7 @@ const mtJson = (t) => { try { return JSON.parse(t); } catch { return null; } };
 const mtArr = (x) => (Array.isArray(x) ? x : []);
 const mtJsStr = (s) => { try { return JSON.parse(`"${s}"`); } catch { return s; } };
 
-// Task 356: each picture's size from the Images engines' own answers (degoog's result has none): its tile's shape (page/07 picLoad)
+// each picture's size from the Images engines' own answers (degoog's result has none): its tile's shape (page/07 picLoad)
 const mtPic = (urls, w, h) => { if (w > 0 && h > 0) for (const u of urls) if (u) MTI.set(u, Math.round((h / w) * 1000) / 1000); };
 const mtBingI = (html) => { for (const [a] of html.matchAll(/<a\b[^>]*\bclass="iusc"[^>]*>/g)) { // m="{murl, turl..}" href="..&expw=1920&exph=1440"
   const d = mtJson((/\sm="([^"]*)"/.exec(a) || [])[1]?.replace(/&quot;/g, '"').replace(/&amp;/g, "&")), n = (k) => +(new RegExp(`[?&;]${k}=(\\d+)`).exec(a) || [])[1];
@@ -176,7 +176,7 @@ const mtCount = (name, results, sent) => {
 };
 
 // Wrap one engine instance (once)
-// task 75: Startpage's Web engine is wrapped the same way, only to read Google's spelling correction (server/07 gspPut)
+// Startpage's Web engine is wrapped the same way, only to read Google's spelling correction (server/07 gspPut)
 const MT_SPWEB = (s) => /startpage/i.test(s) && !/image|news|video/i.test(s);
 const mtGsp = (query, texts) => {
   for (const [u, t] of texts) {
@@ -204,7 +204,7 @@ export const mtWrap = (inst, name = "") => {
       let timer;
       const texts = await Promise.race([Promise.all(seen.map(async ([u, p]) => [u, await p])), new Promise((r) => { timer = setTimeout(() => r(null), 150); if (timer.unref) timer.unref(); })]);
       clearTimeout(timer);
-      if (sp) { if (Number(page || 1) === 1) mtGsp(query, texts || []); return out; } // task 75: Google's correction only
+      if (sp) { if (Number(page || 1) === 1) mtGsp(query, texts || []); return out; } // Google's correction only
       const used = (texts || []).filter(([u, t]) => mtParse(u, t));
       const list = Array.isArray(out) ? out : out && Array.isArray(out.results) ? out.results : [];
       mtCount(String(this.name || name).slice(0, 30), list, used.length ? used : texts || []);

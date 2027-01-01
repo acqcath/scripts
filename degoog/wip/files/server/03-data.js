@@ -84,7 +84,7 @@ export const fxRefresh = async (now = Date.now()) => {
   if (r.status === 200) { const p = parseEcb(r.text); if (p) { FX = { ...p, etag: r.etag }; try { fs.writeFileSync(fxFile(), JSON.stringify(FX)); } catch {} } }
   return readFx();
 };
-// Task 331: currencies the ECB doesn't publish (AED, VND, NGN...): ExchangeRate-API's open daily rates
+// currencies the ECB doesn't publish (AED, VND, NGN...): ExchangeRate-API's open daily rates
 // (open.er-api.com, no key, USD base, ~166 currencies, one update a day). Asked again only after its own
 // time_next_update; kept in fxo.json and sent to the page beside the ECB's. Rates older than 3 days get no answer
 // on the page (source down = no box). The ECB stays the source whenever it has both currencies.
@@ -116,7 +116,7 @@ export const fxPage = () => {
   if (!e.rates && !o.rates) return null;
   return { date: e.date || "", rates: e.rates || null, ...(o.rates ? { o: { date: o.date, rates: o.rates } } : {}) };
 };
-// History for the currency card's chart (Round 5 5.1.4, task 85): the ECB's own history files, 5 years kept in
+// History for the currency card's chart (Round 5 5.1.4): the ECB's own history files, 5 years kept in
 // fxh.json. The whole file once (or after a gap past 80 days), then the 90-day one whenever the daily rates are newer
 // than what's kept; a failed try waits 10 minutes. The page asks this server for one pair: nothing about a search
 // leaves the PC. WHY.fxh says what the last download gave.
@@ -220,7 +220,7 @@ export const eolFor = async (slug) => {
 export const WHY = {};
 const why = (k, r) => { WHY[k] = r; return null; };
 const WD = { height: "P2048", population: "P1082", born: "P569", age: "P569", died: "P570", founded: "P571", ceo: "P169", released: "P577", distance: "P625",
-  // task 334: p = the asked property (or the first of these the item has), x = a few more shown on the detail line,
+  // p = the asked property (or the first of these the item has), x = a few more shown on the detail line,
   // cur = the current claim only (an ended one is never shown), n = how many values, hit = the item must be described so,
   // top = the name's first meaning must be the item (not for runtime, length, codes, elements: the fact itself says what kind of thing it is)
   capital: { p: ["P36"], cur: 1, n: 3, top: 1 }, currency: { p: ["P38"], cur: 1, n: 3, top: 1 }, president: { p: ["P35"], cur: 1, top: 1 }, pm: { p: ["P6"], cur: 1, top: 1 },
@@ -363,7 +363,7 @@ const wdRev = async (sp, val) => {
   if (Object.keys(x).length) out.x = x;
   return out;
 };
-// Molar mass (task 334): PubChem (NIH) by the compound's name or formula; only the name goes out
+// Molar mass: PubChem (NIH) by the compound's name or formula; only the name goes out
 export const pubchemFor = async (name) => {
   const r = await net(`https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/${encodeURIComponent(name)}/property/MolecularFormula,MolecularWeight,Title/JSON`, { timeout: 5000, max: 200_000, accept: "application/json" }).catch(() => null);
   if (!r || r.status !== 200) return why("wd", `pubchem ${r ? r.status : "no answer"}`);
@@ -373,7 +373,7 @@ export const pubchemFor = async (name) => {
   if (!p || !Number.isFinite(mw) || mw <= 0) return why("wd", "pubchem no weight");
   return { label: String(p.Title || name), desc: "", v: [{ amount: String(mw), unit: "g/mol", f: String(p.MolecularFormula || "") }], src: "PubChem" };
 };
-// Moons (task 334): NASA's own page for the planet ("Saturn has 274 confirmed moons..."), its count sentence only
+// Moons: NASA's own page for the planet ("Saturn has 274 confirmed moons..."), its count sentence only
 export const nasaMoons = async (name) => {
   if (!/^[a-z]{3,12}$/.test(name)) return null;
   const r = await net(`https://science.nasa.gov/${name}/moons/`, { timeout: 6000, max: 2_000_000, accept: "text/html" }).catch(() => null);
@@ -439,13 +439,13 @@ const KP_TYPES = [
   ["person", ["Q5"], [["Born", "P569"], ["Died", "P570"], ["Known for", "P800|P106", 2]]],
   ["structure", ["Q41176", "Q811979", "Q12518", "Q12280", "Q570116", "Q2319498", "Q839954"], [["Location", "P131"], ["Height", "P2048"], ["Opened", "P1619|P571"], ["Architect", "P84"]]],
   ["film", ["Q11424"], [["Released", "P577"], ["Director", "P57"], ["Length", "P2047"]]],
-  // v231 (task 41(c)): apps, programs and programming languages are one kind, software (task 176: + software library,
+  // (task 41(c)): apps, programs and programming languages are one kind, software (+ software library,
   // so "JavaScript library" items like Lodash reach it by the subclass walk)
-  // v234 (Round 2 rule 10): animal (taxon) and "any other" kinds are cut: no card fields, only the meanings row data
+  // (Round 2 rule 10): animal (taxon) and "any other" kinds are cut: no card fields, only the meanings row data
   ["game", ["Q7889"], [["Made by", "P178"], ["Released", "P577", 1, "year"], ["Platforms", "P400", 3]]],
   ["band", ["Q215380", "Q2088357", "Q5741069"], [["Origin", "P740"], ["Formed", "P571", 1, "year"], ["Genre", "P136", 2]]],
 ];
-// v296 (task 72, SPEC.md The card, spare lines): per kind, the next facts people ask about a thing
+// (SPEC.md The card, spare lines): per kind, the next facts people ask about a thing
 // that its card rows don't hold (who wrote it, who is in it, its capital...). Read from the SAME item claims the card
 // already fetched, their labels in the same labels ask (no extra request). The page shows one only on a whole line the
 // card leaves empty, and only when a shown result says that value (page/09l snipMore); never a card row.
@@ -474,7 +474,7 @@ export const kpPlan = (ent, up0) => {
   const cl = (ent && ent.claims) || {};
   const p31 = wdBest(cl.P31).map(wdValue).filter((v) => v && v.id).map((v) => v.id);
   const t = KP_TYPES.find(([, ids]) => p31.some((x) => ids.includes(x))) || KP_TYPES.find(([, ids]) => p31.some((x) => (up[x] || []).some((y) => ids.includes(y)))); // after the subclass walk (kpCard passes up)
-  const rows = kpRows(cl, t ? t[2] : []); // v234: no KP_ANY, the "other" kind is cut (rule 10)
+  const rows = kpRows(cl, t ? t[2] : []); // no KP_ANY, the "other" kind is cut (rule 10)
   const spare = t ? kpRows(cl, KP_SPARE[t[0]]) : [];
   const site = wdBest(cl.P856).map(wdValue).find((x) => typeof x === "string") || "";
   const img = wdBest(cl.P18).map((c) => c.mainsnak.datavalue.value).find((x) => typeof x === "string");
@@ -508,7 +508,7 @@ export const kpText = (row, labels) => row.vals.map((v) => {
   return "";
 }).filter(Boolean).join(", ");
 const _kp = new Lru(1000);
-// v220 (NEXT task 21): how often each kind's fields get a value, per source (s = structured: Wikidata/
+// how often each kind's fields get a value, per source (s = structured: Wikidata/
 // Wikipedia/JSON-LD/APIs, a = the PC's model), counted once per card made (cache hits not counted). Feed `fill`:
 // kind -> "n<cards> <Field>=<filled>...". The fill-rate rule (SPEC.md The card): a field filled rarely leaves its kind.
 export const FILL = { s: {}, a: {} };
@@ -551,7 +551,7 @@ const kpCard = async (h, ent) => {
     let facts = plan.rows.map((r) => ({ k: r.k, v: kpText(r, labels) })).filter((f) => f.v);
     let more = (plan.spare || []).map((r) => ({ k: r.k, v: kpText(r, labels) })).filter((f) => f.v);
     why("kp", [!plan.type && "type not known", !facts.length && "no facts", !(sj && sj.extract) && `Wikipedia summary ${sum.status ? `http ${sum.status}` : "no answer"}`].filter(Boolean).join(", ") || "ok");
-    // v234 (Round 2 rule 10): a cut kind (no KP_TYPES / product type: taxa, planets, concepts...) keeps qid, title,
+    // (Round 2 rule 10): a cut kind (no KP_TYPES / product type: taxa, planets, concepts...) keeps qid, title,
     // name, desc and extract (the meanings row and its shares use them) but has no card fields: the page shows no card
     if (!plan.type) facts = more = [];
     try { if (plan.type && !probeKind(h.label || plan.title)) { fillAdd("s", plan.type, kindFacts(plan.type, facts)); fillAdd("m", plan.type, more); } } catch {}
@@ -559,7 +559,7 @@ const kpCard = async (h, ent) => {
   }
   return v;
 };
-// A meaning tapped in the card's row (v135): the same card, by its Wikidata id
+// A meaning tapped in the card's row: the same card, by its Wikidata id
 export const kpById = async (id) => {
   if (!/^Q\d{1,12}$/.test(String(id || ""))) return null;
   const key = `kpid\n${id}`, hit = _kp.get(key);
@@ -570,11 +570,11 @@ export const kpById = async (id) => {
     const ent = e && e.entities && e.entities[id];
     if (ent) v = await kpCard({ id, label: ent.labels && ent.labels.en && ent.labels.en.value || "", description: ent.descriptions && ent.descriptions.en && ent.descriptions.en.value || "" }, ent);
   } catch (err) { v = why("kp", `by id: ${String(err && err.message || err).slice(0, 80)}`); }
-  if (v && typeof v === "object" && !v.at) v.at = Date.now(); // task 240: when its facts were read (cardUseful: a CEO or a population is of today)
+  if (v && typeof v === "object" && !v.at) v.at = Date.now(); // when its facts were read (cardUseful: a CEO or a population is of today)
   _kp.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
   return v;
 };
-// v247 (task 56): the card data if this name's lookup is already in hand (never asks), for the engine query's sync hook
+// the card data if this name's lookup is already in hand (never asks), for the engine query's sync hook
 export const kpSeed = (q, v) => _kp.set(createHash("sha256").update(`kp2\n${String(q).trim().slice(0, 80).toLowerCase()}`).digest("hex").slice(0, 24), { t: Date.now(), v }); // tests
 export const kpPeek = (q) => {
   const name = String(q || "").trim().slice(0, 80);
@@ -582,7 +582,7 @@ export const kpPeek = (q) => {
   const hit = _kp.get(createHash("sha256").update(`kp2\n${name.toLowerCase()}`).digest("hex").slice(0, 24));
   return hit && Date.now() - hit.t < TTL ? hit.v : null;
 };
-// The same name asked twice at once (the results hook and the page's own ask, v140) shares one run
+// The same name asked twice at once (the results hook and the page's own ask) shares one run
 const _kpRun = new Map();
 export const kpFor = (q) => {
   const name = String(q || "").trim().slice(0, 80);
@@ -594,7 +594,7 @@ export const kpFor = (q) => {
   if (!run) { const t0 = Date.now(); run = kpRun(name, key).finally(() => { _kpRun.delete(key); speedAdd(SPEED.kp, Date.now() - t0); }); _kpRun.set(key, run); }
   return run;
 };
-// v194: the card for an encyclopedia article the results hold (server/11 ctResults, answers.js kpFromResults): its
+// the card for an encyclopedia article the results hold (server/11 ctResults, answers.js kpFromResults): its
 // Wikidata item by the enwiki title (sitelink), same card as kpById. Replaces v193 kpShorter (leading words of the
 // search tried as the name: worked only for "<name> <what>" wordings).
 export const kpByTitle = async (title) => {
@@ -608,11 +608,11 @@ export const kpByTitle = async (title) => {
     const ent = e && e.entities && Object.values(e.entities).find((x) => x && /^Q\d+$/.test(String(x.id || "")));
     if (ent) v = await kpCard({ id: ent.id, label: ent.labels && ent.labels.en && ent.labels.en.value || "", description: ent.descriptions && ent.descriptions.en && ent.descriptions.en.value || "" }, ent);
   } catch (err) { v = why("kp", `by title: ${String(err && err.message || err).slice(0, 80)}`); }
-  if (v && typeof v === "object" && !v.at) v.at = Date.now(); // task 240: when its facts were read (cardUseful: a CEO or a population is of today)
+  if (v && typeof v === "object" && !v.at) v.at = Date.now(); // when its facts were read (cardUseful: a CEO or a population is of today)
   _kp.set(key, { t: v ? Date.now() : Date.now() - TTL + 600000, v });
   return v;
 };
-// Task 227 ("iceland": the country Q189 and its island Q3740828 split the card vote): a meaning that is an island
+// ("iceland": the country Q189 and its island Q3740828 split the card vote): a meaning that is an island
 // (P31 Q23442) of a country meaning with the same name (the country lists it as its land, P706, or the island is in
 // that country, P17) is marked `of` the country's id, and the card vote (answers meanLead) counts the two as one.
 // Read from the claims of the items already fetched for the cards; an island in some other country is not marked.
@@ -636,7 +636,7 @@ const kpRun = async (name, key) => {
     const want = nf(name);
     const okD = (x) => x && x.id && x.label && x.description && !/disambiguation|wikimedia|family name|given name|surname|scholarly article|list of/i.test(x.description);
     const cand = (s && Array.isArray(s.search) ? s.search : []).filter((x) => okD(x) && (nf(x.label) === want || nf(x.match && x.match.text) === want));
-    // task 344.7: things whose name starts with the search ("Delta Air Lines" for "delta"), from the same answer and the
+    // things whose name starts with the search ("Delta Air Lines" for "delta"), from the same answer and the
     // same sitelinks ask (no added wait): server/08 meanSort adds one as a meaning when several results from different
     // sites are clearly about it
     const pre = (s && Array.isArray(s.search) ? s.search : []).filter((x) => okD(x) && !cand.includes(x) && nf(x.label).startsWith(`${want} `)).slice(0, Math.max(0, 50 - cand.length));
@@ -651,7 +651,7 @@ const kpRun = async (name, key) => {
     if (!s) why("kp", wdGet.last); else if (!h) why("kp", "no Wikidata item"); else if (!ent) why("kp", wdGet.last || "item not returned");
     if (ent) v = await kpCard(h, ent);
     // The next likely meanings' cards come in the same answer (their items were fetched with the top one), so the
-    // page can show the one its results are about before paint, whichever it is (v135)
+    // page can show the one its results are about before paint, whichever it is
     const more = alts.filter((a) => a.id !== (h && h.id) && e && e.entities && e.entities[a.id]).slice(0, KP_MORE);
     if (more.length) {
       const got = await Promise.all(more.map((a) => kpCard({ id: a.id, label: a.label, description: a.desc }, e.entities[a.id]).catch(() => null)));

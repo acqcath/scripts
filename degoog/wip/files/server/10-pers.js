@@ -5,17 +5,17 @@
 // in the shadow and replays your own history to decide whether it would have helped.
 // Every number comes from your data, none is fixed:
 // - position baseline: how often you keep the result at each place on searches nobody reordered, made non-increasing
-//   (pool-adjacent-violators), so with no other evidence Google's order stays exactly as it is;
+// (pool-adjacent-violators), so with no other evidence Google's order stays exactly as it is;
 // - lift over that baseline, shrunk level by level (empirical Bayes, Gamma-Poisson): this page in this topic
-//   (re-finding) -> this site in this topic -> this site overall -> 1. Each level's prior strength is estimated from
-//   how much its groups really differ (method of moments); no spread = no movement;
+// (re-finding) -> this site in this topic -> this site overall -> 1. Each level's prior strength is estimated from
+// how much its groups really differ (method of moments); no spread = no movement;
 // - topic = meaning, no clusters: each past search weighted by a Gaussian kernel of its embedding distance to the
-//   current search (and to this sitting's searches, weighted by their own closeness); the kernel width is the median
-//   distance from your searches to their nearest neighbour;
+// current search (and to this sitting's searches, weighted by their own closeness); the kernel width is the median
+// distance from your searches to their nearest neighbour;
 // - kept = you didn't come back to open another result of that search or search the same meaning again; when a
-//   2-component fit of your own times away is preferred by BIC, a long stay counts as kept and a short one as not;
+// 2-component fit of your own times away is preferred by BIC, a long stay counts as kept and a short one as not;
 // - a sitting ends at a gap read the same way from your own gaps between searches (no clear split: each search
-//   stands alone); the same search repeated within a sitting counts once.
+// stands alone); the same search repeated within a sitting counts once.
 // Never: adds or removes results, moves across Google-lead tiers (pictures, Prefer, Normal, Lower stay in their tier),
 // boosts Wikipedia, learns from a reordered impression.
 // Proof (Dou, Song, Wen, WWW 2007 log replay): every finished search with a kept result is re-ranked using only the
@@ -24,7 +24,7 @@
 
 const PERS_GATE = () => `${persDir()}/gate.json`;
 // A Prefer/Lower site rule or a picture puts a result in its own tier (googleLead): the logged order keeps it
-export const persTier = (r) => (r && r.visual ? -1 : 1); // task 88: site rules no longer make tiers, pictures still do
+export const persTier = (r) => (r && r.visual ? -1 : 1); // site rules no longer make tiers, pictures still do
 const persHost = (u) => { try { return new URL(u).hostname.replace(/^www\./, "").toLowerCase(); } catch { return ""; } };
 const WIKI = /(^|\.)wikipedia\.org$/;
 
@@ -142,7 +142,7 @@ export const persHistory = (lines) => {
 };
 
 // ----- Model: counts over a set of finished units -----
-// v360 (audit P1): one width per history (persModel runs once per sitting in a replay and per shadow run; the vectors
+// (audit P1): one width per history (persModel runs once per sitting in a replay and per shadow run; the vectors
 // are the same each time), recomputed only when that Map's size changed
 const KW = new WeakMap();
 const kernelWidth = (vec) => {
@@ -211,14 +211,14 @@ const persWeights = (M, q, ctx, vq0) => {
   };
 };
 
-// Task 77: the rules that keep personal order bounded, per topic and free of echo.
+// the rules that keep personal order bounded, per topic and free of echo.
 // - cold start: a topic (the kernel-weighted past searches) needs PERS_MIN_SIGNALS clear keeps before anything moves;
-//   an unseen topic is Google's order, and a site's lift never carries over from another topic (no site-wide level);
+// an unseen topic is Google's order, and a site's lift never carries over from another topic (no site-wide level);
 // - bounded: place 1 is never changed, no result moves more than PERS_MOVE places either way (near ties of Google's
-//   order), tiers and pinned Wikipedia hold; never adds or drops a result;
+// order), tiers and pinned Wikipedia hold; never adds or drops a result;
 // - anti-echo, relevance first: at most PERS_SITECAP results of one site are lifted inside the first 10 (a lift past
-//   the cap is skipped, never swapped for a worse result), and one discovery slot in places 4-8 goes back to the best
-//   Google-ranked result of a site you have never kept when a familiar site's lift pushed it down.
+// the cap is skipped, never swapped for a worse result), and one discovery slot in places 4-8 goes back to the best
+// Google-ranked result of a site you have never kept when a familiar site's lift pushed it down.
 export const PERS_MIN_SIGNALS = 5, PERS_MOVE = 3, PERS_SITECAP = 2;
 export const persBound = (order, hosts, pin, familiar = () => true) => {
   const n = order.length, rank = new Map(order.map((g, r) => [g, r]));
@@ -365,7 +365,7 @@ export const persQuick = () => (PERSONAL && PQUICK.size ? { has: (d) => quickHas
 export const _persQuickSet = (a) => { PQUICK = new Set(a || []); };
 const gateRead = () => { if (PGATE) return PGATE; try { PGATE = JSON.parse(fs.readFileSync(PERS_GATE(), "utf8")); } catch {} if (!PGATE || typeof PGATE !== "object") PGATE = { w: 0, l: 0, t: 0 }; return PGATE; };
 const persLines = () => persLogLines().concat(histLines());
-// v360 (audit P1): the log is append-only between caps, so only the text after the last parsed newline is parsed again;
+// (audit P1): the log is append-only between caps, so only the text after the last parsed newline is parsed again;
 // a log that no longer starts with the cached text (cap rewrite, new file) is parsed whole
 let PLT = "", PLP = [];
 const parseLine = (l) => { try { return JSON.parse(l); } catch { return null; } };
@@ -402,7 +402,7 @@ export const persShadow = () => {
 };
 const persShadowSoon = () => { if (process.env.CT_NO_TIMERS) return; const t = setTimeout(() => persShadow().catch(() => {}), 2000); if (t.unref) t.unref(); };
 const r3 = (x) => Math.round(x * 1000) / 1000;
-// Numbers only (task 77): gain = mean reciprocal rank of the kept result, personal vs Google; echo = share of the first
+// Numbers only: gain = mean reciprocal rank of the kept result, personal vs Google; echo = share of the first
 // 10 from your 3 most-kept sites and distinct sites in the first 10; discovery = share of kept results from sites first
 // kept within 30 days is added by the live feed when it has them
 const persNums = (g) => (g.n ? { n: g.n, mrr: [r3(g.mrrP / g.n), r3(g.mrrG / g.n)], top3: [r3(g.echoP / g.n), r3(g.echoG / g.n)], sites: [r3(g.divP / g.n), r3(g.divG / g.n)] } : null);
@@ -492,7 +492,7 @@ export const persLive = (result, query, params, vq = null, now = Date.now(), rnd
   const rows = top.map((x) => [String(x.url).slice(0, 500), gPos(x), persTier(x)]);
   const pr = persOrder(M, q, rows, ctx, false, v);
   if (!pr.moved) return null;
-  // task 69: the interleaving coin is seeded by the words (a reload of the same search gets the same order)
+  // the interleaving coin is seeded by the words (a reload of the same search gets the same order)
   const { out, team } = teamDraft(rows.map((_, i) => i), pr.order, rnd || seedRnd(`il|${q}`));
   const moved = new Set();
   out.forEach((g, at) => { if (g !== at) moved.add(g); });
@@ -517,11 +517,11 @@ export const persLiveFrom = (lines) => persLiveModel(persHistory(lines));
 // ===== M8: every rule that moves, folds or adds proves itself on your own finished searches (Personalized results on) =====
 // Per finished search with a kept result (the M3 definition):
 // - seo (results judged mass-produced, lowered within the page) and lower (sites anti-SEO lowered by itself): a loss
-//   when the kept result was one of them, a win when some were shown and you kept another;
+// when the kept result was one of them, a win when some were shown and you kept another;
 // - fold (folds and stacks: the page's "N more" groups): a loss when the kept result had to be dug out of one (opened
-//   from an expanded group), a win otherwise;
+// from an expanded group), a win otherwise;
 // - widen (results added for thin searches): used / searches where it added any (it adds at the end, it can't lose
-//   a place for anything else);
+// a place for anything else);
 // - personalized order: its own replay and interleaving counts (pers.replay, pers.il).
 // A rule whose wins share is below one half with 95% posterior probability is flagged (status pers.prove.flag): fix it
 // or cut it with a CUTS.md row. With Personalized results off nothing is kept, so the proof is the public test suite.

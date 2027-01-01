@@ -71,7 +71,7 @@ unit("time", 3600, ["h", "hr", "hrs", "hour", "hours"]);
 unit("time", 86400, ["day", "days"]);
 unit("time", 604800, ["week", "weeks", "wk", "wks"]);
 unit("time", 31557600, ["year", "years", "yr", "yrs"]); // Julian year (365.25 days)
-// Task 331: the other families Google converts. Each factor is a definition (SI, NIST SP 811), not a looked-up fact.
+// the other families Google converts. Each factor is a definition (SI, NIST SP 811), not a looked-up fact.
 // energy (J)
 unit("energy", 1, ["j", "joule", "joules"], "J");
 unit("energy", 1e3, ["kj", "kilojoule", "kilojoules"], "kJ");
@@ -199,10 +199,10 @@ const UNIT_RE = new RegExp(`^(?:convert\\s+|how many\\s+(${UNIT_NAMES})\\s+(?:ar
 const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const TEMP_FULL = { C: ["degree Celsius", "degrees Celsius", "Celsius"], F: ["degree Fahrenheit", "degrees Fahrenheit", "Fahrenheit"], K: ["kelvin", "kelvins", "Kelvin"] };
 const TEMP_RULE = { CF: "°F = °C × 9/5 + 32", FC: "°C = (°F − 32) × 5/9", CK: "K = °C + 273.15", KC: "°C = K − 273.15", FK: "K = (°F − 32) × 5/9 + 273.15", KF: "°F = (K − 273.15) × 9/5 + 32" };
-// Converter card (Round 5 5.1.5, task 85): every unit answer also carries cv = what the card draws and edits on the
+// Converter card (Round 5 5.1.5): every unit answer also carries cv = what the card draws and edits on the
 // device: head "Inches to centimeters", lead "12 inches =", the rule line "1 in = 2.54 cm", and the keys to redo it.
 const cvRule = (a, b) => {
-  // Task 331: fuel economy across the inverse kind: "L/100 km = 235.215 ÷ mpg"
+  // fuel economy across the inverse kind: "L/100 km = 235.215 ÷ mpg"
   if (!!a.inv !== !!b.inv) return `${b.show} = ${fmtNum(a.inv ? a.factor / b.factor : b.factor / a.factor, 6)} ÷ ${a.show}`;
   return `${withU("1", a, 1)} = ${withU(fmtNum(a.factor / b.factor, 6), b, a.factor / b.factor)}`;
 };
@@ -217,9 +217,9 @@ export const cvUnits = (kind) => {
   return out;
 };
 export const convert = (q) => {
-  // "degrees" is a temperature only before c/f/k ("350 degrees f"); "90 degrees in radians" is an angle (task 331)
-  let s = String(q).trim().toLowerCase().replace(/\s+/g, " ").replace(/’/g, "'").replace(/degrees?\s+(?=(?:c|f|k|celsius|fahrenheit|kelvins?)\b)/g, "°").replace(/^(how many \S+ (?:in|to)) an? (?=[a-z])/, "$1 1 "); // task 240: "how many ml in a cup"
-  // Task 331: a unit without an amount is one of it: "marathon in km", "an olympic pool in liters", "a dozen"
+  // "degrees" is a temperature only before c/f/k ("350 degrees f"); "90 degrees in radians" is an angle
+  let s = String(q).trim().toLowerCase().replace(/\s+/g, " ").replace(/’/g, "'").replace(/degrees?\s+(?=(?:c|f|k|celsius|fahrenheit|kelvins?)\b)/g, "°").replace(/^(how many \S+ (?:in|to)) an? (?=[a-z])/, "$1 1 "); // "how many ml in a cup"
+  // a unit without an amount is one of it: "marathon in km", "an olympic pool in liters", "a dozen"
   let bare = false;
   if (!/^(?:convert |how many |[\d.-])/.test(s)) { const t = s.replace(/^(?:what is |what's |how much is |how many is )?(?:an? |one )?/, "1 "); if (t !== s) bare = true; s = t; }
   const m = UNIT_RE.exec(s);
@@ -250,7 +250,7 @@ export const convert = (q) => {
       cv: { head: "Cooking", n: plain(v), lead: `${Math.abs(v) === 1 ? a.one : a.many} of ${ing}`, value, rule: `1 cup ≈ ${g} g`, from: ukey(a), to: ukey(b), ing, set: "cook", src: "" } };
   }
   if (a === b) return null;
-  // Fuel economy: L/100 km is the inverse of km/L, so the sum goes through km per litre (task 331)
+  // Fuel economy: L/100 km is the inverse of km/L, so the sum goes through km per litre
   const base = a.inv ? (v ? a.factor / v : NaN) : v * a.factor, r = b.inv ? b.factor / base : base / b.factor;
   if (!Number.isFinite(r)) return null;
   const value = unitVal(r, b, 6);
@@ -259,7 +259,7 @@ export const convert = (q) => {
 };
 
 
-// ----- Task 331: oven gas marks, paper sizes, tire sizes: worked out from their definitions, nothing stored -----
+// ----- oven gas marks, paper sizes, tire sizes: worked out from their definitions, nothing stored -----
 // Gas mark n (1-10) = 250 °F + 25 °F × n; ½ = 250 °F, ¼ = 225 °F (the British standard's scale). A temperature
 // gets the nearest mark; a mark gets its °F and °C.
 const GAS_T = "°c|°f|c|f|celsius|fahrenheit|degrees c|degrees f|degrees celsius|degrees fahrenheit";

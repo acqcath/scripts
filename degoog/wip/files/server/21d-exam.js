@@ -5,7 +5,7 @@
 // ones) and 4 look-alikes ("-search") where a card of that kind is wrong.
 // A result, one code per row: "s" the right thing's card showed (another kind's card of the same thing too: "o:film"),
 // "a:no Price" the right card was not good enough, so the AI keeps the box (cardGood's why), "m" no card ("m:no kind": the
-// step that dropped it, smCard o.lost, task 176), "w:song" a WRONG
+// step that dropped it, smCard o.lost), "w:song" a WRONG
 // card of that kind showed (on a look-alike, or about another thing), "-" none, as it should be, "x" the search itself failed.
 // OFF: a kind with a wrong show gets no card (the AI keeps the box) until its rows are run again without one: cxOff goes to
 // the page with the card data (kp.off / prod.off) and to smCard. A low must-show rate alone never turns a kind off: the
@@ -13,11 +13,11 @@
 // kinds are named on the feed (`low`) to be fixed at their source.
 // Each kind is run again after CX_WEEK, one that had a wrong show after CX_DAY. Saved in counters.json (key cx), by row number.
 // Feed: probe.m165 = {v, st, n, off, low, ai: {kind: {"no Price": 3}}, none: {kind: {"no kind": 2}}, k: {kind: "show 4/6 ai 1 none 1 | wrong 0/10"}, bad: ["song: <search>"]}.
-// CX_V 2 (task 176): medicines and free software got a kind (server/03 kpLate) and "none" rows say why: all rows again.
-// CX_V 3 (task 224): + `fail` (the must-show rows that did not show, with their code: m:<step it dropped at>, a:<why held>) and `ms` (the kind's exam time).
-// CX_V 5 (task 335): + almanac (sun, moon, eclipses, public holidays, on this day).
-// CX_V 6 (task 336): + constants (NIST CODATA).
-// CX_V 7 (task 241): the cut types' rows gone (task 348: their code too); versions and
+// CX_V 2: medicines and free software got a kind (server/03 kpLate) and "none" rows say why: all rows again.
+// CX_V 3: + `fail` (the must-show rows that did not show, with their code: m:<step it dropped at>, a:<why held>) and `ms` (the kind's exam time).
+// CX_V 5: + almanac (sun, moon, eclipses, public holidays, on this day).
+// CX_V 6: + constants (NIST CODATA).
+// CX_V 7: the cut types' rows gone (their code too); versions and
 // course read their data the way the page does (the v488 run's 0/8 for both was the exam's own misreading).
 const CX_V = 7, CX_WEEK = 7 * 86400e3, CX_DAY = 20 * 3600e3, CX_TRIES = 3;
 const CX_TEXT = `
@@ -384,7 +384,7 @@ const cxParse = (t) => {
   const out = {}; let k = "";
   for (const l of t.split("\n").map((x) => x.trim()).filter(Boolean)) {
     if (l.startsWith("# ")) { k = l.slice(2); out[k] = []; } else if (l.startsWith("-")) out[k].push({ q: l.slice(1) });
-    else { const [q, w] = l.split("|"); out[k].push({ q, want: w ? w.split("/") : [] }); } // task 240: a live type's row names no card
+    else { const [q, w] = l.split("|"); out[k].push({ q, want: w ? w.split("/") : [] }); } // a live type's row names no card
   }
   return out;
 };
@@ -400,7 +400,7 @@ const cxWrong = (x) => (x || []).filter((c) => c.startsWith("w:"));
 // the kinds with no card for now: every kind a finished run saw a wrong card of
 export const cxOff = () => [...new Set(Object.values(CXR.k).flatMap((x) => cxWrong(x.r)).map((c) => c.slice(2)))].sort();
 // the card data as the page gets it: + the kinds that are off (nothing off: unchanged)
-// task 240: + at (when it was sent: the server reads its card data at most its cache time before, so a price or CEO on it is of today)
+// + at (when it was sent: the server reads its card data at most its cache time before, so a price or CEO on it is of today)
 export const cxSend = (d) => { if (!d || typeof d !== "object") return d; const off = cxOff(); return { ...d, ...(d.at ? {} : { at: Date.now() }), ...(off.length ? { off } : {}) }; };
 
 // one row's code, from the card shown (smCard's {name, kind}) and the card held back (kind, name, why), if any
@@ -411,20 +411,20 @@ export const cxCode = (kind, row, card, held, lost = "") => {
   const h = (held || []).filter((x) => names(x.name)), y = h.find((x) => x.kind === kind) || h[0];
   return y ? `a:${y.why}` : lost ? `m:${lost}` : "m";
 };
-// task 240: the types that are no fact card, each from its own data by the page's own rules: the type the words call
+// the types that are no fact card, each from its own data by the page's own rules: the type the words call
 // for (snipWord, the page's order), the card's answer function, then cardUseful (a card that fails it is not shown:
 // "a:<why>" on a must-show row, nothing wrong on a look-alike). Their must-show rows name no card ("weather in paris").
 const CX_DATA = {
   weather: async (q) => { const w = wxQuery(q); return w ? wxAnswer(await wxFor(w.p)) : null; },
   stocks: async (q) => { const s = stkQuery(q); return s ? stkAnswer(await stkFor(s.p)) : null; },
   dictionary: async (q) => { const d = dictQuery(q); return d ? dictAnswer(await dictFor(d.w), d.mode) : null; },
-  versions: async (q) => { const e = eolQuery(q), c = e ? await eolFor(e.slug) : null; return Array.isArray(c) && c.length ? eolAnswer(e, c) : null; }, // task 241: eolFor gives the cycles themselves
+  versions: async (q) => { const e = eolQuery(q), c = e ? await eolFor(e.slug) : null; return Array.isArray(c) && c.length ? eolAnswer(e, c) : null; }, // eolFor gives the cycles themselves
   facts: async (q) => { const w = wdQuery(q), d = w ? await wdFor(w.fact, w.s, w.s2) : null; return d ? wdAnswer(w, d) : null; },
-  // task 347: the check uses at most 3 of USDA's 50 asks a day (server/05-food); a food it may not ask about isn't judged ("x")
+  // the check uses at most 3 of USDA's 50 asks a day (server/05-food); a food it may not ask about isn't judged ("x")
   food: async (q) => { const f = foodQuery(q), d = f ? await Promise.all(f.foods.map((w) => foodFor(w, f.one && f.foods.length === 1, Date.now(), { exam: true }))) : null; return d && d.some((x) => x && x.skip) ? { skip: true } : d && d.every((x) => x && !x.nf) ? foodAnswer(f, { f: d }) : null; },
   constants: async (q) => { const c = cstQuery(q); return c ? cstAnswer(c, await cstFor(c)) : null; },
   almanac: async (q) => { const c = calQuery(q); return c ? calAnswer(c, await calFor(c)) : null; },
-  course: async (q) => { const id = String(q).trim().replace(/^(\d{2})-?(\d{3})$/, "$1-$2"), c = await cmuFor(id); return c && c.course ? cmuAnswer({ id, level: true, prof: false }, c.course, c.fces) : null; }, // task 241: a bare course number asks about the course (core cmuCourse level)
+  course: async (q) => { const id = String(q).trim().replace(/^(\d{2})-?(\d{3})$/, "$1-$2"), c = await cmuFor(id); return c && c.course ? cmuAnswer({ id, level: true, prof: false }, c.course, c.fces) : null; }, // a bare course number asks about the course (core cmuCourse level)
   sports: async (q) => { const g = await sportsFor(q); return g ? sportsAnswer(g) : null; },
 };
 // the words that send a search to that type's data (sports: the page's own ask, page/04: a short search of words only
@@ -467,7 +467,7 @@ export const cxRun = async (now = Date.now) => {
     }
     Object.assign(x, { r: x.n, n: [], at: now() });
     ctrSave();
-    cxPost().catch(() => {}); // task 240: each type's table as soon as its rows are done
+    cxPost().catch(() => {}); // each type's table as soon as its rows are done
   }
   CX_ST = ""; CX_ERR = "";
 };
@@ -484,7 +484,7 @@ export const cxStatus = () => {
     const miss = must.filter((c) => c === "m" || c.startsWith("m:"));
     for (const c of miss) { const o = none[k] || (none[k] = {}), w = c.slice(2) || "?"; o[w] = (o[w] || 0) + 1; }
     ks[k] = `show ${show}/${must.length}${other ? ` other ${other}` : ""} ai ${held.length} none ${miss.length} | wrong ${cxWrong(must).length + cxWrong(look).length}/${must.length + look.length}`;
-    // task 240: low = the card shows AND passes cardUseful ("s") on under half of the must-show rows
+    // low = the card shows AND passes cardUseful ("s") on under half of the must-show rows
     if (must.length && show * 2 < must.length) low.push(k);
     tb[k] = `show ${show + other + held.length}/${must.length} wrong ${cxWrong(must).length + cxWrong(look).length}/${must.length + look.length} useful ${show}/${must.length}`;
     r.forEach((c, i) => { if (c.startsWith("w:") && rows[i]) bad.push(`${c.slice(2)}: ${rows[i].q}`); if (rows[i] && rows[i].want && c !== "s" && c !== "x" && !c.startsWith("w:") && !c.startsWith("o:")) fail.push(`${k}: ${rows[i].q} = ${c}`); });
@@ -493,7 +493,7 @@ export const cxStatus = () => {
   CX_TB = { tb, bad, fail };
   return { v: CX_V, st: CX_ST || (d >= n ? "done" : "wait"), n: `${d}/${n}`, off: cxOff(), low, ai, none, k: ks, bad, fail, ms, ...(CX_ERR ? { err: CX_ERR } : {}) };
 };
-// task 240: the feed's probe part is dropped when the feed is full, so the per-type table goes out on the -stats topic
+// the feed's probe part is dropped when the feed is full, so the per-type table goes out on the -stats topic
 // as a small entry of its own: {cx, v, st, n, t: {type: "show x/y wrong x/y useful x/y"}, bad, fail (the failing
 // searches with why)}, whenever it changed, else every 11 h, inside the feed's daily budget.
 let CX_TB = null, CX_SENT = { sig: "", at: 0 }, CX_POSTING = false;

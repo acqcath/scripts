@@ -1,4 +1,4 @@
-// ----- server/22-demo.js: Result-types gallery page (task 147; Alex 2026-12-19: "show them to me and let's tinker") -----
+// ----- server/22-demo.js: Result-types gallery page (Alex 2026-12-19: "show them to me and let's tinker") -----
 // Settings > Result types links here. Every kind the Web tab can draw, each twice: live inside a results page, and
 // alone on a blank page at the same size and styling. Both are degoog's real search page with made-up results
 // (/search?ctdemo=<kind>, files/demo.js answers the searches and the plugin's calls), framed here; "Open" shows one

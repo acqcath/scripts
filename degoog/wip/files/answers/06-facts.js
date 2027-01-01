@@ -64,7 +64,7 @@ const WD_RULES = [
   [/^(?:who is (?:the )?)?ceo of (.+)$/, "ceo"], [/^(.+?) ceo$/, "ceo"],
   [/^when (?:was|did) (.+?) (?:released|come out)$/, "released"], [/^(.+?) release date$/, "released"],
 ];
-// Task 334 (Alex 2026-12-29, "first seven groups"): more facts, each looked up live at a named source when searched
+// (Alex 2026-12-29, "first seven groups"): more facts, each looked up live at a named source when searched
 // (Wikidata's current claim; PubChem for molar mass; NASA for moon counts), no fact tables here; source down = no box.
 // Look-ups by a code or number ("dial code 44", "airport code jfk", "element 26"): the server finds the item holding it.
 const WD_MORE = [
@@ -100,7 +100,7 @@ export const wdQuery = (q) => {
   }
   m = /^(?:distance|how far is it|how far) (?:between|from) (.+?) (?:and|to) (.+)$/.exec(s) || /^how far is (.+?) from (.+)$/.exec(s);
   if (m) return { fact: "distance", s: m[1].replace(/^the /, ""), s2: m[2].replace(/^the /, "") };
-  for (const [re, fact] of WD_RULES) if ((m = re.exec(s))) { const subj = m[1].replace(/^the /, "").trim(); if (/(?:^|\s)(?:my|i|me|your|you|our|we)(?:\s|$)|^(?:too|this|that|it)(?:\s|$)/.test(subj)) return null; /* task 240: "how old is my house" */ if (subj.length >= 2 && subj.split(" ").length <= 6) return { fact, s: subj }; }
+  for (const [re, fact] of WD_RULES) if ((m = re.exec(s))) { const subj = m[1].replace(/^the /, "").trim(); if (/(?:^|\s)(?:my|i|me|your|you|our|we)(?:\s|$)|^(?:too|this|that|it)(?:\s|$)/.test(subj)) return null; /* "how old is my house" */ if (subj.length >= 2 && subj.split(" ").length <= 6) return { fact, s: subj }; }
   return null;
 };
 const UNIT_M = { Q11573: 1, Q174728: 0.01, Q3710: 0.3048, Q828224: 1000, Q11570: null };
@@ -141,7 +141,7 @@ export const wdAnswer = (w, d, now = Date.now()) => {
   if (w.fact === "age") {
     const age = v.prec >= 11 ? ageAt(v.time, now, d.died) : null;
     if (age == null || d.died) return null; // "how old was" isn't asked; a person who died gets no "age"
-    return { kind: "fact", label: `${who} · age`, value: `${age} years`, detail: `born ${wdDay(v.time, v.prec)}${desc.replace(/\s*\((?:born|b\.) [^()]*\)/, "")}`, copy: String(age), src }; // task 354: Wikidata's "(born 1989)" once
+    return { kind: "fact", label: `${who} · age`, value: `${age} years`, detail: `born ${wdDay(v.time, v.prec)}${desc.replace(/\s*\((?:born|b\.) [^()]*\)/, "")}`, copy: String(age), src }; // Wikidata's "(born 1989)" once
   }
   if (w.fact === "born" || w.fact === "died" || w.fact === "founded" || w.fact === "released") {
     const day = wdDay(v.time, v.prec);
@@ -163,7 +163,7 @@ export const wdAnswer = (w, d, now = Date.now()) => {
   }
   return wdMore(w, d, who, desc, d.src || src);
 };
-// ----- Task 334: the newer facts (server/03-data wdFor: d.v = the asked property's current values, d.x = a few more) -----
+// ----- the newer facts (server/03-data wdFor: d.v = the asked property's current values, d.x = a few more) -----
 // Units by Wikidata item: [kind, factor to the base unit] (km², km, kg, minutes, u = dalton)
 const WD_U = { Q712226: ["area", 1], Q232291: ["area", 2.589988110336], Q35852: ["area", 0.01], Q25343: ["area", 1e-6], Q828224: ["len", 1], Q11573: ["len", 0.001], Q253276: ["len", 1.609344], Q11570: ["kg", 1], Q41803: ["kg", 0.001], Q613726: ["kg", 1e21], Q11574: ["min", 1 / 60], Q7727: ["min", 1], Q25235: ["min", 60], Q483261: ["u", 1], Q4859: ["u", 1], "g/mol": ["gmol", 1] };
 const wdQty = (vs, kind) => { for (const v of vs || []) { const u = v && WD_U[v.unit], a = v ? Number(v.amount) : NaN; if (u && u[0] === kind && Number.isFinite(a) && a > 0) return a * u[1]; } return null; };

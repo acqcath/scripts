@@ -36,7 +36,7 @@ const tabPrev = (q) => { const s = String(q || "").trim().toLowerCase(), a = tab
 // Other plugins' requests (AI Summary...) that the iPhone's content blocker stops are sent again through the bridge
 const _fetch0 = window.fetch.bind(window);
 // Searches the page makes in the background (People also ask answers, the Forums/News/Images blocks): marked, so the
-// early listener (inline.js) never takes one for a new search of yours. v155 ⚑: each People also ask answer cleared
+// early listener (inline.js) never takes one for a new search of yours. each People also ask answer cleared
 // this search's AI verdicts, and the snippet picked again later fell back to the word rule's (worse) sentence.
 const BG = { headers: { "X-CT-BG": "1" } };
 // The answer AI's verdicts ride along in degoog's own search answers (ctRel per result, ctBest = its best sentence):
@@ -44,7 +44,7 @@ const BG = { headers: { "X-CT-BG": "1" } };
 const AIW = globalThis.__ctAIW || (globalThis.__ctAIW = new Map());
 const PUBW = globalThis.__ctPUBW || (globalThis.__ctPUBW = new Map()); // doi.org result -> publisher site (server: doi.org's redirect)
 const aiKey = (u) => { try { const x = new URL(u, location.href); return (x.host.replace(/^www\./, "") + x.pathname.replace(/\/$/, "") + x.search).toLowerCase(); } catch { return String(u || ""); } };
-// v238 ⚑ (1796796725414 "pictures take long to load", the image half of task 40): the Images tab's answer is read as it
+// ("pictures take long to load", the image half of task 40): the Images tab's answer is read as it
 // arrives, before degoog draws the grid. The first screen's thumbnails start downloading now at high priority (the
 // grid's own <img> then finds them in the browser's cache) and the image AI is asked for every picture's score now, so
 // the cards' wait for their score (page/03 visFlush, up to 0.9 s) is mostly over by the time they're drawn.
@@ -62,7 +62,7 @@ window.fetch = async (input, init) => {
     if (u.origin === location.origin && u.pathname === "/api/search" && u.searchParams.get("type") === "images") media = true;
     if (u.origin === location.origin && u.pathname === "/api/search" && !/^(images|videos)$/.test(u.searchParams.get("type") || "")) search = true;
   } catch {}
-  // a background search for another question (People also ask): its verdicts are not about your results (v155)
+  // a background search for another question (People also ask): its verdicts are not about your results
   if (search && init === BG) { try { if ((new URL(typeof input === "string" ? input : input.url, location.href).searchParams.get("q") || "").trim().toLowerCase() !== curQ().trim().toLowerCase()) return _fetch0(input, init); } catch {} }
   if (search && !globalThis.__ctEarly) { // (the early listener in <head> already reads these: v108)
     const r = await fetchB(input, init);
@@ -71,7 +71,7 @@ window.fetch = async (input, init) => {
         const j = await r.clone().json();
         if (j && (j.ctAi || j.ctPub) && Array.isArray(j.results)) for (const x of j.results) if (x && x.url) {
           if (typeof x.ctRel === "number") AIW.set(aiKey(x.url), { p: x.ctRel, best: x.ctBest || null });
-          if (x.ctMiss) (globalThis.__ctMISSW ||= new Map()).set(aiKey(x.url), String(x.ctMiss)); // task 226 (inline.js reads it first)
+          if (x.ctMiss) (globalThis.__ctMISSW ||= new Map()).set(aiKey(x.url), String(x.ctMiss)); // (inline.js reads it first)
           if (x.ctPub) PUBW.set(aiKey(x.url), String(x.ctPub) + (x.ctFav ? `\n${x.ctFav}` : ""));
         }
         if (AIW.size > 3000) for (const k of [...AIW.keys()].slice(0, 1000)) AIW.delete(k);
@@ -80,7 +80,7 @@ window.fetch = async (input, init) => {
     return r;
   }
   if (!path && media && init !== BG) return fetchB(input, init).then((r) => { if (r.ok) r.clone().json().then(mediaEarly, () => {}); return r; });
-  if (!path) return fetchB(input, init); // a background ask for this search too: back/forward reuses it (task 344.6)
+  if (!path) return fetchB(input, init); // a background ask for this search too: back/forward reuses it
   try { return await _fetch0(input, init); }
   catch (e) {
     const o = init || {}, method = String(o.method || (input && input.method) || "GET").toUpperCase();
@@ -126,9 +126,9 @@ const edgeRow = (row) => {
 // One icon per site across the page: the first favicon seen for a host is used for every later result from it
 const FAVS = new Map();
 const favOf = (h, f) => { if (!f) return FAVS.get(h) || ""; if (!FAVS.has(h)) FAVS.set(h, f); return FAVS.get(h); };
-// v238 ⚑ (1796807093096, 1796807147982: on phone Images the line sat at the screen edge while pictures loaded, then
+// (on phone Images the line sat at the screen edge while pictures loaded, then
 // moved): ONE fixed place on every tab, taken from the tab row, which is there before any result, so the line never
-// waits for (or follows) what loads under it. v262 ⚑ (1796874833856: "wouldnt aligned be better?"): the place is the
+// waits for (or follows) what loads under it. ("wouldnt aligned be better?"): the place is the
 // first tab's BOX edge, not its label text (on phones the label sits 16 px inside its box, so the line stood 16 px in
 // from the results); on PC that box is pulled 1rem left of the column (custom.css), so it clamps to the line's own
 // column edge, where the results start. A sideways-scrolled tab row doesn't move it (its scroll is added back).
@@ -166,7 +166,7 @@ for (const m of ["pushState", "replaceState"]) {
   };
 }
 addEventListener("popstate", (e) => { SG++; SGk = sgKey(e.state) || ""; }, true);
-// Task 140 (c) ⚑ (settings, then back, landed on the home page): degoog's Settings back arrow returns to the search
+// (c) ⚑ (settings, then back, landed on the home page): degoog's Settings back arrow returns to the search
 // stored under degoog-settings-return, which degoog writes only when its gear LINK is clicked; any other way into
 // Settings (a keyboard shortcut, a typed address, a menu) stored nothing, so back went home. The results page now
 // keeps that entry current itself (each address change); any other page but Settings drops it, so back from Settings
@@ -185,7 +185,7 @@ const settingsRet = () => {
 for (const m of ["pushState", "replaceState"]) { const o = history[m]; if (typeof o === "function") history[m] = function (...a) { const r = o.apply(this, a); settingsRet(); return r; }; }
 addEventListener("popstate", settingsRet); addEventListener("pageshow", settingsRet); settingsRet();
 const searchId = () => `${urlId(location.href)}|${SG}`;
-// A search id as an address (without its "|counter"): parsing the id itself read q as "python|0" (v105 fix)
+// A search id as an address (without its "|counter"): parsing the id itself read q as "python|0" (fix)
 const keyURL = (k) => new URL(String(k).replace(/\|\d+$/, ""));
 const sameSearch = (k) => searchId() === k;
 // Same-shape results (spec 8): the search names a type of result (pdf, reddit, docs, recipe, video…) or a site to
@@ -205,7 +205,7 @@ const goTo = (text, extra, base = location.href) => {
   for (const [k, v] of Object.entries(extra || {})) u.searchParams.set(k, v);
   return u.toString();
 };
-// Task 344.5 (Alex 2026-12-30: "the pills shouldnt disappear while loading"; SPEC.md "Meanings, and loading"): ONE
+// (Alex 2026-12-30: "the pills shouldnt disappear while loading"; SPEC.md "Meanings, and loading"): ONE
 // way every button of ours that means "this search with other words" switches: in place, through degoog's own search
 // start, as a tab does. A new history entry marked as degoog marks its own, then the event degoog's back button listens
 // to, so degoog runs the search exactly as for back/forward (its address, search id, early asks; the bar, tabs and pills
@@ -222,7 +222,7 @@ const goSearch = (to, e) => {
   loadingNow(st.type, undefined, 0, q);
   return true;
 };
-// Task 344.6 (test/headless/controls.cjs presses every control): ONE "loading" for every press that starts a search
+// (test/headless/controls.cjs presses every control): ONE "loading" for every press that starts a search
 // (goSearch above, a tab, degoog's own search bar). degoog draws its placeholder after its own short waits: until then
 // the old search's results and box would show under the new address. The same placeholder now, in the shape the tab
 // draws (page/07 skel shapes it before the paint); degoog's replaces it. sg = SG at the press: a start degoog never takes
@@ -339,22 +339,22 @@ const cleanTitle0 = (raw, href) => {
   }
 };
 // Every title anywhere (results, rows, boxes, cards) also gets spaces an engine broke into a token joined back, judged
-// against the page's own address (CT.joinBroken: "r/ ProtonMail" -> "r/ProtonMail"), v125
+// against the page's own address (CT.joinBroken: "r/ ProtonMail" -> "r/ProtonMail")
 const cleanTitle = (raw, href) => { const o = cleanTitle0(raw, href); return typeof o === "string" ? CT.fixQuotes(CT.joinBroken(o, href)) : o; };
 
 let href = "", qMeant = "", webTab = true, wantsDict = true, qWords = [], qIdent = false;
 const readQuery = () => {
-  // task 163: judged by the search as meant, once the results say what that is
+  // judged by the search as meant, once the results say what that is
   const mq = meantQ(qRaw());
   if (location.href === href && mq === qMeant) return;
   href = location.href; qMeant = mq;
   try { qIdent = CT.relIdent(new URL(href).searchParams.get("q") || ""); } catch { qIdent = false; }
   try { webTab = !new URL(href).searchParams.get("type"); } catch { webTab = true; }
   try { qWords = CT.relWords(mq); } catch { qWords = []; }
-  // v216 (task 17): one rule with the server (core dictAsk); a one-word search doesn't count as asking (v210)
+  // one rule with the server (core dictAsk); a one-word search doesn't count as asking
   try { wantsDict = CT.dictAsk(new URL(href).searchParams.get("q") || ""); } catch { wantsDict = true; }
 };
-// Dictionary pages on a search that doesn't ask about the word: DROPPED, never folded (v216, task 17; SPEC.md
+// Dictionary pages on a search that doesn't ask about the word: DROPPED, never folded (SPEC.md
 // Dictionary-like things). The server drops them already (server/11); this catches anything that reached the page another way
 const junk = (el) => {
   const a = el.querySelector("a.result-title");

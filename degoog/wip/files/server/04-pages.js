@@ -147,14 +147,14 @@ export const qvFrom = (html, base = "", n = 4) => {
       fact("By", ldTxt(pick.author, 80)); fact("Published", ldDay(pick.datePublished)); fact("Reading time", words > 0 ? `${Math.max(1, Math.round(words / 230))} min` : "");
       if (pick.isAccessibleForFree === false || String(pick.isAccessibleForFree).toLowerCase() === "false") fact("Access", "Paywall");
     }
-    if (facts.length || lists.length) return { kind, title, facts, lists, drink, ...(ldImg(pick.image) ? { img: ldImg(pick.image) } : {}), text: kind === "article" || n > 4 ? mainText(html, n) : [] }; // n > 4: the AI's read gets the page text too (task 327: a Product/FAQ block alone held none of a comparison's figures)
+    if (facts.length || lists.length) return { kind, title, facts, lists, drink, ...(ldImg(pick.image) ? { img: ldImg(pick.image) } : {}), text: kind === "article" || n > 4 ? mainText(html, n) : [] }; // n > 4: the AI's read gets the page text too (a Product/FAQ block alone held none of a comparison's figures)
   }
   const text = mainText(html, n);
   return text.length ? { kind: "page", title: "", facts, lists, text } : null;
 };
 // Readability-like: paragraphs of real sentences from <article>/<main> (else the whole body), the first few (n: 4 for
 // Quick view; task 308's AI follow-up reads more of the same page)
-// Task 327 (spec comparison pages gave the AI nothing): a paragraph ends at its </p> or where HTML itself ends it,
+// (spec comparison pages gave the AI nothing): a paragraph ends at its </p> or where HTML itself ends it,
 // the next block tag (pcmag writes <p> without </p>: the old <p>...</p> match ran on through figures and tables and
 // was dropped), and the AI's deeper read (n > 4) also gets the page's tables in page order, one row per line
 // ("Display | 6.3 in | 6.1 in"): spec sheets keep their figures in table cells, not sentences. Quick view (n 4)
@@ -178,7 +178,7 @@ export const mainText = (html, n = 4) => {
   const seen = new Set(best);
   return best.concat(scriptText(html, n - best.length).filter((t) => !seen.has(t))).slice(0, n);
 };
-// Script-built pages (task 327: rtings' comparisons are Vue data-props, Next.js pages __NEXT_DATA__): the AI's read of
+// Script-built pages (rtings' comparisons are Vue data-props, Next.js pages __NEXT_DATA__): the AI's read of
 // a page whose HTML gives under 500 characters takes the sentences in its embedded JSON (<script type=
 // "application/json"> and JSON attribute values), the same paragraph rule (80+ characters ending a sentence)
 const attrDec = (s) => s.replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
@@ -249,7 +249,7 @@ let _lookup = lookup;
 export const _setLookup = (f) => { _lookup = f || lookup; _pub.clear(); };
 const _qv = new Lru(300);
 const QV_UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", "Accept-Language": "en-US,en;q=0.9" };
-// ===== Blocked sites (NEXT task 4, v196): never fight a block, skip it and read the other results instead =====
+// ===== Blocked sites: never fight a block, skip it and read the other results instead =====
 // A page fetch is blocked when the site refuses (401/403/429/503, after net()'s curl-impersonate retry) or answers 200
 // with a robot check: an anti-bot challenge (Cloudflare, Akamai, PerimeterX, DataDome, Imperva: their page title or
 // challenge script) or, when the result's title is known, a page title sharing no word with it.
@@ -258,7 +258,7 @@ const QV_UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWe
 // cards keep using the engines' snippets, and the product panel reads the next result pages in their place.
 // Status `blk`: hosts skipped right now, blocked/fetched pages, skipped fetches, alt = product panels that lost a
 // page to a block and still had >= 2 facts / all such panels (the task 4 probe: is "other results" enough?).
-// v203 (NEXT task 2): `alt` counts every Web search that lost a page, product or not (productFor runs on every page-1
+// `alt` counts every Web search that lost a page, product or not (productFor runs on every page-1
 // Web search), so 0/23 can't tell "other results aren't enough" from "no product to show". `altP` = the same, only
 // for product searches (the other pages gave a product, or a lost host has given a product page before: PROD_H),
 // `base` = product panels that lost nothing and had >= 2 facts / all of them (what 60% is measured against).
@@ -273,7 +273,7 @@ export const pageBlocked = (status, html, resTitle = "") => {
   const want = pgWords(resTitle), got = pgWords(title);
   return want.size > 0 && got.size > 0 && ![...want].some((w) => got.has(w));
 };
-// v205 (NEXT task 11): PB persists across restarts (server/16-probe.js); the probe searches' panels count in PBP
+// PB persists across restarts (server/16-probe.js); the probe searches' panels count in PBP
 // (status `blk.pr`), the installer's self-check searches' panels nowhere (page fetch counts stay shared: a site's
 // blocking doesn't depend on who searched)
 const pbNew = () => ({ fetched: 0, blocked: 0, skipped: 0, prod: 0, prod2: 0, prodP: 0, prodP2: 0, base: 0, base2: 0 });
@@ -315,7 +315,7 @@ export const qvFor = async (u, check = publicUrl, n = 4) => {
   return v;
 };
 
-// ===== M6: product panel (⚑ 2026-11-28 "yamaha dbr10 release"): when the needs call rates a product panel, the
+// ===== M6: product panel (2026-11-28 "yamaha dbr10 release"): when the needs call rates a product panel, the
 // top results' pages are read for schema.org Product data (+ og:/product: meta tags) and merged into one panel:
 // name, picture, brand, price range across sellers, rating, key specs, release date. The maker's page leads.
 const ldNum = (x) => { const n = Number(String(x == null ? "" : x).replace(/[^\d.]/g, "")); return Number.isFinite(n) && n > 0 ? n : null; };
@@ -356,12 +356,12 @@ const nameKey = (t) => txtWords(t).join(" ");
 // Merge the pages' products into one panel. score[i] = the AI's fit of page i's product name to the search (or null):
 // the best-fitting product is the panel; another page joins it when it is the same product (same gtin/mpn, or every
 // word of one name is in the other). The maker's own page (host carries the brand) leads name, picture, specs.
-// The maker's own list price (v104, the user: no store prices): its page's lowest offer in its main currency; no maker
+// The maker's own list price (the user: no store prices): its page's lowest offer in its main currency; no maker
 // page = no price
 // a product page's result URL (the one shown in the list), else its own
 const pgUrl = (m) => (m && (m.ru || m.url)) || "";
 const listPrice = (m) => { const o = m && m.offers && m.offers.length ? [...m.offers].sort((a, b) => a.p - b.p)[0] : null; return o ? { lo: o.p, hi: o.p, cur: o.cur, list: true, us: [pgUrl(m)].filter(Boolean) } : null; };
-// v231 (SPEC.md The card: product Price was filled 2/16 times): no maker page = the shops' JSON-LD offers
+// (SPEC.md The card: product Price was filled 2/16 times): no maker page = the shops' JSON-LD offers
 // among the results, one price per page (its lowest) in the most common currency; a clear majority (more than half the
 // pages) = that price, otherwise the range lo–hi, never one shop at random
 export const shopPrice = (ps) => {
@@ -373,7 +373,7 @@ export const shopPrice = (ps) => {
   const med = all[Math.floor(all.length / 2)], xs = all.filter((x) => x >= med / 2 && x <= med * 2);
   const vn = {}; for (const x of xs) vn[x] = (vn[x] || 0) + 1;
   const top = Object.keys(vn).sort((a, b) => vn[b] - vn[a])[0];
-  // task 41 (Round 2 rule 13, tap a fact = the result it came from): us = the pages whose price made the value
+  // (Round 2 rule 13, tap a fact = the result it came from): us = the pages whose price made the value
   const at = (ok) => (ps || []).filter((m, i) => one.includes(m && m._lo) && ok(m._lo)).map(pgUrl).filter(Boolean);
   if (vn[top] * 2 > xs.length) return { lo: Number(top), hi: Number(top), cur, list: true, us: at((o) => o.cur === cur && o.p === Number(top)) };
   return { lo: Math.min(...xs), hi: Math.max(...xs), cur, list: true, us: at((o) => o.cur === cur && xs.includes(o.p)) };
@@ -395,7 +395,7 @@ export const productMerge = (items, score = []) => {
   for (const p of [lead, ...same.filter((x) => x !== lead)]) for (const [k, v] of p.specs) if (specs.length < 10 && !specs.some(([a]) => a.toLowerCase() === k.toLowerCase())) { specs.push([k, v]); su[k] = [pgUrl(p)]; }
   const relP = same.filter((p) => p.rel).sort((a, b) => Date.parse(a.rel) - Date.parse(b.rel))[0];
   const brandP = lead.brand ? lead : best;
-  // task 41 (Round 2 rule 13): u = each fact's source pages (result URLs), so a tap on the fact lights that result
+  // (Round 2 rule 13): u = each fact's source pages (result URLs), so a tap on the fact lights that result
   const price = maker ? listPrice(maker) : shopPrice(same);
   const u = { Price: price && price.us, Rating: rated && [pgUrl(rated)], Released: relP && [pgUrl(relP)], "Made by": brandP.brand && [pgUrl(brandP)], ...su };
   for (const k of Object.keys(u)) if (!u[k] || !u[k].length) delete u[k];
@@ -422,7 +422,7 @@ const pageHtml = async (u, check = publicUrl, t = "") => {
 const _prod = new Lru(300);
 // urls: the top result pages in order (up to 10; titles[i] = result i's title, for the robot-check rule): the first 6
 // whose hosts aren't being skipped for blocking are read, so a blocked store's place goes to the next result
-// v213 (task 19): the results no longer wait for this (server/11 ctResults), so the page's own ask (its top 6, a
+// the results no longer wait for this (server/11 ctResults), so the page's own ask (its top 6, a
 // different list) comes while the results hook's run for the same search is still reading pages: it gets that run
 // (same search within 2 min, its pages among that run's) instead of reading the same pages a second time
 const _prodQ = new Lru(200);
@@ -440,12 +440,12 @@ export const productFor = async (q, urls, check = publicUrl, titles = []) => {
 const LD_KINDS = { recipe: "recipe", movie: "film" };
 const LDQ = new Lru(300);
 export const ldFor = (q) => LDQ.get(String(q || "").toLowerCase()) || null;
-// Round 5 recipes (task 85, SPEC.md Category cards 11): an "x recipe" search compares recipes, not one recipe's facts: up to 3
+// Round 5 recipes (SPEC.md Category cards 11): an "x recipe" search compares recipes, not one recipe's facts: up to 3
 // of the top pages' own Recipe data, in the results' order, each with at least a rating, time or calories. Under 2
 // there is nothing to compare: no card. Every such search counted in WHY.rcp (kill signal: < 70% give a list).
 export const recipeRow = (d, u, drinkQ) => {
   if (!d || d.kind !== "recipe" || !d.title) return null;
-  if (d.drink || drinkQ) { // task 99: a drink leads with what goes in (amounts kept) and one line of method; no time, serves or rating
+  if (d.drink || drinkQ) { // a drink leads with what goes in (amounts kept) and one line of method; no time, serves or rating
     const ing = ((d.lists || []).find((l) => l.label === "ingredients") || { items: [] }).items.slice(0, 8).map((x) => String(x).slice(0, 80));
     const st = ((d.lists || []).find((l) => l.label === "steps") || { items: [] }).items[0] || "";
     const m = (/^.*?[.!?](?=\s|$)/.exec(st) || [st])[0].slice(0, 160);
@@ -456,7 +456,7 @@ export const recipeRow = (d, u, drinkQ) => {
 };
 export const recipeList = (rows) => { const list = rows.filter(Boolean).slice(0, 3); return list.length >= (list.some((x) => x.drink) ? 1 : 2) ? { kind: "recipes", list } : null; };
 const RST = { n: 0, ok: 0 };
-// Round 5 films (task 85, SPEC.md Category cards 13): the film card's "Ratings" fact "8.1 IMDb · 93% RT · 74 Metacritic", each
+// Round 5 films (SPEC.md Category cards 13): the film card's "Ratings" fact "8.1 IMDb · 93% RT · 74 Metacritic", each
 // number off that site's own result page (its Movie/TVSeries aggregateRating, shown as the site shows it: IMDb /10, RT %,
 // Metacritic /100). A site not in the results, blocked or without the data drops out of the line; none = no fact.
 const FILM_SITES = [["imdb.com", "IMDb", ""], ["rottentomatoes.com", "RT", "%"], ["metacritic.com", "Metacritic", ""]];
@@ -483,13 +483,13 @@ const productRun = async (q, urls, check, key, titles = []) => {
     const pg = await pageHtml(x.u, check, x.t).catch(() => null);
     if (pg && pg.blocked) { lost = true; lostH.push(x.h); return null; }
     const p = pg ? productFrom(pg.html, pg.url) : null;
-    if (p) p.ru = x.u; // task 41 rule 13: the result it came from (pg.url may be a redirect's end)
+    if (p) p.ru = x.u; // the result it came from (pg.url may be a redirect's end)
     if (p) { PROD_H.add(x.h); if (PROD_H.size > 2000) PROD_H.delete(PROD_H.values().next().value); }
     if (pg && pg.html) try { frs[us.indexOf(x)] = filmRating(pg.html, x.h); } catch {}
     if (pg && pg.html && (!p || rcp)) try { const d = qvFrom(pg.html, pg.url); if (rcp) rcs[us.indexOf(x)] = recipeRow(d, x.u, DRINK_RE.test(q)); if (!p && d && LD_KINDS[d.kind] && d.title && d.facts.length >= 2) lds[us.indexOf(x)] = { kind: d.kind, title: d.title, facts: d.facts.slice(0, 8), url: pg.url, ru: x.u }; } catch {}
     return p;
   }));
-  // v220 (NEXT task 21): the first top page (in the results' order) whose JSON-LD names its kind (a recipe, film, book,
+  // the first top page (in the results' order) whose JSON-LD names its kind (a recipe, film, book,
   // app, shop...) gives that kind's card, structured, with the results (no model): page/10 prodCard -> CT.ldGlance
   const ld = lds.find(Boolean) || null, many = rcp ? recipeList(rcs) : null;
   if (ld && ld.kind === "movie") {
@@ -508,7 +508,7 @@ const productRun = async (q, urls, check, key, titles = []) => {
     const j = await vis("/rank", { q, docs: got.map((p) => [p.brand, p.name].filter(Boolean).join(" ")) }, 2000);
     v = productMerge(got, j && Array.isArray(j.s) ? j.s : got.map((_, i) => -i));
   }
-  // task 249: the page product cards count in the feed's fill too (kind "product page": which fields the pages gave)
+  // the page product cards count in the feed's fill too (kind "product page": which fields the pages gave)
   if (v && !probeKind(q)) try { fillAdd("s", "product page", [v.price && { k: "Price", v: 1 }, v.rating && { k: "Rating", v: 1 }, v.rel && { k: "Released", v: 1 }, v.brand && { k: "Made by", v: 1 }, ...v.specs.map((x) => ({ k: x[0], v: 1 }))].filter(Boolean)); } catch {}
   const two = !!v && (v.price ? 1 : 0) + (v.rating ? 1 : 0) + v.specs.length + (v.rel ? 1 : 0) >= 2;
   const pk = probeKind(q), C = pk === "probe" ? PBP : PB;
@@ -542,7 +542,7 @@ export const starsFor = async (urls, check = publicUrl) => {
 };
 
 
-// ===== Glance card source for software (v104): a top result that IS a repo (task 348: packages and papers were cut) =====
+// ===== Glance card source for software: a top result that IS a repo (packages and papers were cut) =====
 // The top results decide (the search is about that thing when its own page ranks there); one API call each, cached
 // like every card. -> {name, what, facts: [{k, v}], act: {t, u}, src: {t, u}} or null
 export const srcKind = (u) => {
@@ -562,7 +562,7 @@ export const srcCard = (kind, id, j, extra = {}, now = Date.now()) => {
 const _src = new Lru(300);
 export const srcFor = async (urls) => {
   // Only when the top result itself is a repo/package/paper: then that is what the search is about. When another page
-  // ranks first (the product's own site for "tailscale"), the search is about that, not its code (v111: the
+  // ranks first (the product's own site for "tailscale"), the search is about that, not its code (the
   // tailscale/tailscale repo card showed for a plain "tailscale")
   const hit = srcKind(urls[0] || "");
   if (!hit) return null;

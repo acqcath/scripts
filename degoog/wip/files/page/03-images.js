@@ -6,7 +6,7 @@
 // Each picture gets a 0..1 "shows the search" score from SigLIP 2. Pictures far below this page's typical score fold
 // (a dick under "kalimba" folds even when its title says kalimba); pictures the words rule folded but the AI sees as
 // on-topic come back. Cards wait for their score (at most 0.9 s: only the picture's placeholder shows, no title) before they show; the
-// score decides only for cards still waiting, never moves one already shown (v132).
+// score decides only for cards still waiting, never moves one already shown.
 const origOf = (src) => { try { const u = new URL(src, location.href); return /\/proxy\/image$/.test(u.pathname) ? u.searchParams.get("url") || "" : u.href; } catch { return ""; } };
 // The page a picture came from: by its address as drawn, as the engine gave it, or its fallback (audit U5/U8)
 const imgPage = (im) => { const raw = im?.getAttribute("src") || ""; return IMGU.get(raw) || IMGU.get(origOf(raw)) || IMGU.get(im?.dataset.fallback || "") || ""; };
@@ -56,7 +56,7 @@ const visFlush = () => {
   Promise.all([need.length ? visAsk(q0, need) : null, ...new Set(urls.map((u) => VS.w.get(u)).filter(Boolean))]).then(fin);
 };
 const visKey = () => { const key = searchId(); if (VS.key !== key) { VS.key = key; VS.p.clear(); VS.w.clear(); VS.q = []; } };
-// Web's Images row: a picture the AI already judged off-topic is never drawn (page/08). v258 (task 50, ⚑ 1796781129661:
+// Web's Images row: a picture the AI already judged off-topic is never drawn (page/08). (1796781129661:
 // "i dont want it to ever even appear, i dont want it hidden every time"): one scored later is no longer pulled out of
 // the drawn row: its tile had already shown as an empty box, then vanished. What the row shows stays.
 const visApply = () => {
@@ -67,7 +67,7 @@ const visApply = () => {
     const fold = [], back = [];
     for (const el of document.querySelectorAll(`.${kind}-card[data-ct-v]`)) {
       const p = VS.p.get(el.dataset.ctV);
-      // only a card still waiting decides: one already on screen never leaves or comes back (v132: shown pictures
+      // only a card still waiting decides: one already on screen never leaves or comes back (shown pictures
       // folded away a moment later when a later batch moved the page's median, so the grid jumped)
       if (typeof p !== "number" || el.dataset.ctAi || !el.classList.contains("ct-vpend")) continue;
       if (!el.dataset.ctUnrel && (p < th.low || (el.dataset.ctWeak && CT.mediaWeakFold(p, th.mid)))) fold.push(el);
@@ -95,14 +95,14 @@ const mediaRel = (el, kind, text, title) => {
   const ai = pg ? AIW.get(aiKey(pg)) : null;
   if (ai) { R.bn = (R.bn || 0) + 1; if (!R.mq) { R.mq = 1; queueMicrotask(() => { R.mq = 0; mediaFold(kind); }); } }
   const tw = (String(title || "").match(/[\p{L}\p{N}]+/gu) || []).length;
-  // words say little (v237): the image AI decides this one (visApply, CT.mediaWeakFold); no AI = it stays
+  // words say little: the image AI decides this one (visApply, CT.mediaWeakFold); no AI = it stays
   if (!qIdent && CT.mediaWeak(qWords, text, tw)) el.dataset.ctWeak = "1";
   if (CT.related(qWords, qIdent, text, 0, 99)) {
     // names the search but the answer AI puts its page at or below the fold line: decided per batch (aiKeep's rule)
     if (ai && !aiAbout(ai.p)) { (R.qa || (R.qa = [])).push([el, r]); el.style.display = "none"; el.dataset.ctUnrel = "1"; return; }
     R.rel.push(r); return;
   }
-  // v256 (task 58): a title sharing only the question's frame ("Why - YouTube" on "why is it called <product>") leaves
+  // a title sharing only the question's frame ("Why - YouTube" on "why is it called <product>") leaves
   // even when short (the server drops these first; this catches a card the engines' answer brought in late)
   if (tw < 3 && !CT.qOnly(q0, text)) return; // no real title ("Pin", none): the words can't judge it; the image AI does (ctWeak above)
   el.style.display = "none"; el.dataset.ctUnrel = "1";
@@ -121,7 +121,7 @@ const mediaFold = (kind) => {
   for (const [el, r] of R.q.splice(0)) { if (same(r)) { el.style.display = ""; delete el.dataset.ctUnrel; } else out.push(el); }
   if (out.length) mediaFoldAdd(kind, out);
 };
-// v199: the folded pictures/videos (off-topic, duplicates) wait hidden in place; ONE row after the grid offers them,
+// the folded pictures/videos (off-topic, duplicates) wait hidden in place; ONE row after the grid offers them,
 // only once endless scroll ran out (page/02 ufRow, mediaEnd). R.out: off-topic ones (the image AI may still bring
 // one back, see visApply); R.uf: the row's state.
 const mediaFoldAdd = (kind, out, why = "u") => {
@@ -278,14 +278,14 @@ const relatedStrip = () => {
 };
 // Web's own rows (Images row, Videos box) use the same rule
 const relOk = (title, url) => { readQuery(); let q0 = ""; q0 = qRaw(); return !CT.relJudgeable(q0) || CT.related(qWords, qIdent, `${url || ""} ${title || ""}`, 0, 99) || (String(title || "").match(/[\p{L}\p{N}]+/gu) || []).length < 3; };
-// Videos (v162-v164; ⚑ 1795929859657 asked to stack similar videos, v118 changed nothing and dropped it; the user:
+// Videos (asked to stack similar videos, v118 changed nothing and dropped it; the user:
 // "exact copies of the same video should be hidden ... related results should be stacked ... same website or same
 // channel ... pick the best category"):
 // - a copy of an earlier video is hidden for good: the same YouTube video under any address (its id, from the page
-//   address the results carried, else the thumbnail's), or the same title on the same site;
+// address the results carried, else the thumbnail's), or the same title on the same site;
 // - otherwise it stacks under the first earlier video of the most specific group it shares: the same channel (server
-//   oEmbed, __ctCHW), else a similar title (CT.vidSimilar). That first video gets "+N" on its picture; a tap shows the
-//   others right after it, in their order.
+// oEmbed, __ctCHW), else a similar title (CT.vidSimilar). That first video gets "+N" on its picture; a tap shows the
+// others right after it, in their order.
 const VST = { key: "", seen: new Map(), heads: [], ch: new Map() };
 const vidInfo = (el) => {
   const im = el.querySelector("img"), raw = im?.getAttribute("src") || "", o = origOf(raw), fb = im?.dataset.fallback || "";
@@ -365,7 +365,7 @@ const vidRestack = () => {
   }
   if (R && R.uf) mediaEnd("video");
 };
-// Exact copies of an image (v164: "same for all types of results"): the same picture (its original address) or the
+// Exact copies of an image ("same for all types of results"): the same picture (its original address) or the
 // same page with the same title is hidden for good; the first stays
 const IST = { key: "", seen: new Set() };
 const imgDup = (el, text) => {
@@ -401,7 +401,7 @@ const card = (el, isImage) => {
   if (t && !t.dataset.ctTidy) { t.dataset.ctTidy = "1"; const x = CT.tidyTitle(text.replace(/\s+/g, " ").trim()); if (x !== text.trim()) t.textContent = x; }
   picLoad(el);
   mediaSeen();
-  if (isImage && globalThis.__ctFALL === "web") imgToWeb(); // task 44: no picture anywhere: plain Web results
+  if (isImage && globalThis.__ctFALL === "web") imgToWeb(); // no picture anywhere: plain Web results
   if (!isImage) { const vs = vidStack(el, t ? t.textContent : text, host); if (!el.dataset.ctDup) vidLate(el); if (vs) { if (el.dataset.ctDup) mediaFoldAdd("video", [el], "d"); return; } mediaRel(el, "video", `https://${host}/ ${text}`, text); visQueue(el, "video"); return; }
   if (aiImg(host)) { el.style.display = "none"; el.dataset.ctAi = "1"; return; }
   if (imgDup(el, text)) { mediaFoldAdd("image", [el], "d"); return; }
@@ -410,7 +410,7 @@ const card = (el, isImage) => {
   if (src && host !== raw && !src.querySelector(".ct-rsub")) src.textContent = host;
   if (t && host) {
     let out = cleanTitle(text, `https://${host}/`);
-    // A Reddit card (task 140 (b)): the post's own words as the title, its community on the source line ("reddit.com ·
+    // A Reddit card ((b)): the post's own words as the title, its community on the source line ("reddit.com ·
     // r/pics"), as a tile has no room for "Title : r/pics"; Reddit's own page name ("Reddit - Dive into anything")
     // gives way to the post address's words
     if (/(^|\.)(reddit\.com|redd\.it)$/.test(host)) {
@@ -421,7 +421,7 @@ const card = (el, isImage) => {
     }
     if (out && out !== text) { t.title = text.trim(); t.textContent = out; }
   }
-  // Never a card without a title when the picture has one (v118: some cards showed only their site while the preview
+  // Never a card without a title when the picture has one (some cards showed only their site while the preview
   // showed a title: tidying the title, e.g. one that was only the site's name, left no letters): the page's address
   // words first, else the title as it came
   if (t && raw0 && !/[\p{L}\p{N}]/u.test(t.textContent)) {
@@ -436,14 +436,14 @@ const card = (el, isImage) => {
 // Runs in the capture phase, before the picture's own onerror, on every tab (results' thumbnails and icons too).
 document.addEventListener("error", (e) => {
   const im = e.target;
-  if (im instanceof HTMLImageElement && im.hasAttribute("onerror") && !im.closest(".image-card, .video-card") && /closest\(/.test(im.getAttribute("onerror"))) { im.removeAttribute("onerror"); im.onerror = null; } // v336: degoog's inline handler hides this.closest('.image-card'): on a picture taken out of its card that is null and throws
+  if (im instanceof HTMLImageElement && im.hasAttribute("onerror") && !im.closest(".image-card, .video-card") && /closest\(/.test(im.getAttribute("onerror"))) { im.removeAttribute("onerror"); im.onerror = null; } // degoog's inline handler hides this.closest('.image-card'): on a picture taken out of its card that is null and throws
   if (!(im instanceof HTMLImageElement) || !im.closest("#results-list, #at-a-glance, #media-preview-panel, .image-grid, .video-grid")) return;
   const src = im.getAttribute("src") || "";
   if (!/\/proxy\//.test(src)) return;
   const n = +(im.dataset.ctTry || 0);
   if (n >= 2) return; // out of tries: degoog's own step (fallback picture, else hide)
   const base = src.replace(/#ct\d+$/, "");
-  // Task 360: only "busy" is worth another try. degoog's "not found" (a site with no icon: it remembers the miss for
+  // only "busy" is worth another try. degoog's "not found" (a site with no icon: it remembers the miss for
   // an hour) or a refused address is final, so asking again only repeats it (facebook.com's icon went 3-4 times a
   // search). Status from the browser's own request record; none there (Safari) = tried again as before.
   const st = (() => { try { const a = new URL(base, location.href).href; const x = performance.getEntriesByType("resource").filter((r) => r.name.split("#")[0] === a).pop(); return x && typeof x.responseStatus === "number" ? x.responseStatus : 0; } catch { return 0; } })();

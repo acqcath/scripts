@@ -13,7 +13,7 @@ export const SNIP_TYPES = [
   { t: "dates", k: ["date"], how: "words" },
   { t: "time", k: ["tz", "clock"], how: "words" },
   { t: "chance", k: ["chance"], how: "words" },
-  { t: "timers", k: ["timer"], how: "words" }, // task 333: timer, stopwatch, countdown, metronome (on the page)
+  { t: "timers", k: ["timer"], how: "words" }, // timer, stopwatch, countdown, metronome (on the page)
   { t: "tracking", k: ["tracking"], how: "words" },
   { t: "patterns", k: ["pattern"], how: "words" },
   { t: "weather", k: ["wx"], how: "live", gate: 1 },
@@ -22,9 +22,9 @@ export const SNIP_TYPES = [
   { t: "versions", k: ["version"], how: "live", gate: 1 },
   { t: "facts", k: ["fact"], how: "live", gate: 1 },
   { t: "course", k: ["cmu"], how: "live", gate: 1 },
-  { t: "food", k: ["food"], how: "live", gate: 1 }, // task 332: USDA FoodData Central
-  { t: "almanac", k: ["cal"], how: "live", gate: 1 }, // task 335: sun, moon, eclipses, public holidays, on this day
-  { t: "constants", k: ["const"], how: "live", gate: 1 }, // task 336: physical constants (NIST CODATA)
+  { t: "food", k: ["food"], how: "live", gate: 1 }, // USDA FoodData Central
+  { t: "almanac", k: ["cal"], how: "live", gate: 1 }, // sun, moon, eclipses, public holidays, on this day
+  { t: "constants", k: ["const"], how: "live", gate: 1 }, // physical constants (NIST CODATA)
   { t: "sports", k: ["sports"], how: "live" },
   // the AI answer (and its shapes, and the "no quick answer" line when there is no AI): the box when no card is called for
   { t: "ai", k: ["ai", "nosnip", "steps", "timeline", "chart"], how: "words" },
@@ -76,18 +76,18 @@ export const snipWord = (q, now = Date.now(), fx = null) => {
   return "";
 };
 
-// ----- cardUseful (task 240): the one gate every top-box card passes, on the page before paint (page/09n ansPass,
+// ----- cardUseful: the one gate every top-box card passes, on the page before paint (page/09n ansPass,
 // page/10 kpPass/productPass) and in the PC's exam (server/21b smCard, server/21d live rows). "" = show it, else why
 // not; a card that fails is not drawn and the AI answer keeps the box (nothing swaps later). It takes over cardGood's
 // rules (what the search asks for, the kind's must-haves, kinds that are off) and adds:
-//  about   the card is about the searched thing (its name's words, a typo away at most, are in the search)
-//  facts   at least 3 facts a person wants (a kind with fewer fields: all of them; a dead person's Died and a book's
-//          Series count only when they exist), none empty, "unknown", cut off or repeated; a value the line under the
-//          name already says doesn't count (glanceClean drops it)
-//  unit    every number has its unit or meaning (a bare "330" Height, "4.5" Rating, "136" Length is not a fact)
-//  fresh   a value that goes stale (price, version, CEO, population, hours, rating) carries its year or comes from a
-//          source of today (card.at / o.at within UF_DAY); a live card (weather, stocks) with old data does not show
-//  agree   a year on the card that the shown results naming it say otherwise (most of them) does not show
+// about the card is about the searched thing (its name's words, a typo away at most, are in the search)
+// facts at least 3 facts a person wants (a kind with fewer fields: all of them; a dead person's Died and a book's
+// Series count only when they exist), none empty, "unknown", cut off or repeated; a value the line under the
+// name already says doesn't count (glanceClean drops it)
+// unit every number has its unit or meaning (a bare "330" Height, "4.5" Rating, "136" Length is not a fact)
+// fresh a value that goes stale (price, version, CEO, population, hours, rating) carries its year or comes from a
+// source of today (card.at / o.at within UF_DAY); a live card (weather, stocks) with old data does not show
+// agree a year on the card that the shown results naming it say otherwise (most of them) does not show
 // o: {off: types/kinds off (cxOff), res: the shown results [{title, snippet|content|desc}], at: when the card's data
 // was fetched, now, kind0}
 const UF_BAD = /^(?:unknown|n\/?a|none|null|undefined|nan|tbd|tba|tbc|not available|no data|\?+|-+|—|–)$/i;
@@ -149,7 +149,7 @@ const ufGlance = (g, q, o, now) => {
     const key = txtWords(v).join(" ");
     if (key && seen.has(key)) return `repeated ${f.k}`;
     seen.add(key);
-    // task 241: a dotted version ("3.0.21", "v2.4") is a name, not a count missing its unit
+    // a dotted version ("3.0.21", "v2.4") is a name, not a count missing its unit
     if (/^[\d.,\s]+$/.test(v) && !(f.k === "Latest version" && /^v?\d+(?:\.\d+)+$/.test(v)) && !UF_BARE.has(f.k) && !(UF_YEARS[f.k] && /^\d{4}$/.test(v))) return `no unit ${f.k}`;
     if (UF_STALE.has(f.k) && !/\b(?:19|20)\d{2}\b/.test(v) && !(at && now - at < UF_DAY)) return `stale ${f.k}`;
     if (ufDisagree(g, f, o.res)) return `results disagree ${f.k}`;
@@ -205,6 +205,6 @@ export const cardUseful = (c, q = "", o = {}) => {
   if (type && off.includes(type)) return `off ${type}`;
   const W = glance ? ufGlance(c, String(q || ""), o, now) : ufAnswer(c, String(q || ""), o, now); return W;
 };
-// The server's copy of these rules (task 240): build.py shares only the names on its list, and cardGood is one of them,
+// The server's copy of these rules: build.py shares only the names on its list, and cardGood is one of them,
 // so the one gate and the live types' word and answer rules ride along on it (server/01-base.js unpacks them).
 cardGood.live = { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity, cstQuery, cstAnswer };

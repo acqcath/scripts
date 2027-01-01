@@ -1,4 +1,4 @@
-// ----- server/17-thumbs.js: Images-tab thumbnails fetched and kept on the PC (task 40) -----
+// ----- server/17-thumbs.js: Images-tab thumbnails fetched and kept on the PC -----
 // degoog's image proxy (/api/proxy/image) fetched every thumbnail from its outside host on every ask and kept nothing.
 // Now: the moment an Images answer exists (results hook), its first TH_WARM thumbnails are fetched here, in parallel,
 // while the answer is still on its way to the page, and kept on disk (DIR/thumbs, newest TH_MAX bytes; the engines'
@@ -15,7 +15,7 @@ const TH = { idx: null, load: null, bytes: 0, fly: new Map(), known: new Map() }
 const thDir = () => `${DIR}/thumbs`;
 const thHash = (u) => createHash("sha1").update(u).digest("hex");
 const thStat = () => SPDS.th || (SPDS.th = { hit: 0, miss: 0, wait: 0, fail: 0 });
-// Task 250 (feed: fail 352 of ~1400 downloads, reason unknown): every fail is also counted by why, spd.th.why =
+// (feed: fail 352 of ~1400 downloads, reason unknown): every fail is also counted by why, spd.th.why =
 // {pub: host not public, http: the host refused (h4/h5 = 4xx/5xx), type: not a picture, size: empty or over TH_ONE,
 // net: timeout or no connection}. A fail is never a lost picture: thServe answers null and degoog fetches it itself,
 // and degoog's tile falls back to the original picture when that fails too.
@@ -30,7 +30,7 @@ const thSniff = (b) => {
   if (at(4, [0x66, 0x74, 0x79, 0x70]) && /^avi[fs]$/.test(String.fromCharCode(...b.slice(8, 12)))) return "image/avif";
   return "";
 };
-// Task 290: the kept thumbnails are counted with the non-blocking disk calls, started when the plugin starts. The
+// the kept thumbnails are counted with the non-blocking disk calls, started when the plugin starts. The
 // sync version (statSync per file) held the whole server 13 s on the first search after every restart: 7000 kept
 // thumbnails on the PC's Windows-mounted data folder at ~2 ms a file, and the first page's Images prefetch landed in it
 // (measured: first paint 11-12 s instead of 0.1 s for whichever page came next). Everything that needs the index

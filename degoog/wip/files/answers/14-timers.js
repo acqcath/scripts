@@ -1,4 +1,4 @@
-// ----- answers/14-timers.js: timer, stopwatch, countdown and metronome (task 333): the intent only; the page runs them -----
+// ----- answers/14-timers.js: timer, stopwatch, countdown and metronome: the intent only; the page runs them -----
 // Alex 2026-12-29 ("first seven groups"; on-page tools are computed locally, the existing answer card look). Exact
 // wording only, like the chance card: "timer 5 minutes", "stopwatch", "countdown to jan 1", "metronome 120"; a topic
 // ("timer switch", "countdown tv show", "metronome app") gets nothing. answer() stays pure: the page (page/09r-timers.js)
@@ -26,7 +26,7 @@ export const cdLeft = (ms) => {
   const h = Math.floor(r / 3600), m = Math.floor((r % 3600) / 60), s = r % 60, p = (x) => String(x).padStart(2, "0");
   return d ? `${d.toLocaleString("en-US")} ${d === 1 ? "day" : "days"} ${p(h)}:${p(m)}:${p(s)}` : `${h}:${p(m)}:${p(s)}`;
 };
-// Task 349: the countdown's line names only what its head doesn't: the weekday (and the month and day when the head is a
+// the countdown's line names only what its head doesn't: the weekday (and the month and day when the head is a
 // name, "Countdown to Christmas"); the year only when the day is more than a year away
 const cdDay = (p, left) => p.d.toLocaleDateString("en-US", { weekday: "long", ...(p.name ? { month: "long", day: "numeric" } : {}), ...(left > 366 * 864e5 ? { year: "numeric" } : {}) });
 export const timers = (q, nowMs = Date.now()) => {

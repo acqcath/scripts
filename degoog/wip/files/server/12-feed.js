@@ -1,11 +1,11 @@
 // ----- server/12-feed.js: the status feed (statusNow/statusPush, signed ntfy posts, quota) -----
-// ===== Status feed (v106) =====
-// ----- Status (v106): the same health /status shows, also posted to a public ntfy feed so Claude can check degoog
+// ===== Status feed =====
+// ----- Status: the same health /status shows, also posted to a public ntfy feed so Claude can check degoog
 // from anywhere with no step for the user (the Claude app's browser pane can't load the tailnet address). Counts,
 // times and error text only, never searches. Posted when it changes (a report saved or sent, a send failing) and
 // every 6 h (ntfy keeps 12 h); read with https://ntfy.sh/degoog-ct-status-8ad2948359f5/json?poll=1&since=12h (last line = now).
 const STATUS_TOPIC = "degoog-ct-status-8ad2948359f5";
-// Task 143 (audit shared 35): degoog's own time/weather/math/define cards come from optional official extensions now;
+// (audit shared 35): degoog's own time/weather/math/define cards come from optional official extensions now;
 // `nat` = how many of those are installed next to this plugin (folder names only). n 0 -> their custom.css block can go.
 export const natCards = (dir = DIR) => { try { const x = fs.readdirSync(`${dir}/..`).filter((d) => /(?:^|-)(?:time|weather|define)-command$|(?:^|-)math-slot$/.test(d)).sort(); return { n: x.length, ext: x.join(",").slice(0, 200) }; } catch { return null; } };
 const pluginVerStr = () => {
@@ -27,14 +27,14 @@ const statusNow = async () => {
   return st;
 };
 let statusT = 0, statusLast = "";
-// Why the last post didn't go (v111: v108-v110 posted nothing and every error was swallowed, and a refused post,
+// Why the last post didn't go (posted nothing and every error was swallowed, and a refused post,
 // e.g. ntfy's 429, still counted as posted). Shown on /status, in the feed's next post and in the report prompt, and
 // the PC job posts the status itself from Windows when this is set (autoupdate-job.ps1 `PostStatus`).
 const STATUS_ERR = { why: "", at: 0 };
-// NEXT task 28: ntfy turns a message over 4096 bytes into an attachment that expires after 3 h. The status topic gets
+// ntfy turns a message over 4096 bytes into an attachment that expires after 3 h. The status topic gets
 // one message under that (health first, then whatever still fits); the rest goes to <topic>-stats in parts, each also
 // under it (`more` names the keys there), at most every 30 min.
-const STATUS_MAX = 3700; // + the "#sig" line (task 111: ~170 bytes) stays under ntfy's 4096
+const STATUS_MAX = 3700; // + the "#sig" line (~170 bytes) stays under ntfy's 4096
 const bytes = (o) => Buffer.byteLength(JSON.stringify(o));
 const STATUS_FIRST = ["ver", "pageMissing", "ai", "flags", "bs", "issue", "post", "needsPc", "job", "timing"];
 export const statusSplit = (st) => {
@@ -46,7 +46,7 @@ export const statusSplit = (st) => {
   }
   const parts = [];
   let cur = {};
-  // task 224: an entry is cut only as a last resort: first it goes whole (up to STATUS_MAX - 400 bytes), then its own entries
+  // an entry is cut only as a last resort: first it goes whole (up to STATUS_MAX - 400 bytes), then its own entries
   // go one by one (nested, readers merge the parts at every level), only a long string is cut (3000 chars)
   const isObj = (x) => x && typeof x === "object" && !Array.isArray(x);
   const deep = (a, b) => (isObj(a) && isObj(b) ? Object.fromEntries([...new Set([...Object.keys(a), ...Object.keys(b)])].map((x) => [x, x in b ? deep(a[x], b[x]) : a[x]])) : b);
@@ -71,7 +71,7 @@ const statusText = async () => {
 };
 // only the PC's real degoog posts: a test server (bun test, a lane's headless copy) has no needs.json from the PC job
 const statusReal = () => process.env.NODE_ENV !== "test" && !process.env.CT_NO_TIMERS && fs.existsSync(`${DIR}/needs.json`);
-// Feed trust (task 111, audit B2): the ntfy topics are public (anyone can read and post), so every post on them is
+// Feed trust (audit B2): the ntfy topics are public (anyone can read and post), so every post on them is
 // signed. Ed25519, private key only on this machine (DIR/feed-key.pem, made on first use, mode 600); the public key is
 // pinned in the repo (degoog/wip/FEED-PUB.md) and runner.js drops any post that is unsigned, signed by another
 // key or older than 12 h (a replayed old post). The signed bytes name the topic, so a post can't move to another one.
@@ -109,14 +109,14 @@ const ntfy = async (topic, payload) => {
   if (r.status === 429) { NTFY.hit = Date.now(); ntfySave(); }
   if (!r.ok) throw new Error(`ntfy http ${r.status} ${(await r.text().catch(() => "")).slice(0, 120)}`);
 };
-// Quota (v237, ⚑ 2026-12-09: "ntfy http 429 daily message quota reached"): ntfy.sh allows ~250 messages a day per
+// Quota (2026-12-09: "ntfy http 429 daily message quota reached"): ntfy.sh allows ~250 messages a day per
 // IP, shared with ⚑ pictures (09b-shots.js) and the PC's own fallback post. Before, every PC job wake forced a post
 // (push=1), an engine flapping posted each flip and the -stats parts went every 30 min. Now: the status topic posts
 // at once only when a key Alex/Claude act on changes (STATUS_NOW keys), anything else at most every 60 min (a force =
-// only "post if changed or > 1 h old"); -stats every 6 h; task 59: gap 1 h, feed capped at FEED_DAY a rolling 24 h, a 429 pauses 3 h (ntfy resets on a rolling window,
+// only "post if changed or > 1 h old"); -stats every 6 h; gap 1 h, feed capped at FEED_DAY a rolling 24 h, a 429 pauses 3 h (ntfy resets on a rolling window,
 // not at 00:00 UTC), the reason stays on /status and the PC is told not to post it from Windows either (same IP, same quota).
-const STATUS_NOW = ["ver", "pageMissing", "ai", "flags", "bs", "issue", "needsPc"]; // bs (task 153): a new brainstorm report posts at once
-const STATUS_GAP = 60 * 60e3; // task 59: was 20 min (72 a day)
+const STATUS_NOW = ["ver", "pageMissing", "ai", "flags", "bs", "issue", "needsPc"]; // bs: a new brainstorm report posts at once
+const STATUS_GAP = 60 * 60e3; // was 20 min (72 a day)
 export const statusKey = (txt) => { try { const o = JSON.parse(txt); return JSON.stringify(STATUS_NOW.map((k) => o[k] ?? null)); } catch { return txt; } };
 export const statusWhen = (now, s) => {
   // -> {post: bool, at?: ms to try again}; s = {txt, last, lastKey, at, quiet, force}
@@ -126,7 +126,7 @@ export const statusWhen = (now, s) => {
   if (now - s.at >= STATUS_GAP) return { post: true };
   return { post: false, at: s.at + STATUS_GAP - now };
 };
-const QUIET_429 = 3 * 3600e3; // ntfy's window rolls (task 59), so after a 429 try again in 3 h, not at 00:00 UTC
+const QUIET_429 = 3 * 3600e3; // ntfy's window rolls, so after a 429 try again in 3 h, not at 00:00 UTC
 export const FEED_HARD = 200;
 export const statusStatsFit = (used, n) => used + n + 24 <= FEED_DAY; // 24 = a day of check-ins kept free
 const statusPush = async (force) => {
@@ -138,7 +138,7 @@ const statusPush = async (force) => {
     const s = await statusText(); txt = s.core; // first, also when nothing may be posted: it checks the waits
     if (statusPush.quiet && now < statusPush.quiet) return { ok: true, quiet: true, why: STATUS_ERR.why };
     if (NTFY.hit && now - NTFY.hit < QUIET_429) { statusPush.quiet = NTFY.hit + QUIET_429; return { ok: true, quiet: true, why: STATUS_ERR.why }; } // a picture met the 429
-    // task 282: the signed check-in (one message) may go until ntfy's own ~250 a day is nearly used; the -stats parts (up to ~50
+    // the signed check-in (one message) may go until ntfy's own ~250 a day is nearly used; the -stats parts (up to ~50
     // at once on 2026-12-26 = the whole feed budget, so no check-in could go for a day) only if they fit below FEED_DAY
     if (ntfyUsed(now) >= FEED_HARD) return { ok: true, quiet: true, why: `feed budget ${FEED_HARD}/24 h used` };
     const parts = s.parts.join("\n"), age = now - NTFY.st;

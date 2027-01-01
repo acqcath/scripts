@@ -1,4 +1,4 @@
-// ----- demo.js: Result-types gallery (task 147; Alex 2026-12-19: "show them to me and let's tinker") -----
+// ----- demo.js: Result-types gallery (Alex 2026-12-19: "show them to me and let's tinker") -----
 // The real search page (degoog's own page, CSS and our page script) with made-up results, so every kind the Web tab
 // can draw is seen at its true size and styling: /search?q=<sample>&ctdemo=<kind> (in a page), &ctalone=1 too (that
 // kind alone on a blank page). The gallery page (server/22-demo.js, /gallery) frames both views of every kind.
