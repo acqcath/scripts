@@ -98,7 +98,7 @@ const mediaRel = (el, kind, text, title) => {
   // words say little: the image AI decides this one (visApply, CT.mediaWeakFold); no AI = it stays
   if (!qIdent && CT.mediaWeak(qWords, text, tw)) el.dataset.ctWeak = "1";
   if (CT.related(qWords, qIdent, text, 0, 99)) {
-    // names the search but the answer AI puts its page at or below the fold line: decided per batch (aiKeep's rule)
+    // names the search but the answer AI puts its page at or below the fold line: decided per batch, or per search once cards passed (mediaFold)
     if (ai && !aiAbout(ai.p)) { (R.qa || (R.qa = [])).push([el, r]); el.style.display = "none"; el.dataset.ctUnrel = "1"; return; }
     R.rel.push(r); return;
   }
@@ -114,11 +114,14 @@ const mediaFold = (kind) => {
   const qa = (R.qa || []).splice(0), bn = R.bn || 0;
   R.bn = 0;
   const out = [];
-  // more than half of this batch's scored cards below the line: the line doesn't fit here, they stay
-  if (qa.length && qa.length * 2 <= bn) out.push(...qa.map(([el]) => el));
+  // more than half of this batch's scored cards below the line: the line doesn't fit here, they stay; unless earlier
+  // cards of this search passed (task 372: the rule is per search, not per batch): then the batch is filler and folds
+  // (R.seen: the cards that had passed when the last batch was judged; this batch's own don't count)
+  if (qa.length && (qa.length * 2 <= bn || (R.seen || 0) >= 2)) out.push(...qa.map(([el]) => el));
   else for (const [el, r] of qa) { el.style.display = ""; delete el.dataset.ctUnrel; R.rel.push(r); }
   const same = CT.topicOf(R.rel, qWords);
   for (const [el, r] of R.q.splice(0)) { if (same(r)) { el.style.display = ""; delete el.dataset.ctUnrel; } else out.push(el); }
+  R.seen = R.rel.length;
   if (out.length) mediaFoldAdd(kind, out);
 };
 // the folded pictures/videos (off-topic, duplicates) wait hidden in place; ONE row after the grid offers them,

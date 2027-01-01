@@ -565,3 +565,15 @@ test("task 190: page stamps leave the description wherever they stand, sentences
   const t = "The firm was founded — May 3, 1999 — by two friends from school.";
   expect(C.cleanSnippet(t).date).toBe("");
 });
+
+// Task 372: a word of 6+ letters and its other ending are one word (-bly/-ble, -ically/-ical, -ily/-y, -ly/none)
+test("relevance 372: word endings match (collapsibly = collapsible), short and unlike words don't", () => {
+  expect(C.matchShare(["collapsibly"], "Collapsible water bottle")).toBe(1);
+  expect(C.matchShare(["collapsible"], "packed collapsibly")).toBe(1);
+  expect(C.matchShare(["foldably"], "Foldables ranked")).toBe(1);
+  expect(C.matchShare(["typically"], "the typical case")).toBe(1);
+  expect(C.matchShare(["happily"], "a happy dog")).toBe(1);
+  expect(C.matchShare(["quickly"], "quick guide")).toBe(1);
+  expect(C.matchShare(["supply"], "customer support")).toBe(0);
+  expect(C.matchShare(["family"], "famous people")).toBe(0);
+});

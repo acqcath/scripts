@@ -200,7 +200,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
       }
     } catch {}
     try { mtApply(result, tab); } catch {} // channels the video engines already sent: oEmbed only fills the rest
-    const main = (async () => { const a = Date.now(); try { await ctResults(result, query, params, jq); } finally { rkOpen(result); } const b = Date.now(); ph.rank = b - a; await widen(result, jq, params, hs); ph.widen = Date.now() - b; })();
+    const main = (async () => { const a = Date.now(); try { await ctResults(result, query, params, jq); try { fillerFold(result, jq); } catch {} } finally { rkOpen(result); } const b = Date.now(); ph.rank = b - a; await widen(result, jq, params, hs); ph.widen = Date.now() - b; })();
     await Promise.all([main, chWith(result, net, CH_WAIT_MS, main)]);
     if (!result.ctFall) try { mtVideosOnly(result, tab); } catch {} // widen can bring more
     try { mtApply(result, tab); } catch {}
@@ -208,6 +208,7 @@ globalThis.__ctResults = async (result, query, params, hs) => {
     try { minusDrop(result, query); } catch {} // so can it here
     try { await notFold(result, query); } catch {} // "without x" folds the pages that have x (after the scores)
     try { exactFold(result, query, true); } catch {} // again after widen, with the score that keeps them out of boxes
+    try { fillerFold(result, jq); } catch {} // widen can bring more; the typo answer is in by now
     try { rkAdd(result, query, params, rkp, pk); } catch {} // is the best result for the intent in the top 3, per order
     let live = null;
     if (pvP) await pvP;
@@ -273,6 +274,30 @@ export const chFor = async (ids, get = net) => {
   return out;
 };
 
+// ===== One engine's filler (task 372, ⚑ "how does this happen") =====
+// Bing sends a page of filler for a rare word (30 adult videos, 20 trending ones, cheap flights) while the other engines
+// stay on topic. An engine whose answer holds 5+ results of which none names the search (nor its corrected words),
+// while other engines' results do, sent filler: the results only it sent are off-topic for everyone (ctRel -1), so
+// boxes, the page's fold and the AI answer agree. Fold only: the page keeps them one tap away. Every tab.
+export const fillerFold = (result, q) => {
+  const rs = result && Array.isArray(result.results) ? result.results : [];
+  const fx = result && result.ctFix && result.ctFix.j ? result.ctFix.j.fix || "" : "";
+  const ws = relWords(String(q || "")), wf = fx ? relWords(fx) : [];
+  if (!ws.length || rs.length < 6) return 0;
+  const named = (r) => { const t = `${r.url || ""} ${r.title || ""} ${r.snippet || ""}`; return matchShare(ws, t) > 0 || (wf.length > 0 && matchShare(wf, t) > 0); };
+  const by = new Map();
+  for (const r of rs) if (r && r.ctPos) for (const e of Object.keys(r.ctPos)) { if (!by.has(e)) by.set(e, []); by.get(e).push(r); }
+  if (by.size < 2) return 0;
+  const hit = new Map(rs.map((r) => [r, !!r && named(r)]));
+  let n = 0;
+  for (const [e, xs] of by) {
+    if (xs.length < 5 || xs.some((r) => hit.get(r))) continue;
+    if (![...by].some(([o, ys]) => o !== e && ys.some((r) => hit.get(r)))) continue;
+    for (const r of xs) if (Object.keys(r.ctPos).length === 1 && r.ctRel !== -1) { r.ctRel = -1; delete r.ctBest; n++; }
+  }
+  return n;
+};
+
 // ===== Thin Web results look wider =====
 // A niche subtopic (a game feature asked as a question) got two off-topic Web results while the same search's Top
 // stories had the right pages: the engines' web index matched the question words, not the topic. When the reranker
@@ -287,6 +312,17 @@ export const relaxQ = (q) => {
   for (let i = 0; i < 2 && QWORD.test(s); i++) s = s.replace(QWORD, "");
   s = s.replace(/\s+/g, " ").trim();
   return s.split(" ").length >= 2 && s.toLowerCase() !== String(q || "").trim().toLowerCase() ? s : "";
+};
+// (task 372: a long search only Bing answered, all of it off-topic, left Web with nothing on topic, since only a search
+// starting with a question word was reworded): any search whose scored results ALL failed is asked again in other
+// words: its content words alone (core relWords), or, when it is nothing but those, without its last one (3+ words).
+// What comes back is kept only when the reranker scores it on topic for the search as typed, as before.
+export const rewordQ = (q) => {
+  const t = String(q || "").trim().toLowerCase().replace(/[?!.]+$/, "").replace(/\s+/g, " "), w = relWords(t);
+  if (!w.length) return "";
+  const s = w.join(" ");
+  if (s !== t && w.length >= 2) return s;
+  return w.length >= 3 ? w.slice(0, -1).join(" ") : "";
 };
 // on topic = above the eval's fold line (server/13 foldLine, the page's FOLD: at or below it a result is folded);
 // no eval yet = every scored result counts as on topic, as the page folds none by the AI then
@@ -303,7 +339,8 @@ export const widen = async (result, query, params, hs, rank = rankPart) => {
   if (!q || q.startsWith("!")) return;
   const on = result.results.filter((r) => r && typeof r.ctRel === "number" && aiOnTopic(r.ctRel));
   if (on.length >= WIDE_MIN) return;
-  const rq = relaxQ(q);
+  const all = !on.length && result.results.some((r) => r && typeof r.ctRel === "number");
+  const rq = relaxQ(q) || (all ? rewordQ(q) : "");
   const asks = [hs({ query: q, ...(params || {}), type: "news", searchType: "news", page: 1 })];
   if (rq) asks.push(hs({ query: rq, ...(params || {}), type: "web", searchType: "web", page: 1 }));
   const cap = new Promise((r) => { const t = setTimeout(() => r(null), WIDE_MS); if (t.unref) t.unref(); });
