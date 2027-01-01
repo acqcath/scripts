@@ -20,6 +20,9 @@ Get-WinEvent -FilterHashtable @{ LogName = 'System'; StartTime = $from; Id = 41,
   "$($_.TimeCreated.ToString('s')) $($_.ProviderName) $($_.Id) $x" }
 '--- programs that crashed or hung'
 Get-WinEvent -FilterHashtable @{ LogName = 'Application'; StartTime = $from; Id = 1000,1002 } -ErrorAction SilentlyContinue | Sort-Object TimeCreated | Select-Object -Last 20 | ForEach-Object { "$($_.TimeCreated.ToString('s')) $($_.Id) $($_.Properties[0].Value)" }
+'--- wifi (8001 connected, 8002 could not connect, 8003 dropped, 11006 / 12013 sign-in refused), reason only'
+Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-WLAN-AutoConfig/Operational'; StartTime = $from; Id = 8001,8002,8003,11006,12013 } -ErrorAction SilentlyContinue | Sort-Object TimeCreated | Select-Object -Last 25 | ForEach-Object { "$($_.TimeCreated.ToString('s')) $($_.Id) " + ([regex]::Match($_.Message, '(?m)^\s*(?:Failure )?Reason:\s*([^\r\n]{1,120})').Groups[1].Value) }
+"wifi now: $(@(Get-NetAdapter -Physical -ErrorAction SilentlyContinue | Where-Object { $_.Status -eq 'Up' } | ForEach-Object { $_.MediaType }) -join ', ')"
 '--- watcher, last lines'
 Get-Content (Join-Path $env:LOCALAPPDATA 'clean-titles\watcher.txt') -Tail 20 -ErrorAction SilentlyContinue | ForEach-Object { $_.Replace($env:USERPROFILE, '~').Substring(0, [Math]::Min(180, $_.Replace($env:USERPROFILE, '~').Length)) }
 PS
