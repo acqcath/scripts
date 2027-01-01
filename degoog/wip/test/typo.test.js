@@ -136,21 +136,30 @@ test("typo task 319: the engines start without waiting for the typo check, a typ
 });
 
 // Task 375: a search the typo check rewrote gets the suggestions of the rewritten words (the pills' next searches),
-// with one added request, and the results never wait for it
+// with one added request, and the results never wait for it. Real lookup path (fetch stubbed), no mock: the list
+// must really have been asked for, as the cache is all nextOf reads.
 test("task 375: a rewritten search gets pills for the rewritten words, without delaying the results", async () => {
   const S = await import("../files/index.js");
   _typoSet(W, P);
-  const asked = [];
+  S._typoSug(null);
+  const real = globalThis.fetch, asked = [];
   let lag = 0;
   const sug = { "teh news": ["the news", "the news today"], "the news": ["the news today", "the news live", "the news app"] };
-  S._typoSug((q) => { asked.push(q); return lag ? new Promise((ok) => setTimeout(() => ok(sug[q] || []), lag)) : sug[q] || []; });
+  globalThis.fetch = async (url) => {
+    const q = new URL(String(url)).searchParams.get("query") || "";
+    asked.push(q);
+    if (q === "the news" && lag) await new Promise((ok) => setTimeout(ok, lag));
+    return new Response(JSON.stringify([q, sug[q] || []]), { status: 200 });
+  };
   try {
     const r = { results: [] };
     await S.fixWith(r, "teh news", { type: "web" });
     expect(r.ctFix.j.fix).toBe("the news");
     expect(r.ctFix.j.nx).toEqual(["the news today", "the news live", "the news app"]);
+    expect(asked.filter((x) => x === "the news").length).toBe(1); // the one added request
     // a slow lookup for the rewritten words: the results go out at the wait limit, not after it
-    S._typoSug((q) => { asked.push(q); return q === "the news" ? new Promise((ok) => setTimeout(() => ok(sug[q]), 1500)) : sug[q] || []; });
+    lag = 1500;
+    S._typoSug(null);
     const r2 = { results: [] }, t = Date.now();
     await S.fixWith(r2, "teh news", { type: "web" });
     const ms = Date.now() - t;
@@ -158,5 +167,5 @@ test("task 375: a rewritten search gets pills for the rewritten words, without d
     expect(ms).toBeLessThan(600);
     expect(r2.ctFix.j.fix).toBe("the news");
     expect(r2.ctFix.j.nx).toEqual([]);
-  } finally { S._typoSug(null); _typoSet(null); }
+  } finally { globalThis.fetch = real; S._typoSug(null); _typoSet(null); }
 });
