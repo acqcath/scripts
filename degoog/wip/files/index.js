@@ -14386,6 +14386,22 @@ const mtGsp = (query, texts) => {
     if (j) { gspPut(query, j); return; }
   }
 };
+export const SP_BLOCK = /Startpage Blocked|\/sp\/captcha-block/i;
+const spBlocked = async (seen, context, err) => {
+  try {
+    if (!/parse_error|parseable/i.test(`${err && err.status} ${err && err.message}`)) return null;
+    for (const [u, p] of seen) {
+      let h = ""; try { h = new URL(u).hostname; } catch {}
+      if (!/(^|\.)startpage\.com$/.test(h)) continue;
+      const t = await Promise.race([p, new Promise((r) => { const x = setTimeout(() => r(""), 150); if (x.unref) x.unref(); })]);
+      if (t && SP_BLOCK.test(String(t).slice(0, 20000))) {
+        const msg = "Startpage blocked this instance (its block page)";
+        return context && typeof context.engineError === "function" ? context.engineError("blocked", msg, { engine: "Startpage" }) : Object.assign(new Error(msg), { status: "blocked" });
+      }
+    }
+  } catch {}
+  return null;
+};
 export const mtWrap = (inst, name = "") => {
   if (!inst || inst.__ctMeta || typeof inst.executeSearch !== "function") return false;
   const run = inst.executeSearch, sp = MT_SPWEB(`${name} ${inst.name || ""}`) && !MT_ENGINE.test(`${name} ${inst.name || ""}`);
@@ -14399,7 +14415,13 @@ export const mtWrap = (inst, name = "") => {
       });
       ctx = Object.create(context || null, { fetch: { value: fetchKeep, enumerable: true, configurable: true, writable: true } });
     } catch { ctx = context; }
-    const out = await run.call(this, query, page, timeFilter, ctx);
+    let out;
+    try { out = await run.call(this, query, page, timeFilter, ctx); } catch (e) {
+      // task r20261231.2: the engine's own block markers miss Startpage's block page ("Startpage Blocked", /sp/captcha-block):
+      // it reports it as a parse error. Read the page it got and say blocked, so status eng and the rest say what it is.
+      if (sp) { const br = await spBlocked(seen, context, e); if (br) throw br; }
+      throw e;
+    }
     try {
       let timer;
       const texts = await Promise.race([Promise.all(seen.map(async ([u, p]) => [u, await p])), new Promise((r) => { timer = setTimeout(() => r(null), 150); if (timer.unref) timer.unref(); })]);

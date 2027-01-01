@@ -113,3 +113,17 @@ test("m75: the misspelling set runs on the PC and reports Google's correction an
   expect(st.n).toBe(0);
   expect(st.gb).toEqual({});
 });
+
+test("task r20261231.2: Startpage's block page is reported as blocked, not a parse error", async () => {
+  const page = "<html><head><title>Startpage Blocked</title></head><body><a href=\"/sp/captcha-block\">x</a></body></html>";
+  const ctxe = { engineError: (status, message) => Object.assign(new Error(message), { status }), fetch: async () => new Response(page) };
+  const e = { name: "Startpage", async executeSearch(q, p, t, context) { await (await context.fetch("https://www.startpage.com/sp/search?query=x")).text(); throw context.engineError("parse_error", "Startpage returned a page without parseable results"); } };
+  S.mtWrap(e, "startpage");
+  let err; try { await e.executeSearch("x", 1, "any", ctxe); } catch (x) { err = x; }
+  expect(err.status).toBe("blocked");
+  // an ordinary unreadable page stays a parse error
+  const e2 = { name: "Startpage", async executeSearch(q, p, t, context) { await (await context.fetch("https://www.startpage.com/sp/search?query=x")).text(); throw context.engineError("parse_error", "Startpage returned a page without parseable results"); } };
+  S.mtWrap(e2, "startpage");
+  try { await e2.executeSearch("x", 1, "any", { ...ctxe, fetch: async () => new Response("<html>hello</html>") }); } catch (x) { err = x; }
+  expect(err.status).toBe("parse_error");
+});
