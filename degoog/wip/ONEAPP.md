@@ -9,9 +9,13 @@ Do next, in this order:
 3. The wall is built (v639: files/wall/, server/11b-wall.js), off, its admin script never run. Read wall.ps1 line by line and fix it
    BEFORE he sees any paste. Known hole: Windows' own DNS service does a program's lookups, past any per-account firewall rule. If the leak
    test shows that, the helper moves into a sealed WSL or Hyper-V box without network instead. Not proven = no paste.
-4. His Claude export: he has the download link and was told to open it on the PC, leave it in Downloads and say so. Then memory (below).
-   It is read on the PC only, never sent to a chat or the repo.
-5. Fine-tuning trial: oneapp-finetune.task.md, to be added around 2 AM ET (the 35B is off while it runs; a daytime start is wrong).
+4. His Claude export is what the fine-tuning trains from (Alex, 2027-01-01). Task oneapp-export (queue) turns the zip in Downloads into
+   four private files in %LOCALAPPDATA%\clean-titles\oneapp-train: asks, corrections, passages maybe his own (unchecked), and 12 real
+   write-up asks kept back as the test. Only counts leave the PC. Claude's replies are never trained on: the 35B writes the answers
+   under the write-up rules (oneapp-writeup) and code picks them. "NO EXPORT" = he has not downloaded it yet; change "run 1" in the task
+   to run it again. Memory (below) starts from the same files.
+5. Fine-tuning: first the dry run oneapp-finetune.task.md, added around 2 AM ET (the 35B is off while it runs; a daytime start is
+   wrong). It works = the 35B writes answers to the write-up asks, then the real training, judged on the 12 kept back. It doesn't = stop.
 He was told: report at 2:45 PM ET; fine-tuning trial 2 to 8 AM. OpenWhispr: he may uninstall it, nothing here needs it.
 Traps: `pause --for` while two tasks hold the seats blocks everything (pause-seats fixes it). New app entries (Qwen, Qwen Thinking) are only
 added at an install, once an account exists. Open WebUI settings change only in chatapp.ps1's list. He reads only bold text.
