@@ -56,6 +56,9 @@ out = ppat.sub(lambda m: m.group(1) + pstart + m.group(2), out, count=1)
 # Task 313: plain installer PowerShell from a source file (files/chatapp.ps1, between its own first and last marker lines):
 # replaced where it already is, else put in once right after the self-check's timing line (degoog is up and checked by then)
 chat = src('files/chatapp.ps1').rstrip('\n')
+voice = src('files/voice.py').rstrip('\n')
+assert "\n'@" not in voice and '\r' not in voice and chat.count('@@VOICE@@') == 1
+chat = chat.replace('@@VOICE@@', voice)  # the speech helper, written out by Sync-ChatVoice
 assert '\r' not in chat
 c0, c1 = chat.split('\n')[0], chat.split('\n')[-1]
 cpat = re.compile(re.escape(c0) + r'\n.*?\n' + re.escape(c1), re.S)

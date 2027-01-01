@@ -42,6 +42,42 @@ $chatEnv = [ordered]@{
 # If an account is already there when this runs, nothing about it changes (the header would make a second account next to
 # it): the container is kept without the header settings and a line says so. The container is remade (his data kept)
 # whenever its image or these settings (the label ct.cfg: a hash of them, never the key) differ from what is running.
+# Talking with it: the PC's own speech helper (files/voice.py, started by the watcher: Ct.Voice). Only once it has said a sentence
+# and heard it back on this PC; until then the app keeps its built-in listening and the phone's own voice.
+$chatVoice = [ordered]@{
+  AUDIO_STT_ENGINE = 'openai'; AUDIO_STT_OPENAI_API_BASE_URL = 'http://192.168.127.254:18097/v1'; AUDIO_STT_OPENAI_API_KEY = 'none'; AUDIO_STT_MODEL = 'local'
+  AUDIO_TTS_ENGINE = 'openai'; AUDIO_TTS_OPENAI_API_BASE_URL = 'http://192.168.127.254:18097/v1'; AUDIO_TTS_OPENAI_API_KEY = 'none'; AUDIO_TTS_MODEL = 'local'; AUDIO_TTS_VOICE = 'F1'
+}
+$chatVoicePkgs = 'sherpa-onnx==2.0.4 sherpa-onnx-core==2.0.4 av==19.2.0 numpy==2.6.0'
+$chatVoicePy = @'
+@@VOICE@@
+'@
+function Sync-ChatVoice {
+  $v = Join-Path $env:LOCALAPPDATA 'clean-titles\voice'; $py = Join-Path $env:LOCALAPPDATA 'clean-titles\tools\python\python\python.exe'
+  if (-not (Test-Path $py)) { 'voice: not set up (no Python in clean-titles\tools yet)'; return }
+  New-Item -ItemType Directory -Force $v | Out-Null
+  $f = Join-Path $v 'voice.py'; $ready = Join-Path $v 'ready'
+  $was = if (Test-Path $f) { [IO.File]::ReadAllText($f) } else { '' }
+  $mark = $chatVoicePkgs + ' ' + ([BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($chatVoicePy))) -replace '-', '').Substring(0, 16)
+  if ((Test-Path $ready) -and [IO.File]::ReadAllText($ready).Trim() -eq $mark -and $was -ceq $chatVoicePy) { $script:chatTalk = $true; return }
+  Remove-Item $ready -ErrorAction SilentlyContinue
+  try {
+    $libs = Join-Path $v 'lib'; $lm = Join-Path $v 'lib.txt'
+    if (-not ((Test-Path $lm) -and [IO.File]::ReadAllText($lm) -eq $chatVoicePkgs)) {
+      Get-CimInstance Win32_Process -Filter "Name='python.exe' or Name='pythonw.exe'" | Where-Object { $_.CommandLine -like "*$f*" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }  # its loaded files can't be replaced
+      Start-Sleep -Milliseconds 500; Remove-Item $libs -Recurse -Force -ErrorAction SilentlyContinue
+      $o = & $py -m pip install --quiet --disable-pip-version-check --no-deps --only-binary :all: --target $libs $chatVoicePkgs.Split(' ') 2>&1 | Out-String
+      if ($LASTEXITCODE -ne 0) { throw "packages: $o" }
+      [IO.File]::WriteAllText($lm, $chatVoicePkgs)
+    }
+    [IO.File]::WriteAllText($f, $chatVoicePy, (New-Object Text.UTF8Encoding $false))
+    $o = (& $py $f setup $v 2>&1 | Out-String)
+    $said = [regex]::Match($o, 'voice ready: [^\r\n]+').Value
+    if ($LASTEXITCODE -ne 0 -or -not $said) { throw $o }
+    [IO.File]::WriteAllText($ready, $mark); $script:chatTalk = $true
+    $said
+  } catch { $m = ("$($_.Exception.Message)" -replace '\s+', ' ').Trim(); "voice: not set up, the app keeps its own: $($m.Substring([Math]::Max(0, $m.Length - 240)))" }
+}
 $chatTrusted = [ordered]@{ WEBUI_AUTH_TRUSTED_EMAIL_HEADER = 'Tailscale-User-Login'; WEBUI_AUTH_TRUSTED_NAME_HEADER = 'Tailscale-User-Name' }
 $chatCount = @'
 import sqlite3, os
@@ -77,7 +113,7 @@ function Sync-ChatApp {
     $n = if ($have -eq '') { 0 } else { Get-ChatUsers $false }  # no container: the volume is looked at below, once the image is pulled
     if ($null -eq $n -or $n -gt 0) { $trusted = $false }
   }
-  $want = [ordered]@{}; foreach ($e in $chatEnv.GetEnumerator()) { $want[$e.Key] = $e.Value }
+  $want = [ordered]@{}; foreach ($e in $chatEnv.GetEnumerator()) { $want[$e.Key] = $e.Value }; if ($script:chatTalk) { foreach ($e in $chatVoice.GetEnumerator()) { $want[$e.Key] = $e.Value } }
   if ($trusted) { foreach ($e in $chatTrusted.GetEnumerator()) { $want[$e.Key] = $e.Value } }
   $cfg = Get-ChatCfg $want; $auth = if ($trusted) { 'trusted' } else { 'password' }
   if ($have -ne $chatImg -or ($haveCfg -ne $cfg -and ($trusted -or $haveAuth -eq 'password'))) {
@@ -89,7 +125,7 @@ function Sync-ChatApp {
         if ($have -eq '' -and $haveAuth -eq '') {  # no container: look at the volume with the image just pulled
           $n = Get-ChatUsers $true
           if ($null -ne $n -and $n -gt 0) { $trusted = $false } elseif ($null -eq $n) { $trusted = $false }
-          if (-not $trusted) { $want = [ordered]@{}; foreach ($e in $chatEnv.GetEnumerator()) { $want[$e.Key] = $e.Value }; $cfg = Get-ChatCfg $want; $auth = 'password' }
+          if (-not $trusted) { $want = [ordered]@{}; foreach ($e in $chatEnv.GetEnumerator()) { $want[$e.Key] = $e.Value }; if ($script:chatTalk) { foreach ($e in $chatVoice.GetEnumerator()) { $want[$e.Key] = $e.Value } }; $cfg = Get-ChatCfg $want; $auth = 'password' }
         }
       }
       docker rm -f ct-chat 2>&1 | Out-Null
@@ -164,6 +200,7 @@ function Sync-ChatModels {
     if ($r -match 'renamed') { "chat app: 'Qwen, think harder' is now 'Qwen Thinking'" }
   } catch {}
 }
+$script:chatTalk = $false; Sync-ChatVoice
 Sync-ChatApp
 Sync-ChatModels
 $ctT['chat'] = $ctSw.Elapsed.TotalSeconds
