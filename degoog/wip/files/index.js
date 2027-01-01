@@ -6205,6 +6205,25 @@ const readPart = (part, n) => {
   flush();
   return out;
 };
+// The whole readable page for the chat app (he asks it about docs, code and articles): Quick view's rule keeps only long
+// sentences, so headings, lists and code were lost. Menus, headers, footers, side columns and forms go; headings, list
+// items, table rows and code blocks keep their shape. The fullest of the page's <article>s, else <main>, else the body.
+export const pageAll = (html) => {
+  const src = String(html || "").replace(/<!--[\s\S]*?-->|<(script|style|svg|noscript|template|iframe|select|button)\b[\s\S]*?<\/\1\s*>/gi, " ");
+  const read = (h) => {
+    const code = [];
+    return ldStrip(h.replace(/<(nav|footer|aside|form)\b[\s\S]*?<\/\1\s*>/gi, " ")
+      .replace(/<pre\b[^>]*>([\s\S]*?)<\/pre\s*>/gi, (m, c) => { code.push(attrDec(c.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "")).replace(/&nbsp;/g, " ").replace(/^\n+|\s+$/g, "")); return `<br>\u0001${code.length - 1}\u0001<br>`; })
+      .replace(/\s*\n\s*/g, " ")
+      .replace(/<h([1-6])\b[^>]*>/gi, (m, d) => `<br>${"#".repeat(+d)} `).replace(/<li\b[^>]*>/gi, "<br>- ").replace(/<\/t[dh]\s*>\s*(?=<t[dh]\b)/gi, " | ").replace(/<\/(?:p|div|h[1-6]|li|tr|table|ul|ol|dl|dt|dd|section|article|blockquote|figure)\s*>|<(?:p|div|tr|table|section|blockquote)\b[^>]*>/gi, "<br>"))
+      .replace(/^(?:#+|-)?\s*$\n?/gm, "").replace(/\u0001(\d+)\u0001/g, (m, i) => `\`\`\`\n${code[+i]}\n\`\`\``).trim();
+  };
+  const arts = [...src.matchAll(/<article\b[\s\S]*?<\/article\s*>/gi)].map((m) => read(m[0])).sort((x, y) => y.length - x.length);
+  const body = (/<body\b[^>]*>([\s\S]*)/i.exec(src) || [, src])[1];
+  for (const t of [arts[0], read((/<main\b[\s\S]*?<\/main\s*>/i.exec(src) || [""])[0]), read(body.replace(/<header\b[\s\S]*?<\/header\s*>/gi, " "))]) if (t && t.length >= 500) return t;
+  const sc = scriptText(html, 120).join("\n"), all = read(body);
+  return sc.length > all.length ? sc : all;
+};
 // Never fetch this server's own network: the bridge has no sign-in, so a quick view could otherwise be pointed at
 // the LAN. Every hop of a redirect is checked.
 const privateIp = (ip) => /^(?:127\.|10\.|0\.|169\.254\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.|::1$|::$|f[cd]|fe80|::ffff:(?:127|10|192\.168|169\.254)\.)/i.test(ip);
@@ -6226,6 +6245,7 @@ const _pub = new Lru(2000);
 let _lookup = lookup;
 export const _setLookup = (f) => { _lookup = f || lookup; _pub.clear(); };
 const _qv = new Lru(300);
+const pageOf = (html) => { const t = pageAll(html); return t ? { kind: "page", title: ldStrip((/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html) || [, ""])[1]), facts: [], lists: [], text: [t] } : null; }; // n "all": the chat app's read
 const QV_UA = { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36", "Accept-Language": "en-US,en;q=0.9" };
 // ===== Blocked sites: never fight a block, skip it and read the other results instead =====
 // A page fetch is blocked when the site refuses (401/403/429/503, after net()'s curl-impersonate retry) or answers 200
@@ -6285,7 +6305,7 @@ export const qvFor = async (u, check = publicUrl, n = 4) => {
     const bl = pageBlocked(r.status, r.text);
     hostMark(h, bl);
     if (bl) why("qv", `site blocks servers (http ${r.status})`);
-    else if (r.status === 200 && r.text) { v = qvFrom(r.text, at, n); why("qv", v ? `ok (${v.kind})` : "page has nothing to show"); }
+    else if (r.status === 200 && r.text) { v = n === "all" ? pageOf(r.text) : qvFrom(r.text, at, n); why("qv", v ? `ok (${v.kind})` : "page has nothing to show"); }
     else why("qv", r.status >= 300 && r.status < 400 ? "redirect without address" : r.status ? `page http ${r.status}` : "no answer");
     break;
   }
@@ -11022,6 +11042,16 @@ export const aiwPageText = (v) => {
   const lines = [v.title, ...(v.facts || []).map(([k, x]) => `${k}: ${x}`), ...(v.lists || []).map((l) => `${l.label ? `${l.label}: ` : ""}${(l.items || []).join("; ")}`), ...(v.text || [])];
   return lines.map((l) => String(l || "").replace(/<<<|>>>/g, " ").trim()).filter((l) => l && !/^(?:search|open)\s*:/i.test(l)).join("\n").slice(0, 3000).trim();
 };
+// the chat app opens a page through degoog too (its "external" page reader: POST {urls} -> [{page_content, metadata}]), so
+// its pages get Quick view's fetch, address check (never this network) and block memory, and the whole page's text (pageAll).
+// A page that gives nothing says so in words: an empty text made the model answer as if it had read it. 5 pages a call at most.
+export const OWUI_MAX = 24000;
+export const owuiPages = async (urls) => Promise.all((Array.isArray(urls) ? urls : []).slice(0, 5).map(async (x) => {
+  const u = String(x || ""); let v = null;
+  if (/^https?:\/\//i.test(u)) try { v = await qvFor(u, aiwUrlOk, "all"); } catch {}
+  const t = v ? v.text[0] : "";
+  return { page_content: t ? (t.length > OWUI_MAX ? `${t.slice(0, OWUI_MAX)}\n[the page goes on]` : t) : "This page could not be read (it blocks readers, needs a sign-in, or has no text). Say so; do not guess what it says.", metadata: { source: u, title: (v && v.title) || hostOf(u) || u } };
+}));
 export let AIW_OPEN_MS = 4000;
 let aiwUrlOk = publicUrl;
 // tests: ok = the address check (default publicUrl: never this server's own network), ms = the per-page limit
@@ -12949,6 +12979,12 @@ export const routes = [
     method: "get",
     path: "/owui",
     async handler(req) { return jsonOut(await owuiSearch(new URL(req.url).searchParams.get("q"))); },
+  },
+  {
+    // the chat app's page reader (Open WebUI's "external" web loader): {urls} -> [{page_content, metadata}]
+    method: "post",
+    path: "/owui-page",
+    async handler(req) { let b = {}; try { b = await req.json(); } catch {} return jsonOut(await owuiPages(b && b.urls)); },
   },
   {
     // Search time (self-check): median ms the hook added per search, the reranker's median run, the wait in use

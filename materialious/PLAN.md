@@ -53,6 +53,7 @@ SPEC.md holds his decisions; one that clashes with these is brought to him, not 
 - Skeletons on quick pages stay unseen for 0.1 s on purpose.
 - Round 2 (steps 2 and 5, rig): `odd.py` (live, upcoming, private, deleted, age, bot check, very long, nothing at all, comments off or failing, no stream), `play.py` (every key, click, tap, full screen), `end.py` (end, next, back, forward, quick clicks, reload), `live.py`. Fixed: a failed video showed only buttons on a phone, its reason was below the edge; an upcoming video's side list slid up under the top bar, its box had no shape; live videos in lists say LIVE and "watching".
   Worked as it should: seek, full screen, double tap, end, next, back, forward, three quick clicks, reload, no double sound (one video element). Not proven: internet lost in the middle (the rig had it all loaded). The app has no k, j, l or number keys; not asked for.
+- Every list slid in from the right (64 px) on every page; gone. walk.py can't see a slide (the browser doesn't count it as a shift): `slide.py` does. Seen on the PC 10:08 PM: LIVE and "watching" on real searches and in the side list, a live video plays.
 - Next: step 4 (every past change rechecked), then 6 to 8, Firefox in walk.py.
 
 ## For Alex

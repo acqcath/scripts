@@ -57,7 +57,7 @@ test("task 313: the installer sets up Open WebUI pinned, on 127.0.0.1 and the ta
   expect(val("ENABLE_WEB_SEARCH")).toBe("true");
   expect(val("WEB_SEARCH_ENGINE")).toBe("searxng");
   expect(val("SEARXNG_QUERY_URL")).toBe("http://degoog:4444/api/plugin/clean-titles/owui");
-  expect(val("ENABLE_MEMORIES")).toBe("true");
+  expect(val("ENABLE_MEMORIES")).toBe("false"); // until the memory shaped for Qwen is in (Alex 2026-12-31)
   expect(val("CODE_INTERPRETER_ENGINE")).toBe("pyodide");
   expect(JSON.parse(val("DEFAULT_MODEL_METADATA")).defaultFeatureIds).toEqual(["web_search", "code_interpreter"]);
 });
@@ -164,4 +164,58 @@ test("task 352: a container already there is remade when its settings differ (da
   expect(cfg).not.toBe("");
   expect(cfg).not.toMatch(/OPENAI_API_KEY|\$kf/);
   expect(fn).toMatch(/\$want\.GetEnumerator\(\)[^\n]*\) \+ "OPENAI_API_KEY=/);
+});
+
+// The one app (Alex 2026-12-31: "one app on anywhere", set up for him): pages open through degoog, whole, and nothing leaves.
+test("the chat app opens a page through degoog: headings, lists, tables and code kept, menus gone; a page it can't read says so", async () => {
+  const PAGES = { "https://docs.example.com/zorbel": `<html><head><title>Zorbel &amp; you</title><style>p{}</style></head><body><header>Sign in</header><nav><ul><li>Menu thing</li></ul></nav><main><h1>Zorbel</h1><p>Short line.</p><h2>Install</h2><pre><code class="x">npm i zorbel
+if (a &lt; b) {
+  <span>run</span>(&quot;x&quot;);
+}</code></pre><ul><li>fast</li><li>small, with <b>no</b> parts</li></ul><table><tr><th>Size</th><th>Price</th></tr><tr><td>6 in</td><td>$9</td></tr></table><p>${"The zorbel turns one quibble into two, every time. ".repeat(12)}</p></main><footer>Cookies</footer><script>var leak=1</script></body></html>`, "https://shut.example.com/x": "" };
+  const seen = [];
+  S.default.init({ id: "clean-titles", dir: require("fs").mkdtempSync(join(require("os").tmpdir(), "ct-owui-")), fetch: async (u) => { seen.push(String(u)); const h = PAGES[String(u)]; return new Response(h || "no", { status: h ? 200 : 403, headers: { "Content-Type": "text/html" } }); } });
+  S._setAiwRead((u) => Promise.resolve(/^https:\/\/[a-z]+\.example\.com\//.test(u)));
+  try {
+    const r = route("/owui-page");
+    expect(r && r.method).toBe("post");
+    const ask = async (b) => (await r.handler(new Request("http://l/owui-page", { method: "POST", body: b }))).json();
+    const [a, b, c] = await ask(JSON.stringify({ urls: ["https://docs.example.com/zorbel", "https://shut.example.com/x", "http://192.168.1.1/admin"] }));
+    expect(a.metadata).toEqual({ source: "https://docs.example.com/zorbel", title: "Zorbel & you" });
+    expect(a.page_content).toStartWith("# Zorbel\nShort line.\n## Install\n```\nnpm i zorbel\nif (a < b) {\n  run(\"x\");\n}\n```\n- fast\n- small, with no parts\nSize | Price\n6 in | $9\nThe zorbel turns");
+    expect(a.page_content).not.toMatch(/Menu thing|Sign in|Cookies|leak/);
+    expect(b.page_content).toContain("could not be read");
+    expect(c.page_content).toContain("could not be read");
+    expect(seen.some((u) => u.includes("192.168"))).toBe(false); // this network is never asked
+    expect(await ask("not json")).toEqual([]);
+    expect((await ask(JSON.stringify({ urls: Array(9).fill("http://192.168.1.1/") }))).length).toBe(5);
+  } finally { S._setAiwRead(); }
+});
+
+test("the one app's settings: the installer's list is the only source, pages go through degoog, charts on, unused tools off", () => {
+  expect(val("ENABLE_PERSISTENT_CONFIG")).toBe("false"); // else a changed setting never arrives (it counted only on the first start)
+  expect(val("WEB_LOADER_ENGINE")).toBe("external");
+  expect(val("EXTERNAL_WEB_LOADER_URL")).toBe("http://degoog:4444/api/plugin/clean-titles/owui-page");
+  expect(val("DEFAULT_MODELS")).toBe("qwen4");
+  for (const k of ["ENABLE_TAGS_GENERATION", "ENABLE_FOLLOW_UP_GENERATION", "ENABLE_AUTOCOMPLETE_GENERATION", "ENABLE_CALENDAR", "ENABLE_NOTES", "ENABLE_TOOLS"]) expect([k, val(k)]).toEqual([k, "false"]);
+  expect(val("ENABLE_CONTEXT_COMPACTION")).toBe("true");
+  expect(Number(val("CONTEXT_COMPACTION_TOKEN_THRESHOLD"))).toBeLessThan(65536 - 16000); // room for the longest answer
+  const t = JSON.parse(val("DEFAULT_MODEL_METADATA")).builtinTools;
+  expect(t.visualizations).toBe(true);
+  for (const k of ["tools", "models", "users", "channels", "memory", "knowledge", "canvas"]) expect([k, t[k]]).toEqual([k, false]);
+});
+
+test("nothing the chat shows can send anything out: pictures, pages and site icons are stopped by the browser", () => {
+  const libs = (ps.match(/\n\$chatLibs = '([^']+)'/) || [])[1];
+  expect(libs.split(" ")).toEqual(["https://cdn.jsdelivr.net/npm/", "https://cdnjs.cloudflare.com/ajax/libs/", "https://unpkg.com/"]);
+  const pol = (k) => Object.fromEntries((env.match(new RegExp(`\\b${k} = "([^"]*)"`)) || ["", ""])[1].split("; ").map((d) => [d.split(" ")[0], d.split(" ").slice(1).join(" ")]));
+  const app = pol("CONTENT_SECURITY_POLICY"), page = pol("IFRAME_CSP");
+  expect(app["default-src"]).toBe("'self'");
+  expect(app["img-src"]).toBe("'self' data: blob:"); // a picture link in an answer, and Google's icon service (it got every source's address)
+  expect(app["connect-src"]).toBe("'self' data: blob:");
+  expect(app["form-action"]).toBe("'self'");
+  expect(page["default-src"]).toBe("'none'");
+  expect(page["connect-src"]).toBe("'none'");
+  expect(page["img-src"]).toBe("data: blob:");
+  expect(page["form-action"]).toBe("'none'");
+  for (const p of [app, page]) for (const [k, v] of Object.entries(p)) expect([k, v]).toEqual([k, v.replace(/https?:\/\/|\*/g, "")]); // no host by hand: only $chatLibs
 });
