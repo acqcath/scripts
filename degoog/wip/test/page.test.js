@@ -2107,11 +2107,82 @@ test("pills 370: typing in the first pill searches the search with those words a
   expect(inp.getAttribute("aria-label")).toBe("Add words to this search");
   inp.value = "  opening   hours ";
   inp.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  await new Promise((r) => setTimeout(r, 30)); // task 373: the PC's model is asked first (no answer here: the words are added)
   expect(pops).toEqual([{ degoog: true, query: "qwib tower opening hours", type: "web", page: 1 }]);
   expect(new URL(win.location.href).searchParams.get("q")).toBe("qwib tower opening hours");
   expect(inp.value).toBe("");
   // nothing typed: nothing happens
   inp.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
   expect(pops.length).toBe(1);
+  expect(a.errors).toEqual([]);
+});
+
+// Task 373 (report 1798734236603: "a first pill where i can type anything and ai will try to decipher which pill i most likely
+// want or do a diff search entirely [...] images in general they should also follow the same kinda pill system"): Enter in the
+// first pill = that pill turned on, the search meant (the PC's model, /pick) or the words added (clear refinement at once; the
+// model busy or slow). Straight to the new search, no screen between. Fails up to v632 (Enter always added the words).
+const pick373 = async (q, typed, opts = {}) => {
+  const calls = [];
+  const a = await run(q, { engines: 40, calls, ...opts });
+  const { win, document } = a;
+  const pops = []; win.addEventListener("popstate", (e) => pops.push(e.state));
+  const inp = document.querySelector(".ct-mean .ct-mean-in");
+  inp.value = typed;
+  const t0 = Date.now();
+  inp.dispatchEvent(new win.KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+  const between = [];
+  for (let i = 0; i < 150 && !pops.length; i++) { await new Promise((r) => setTimeout(r, 10)); if (!pops.length && document.querySelector("#results-list .skeleton-results, #results-list .skeleton-image-grid")) between.push(i); }
+  return { ...a, pops, calls: calls.filter((c) => c.route === "pick"), wait: Date.now() - t0, between, inp };
+};
+const alts373 = [{ label: "Python", desc: "general-purpose programming language" }, { label: "Python", desc: "genus of reptiles" }, { label: "Pythonidae", desc: "family of snakes" }];
+const res373 = Array.from({ length: 8 }, (_, i) => ({ title: `Python tutorial ${i}`, url: `https://site${i}.com/python-${i}`, snippet: "Learn the programming language step by step.", sources: ["bing"] }));
+test("task 373: words that mean a pill turn that pill on, as if tapped", async () => {
+  let body = null;
+  const a = await pick373("python", "the reptile", { res: res373, bridge: { kp: { data: { kp: { alts: alts373 } }, delay: 5 }, pick: { data: (b) => { body = b; return { k: "p", i: 1 }; }, delay: 20 } } });
+  expect(body.q).toBe("python");
+  expect(body.t).toBe("the reptile");
+  expect(body.p.map((x) => x[0])).toEqual(["general-purpose programming language", "genus of reptiles", "family of snakes"]);
+  expect(a.pops).toEqual([{ degoog: true, query: "python genus of reptiles", type: "web", page: 1 }]);
+  expect(a.between).toEqual([]); // the old results stay until the new search starts: one step, no screen of its own
+  const row = a.document.querySelector(".ct-mean");
+  expect(row.querySelector(".ct-mean-cur").textContent).toBe("genus of reptiles");
+  expect(a.inp.value).toBe("");
+  expect(a.errors).toEqual([]);
+});
+test("task 373: a wholly new search (or a typo) runs the search the model wrote out", async () => {
+  const a = await pick373("python", "wheather paris", { res: res373, bridge: { kp: { data: { kp: { alts: alts373 } }, delay: 5 }, pick: { data: { k: "q", q: "weather paris" }, delay: 20 } } });
+  expect(a.pops).toEqual([{ degoog: true, query: "weather paris", type: "web", page: 1 }]);
+  expect(a.between).toEqual([]);
+  expect(a.errors).toEqual([]);
+});
+test("task 373: a clear refinement goes through at once, without the model", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Sourdough bread for beginners ${i}`, url: `https://b${i}.example.com/`, snippet: "A sourdough bread recipe for beginners.", sources: ["bing"] }));
+  const a = await pick373("sourdough bread", "beginners", { res, bridge: { pick: { data: { k: "q", q: "wrong" }, delay: 5 } } });
+  expect(a.calls.length).toBe(0);
+  expect(a.pops).toEqual([{ degoog: true, query: "sourdough bread beginners", type: "web", page: 1 }]);
+  expect(a.wait).toBeLessThan(40);
+  // a number too
+  const b = await pick373("sourdough bread", "2026", { res, bridge: { pick: { data: { k: "q", q: "wrong" }, delay: 5 } } });
+  expect(b.calls.length).toBe(0);
+  expect(b.pops[0].query).toBe("sourdough bread 2026");
+});
+test("task 373: the model busy or slow (over 0.7 s): the words are added to the search", async () => {
+  for (const pick of [{ data: { k: "add", ms: 700 }, delay: 5 }, { data: { k: "q", q: "too late" }, delay: 1400 }, undefined]) {
+    const a = await pick373("python", "the reptile", { res: res373, bridge: { kp: { data: { kp: { alts: alts373 } }, delay: 5 }, ...(pick ? { pick } : {}) } });
+    expect(a.pops).toEqual([{ degoog: true, query: "python the reptile", type: "web", page: 1 }]);
+    expect(a.wait).toBeLessThan(1100);
+    await new Promise((r) => setTimeout(r, pick && pick.delay > 1000 ? 600 : 0));
+    expect(a.pops.length).toBe(1); // the late answer changes nothing
+  }
+});
+test("task 373: Images has the same row, the pill to type in first, with the same rules", async () => {
+  const res = Array.from({ length: 6 }, (_, i) => ({ title: `Python snake photo ${i}`, url: `https://img${i}.example.com/p.jpg`, thumbnail: `https://img${i}.example.com/t.jpg` }));
+  const a = await pick373("python", "the reptile", { type: "images", res, bridge: { kp: { data: { kp: { alts: alts373 } }, delay: 5 }, pick: { data: (b) => ({ k: "p", i: b.p.findIndex((x) => x[0] === "genus of reptiles") }), delay: 20 } } });
+  const row = a.document.querySelector("#results-main > .ct-mean");
+  expect(row && row.firstElementChild.classList.contains("ct-mean-in")).toBe(true);
+  expect(a.calls.length).toBe(1);
+  expect(a.pops).toEqual([{ degoog: true, query: "python genus of reptiles", type: "images", page: 1 }]);
+  const b = await pick373("python", "flowers", { type: "images", res, bridge: { kp: { data: { kp: { alts: alts373 } }, delay: 5 }, pick: { data: { k: "q", q: "flowers" }, delay: 20 } } });
+  expect(b.pops).toEqual([{ degoog: true, query: "flowers", type: "images", page: 1 }]);
   expect(a.errors).toEqual([]);
 });

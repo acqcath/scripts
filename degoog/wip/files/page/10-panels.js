@@ -111,6 +111,35 @@ const MEAN_KEY = "ct-mean";
 // (what is typed is added to the search on screen), then the meanings, then the searches people type next (CT.nextPills).
 // One input per page, moved from row to row, so typing in it while results land is never lost.
 let meanIn = null;
+// Task 373 (report 1798734236603: "type anything and ai will try to decipher which pill i most likely want or do a diff
+// search entirely"): Enter = one of three, straight to its results (no screen between: the page waits on the typed words,
+// nothing drawn): a pill it means (turned on as if tapped), the search it means (the PC's model, server /pick), or the
+// words added to the search (clear refinements at once by CT.pickPlain; the model busy or slow, over PICK_WAIT).
+const PICK_WAIT = 900; // the server's own 0.7 s for the model + the trip
+let pickRun = 0;
+const meanPick = async (i, v) => {
+  const q = curQ(), row = i.closest(".ct-mean");
+  const els = row ? [...row.children].filter((x) => x !== i && x.classList.contains("ct-mean-a")) : [];
+  const pills = els.map((x) => ({ text: (x.textContent || "").trim(), q: x.href ? new URL(x.href, location.href).searchParams.get("q") || "" : q, next: x.classList.contains("ct-mean-nx"), cur: x.classList.contains("ct-mean-cur") }));
+  const list = document.getElementById("results-list");
+  const texts = list ? [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((x) => x.style.display !== "none").map((x) => x.textContent || "") : [];
+  const me = ++pickRun;
+  let a = CT.pickPlain(q, v, texts, pills);
+  if (!a) {
+    i.readOnly = true;
+    let t;
+    a = await Promise.race([bridge("pick", {}, JSON.stringify({ q, t: v, p: pills.map((p) => [p.text, p.q]) })).catch(() => null), new Promise((r) => { t = setTimeout(() => r(null), PICK_WAIT); })]);
+    clearTimeout(t);
+    i.readOnly = false;
+    if (me !== pickRun || curQ() !== q) return; // another search started meanwhile: that one wins
+  }
+  i.value = "";
+  i.blur();
+  const el = a && a.k === "p" ? els[a.i] : null;
+  if (el) { if (el.href) el.click(); return; } // the current pill: already on
+  const to = goTo(a && a.k === "q" && typeof a.q === "string" && a.q.trim() ? a.q.trim() : `${q} ${v}`);
+  if (!goSearch(to)) location.href = to;
+};
 const meanInput = () => {
   if (meanIn) return meanIn;
   const i = mk("input", "ct-mean-a ct-mean-in");
@@ -120,11 +149,8 @@ const meanInput = () => {
     if (e.key !== "Enter" || e.isComposing) return;
     const v = i.value.trim().replace(/\s+/g, " ");
     e.preventDefault();
-    if (!v) return;
-    const to = goTo(`${curQ()} ${v}`);
-    i.value = "";
-    i.blur();
-    if (!goSearch(to)) location.href = to;
+    if (!v || i.readOnly) return;
+    meanPick(i, v).catch(() => {});
   });
   return (meanIn = i);
 };

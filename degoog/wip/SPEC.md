@@ -123,6 +123,12 @@ No reason = remove it or find the right value; counts follow what is actually wo
 "i feele like the mercury thing can just default to first meaning if all are popular. and thing for all meanings should just be gone."
 - ONLY a sideways-scrolling pill row right under the tabs, above any box, on every tab; never inside the box or anywhere else.
   Same order and same pill on every tab, and a pill stays on across tabs, reloads and devices.
+- Task 373 (report 1798734236603 in full: "type anything and ai will try to decipher which pill i most likely want or do a diff search
+  entirely [...] images in general they should also follow the same kinda pill system"): what is typed in the first pill goes to the
+  PC's own model with the search and the pills on screen; it answers with one of them (turned on as if tapped) or the search he means,
+  written out in full. Nothing else and no text is shown. Plain words that clearly narrow the search (a number, or words 2+ shown results
+  hold together while no meaning pill is on the row) go through without it. The model busy or slow (over 0.7 s) = the words are added
+  to the search, as 370 did. One press from typing to the new results, no screen between. Images has the same row with the same rules.
 - Task 370 (Alex's reports 1798734236603 "a first pill to type in" and 1798734078823 "pills on everything"): every search has the row,
   on every tab, one-meaning searches too. First a pill to type in (what is typed is added to the search); then the meanings, where there
   are several, by the rules below; then what people really search next (the suggestion engines' searches that start with his search,
