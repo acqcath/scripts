@@ -817,3 +817,4 @@
 {"t":1798832535337,"k":"end","id":"push-retry","h":"ed38acf714","cost":0.0839,"turns":7,"refused":[],"did":"I changed nothing. The fix has to go in degoog/runner.js (its end paths and the push retry) and degoog/autoupdate-job.ps1 (the job's Wake-At). A task may not edit those two files or test/runner.test.js without a `system: yes` line.","more":[],"say":[],"out":"needs","why":"Add `system: yes` to this task's header (push-retry) and run it again, so the task may edit runner.js, autoupdate-job.ps1 and test/runner.test.js.","worked":true,"min":2.4,"est":60}
 {"t":1798832572352,"k":"start","id":"podman-restart","h":"6a9abd8c8f","m":"sonnet"}
 {"t":1798832754219,"k":"end","id":"podman-restart","h":"6a9abd8c8f","out":"done","did":"RESULT: degoog is up","cost":0,"turns":0,"min":3,"est":12}
+{"t":1798832758830,"k":"start","id":"362.2","h":"320fea5ef9","m":"sonnet","auto":1,"fu":"362"}
