@@ -230,11 +230,37 @@ const readPart = (part, n) => {
 // The whole readable page for the chat app (he asks it about docs, code and articles): Quick view's rule keeps only long
 // sentences, so headings, lists and code were lost. Menus, headers, footers, side columns and forms go; headings, list
 // items, table rows and code blocks keep their shape. The fullest of the page's <article>s, else <main>, else the body.
+// A menu is a block that is nearly all short links with nothing else said: the site's role="navigation" blocks, language
+// lists, a sidebar table of contents. One rule for all: a list (or table) of 4+ items of which 80% are a short link alone
+// goes; a link with its own words beside it (a reading list with notes) stays.
+const ROLE_RE = /<([a-z][a-z0-9]*)\b[^>]*\srole=["']?(?:navigation|banner|contentinfo|complementary|search|menu|menubar)\b[^>]*>/i;
+const cutRoles = (h) => {
+  for (let m; (m = ROLE_RE.exec(h));) {
+    const re = new RegExp(`<(/?)${m[1].toLowerCase()}\\b[^>]*>`, "gi");
+    re.lastIndex = m.index + m[0].length;
+    let depth = 1, end = h.length, x;
+    while ((x = re.exec(h))) { if (x[1]) { if (!--depth) { end = re.lastIndex; break; } } else if (!/\/>$/.test(x[0])) depth++; }
+    h = h.slice(0, m.index) + " " + h.slice(end);
+  }
+  return h;
+};
+const LISTTAG = /<\/?(?:ul|ol)k?\b[^>]*>/gi;
+const linkOnly = (t) => {
+  const text = pText(t.replace(LISTTAG, " ")), links = [...t.matchAll(/<a\b[^>]*>([\s\S]*?)<\/a\s*>/gi)].map((a) => pText(a[1])).join("");
+  return text.length <= 60 && links.length >= text.replace(/[\s|·•»›>\/–-]/g, "").length * 0.8;
+};
+const isMenu = (parts) => { const p = parts.filter((x) => pText(x.replace(LISTTAG, " ")).length); return p.length >= 4 && p.filter(linkOnly).length >= p.length * 0.8; };
+const cutMenus = (h) => {
+  const LIST = /<(ul|ol)\b([^>]*)>((?:(?!<\/?(?:ul|ol)\b)[\s\S])*)<\/\1\s*>/i;
+  for (let i = 0; i < 2000 && LIST.test(h); i++) h = h.replace(LIST, (m, t, a, b) => isMenu(b.split(/<li\b/i).slice(1)) ? " " : `<${t}k${a}>${b}</${t}k>`);
+  h = h.replace(/<(ul|ol)k\b/gi, "<$1").replace(/<\/(ul|ol)k>/gi, "</$1>");
+  return h.replace(/<table\b[\s\S]*?<\/table\s*>/gi, (m) => { const c = [...m.matchAll(CELL_RE)].map((x) => x[1]); return c.length >= 6 && isMenu(c) ? " " : m; });
+};
 export const pageAll = (html) => {
-  const src = String(html || "").replace(/<!--[\s\S]*?-->|<(script|style|svg|noscript|template|iframe|select|button)\b[\s\S]*?<\/\1\s*>/gi, " ");
+  const src = cutRoles(String(html || "")).replace(/<!--[\s\S]*?-->|<(script|style|svg|noscript|template|iframe|select|button)\b[\s\S]*?<\/\1\s*>/gi, " ");
   const read = (h) => {
     const code = [];
-    return ldStrip(h.replace(/<(nav|footer|aside|form)\b[\s\S]*?<\/\1\s*>/gi, " ")
+    return ldStrip(cutMenus(h).replace(/<(nav|footer|aside|form)\b[\s\S]*?<\/\1\s*>/gi, " ")
       .replace(/<pre\b[^>]*>([\s\S]*?)<\/pre\s*>/gi, (m, c) => { code.push(attrDec(c.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "")).replace(/&nbsp;/g, " ").replace(/^\n+|\s+$/g, "")); return `<br>\u0001${code.length - 1}\u0001<br>`; })
       .replace(/\s*\n\s*/g, " ")
       .replace(/<h([1-6])\b[^>]*>/gi, (m, d) => `<br>${"#".repeat(+d)} `).replace(/<li\b[^>]*>/gi, "<br>- ").replace(/<\/t[dh]\s*>\s*(?=<t[dh]\b)/gi, " | ").replace(/<\/(?:p|div|h[1-6]|li|tr|table|ul|ol|dl|dt|dd|section|article|blockquote|figure)\s*>|<(?:p|div|tr|table|section|blockquote)\b[^>]*>/gi, "<br>"))
@@ -242,7 +268,8 @@ export const pageAll = (html) => {
   };
   const arts = [...src.matchAll(/<article\b[\s\S]*?<\/article\s*>/gi)].map((m) => read(m[0])).sort((x, y) => y.length - x.length);
   const body = (/<body\b[^>]*>([\s\S]*)/i.exec(src) || [, src])[1];
-  for (const t of [arts[0], read((/<main\b[\s\S]*?<\/main\s*>/i.exec(src) || [""])[0]), read(body.replace(/<header\b[\s\S]*?<\/header\s*>/gi, " "))]) if (t && t.length >= 500) return t;
+  const cand = [arts[0], read((/<main\b[\s\S]*?<\/main\s*>/i.exec(src) || [""])[0]), read(body.replace(/<header\b[\s\S]*?<\/header\s*>/gi, " "))];
+  for (let i = 0; i < 3; i++) if (cand[i] && cand[i].length >= 500) return cand.slice(i + 1).reduce((a, t) => t && t.length > a.length * 3 ? t : a, cand[i]); // a lone card inside a big page (rtings: 1,232 letters) gives way to the page
   const sc = scriptText(html, 120).join("\n"), all = read(body);
   return sc.length > all.length ? sc : all;
 };
