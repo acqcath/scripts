@@ -734,3 +734,4 @@
 {"t":1798768202272,"k":"start","id":"r20261231.2","h":"8b98c7c495","m":"sonnet","auto":1,"fu":"r20261231"}
 {"t":1798769829348,"k":"end","id":"r20261231.2","h":"8b98c7c495","cost":0.428,"turns":37,"refused":[],"did":"Startpage's block page (\"Startpage Blocked\" or /sp/captcha-block) is now reported as \"blocked\" instead of a parse error. The fix is in files/server/18-meta.js and is built into files/index.js, which the first commit had left out.","more":[],"say":[],"see":"Run the status feed after Startpage is refused. Its eng line should say blocked, not \"a page without parseable results\".","out":"done","v":"v625","pr":1425,"worked":true,"auto":1,"fu":"r20261231","min":27.1,"est":60}
 {"t":1798769833342,"k":"pc","id":"pc","busy":false,"ver":"v625"}
+{"t":1798769833342,"k":"start","id":"358.1","h":"b58be97c3c","m":"sonnet","auto":1,"fu":"358"}
