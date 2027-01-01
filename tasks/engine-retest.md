@@ -1,0 +1,8 @@
+title: find: is Basalt v0.12.0 faster here once it has enough memory, and can it have that without buying RAM
+area: ai
+min: 90
+after: oneapp-coding
+---
+found/318.md measured v0.12.0 at 214-219 tok/s against 224-234 on v0.11.0, but with 2.0 GB of the model on the SSD and 0.9 GB of free commit: maybe short of memory, not slower. Its changelog (docs/changelog/0.12.0.md) says this model is about 7% faster on a card that holds every expert, that DFlash 2 drafting works better on nearly full 16 GB cards (#5094, measured on a 5070 Ti), and it fixes an attention bug on long contexts (#5202) and a Windows stop (#4161).
+With 318's harness (runner/scratch318), v0.11.0 and v0.12.0 by turns, three runs each, in the quiet hours and never while he uses the PC or plays: (1) say why v0.12.0 takes more memory (its own start log: what goes to card, RAM and file); (2) try what gives it room without hurting anything: its memory settings (ram reserve, checkpoint pool, file cache), a fresh start of the engine, a page file already grown; (3) look at why WSL's VM holds 7.8 GB of commit with a 4 GB cap (found/oneapp-quick.md) and whether that can be given back. Nothing that needs admin rights or a restart is done, only named. degoog and the chat app stay up, except for the engine's own restarts. At the end the PC is exactly as it was, unless v0.12.0 clearly wins on speed with no more on the SSD and the same right answers: then ship it as the usual version change with its test.
+Done when: speed, GB on the SSD, free commit and right answers for both versions under the same memory are in the result, with one verdict.
