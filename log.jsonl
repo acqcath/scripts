@@ -808,3 +808,4 @@
 {"t":1798828769597,"k":"pc","id":"pc","busy":false,"ver":"v643"}
 {"t":1798828769597,"k":"start","id":"oneapp-export","h":"9ec59453b1","m":"sonnet"}
 {"t":1798828795697,"k":"end","id":"oneapp-export","h":"9ec59453b1","out":"done","did":"NO EXPORT: 1 zips in Downloads, none holds conversations. Nothing was made.","cost":0,"turns":0,"min":0.4,"est":8}
+{"t":1798828802337,"k":"start","id":"oneapp-trace","h":"0d61a01c0b","m":"sonnet"}
