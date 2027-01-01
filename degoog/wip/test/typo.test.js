@@ -134,3 +134,29 @@ test("typo task 319: the engines start without waiting for the typo check, a typ
     expect((await S.interceptor.intercept("teh news", {})).query).toBe("the news");
   } finally { S._typoSug(null); _typoSet(null); }
 });
+
+// Task 375: a search the typo check rewrote gets the suggestions of the rewritten words (the pills' next searches),
+// with one added request, and the results never wait for it
+test("task 375: a rewritten search gets pills for the rewritten words, without delaying the results", async () => {
+  const S = await import("../files/index.js");
+  _typoSet(W, P);
+  const asked = [];
+  let lag = 0;
+  const sug = { "teh news": ["the news", "the news today"], "the news": ["the news today", "the news live", "the news app"] };
+  S._typoSug((q) => { asked.push(q); return lag ? new Promise((ok) => setTimeout(() => ok(sug[q] || []), lag)) : sug[q] || []; });
+  try {
+    const r = { results: [] };
+    await S.fixWith(r, "teh news", { type: "web" });
+    expect(r.ctFix.j.fix).toBe("the news");
+    expect(r.ctFix.j.nx).toEqual(["the news today", "the news live", "the news app"]);
+    // a slow lookup for the rewritten words: the results go out at the wait limit, not after it
+    S._typoSug((q) => { asked.push(q); return q === "the news" ? new Promise((ok) => setTimeout(() => ok(sug[q]), 1500)) : sug[q] || []; });
+    const r2 = { results: [] }, t = Date.now();
+    await S.fixWith(r2, "teh news", { type: "web" });
+    const ms = Date.now() - t;
+    console.log("task 375 added wait ms", ms);
+    expect(ms).toBeLessThan(600);
+    expect(r2.ctFix.j.fix).toBe("the news");
+    expect(r2.ctFix.j.nx).toEqual([]);
+  } finally { S._typoSug(null); _typoSet(null); }
+});
