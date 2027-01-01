@@ -1,0 +1,1 @@
+I tested on made-up pages only, not on the real docs.python.org, Wikipedia, Stanford or rtings pages. The 24,000-letter cut is unchanged; the fix only stops menus from using up that room. The rtings fix is a guess: it now takes the whole page when it is over 3 times longer than the first article block.
