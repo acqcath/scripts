@@ -1,8 +1,8 @@
-// clean-titles bridge client (task 141, audit M22): ONE copy of "ask the plugin's bridge, decode its html" for every
+// clean-titles bridge client (audit M22): ONE copy of "ask the plugin's bridge, decode its html" for every
 // caller outside degoog's page. The installer puts it in the plugin folder, so the PC job runs it in place
 // (`docker exec <c> bun /app/data/plugins/clean-titles/bridge.js flags prompt=1`: no write/copy/delete round trips,
 // was ct-flags.js and ct-status.js) and live-test's ct-live.js / the self-check require() it.
-//   bun bridge.js <route> [query string]   -> stdout: the route's answer (its JSON), or {"ok":false,"err","why"}
+// bun bridge.js <route> [query string] -> stdout: the route's answer (its JSON), or {"ok":false,"err","why"}
 // No " or \ in arguments: Windows PowerShell mangles those, so callers URL-encode (why=<encoded text>).
 const PORT = process.env.DEGOOG_PORT || 4444;
 // degoog may escape quotes too: every entity it can produce

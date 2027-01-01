@@ -1,6 +1,6 @@
 // ----- page/09l-snippet.js: snippet formats (facts, info card, fit, more, fact taps, swipe) + the ✦ AI switch -----
 // The card's own text: the plain line (nosnip), or the facts about the thing searched (info: Wikipedia / song /
-// product / repo facts, or the AI's at-a-glance card) drawn in the format that fits the search (v188, the design
+// product / repo facts, or the AI's at-a-glance card) drawn in the format that fits the search (the design
 // canvas "degoog snippet formats"). Every piece is a .ct-snip-s, in priority order: snipFit hides whole pieces from the
 // end (the picture before any of them), never one cut in half; a tap opens the rest in place.
 const glHead = (a) => {
@@ -11,13 +11,13 @@ const glHead = (a) => {
   if (a.what) head.append(mk("span", "ct-tb-mut", ` · ${a.what}`));
   return head;
 };
-// v210 (NEXT task 13a2, Alex: "all of the snippets look ugly as hell"): facts are one aligned list (labels in one
+// (NEXT task 13a2, Alex: "all of the snippets look ugly as hell"): facts are one aligned list (labels in one
 // column, values in the next; every device), labels start with a capital, and a filler word the model left at the
 // start of a value goes ("price currently $129" -> "Price $129")
 const glVal = (v) => String(v || "").replace(/^(?:currently|presently|right now|now|as of now|today)[:,]?\s+(?=\S)/i, "");
 const glKV = (facts) => {
   const g = mk("div", "ct-tb-kv");
-  // v282 (task 42, D1): the row the search asks for is highlighted, in its own place (the first such row only)
+  // (D1): the row the search asks for is highlighted, in its own place (the first such row only)
   const q = curQ();
   let lit = false;
   facts.forEach((f) => { const k = String(f.k).trim(), v = glVal(f.v), c = mk("div", "ct-snip-s ct-tb-f"); c.append(mk("span", "ct-info-k", `${k.charAt(0).toUpperCase()}${k.slice(1)} `), mk("b", "", v)); c.title = `${k}: ${v}`; if (Array.isArray(f.u) && f.u.length) c.dataset.u = f.u.join(" "); if (!lit && CT.askedField(q, k)) { lit = true; c.classList.add("ct-tb-asked"); } g.append(c); });
@@ -30,7 +30,7 @@ const glCmd = (cmd) => {
   r.append(b);
   return r;
 };
-// The closing summary only when it says something the facts don't (v210, Alex: "the summary sentence just repeats the
+// The closing summary only when it says something the facts don't (Alex: "the summary sentence just repeats the
 // three facts"): most of its words already in the name/facts = left out. Never the Wikipedia article's own paragraph
 // (SPEC.md: no quote, the card's facts are the answer; snipBody passes no text for kind "kp").
 const SUM_STOP = new Set("the and for with from that this are was were has have its it's into than then their there also which who what when where about over more most very can will been being such other".split(" "));
@@ -45,9 +45,9 @@ const glSumNew = (t, facts, name) => {
 const glSum = (t, facts, name) => (t && (!facts || glSumNew(t, facts, name)) ? mk("div", "ct-snip-s ct-tb-sum", t.split(/(?<=[.!?])\s+/).slice(0, 3).join(" ")) : null);
 const snipBody = (tx, a) => {
   tx.replaceChildren();
-  if (a.kind !== "info") { tx.append(mk("span", "ct-snip-s", `${a.value}${a.detail ? `. ${a.detail}` : ""}`)); return; } // no facts and no AI: the plain line (v187: never a quoted sentence)
+  if (a.kind !== "info") { tx.append(mk("span", "ct-snip-s", `${a.value}${a.detail ? `. ${a.detail}` : ""}`)); return; } // no facts and no AI: the plain line (never a quoted sentence)
   const g = a.gl || {}, f = g.format || "entity", facts = (a.facts || []).slice(0, 8), put = (...xs) => xs.forEach((x) => x && tx.append(x));
-  // v231 (Round 2 rule 3, "the images are largely unnecessary"): infoTop passes no picture, the space goes to facts
+  // (Round 2 rule 3, "the images are largely unnecessary"): infoTop passes no picture, the space goes to facts
   if (a.pic) { const im = mk("img", "ct-tb-pic"); im.src = a.pic; im.alt = ""; im.loading = "lazy"; im.decoding = "async"; im.onerror = () => { im.remove(); snipFit(tx); }; tx.append(im); }
   const muted = (t) => mk("div", "ct-snip-s ct-tb-mut", t);
   // entity, recipe, place, software, other (and Wikipedia / product / repo cards): name · type, the direct answer or
@@ -62,10 +62,10 @@ const snipBody = (tx, a) => {
 // A glance card's data as the top box (page/10 kpPass / productPass): it takes the snippet's place, or the AI spot's,
 // in place (same size, so nothing moves even when product data lands after paint). An answer that isn't a snippet
 // (math, units, a score...) keeps the spot: false, and the caller draws the card in the list as before.
-// Task 39 (Alex: "couldnt u just make it so the behavior is consistent that way it doesnt even need to cache"): the top
+// (Alex: "couldnt u just make it so the behavior is consistent that way it doesnt even need to cache"): the top
 // box is a pure function of what has arrived, never of the order it arrived in. Sources have a fixed rank (a checked
 // Wikipedia card over product / repo facts over the AI's facts); a card only ever gives way to a higher rank, never to
-// a later arrival of the same or a lower one. The v229 browser memo (it froze a wrong first answer for 12 h) is gone.
+// a later arrival of the same or a lower one.
 // The one place that turns an answer into its box (principle: one thing, one way). An answer keeps its box: degoog empties the
 // area over the results once more while it draws them, and the box used to be built again there, the facts card in the old plain
 // look (every facts search flashed one box, then showed another 12-60 px shorter; measured 2026-12-31).
@@ -75,14 +75,14 @@ const BOX_RANK = { kp: 3, prod: 2, ai: 1 };
 const infoTop = (g, kind, tapped) => {
   const top = document.getElementById("at-a-glance");
   if (!top || !g || !g.name) return false;
-  g = CT.glanceClean(g); // v231 (Round 2 rule 2): no fact the name line already says
-  // task 85 (Round 5): film Watch icons from the page's results (CT.svcLinks)
+  g = CT.glanceClean(g); // (Round 2 rule 2): no fact the name line already says
+  // (Round 5): film Watch icons from the page's results (CT.svcLinks)
   if (g.kind === "film") {
     const res = [...document.querySelectorAll("#results-list .result-item")].filter((el) => el.style.display !== "none").slice(0, 20).map((el) => { const t = el.querySelector("a.result-title"); return { url: (t && t.href) || "", title: (t && t.textContent) || "", fav: (el.querySelector("img.result-favicon") || {}).src || "" }; });
     const svc = CT.svcLinks(g.kind, g.name, res, ((g.facts || []).find((f) => f.k === "Artist") || {}).v);
     if (svc.length) g = { ...g, svc };
   }
-  if (!tapped && cmdShown(top)) return false; // task 49: a command card on screen keeps the box
+  if (!tapped && cmdShown(top)) return false; // a command card on screen keeps the box
   const kids = [...top.children], cur = kids.find((x) => x.classList.contains("ct-ans"));
   if (cur && !["nosnip", "info"].includes(cur.dataset.kind)) return false;
   // the AI's at-a-glance facts never replace Wikipedia / product / repo facts (those are checked data)
@@ -94,13 +94,13 @@ const infoTop = (g, kind, tapped) => {
   let lines = 0;
   if (!tapped && spot && spot.dataset.seen) { const t = spot.querySelector(".ct-snip"); lines = Number(spot.dataset.lines) || (t && Math.round(t.clientHeight / 24)) || SLOT_LINES; }
   const a = { kind: "info", from: kind, label: g.label || (g.src && g.src.t ? `From ${g.src.t}` : "About"), name: g.name, what: g.what || "", facts: g.facts || [], x: g.x || "", link: g.link || "", gl: g.gl || null, pic: "", href: (g.src && g.src.u) || (g.act && g.act.u) || "", title: g.act && g.act.t ? `${g.act.t} ↗` : "", g };
-  // task 221: every other wiki kind gets one look, facts always showing (factCard), drawn in the same pass or on a tap
-  const fresh = !tapped && drawnFor !== searchId(), fc = !!CT.factKind(g); // task 228: late data too (same card, in the room already on screen)
+  // every other wiki kind gets one look, facts always showing (factCard), drawn in the same pass or on a tap
+  const fresh = !tapped && drawnFor !== searchId(), fc = !!CT.factKind(g); // late data too (same card, in the room already on screen)
   const card = boxFor(a);
   kids.forEach((x) => { if (x.classList.contains("ct-ans") || x.classList.contains("ct-ai")) x.remove(); });
   ansVal = a; aiVal = false;
   if (!fc) setLines(card, lines);
-  // task 228: late data takes the height of the box it replaces, so nothing seen moves (what doesn't fit scrolls inside it: task 229, every fact and the follow-up field stay reachable)
+  // late data takes the height of the box it replaces, so nothing seen moves (what doesn't fit scrolls inside it: task 229, every fact and the follow-up field stay reachable)
   const room = fc && !fresh && !tapped && spot && spot.dataset.seen ? Math.round(spot.getBoundingClientRect().height) : 0;
   top.style.display = ""; top.prepend(card);
   if (room > 0) { card.style.height = `${room}px`; card.style.overflowX = "hidden"; card.style.overflowY = "auto"; }
@@ -110,16 +110,16 @@ const infoTop = (g, kind, tapped) => {
   return true;
 };
 const snipFit = (tx) => {
-  tx.querySelectorAll(".ct-tb-more, .ct-tb-spare").forEach((x) => x.remove()); // v296: spare lines are re-laid each fit
+  tx.querySelectorAll(".ct-tb-more, .ct-tb-spare").forEach((x) => x.remove()); // spare lines are re-laid each fit
   const ss = [...tx.querySelectorAll(".ct-snip-s")], pic = tx.querySelector(".ct-tb-pic"), box = tx.closest(".ct-ans");
   const over = () => tx.scrollHeight > tx.clientHeight + 1;
   tx.classList.remove("ct-clamp");
-  // v212 (SPEC.md The card, long names): the name wraps to 2 lines; still too long = "· kind" goes first
+  // (SPEC.md The card, long names): the name wraps to 2 lines; still too long = "· kind" goes first
   const hd = tx.querySelector(".ct-tb-h"), kd = hd && hd.querySelector(".ct-tb-mut");
   if (kd) { kd.hidden = false; if (hd.scrollHeight > hd.clientHeight + 1) kd.hidden = true; }
   ss.forEach((x) => { x.hidden = false; if (x.style.webkitLineClamp) { x.classList.remove("ct-tb-clamp"); x.style.webkitLineClamp = ""; } });
   if (pic) { pic.hidden = false; pic.style.width = pic.style.height = ""; }
-  // v188: the picture never costs a fact: it goes first when anything doesn't fit beside it
+  // the picture never costs a fact: it goes first when anything doesn't fit beside it
   if (pic && over()) pic.hidden = true;
   let cut = 0;
   for (let k = ss.length - 1; k > 0 && over(); k--) { ss[k].hidden = true; cut++; }
@@ -130,18 +130,18 @@ const snipFit = (tx) => {
     for (let n = 3; n >= 1; n--) { last.style.webkitLineClamp = String(n); if (!over()) break; if (n === 1) { last.hidden = true; last.classList.remove("ct-tb-clamp"); last.style.webkitLineClamp = ""; } }
   }
   if (over()) tx.classList.add("ct-clamp"); // one long sentence: "…" at the end of the last line
-  // v222: beside a short card the picture shrinks to the text's height (under 48 px it goes): no blank under the text
+  // beside a short card the picture shrinks to the text's height (under 48 px it goes): no blank under the text
   if (pic && !pic.hidden) {
     const end = Math.max(0, ...ss.filter((x) => !x.hidden && x.getClientRects().length).map((x) => x.getBoundingClientRect().bottom));
     const p = pic.getBoundingClientRect(), room = Math.floor(end - p.top);
     if (end && p.height && room < p.height) { if (room >= 48) pic.style.width = pic.style.height = `${room}px`; else pic.hidden = true; }
   }
-  // v191: a fact value cut with "…" inside its cell is something hidden too (a tap opens it, wrapped in its cell)
+  // a fact value cut with "…" inside its cell is something hidden too (a tap opens it, wrapped in its cell)
   const trunc = [...tx.querySelectorAll(".ct-tb-f > b, .ct-tb-f > .ct-info-k")].some((x) => !x.closest("[hidden]") && x.scrollWidth > x.clientWidth + 1);
   if (box) box.classList.toggle("ct-snip-more", !!(cut || trunc || tx.classList.contains("ct-clamp") || (pic && pic.hidden)));
   if (!cut && !trunc && !over()) snipMore(tx, box);
 };
-// v296 (task 72, SPEC.md The card, spare lines; Alex ⚑ 1796889660859 ideas (1)+(2)): whole lines
+// (SPEC.md The card, spare lines; Alex ⚑ 1796889660859 ideas (1)+(2)): whole lines
 // the card leaves empty hold the next facts people ask about the thing, each WITH its answer ("Written by Paul
 // McCartney"), no tap needed. From the card's own data (server KP_SPARE: same item, same fetch), never a new request.
 // A line shows only when it adds something the card doesn't say (new label, value not in the name line, rows or the
@@ -187,7 +187,7 @@ const snipMore = (tx, box) => {
   while (put.length && tx.scrollHeight > tx.clientHeight + 1) put.pop().remove();
   if (!kv && !put.length) wrap.remove();
 };
-// v212 (SPEC.md The card: taps): tap a fact = the result it came from (the first shown result whose title or text
+// (SPEC.md The card: taps): tap a fact = the result it came from (the first shown result whose title or text
 // carries the value, else all its words) scrolls into view and lights up.
 // Nothing found = the tap does what it did (opens the card).
 const litNorm = (t) => CT.txtFold(t).replace(/[^\p{L}\p{N}.%$€£]+/gu, " ").trim();
@@ -200,7 +200,7 @@ const litFind = (v) => {
   if (!hit.length && ws.length) hit = rows.filter((r, i) => ws.every((w) => txt[i].includes(w)));
   return hit.slice(0, 1);
 };
-// task 41 (Round 2 rule 13): a fact that knows its source pages (data-u, product cards) lights exactly those results
+// (Round 2 rule 13): a fact that knows its source pages (data-u, product cards) lights exactly those results
 const litKey = (u) => { try { const x = new URL(u); return `${x.hostname.replace(/^www\./, "")}${x.pathname.replace(/\/+$/, "")}${x.search}`.toLowerCase(); } catch { return ""; } };
 const litUrls = (us) => {
   const want = new Set(String(us || "").split(" ").map(litKey).filter(Boolean));
@@ -245,8 +245,8 @@ document.addEventListener("touchend", (e) => {
   if (at < 0 || !nx || nx.tagName !== "A") return;
   swDone = true; nx.scrollIntoView({ block: "nearest", inline: "center" }); nx.click();
 }, { passive: true });
-// A search with no card: the box is the AI answer itself (v282, task 42: the same streamed box as the AI spot, with
-// its "✦ AI answer" heading from the first paint, task 220). There is no way back to facts or a snippet (task 220).
+// A search with no card: the box is the AI answer itself (the same streamed box as the AI spot, with
+// its "✦ AI answer" heading from the first paint). There is no way back to facts or a snippet.
 const aiOpen = (box) => {
   box.classList.remove("ct-snip-open", "ct-snip-load", "ct-gl-wait");
   setLines(box, 0);

@@ -1,4 +1,4 @@
-// ----- answers/12-chance.js: coin flip, dice, random number (task 148): the intent only; the page draws the result -----
+// ----- answers/12-chance.js: coin flip, dice, random number: the intent only; the page draws the result -----
 // Same intent pass as the weather card: exact wording only ("flip a coin", "roll 2d6", "random number between 1 and 50"),
 // never a topic ("dice" the company, "random" the band). answer() stays pure: the roll is drawn once by the card
 // (page/09p-chance.js, crypto random) and kept on it, so the same search never shows two results.

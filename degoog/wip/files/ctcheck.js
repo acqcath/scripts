@@ -7,7 +7,7 @@ const DIR = "/app/data/plugins/clean-titles";
 const rows = [];
 const row = (name, ok, note = "") => rows.push([name, ok === true ? "PASS" : ok === false ? "FAIL" : String(ok), note]);
 const parse = (code) => { try { new Bun.Transpiler({ loader: "js" }).transformSync(code); return true; } catch { return false; } };
-// task 141 (audit M22): the bridge client the installer just put in the plugin folder (one copy of the call + decode)
+// (audit M22): the bridge client the installer just put in the plugin folder (one copy of the call + decode)
 const B = (() => { try { return require(`${DIR}/bridge.js`); } catch { return null; } })();
 const bridge = async (route, params = {}, body) => {
   const qs = new URLSearchParams(params);
@@ -22,7 +22,7 @@ const sleep = (n) => new Promise((r) => setTimeout(r, n));
 const part = (fn) => { const rs = []; const rw = (name, ok, note = "") => rs.push([name, ok === true ? "PASS" : ok === false ? "FAIL" : String(ok), note]);
   return fn(rw, rs).then(() => rs, (e) => [...rs, ["Self-check part", "FAIL", String(e && e.message || e).slice(0, 120)]]); };
 
-// task 299: wait until ct-vision's /health says ready ({ok, embed set}); polls every `step` ms for at most `max` ms.
+// wait until ct-vision's /health says ready ({ok, embed set}); polls every `step` ms for at most `max` ms.
 // ask() returns the /health json (or throws). -> {ok, h, waited, why}
 async function visionReady(ask, wait, max, step) {
   let waited = 0, why = "no answer";
@@ -35,7 +35,7 @@ async function visionReady(ask, wait, max, step) {
 }
 
 (async () => {
-  // task 141 (AUDIT 12: the self-check was 60 of an install's 74 s, every step one after another): four parts run at
+  // (AUDIT 12: the self-check was 60 of an install's 74 s, every step one after another): four parts run at
   // once, each with its own rows, printed in this order. A keeps the bridge/Wikidata checks one at a time (no bursts),
   // C the searches and engines, B/D only wait for files the server fills after start.
   const A = part(async (row, rows) => {
@@ -100,8 +100,7 @@ async function visionReady(ask, wait, max, step) {
       ["Facts (Wikidata) height", () => bridge("wd", { f: "height", s: "eiffel tower" }), (j) => j && j.d && Array.isArray(j.d.v) && j.d.v.length > 0],
       ["CMU course card (CMU Courses API)", () => bridge("cmu", { id: "15-213" }), (j) => j && j.c && j.c.course && j.c.course.name && j.c.fces.length > 0 && j.c.fces.some((r) => Number(r.hrsPerWeek) > 0 && Number(r.rating[7]) > 0 && Number(r.rating[8]) > 0)],
       ["Sports scores (ESPN) + logos via image proxy", () => bridge("sports", { q: "steelers" }), (j) => j && j.g && j.g.away && j.g.home && j.g.away.abbr && j.g.home.abbr && (j.g.away.logo || j.g.home.logo) && [j.g.away.logo, j.g.home.logo].every((l) => !l || /\/api\/proxy\/image\?/.test(l))],
-      // task 354: the card's photo went with task 348's cut (it failed every check since v601); a person and a band, kinds
-      // the card keeps, get their type and facts live
+      // a person and a band, kinds the card keeps, get their type and facts live
       ["Knowledge panel (Wikidata + Wikipedia) person", () => bridge("kp", { q: "taylor swift" }), (j) => j && j.kp && j.kp.type === "person" && j.kp.facts.length > 0 && j.kp.extract],
       ["Knowledge panel (Wikidata + Wikipedia) band", () => bridge("kp", { q: "radiohead" }), (j) => j && j.kp && j.kp.type === "band" && j.kp.facts.length > 0 && j.kp.extract],
       ["Other meanings (Wikidata)", () => bridge("kp", { q: "python" }), (j) => j && j.kp && Array.isArray(j.kp.alts) && j.kp.alts.length >= 2],
@@ -112,7 +111,7 @@ async function visionReady(ask, wait, max, step) {
     ];
     // One at a time (Wikidata asks for no parallel bursts), and a FAIL says why (the server's reason for that kind)
     const KIND = { wd: "wd", kp: "kp", sports: "sports", qv: "qv" };
-    // Task 139 (g): an upstream that says it is busy (Wikidata's cirrussearch-too-busy-error, http 429/503, "rate limit") is not
+    // (g): an upstream that says it is busy (Wikidata's cirrussearch-too-busy-error, http 429/503, "rate limit") is not
     // degoog broken: retry once after a pause, then SKIP with the reason instead of FAIL.
     const BUSY = /too[- ]busy|\b429\b|\b503\b|rate.?limit|too many requests|maxlag|overloaded/i;
     const why = async (k) => { if (!KIND[k]) return ""; const w = await bridge("why"); return (w.j && w.j.why && w.j.why[KIND[k]]) || ""; };
@@ -196,7 +195,7 @@ async function visionReady(ask, wait, max, step) {
       const [a, b] = await Promise.all([tryTwice(UA || STOCK), ask(STOCK)]);
       const which = !UA ? "none installed" : UA === STOCK ? "stock" : /acqcath\/scripts/.test(UA) ? "contact-URL" : /degoog-clean-titles/.test(UA) ? "ours" : "other";
       rows.push([`Wikipedia API via WARP (engine's agent: ${which})`, a.ok ? "PASS" : "FAIL", `${a.s}; stock agent: ${b.s}`]);
-      // Task 139 (d): the Wikipedia engine reads NONE every run while this API row passes. Its own code, called here
+      // (d): the Wikipedia engine reads NONE every run while this API row passes. Its own code, called here
       // directly (plain fetch, no degoog in between): results + what each answer was (http, type, first bytes). Results
       // here but NONE above = degoog's side (its engine id, transport or cache), not Wikipedia; none here = the reply says why.
       try {
@@ -213,7 +212,7 @@ async function visionReady(ask, wait, max, step) {
         }
       } catch (e) { rows.push(["Wikipedia engine's own code, direct", "SKIP", String(e && e.message || e).slice(0, 120)]); }
     }
-    // Text models (ct-vision next to degoog: /rank + /embed). task 299: right after a restart it answers late, so wait for
+    // Text models (ct-vision next to degoog: /rank + /embed). right after a restart it answers late, so wait for
     // /health to say ready (at most 2 min), then check once; never ready = FAIL with the reason.
     {
       const V = "http://ct-vision:8077";
@@ -263,7 +262,7 @@ async function visionReady(ask, wait, max, step) {
       safe = Object.entries(st).filter(([k, v]) => /-engine$/.test(k) && v && typeof v.safeSearch === "string" && v.safeSearch !== "off").map(([k]) => k.replace(/^degoog-org-official-extensions-/, "").replace(/-engine$/, ""));
     } catch {}
     row("Safe Search off on all engines", safe.length === 0, safe.length ? `still on: ${safe.join(", ")}` : "");
-    // task 146: the built-in plugins our cards cover stay switched off (degoog's own toggle value, disabled "true");
+    // the built-in plugins our cards cover stay switched off (degoog's own toggle value, disabled "true");
     // Math is a store plugin, found by its folder's id
     {
       const BI = ["uuid-command", "ip-command", "speedtest-command", "help-command", "math-slot"];

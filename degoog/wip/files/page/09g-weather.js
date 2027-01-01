@@ -1,5 +1,5 @@
 // ----- page/09g-weather.js: weather card -----
-// ===== Weather card (Round 5 5.1.2, task 85; SPEC.md Category cards, Alex 2026-12-10: flat card, value size, hourly strip) =====
+// ===== Weather card (Round 5 5.1.2; SPEC.md Category cards, Alex 2026-12-10: flat card, value size, hourly strip) =====
 // Head: the place in title size, source + time at the right. Value row: condition icon, the temperature in value size
 // (its unit is a button: °F/°C, kept per device), condition + feels like, today's high/low at the right. One line only
 // when rain or snow matters in the next 12 h. Hourly strip (PC 12 x 2 h, phone 8 x 3 h: both drawn, CSS picks), then
@@ -17,7 +17,7 @@ const WXI = {
 };
 const wxIco = (k, cls) => { const s = mk("span", `ct-wx-i ${cls}`); s.innerHTML = WXI[k] || WXI.cloud; s.setAttribute("aria-hidden", "true"); return s; };
 const wxF = () => { try { const v = localStorage.getItem("ct-wx-unit"); if (v === "F" || v === "C") return v === "F"; } catch {} return CT.wxFahr(navigator.language); };
-const wxVal = (w) => { const a = CT.wxAnswer(w, { f: wxF() }); if (a) a.raw = w; return a && !CT.cardUseful(a, curQ(), { off: liveOff }) ? a : null; }; // task 240: old or missing data = no card
+const wxVal = (w) => { const a = CT.wxAnswer(w, { f: wxF() }); if (a) a.raw = w; return a && !CT.cardUseful(a, curQ(), { off: liveOff }) ? a : null; }; // old or missing data = no card
 const wxBody = (box, label, a) => {
   box._wx = a;
   label.classList.add("ct-wx-head");
@@ -28,7 +28,7 @@ const wxBody = (box, label, a) => {
   const t = mk("span", "ct-wx-t", a.value.replace(/°$/, "")); // "41" + the "°F" button
   const u = mk("button", "ct-wx-unit", `°${a.unit}`); u.type = "button"; u.setAttribute("aria-label", `Show in °${a.unit === "F" ? "C" : "F"}`);
   const left = mk("div", "ct-wx-l"); left.append(t, u);
-  const mid = mk("div", "ct-wx-m"); mid.append(mk("div", "ct-wx-cond", a.cond)); // task 349: today's high and low are in the week's Today row, not here too
+  const mid = mk("div", "ct-wx-m"); mid.append(mk("div", "ct-wx-cond", a.cond)); // today's high and low are in the week's Today row, not here too
   now.append(wxIco(a.icon, "ct-wx-big"), left, mid);
   box.append(now);
   if (a.line) box.append(mk("div", "ct-wx-line", a.line));

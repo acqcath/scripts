@@ -1,4 +1,4 @@
-// ----- server/05-dict.js: dictionary card data (Round 5 5.1.9, task 85): the word -> Wiktionary, cached forever -----
+// ----- server/05-dict.js: dictionary card data (Round 5 5.1.9): the word -> Wiktionary, cached forever -----
 // SPEC.md Category cards 9 + the 2026-12-07 rule (only on a search that asks about the word: core dictAsk + answers
 // dictQuery decide that on the page; only the word comes here). Meanings + examples from Wiktionary's REST
 // definitions (no key); IPA, the audio file's name and synonyms from the same page's English wikitext (the REST

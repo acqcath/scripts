@@ -1,9 +1,9 @@
 // ----- answers/09-meaning.js: meaning switcher, images row, !deepl, the one local answer, People also ask -----
-// ----- Meaning switcher (spec 9, v105): the search's words name several things (Wikidata items with exactly that
+// ----- Meaning switcher (spec 9): the search's words name several things (Wikidata items with exactly that
 // name and an English Wikipedia article, server/03 kpFor `alts`) -> one row of chips, each a search for one meaning.
 // The meaning the results are about is marked as the one you're on: when the page's results cover it and no other.
 // Mixed results: nothing marked. Never filters, reorders or learns: a chip is your tap to a new search, and after a
-// switch the row stays (sessionStorage, page/10); v232: no "All" pill, the first pill is the plain search (meaningRow).
+// switch the row stays (sessionStorage, page/10); no "All" pill, the first pill is the plain search (meaningRow).
 // No counts or cutoffs: every meaning Wikidata names goes in, in Wikidata's order (its relevance).
 const MEAN_STOP = new Set("a an and are as at be by for from in into is it its of on or the to with about after also american british known like main more most other over part such than that their them then there these they this used uses using very were what when where which while within without world".split(" "));
 const meanFold = (w) => w.replace(/(?<=\p{L}{3}[^s])s$/u, ""); // plurals: snakes = snake
@@ -26,7 +26,7 @@ export const chipText = (a) => {
   }
   return t;
 };
-// ms (v194): each meaning's share of this search's top results by meaning vectors (server/08 meanScores: every top
+// ms: each meaning's share of this search's top results by meaning vectors (server/08 meanScores: every top
 // result goes to the meaning its /embed vector is closest to; Wikipedia's primary topic adds one prior count), {id:
 // share}. With it the chips are ordered by share and the one holding most of the results is marked; without it
 // (ct-vision's /embed down) the old word-coverage rule (cov) decides.
@@ -56,16 +56,16 @@ export const meaningSwitch = (q, alts, texts, ms) => {
     chips.push({ text: t, q: nq, cur: i === cur, title: `${a.label}: ${a.desc}`, id: a.id || "", cov: cov[i], prim: prim(a), ...(a.of ? { of: a.of } : {}), ...(scored ? { sc: sc[i] } : {}) });
   });
   if (scored) chips.sort((x, y) => y.sc - x.sc);
-  // task 344.7: a pill only for a meaning with at least one result clearly about it (share > 0, server/08 meanSort); the
+  // a pill only for a meaning with at least one result clearly about it (share > 0, server/08 meanSort); the
   // row keeps two so a name with Other results still has its Other pill
   const held = scored ? chips.filter((c, i) => c.sc > 0 || i < 2) : chips;
   return held.length >= 2 ? held : null;
 };
-// ⚑ 1797665350225 / task 158: which pill each result belongs to is server/08 meanNear (vectors with measured margins);
+// ⚑ 1797665350225 / which pill each result belongs to is server/08 meanNear (vectors with measured margins);
 // server/11 meanDrop filters every pill's search by it. The page's part is the Other pill (meanOther below).
 // M2b (in-tab context, nothing stored): is `q` a re-search of `prev` in other words? One's content words all inside
 // the other's ("python sort list" -> "sort a list in python descending"), and not the same words (the same search
-// again is a back/reload/repeat: its snippet stays, v155). Exact and data-free; works with ct-vision down.
+// again is a back/reload/repeat: its snippet stays). Exact and data-free; works with ct-vision down.
 export const sameMeaning = (q, prev) => {
   const a = meanWords(q), b = meanWords(prev);
   if (!a.size || !b.size) return false;
@@ -73,26 +73,26 @@ export const sameMeaning = (q, prev) => {
   const [s, l] = a.size <= b.size ? [a, b] : [b, a];
   return [...s].every((x) => l.has(x));
 };
-// v232 (SPEC.md Meanings): the one meanings row, the same on every tab. No "All" pill: the first meaning (most of
+// (SPEC.md Meanings): the one meanings row, the same on every tab. No "All" pill: the first meaning (most of
 // the top results by share sc, else word coverage; ties = Wikipedia's primary topic, then Wikidata's order) is the plain
 // search and is on by default; every other pill is the whole search with its qualifier ("mercury planet"). `q` = the
 // search on screen: its pill is marked; a search that is none of the row's pills gets no row (null).
-// task 44 ⚑ 1796760979162: what the search box shows after a pill tap: the typed words, "" when q isn't another pill's
+// what the search box shows after a pill tap: the typed words, "" when q isn't another pill's
 export const meaningTyped = (chips, base, q) => {
   const row = meaningRow(chips, base, q), b = String(base || "").trim();
   return row && String(q || "").trim().toLowerCase() !== b.toLowerCase() ? b : "";
 };
-// task 158: the last pill holds what fits none of the meanings ("<name> Other": server/11 meanPillOf); added only when
+// the last pill holds what fits none of the meanings ("<name> Other": server/11 meanPillOf); added only when
 // the plain search's results held some (kp.oth, server/11 meanDrop). Never first: share -1 sorts it last in meaningRow.
 export const MEAN_OTHER_TEXT = "Other";
 export const meanOther = (chips, oth) => (!Array.isArray(chips) || !(oth > 0) || chips.some((c) => c.other) ? chips
   : [...chips, { text: MEAN_OTHER_TEXT, q: "", other: true, title: "Results about none of these meanings", id: "", cov: -1, ...(chips.every((c) => typeof c.sc === "number") ? { sc: -1 } : {}) }]);
-// task 213 (Alex: a card for every search of a kind): the first meaning holds the results when it has most of them
+// (Alex: a card for every search of a kind): the first meaning holds the results when it has most of them
 // (sc > 1/2) or leads the rest clearly (a third of them, 1.5x the runner-up: "iceland" splits between the country and
 // the shop chain, "kyoto" between the city and the protocol, and the country / city still has most results)
 export const meanLead = (chips, best) => {
   if (!best || typeof best.sc !== "number") return false;
-  // task 227: a country and its own main island (server/03 islandOf: `of`) are one meaning in this vote
+  // a country and its own main island (server/03 islandOf: `of`) are one meaning in this vote
   const one = (c) => c.text === best.text || (!!best.id && (c.of === best.id || (!!best.of && (c.id === best.of || c.of === best.of))));
   const cs = (chips || []).filter((c) => typeof c.sc === "number" && !c.other);
   const sc = Math.max(best.sc, cs.filter(one).reduce((x, c) => x + c.sc, 0));
@@ -131,7 +131,7 @@ export const deeplUrl = (q) => {
 };
 
 // ----- The one local answer for a search, or null. CMU course numbers are left to the CMU card (network). -----
-// Task 349 (Alex: "why so much of the same info"): a box says each thing once. A line under the value that only
+// (Alex: "why so much of the same info"): a box says each thing once. A line under the value that only
 // says the answer again ("15% of 80 = 12" under 12, "0xFF = 255" under 0xFF) keeps the part that shows how it was read;
 // a year the head already names ("Ramadan 2027") isn't written again in the value. What a tap copies stays whole.
 const ansOnce = (r) => {

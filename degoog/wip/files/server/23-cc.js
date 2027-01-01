@@ -1,10 +1,10 @@
-// ----- server/23-cc.js: reply counts for forum rows (task 167; Alex 2026-12-22 "comment counts on every forum row") -----
+// ----- server/23-cc.js: reply counts for forum rows (Alex 2026-12-22 "comment counts on every forum row") -----
 // The page asks AFTER the rows are drawn (route /cc), so no search waits; a row with no count shows nothing (never 0).
 // Sources, each the site's own public API, batched where the API allows, cached 12 h (a failure 10 min, memoPut):
-//   Stack Exchange  api.stackexchange.com/2.3/questions/{id;id;..}?site=  -> answer_count (one call per site, 100 ids)
-//   Hacker News     hacker-news.firebaseio.com/v0/item/{id}.json            -> descendants
-//   Discourse       <host>/t/{id}.json                                      -> posts_count - 1 (the first post is the topic)
-//   Lemmy           <host>/api/v3/post?id={id}                              -> post_view.counts.comments
+// Stack Exchange api.stackexchange.com/2.3/questions/{id;id;..}?site= -> answer_count (one call per site, 100 ids)
+// Hacker News hacker-news.firebaseio.com/v0/item/{id}.json -> descendants
+// Discourse <host>/t/{id}.json -> posts_count - 1 (the first post is the topic)
+// Lemmy <host>/api/v3/post?id={id} -> post_view.counts.comments
 // Reddit is never called (its logged-out .json answers 403 since May 2026): its count comes only from what a search
 // engine's own result carries (core commentCut / commentAny, read by the page).
 // Status `cc` (public feed: site kinds and engine names only, never an address): rows = per kind [rows, with a count]
@@ -62,7 +62,7 @@ const ccOne = async (k) => {
   }
   const r = await net(url, { accept: "application/json", timeout: CC_WAIT, max: 400_000, redirect: "manual" });
   const j = r.status === 200 ? ccJson(r.text) : null, n = j ? pick(j) : null;
-  if (n == null) { // the reason a count is missing, for the feed (task 262)
+  if (n == null) { // the reason a count is missing, for the feed
     const a = CCX[k.kind] || (CCX[k.kind] = []);
     a.push({ s: r.status, h: String(r.text || "").replace(/https?:\/\/\S+/g, "<url>").replace(/\s+/g, " ").slice(0, 200), j: !!j });
     if (a.length > 3) a.shift();
@@ -99,7 +99,7 @@ export const ccFor = async (urls, have = []) => {
   return out;
 };
 
-// Probe (task 167 part 1): which engines' Reddit results carry a comment count anywhere, and where. Read at the results
+// Probe (part 1): which engines' Reddit results carry a comment count anywhere, and where. Read at the results
 // hook from every text field of the result (degoog keeps one engine's snippet per result: `source`).
 const CC_COUNT = /(\d[\d,.]*[kKmM]?)\+?\s+(?:comments?|replies|reply)\b/i;
 export const ccProbe = (result) => {

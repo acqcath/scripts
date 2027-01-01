@@ -9,17 +9,16 @@ const cmuQ = (q) => { const m = /^(\d{2})-?(\d{3})\b/.exec(String(q || "").trim(
 const TYPE_WORDS = /\b(?:pdf|paper|reddit|docs|documentation|recipe|github|lab|lecture|slides|video|videos|youtube|wiki|wikipedia)\b/i;
 const aiWanted = (q) => {
   if (!AI_ON.on || !q || q.startsWith("!")) return false;
-  // Every Web search gets the spot at the top (v140, the user: something is always there, the AI answer when nothing
+  // Every Web search gets the spot at the top (the user: something is always there, the AI answer when nothing
   // else fills it: the glance card, an answer or a featured snippet take its place, in the same pass)
   return !bangFor(q);
 };
-// The AI spot (task 132): our own streamed AI answer box (.ct-aiw, the same one a search with no card gets: /aiw
+// The AI spot: our own streamed AI answer box (.ct-aiw, the same one a search with no card gets: /aiw
 // long poll, sentences checked against the results, no citations or source marks, Show more, follow-up field),
 // reserved at its final size (core aiSize) in the pass that clears the area, before the results; it starts asking
 // once the results are on the page (the model answers from them). ai-summary's own panel (switched off by safeoff.js;
 // if switched on again) is never shown: no 12 s wait for it, no hiding when it errs, no 1.5 s hug of its text.
-// (M4's shaped answers, steps / table / timeline / chart in the older fixed spot, were cut in task 244.)
-// v222 (task 29, Alex: "why does the snippet format allow blank space"; SPEC.md Size and loading): the top box is as
+// (Alex: "why does the snippet format allow blank space"; SPEC.md Size and loading): the top box is as
 // tall as what it holds and no taller. Only while an answer is still coming does it keep a slot.
 const SLOT_LINES = 4;
 const setLines = (box, n) => { if (n) { box.dataset.lines = String(n); box.style.setProperty("--ct-lines", String(n)); } else { delete box.dataset.lines; box.style.removeProperty("--ct-lines"); } };
@@ -32,7 +31,7 @@ const topRes = (n) => [...document.querySelectorAll("#results-list .result-item"
 const aiBox = () => {
   const box = mk("div", "ct-ai");
   box.dataset.mode = "aiw";
-  box.setAttribute("role", "region"); box.setAttribute("aria-label", "AI answer"); seen(box); // its heading is the answer box's own (aiwHead, task 220)
+  box.setAttribute("role", "region"); box.setAttribute("aria-label", "AI answer"); seen(box); // its heading is the answer box's own (aiwHead)
   return box;
 };
 const aiPass = (g, key) => {

@@ -8,7 +8,7 @@ const flagsFile = () => `${DIR}/flags.json`, issueFile = () => `${DIR}/update-is
 // The installer's last "install timing (s)" line (written by ../install.ps1 after its self-check), shown in status and reports
 const installTiming = () => { try { return fs.readFileSync(`${DIR}/install-timing.txt`, "utf8").trim().slice(0, 300); } catch { return ""; } };
 let FLAGS = null;
-// One-time re-send (NEXT task 47): reports marked sent but not fixed count as unsent again, once per token, so the PC
+// One-time re-send: reports marked sent but not fixed count as unsent again, once per token, so the PC
 // sends them to the current reports session (2026-12-09: sends since the Claude account switch went to the old
 // account's reports chat, which nobody reads). A new token = one more re-send; told/fixed reports stay handled.
 export const FLAG_RESEND = "2026-12-09-account";
@@ -38,21 +38,21 @@ export const issueCut = (text, max = 3000) => {
   return (cut ? `${out.join("\n")}\n(${cut} more lines cut)` : out.join("\n")).slice(0, max);
 };
 // Waiting = not sent yet. A report a release already fixed (in CT_FIXED) was handled whatever the job marked: never
-// waiting (v104: 6 fixed reports stayed "waiting" forever because the job's sent mark never landed)
-// Task 153: only Fix now reports are sent to Claude. One saved with Fix now unchecked (cats ["brainstorm"]) waits for
+// waiting (6 fixed reports stayed "waiting" forever because the job's sent mark never landed)
+// only Fix now reports are sent to Claude. One saved with Fix now unchecked (cats ["brainstorm"]) waits for
 // the control chat instead (flagBrainstorm -> the status feed's `bs`, shown in the dg chat), no Claude run.
 export const flagParked = (f) => { const c = (f && f.cats) || []; return c.includes("brainstorm") && !c.includes("fix"); };
 const flagOpen = () => readFlags().list.filter((f) => !f.handed && !flagParked(f) && !(typeof CT_FIXED === "object" && CT_FIXED[String(f.id)]));
 // When the PC job last asked for the prompt and last marked a send, so live-test shows where sending stops
-const FLAG_JOB = { prompt: 0, sent: 0, why: "", whyAt: 0, pchars: 0, cost: null, chars: 0 }; // cost/chars: the last good send (USD from claude -p, prompt chars; NEXT task 6) // why: the PC job's last reason a send failed (v106)
+const FLAG_JOB = { prompt: 0, sent: 0, why: "", whyAt: 0, pchars: 0, cost: null, chars: 0 }; // cost/chars: the last good send (USD from claude -p, prompt chars) // why: the PC job's last reason a send failed
 // The ⚑ chips' ids (same list as core.js FLAG_CATS, which draws them: test/flag.test.js checks they agree)
-// task 153: no longer drawn as chips: the box's "Fix now" checkbox sends ["fix"] when checked, ["brainstorm"] (= waits for
+// no longer drawn as chips: the box's "Fix now" checkbox sends ["fix"] when checked, ["brainstorm"] (= waits for
 // the control chat) when not; the ids stay so stored reports and stale pages keep working
 export const FLAG_CATS = [["brainstorm", "Brainstorm"], ["fix", "Fix now"]];
 // One value, kept as a one-item list so stored reports keep one shape (old reports may hold both: readers print what is there).
 // A stale page that still sends both, or none (the old "none = fix now"), counts as Fix now.
 export const flagCats = (a) => { const v = (Array.isArray(a) ? a : []).map(String); return [v.includes("fix") || (Array.isArray(a) && !v.includes("brainstorm")) ? "fix" : v.includes("brainstorm") ? "brainstorm" : null].filter(Boolean); };
-// Task 153: what kind of problem (the box's optional pill, core.js FLAG_KINDS) decides what the report carries:
+// what kind of problem (the box's optional pill, core.js FLAG_KINDS) decides what the report carries:
 // looks = pictures + layout snapshots, results = the result list + why-notes (no pictures), loading = timings, event log,
 // errors; none (or a stale page that sends none) = everything, as before. Applied to the stored report (rec) in place.
 export const flagKind = (k) => (FLAG_KINDS.some((x) => x[0] === k) ? k : "");
@@ -71,7 +71,7 @@ export const flagKindTrim = (rec, kind) => {
 export const flagBrainstorm = (list, fixed, now = Date.now(), n = 6) => (list || [])
   .filter((f) => flagParked(f) && !f.handed && !f.told && !(fixed && fixed[String(f.id)]) && now - (+f.t || 0) < 30 * 864e5)
   .slice(-n).reverse().map((f) => ({ id: f.id, ...(f.kind ? { kind: f.kind } : {}), note: String(f.note || "").replace(/\s+/g, " ").trim().slice(0, 300) }));
-// Task 100: the page's own why-notes (ctx.why: search rewrite, AI spot decision, scored count, card data) kept as small JSON
+// the page's own why-notes (ctx.why: search rewrite, AI spot decision, scored count, card data) kept as small JSON
 const flagWhyClean = (w) => { try { const j = JSON.parse(JSON.stringify(w && typeof w === "object" ? w : {}).slice(0, 1500)); return Object.keys(j).length ? j : undefined; } catch { return undefined; } };
 // The server's why-log (WHY: why the last lookup of each kind came back as it did) copied into the report when it is saved
 export const flagSrvWhy = (W) => Object.fromEntries(Object.entries(W && typeof W === "object" ? W : {}).slice(0, 40).map(([k, v]) => [String(k).slice(0, 20), String(v === undefined ? "" : typeof v === "string" ? v : JSON.stringify(v)).slice(0, 200)]));
@@ -97,7 +97,7 @@ export const flagSnapClean = (a) => (Array.isArray(a) ? a : []).slice(0, 2).filt
   return { state: String(x.state || "").slice(0, 10), view: String(x.view || "").slice(0, 120), ua: String(x.ua || "").slice(0, 160), gap: Number.isFinite(+x.gap) && x.gap !== null ? Math.round(+x.gap) : null,
     bugs: strs(x.bugs, 30, 200), errors: strs(x.errors, 10, 200), shifts: strs(x.shifts, 8, 300), items: strs(x.items, 160, 140) };
 });
-// The interaction log from the page (v111, page/06 recPush): {at, base: {vv, sc}, ev: [[ms, kind, ...]]}, kinds and
+// The interaction log from the page (page/06 recPush): {at, base: {vv, sc}, ev: [[ms, kind, ...]]}, kinds and
 // fields checked, numbers rounded, text clipped, repeats dropped (changes only), capped at the last 300 entries
 const LOG_K = { vv: "nn", sc: "n", f: "s", b: "s", d: "nnss", c: "s", m: "snn", x: "nsnn", e: "s" };
 export const flagLogClean = (g) => {
@@ -115,18 +115,18 @@ export const flagLogClean = (g) => {
   for (const k of ["vv", "sc"]) if (g.base && Array.isArray(g.base[k])) base[k] = g.base[k].slice(0, 2).map(n);
   return { at: Math.max(0, Math.min(60000, Math.round(+g.at || 0))), base, ev: out.slice(-300) };
 };
-// The prompt the PC job sends into the reports session (on stdin, kept under 30,000 characters (v184): snippets and the
+// The prompt the PC job sends into the reports session (on stdin, kept under 30,000 characters: snippets and the
 // older reports' snapshot item lists are dropped first, then the oldest waiting flags; the newest flag always stays)
 // flagPick also returns the ids of the flags that went in, so only those are marked sent (the rest stay waiting
 // and go in the next send)
-// v184 (the user: "concise yet extensive and efficient with tokens"): nothing the page sent is dropped from the newest
+// (the user: "concise yet extensive and efficient with tokens"): nothing the page sent is dropped from the newest
 // report, only repeats: the open-box snapshot carries just the items that differ from the closed one (`itemsNew`; the
 // rest = same as closed), addresses lose https://, www. and tracking parameters, a result already in `page` keeps
 // only its address and AI score in `top`, empty/zero context fields go, times are to the minute. 30,000-character cap
 // (was 60,000): older reports lose items, page and snippets first, the newest always stays whole.
 const flagUrl = (u) => String(u || "").replace(/^https?:\/\/(?:www\.)?/, "").replace(/([?&])(?:utm_\w+|fbclid|gclid|msclkid|ref|ref_src|si)=[^&#]*&?/g, "$1").replace(/[?&]$/, "");
 export const flagPick = (flags, issue, max = 30000) => {
-  // Kept short (v110: the whole prompt is read on every send): what to do is in the runner's REPORT text, the report data is
+  // Kept short (the whole prompt is read on every send): what to do is in the runner's REPORT text, the report data is
   // compacted (no logo letters, device line once, empty lists and page-load timings dropped, snippets only when the
   // report is about which results came, cut to 160 characters)
   const head = "degoog clean-titles ⚑ reports (searches stay out of the repo).\n"
@@ -153,9 +153,9 @@ export const flagPick = (flags, issue, max = 30000) => {
     o.snap = (f.snap || []).map((x, k, a) => snapC(x, k, full, k ? a[0] : null));
     o.top = (f.top || []).map((r) => topC(r, inPage, snip && rel));
     if (page.length) o.page = page;
-    // the interaction log (v111): the newest report's only (replay it with test/headless/replay.cjs)
+    // the interaction log: the newest report's only (replay it with test/headless/replay.cjs)
     if (f.log && f.log.ev && f.log.ev.length && i === fl.length - 1) o.log = f.log; return o; }), ...(issue ? { updateIssue: issue } : {}) });
-  // the newest flag stays whole JSON: if even it is over max, drop its optional parts one by one before any cut (audit SA16)
+  // the newest flag stays whole JSON: if even it is over max, drop its optional parts one by one before any cut
   const trim = (s) => { if (s.length <= max) return s; const i = s.indexOf("{"); if (i < 0) return s.slice(0, max);
     let o; try { o = JSON.parse(s.slice(i)); } catch { return s.slice(0, max); }
     const steps = [(f) => delete f.log, (f) => (f.snap || []).forEach((x) => { delete x.items; delete x.itemsNew; }), (f) => delete f.page, (f) => delete f.top, (f) => delete f.snap];
@@ -195,5 +195,5 @@ export const fixedNews = (list, fixed, now = Date.now()) => {
 };
 // A report is cleared from the server once it was handled and that release is installed (told above), so recorded
 // searches don't pile up; still waiting, or sent but not handled yet, stays
-// (task 153: a brainstorm report nobody took up goes after 30 days, the same time it leaves the feed)
+// (a brainstorm report nobody took up goes after 30 days, the same time it leaves the feed)
 export const flagPrune = (list, now = Date.now()) => (list || []).filter((f) => !f.told && !(flagParked(f) && now - (+f.t || 0) >= 30 * 864e5));

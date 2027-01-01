@@ -55,7 +55,7 @@ const HOLIDAYS = {
   "fathers day": [(y) => nthWeekday(y, 5, 0, 3), "Father's Day"], "father's day": [(y) => nthWeekday(y, 5, 0, 3), "Father's Day"],
   "labor day": [(y) => nthWeekday(y, 8, 1, 1), "Labor Day"], "memorial day": [(y) => { const d = new Date(y, 5, 0); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d; }, "Memorial Day"],
 };
-// Task 324: the small month calendar under a date answer (page/09c calBody): the day the answer lands on, and the span
+// the small month calendar under a date answer (page/09c calBody): the day the answer lands on, and the span
 // from today when the answer counts days. Local ISO days, never UTC (toISOString would shift a day west of Greenwich).
 const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const calOf = (d, from) => (from && dayDiff(from, d) ? { d: isoDay(d), from: isoDay(day0(from)) } : { d: isoDay(d) });
@@ -75,7 +75,7 @@ export const dateMath = (q, nowMs = Date.now()) => {
   const now = new Date(nowMs);
   const s = String(q).trim().toLowerCase().replace(/\s+/g, " ").replace(/[?!.]$/, "").replace(/^how many /, "");
   let m;
-  // task 240: today's date
+  // today's date
   if (/^(?:what(?:'s| is) (?:the |todays |today's )?date(?: today| now)?|whats (?:the )?date(?: today)?|what day is (?:it|today)(?: today)?|todays date|today's date|date today)$/.test(s))
     return { kind: "date", label: "Today", value: now.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" }), detail: "", copy: now.toLocaleDateString("en-CA"), cal: calOf(now) };
   // "days until christmas", "days till dec 25", "weeks until 2027-01-01"
@@ -110,7 +110,7 @@ export const dateMath = (q, nowMs = Date.now()) => {
     if (isNaN(d)) return null;
     return { kind: "date", label: `${n} ${n === 1 ? u : `${u}s`} ${sign < 0 ? "ago" : "from today"}`, value: d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" }), say: longDate(d), copy: d.toLocaleDateString("en-CA"), cal: calOf(d, now) };
   }
-  // Task 324: a search that IS one day ("jan 3", "3rd of march 2027", "2027-01-03", "what day is may 5", "when is
+  // a search that IS one day ("jan 3", "3rd of march 2027", "2027-01-03", "what day is may 5", "when is
   // easter", "thanksgiving 2027 date"): the day itself, its weekday and how far it is. A holiday's bare name stays with
   // its wiki card or the AI (it needs "when is", "date" or a year); a month or a year alone names no day.
   if ((m = /^(?:(when|what day|what date|which day)(?: of the week)? (?:is|was|will be|does|did) )?(?:the )?(.+?)(?: (\d{4}))?( date| fall| land| fall on| land on| day of (?:the )?week)?$/.exec(s))) {

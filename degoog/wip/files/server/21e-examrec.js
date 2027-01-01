@@ -1,5 +1,5 @@
 // ----- server/21e-examrec.js: task 181: record the 122 exam searches' real results on the PC, for task 174 -----
-// Task 174 (fold results that break the search, and a second try) can only be judged on real results. The 122 public
+// (fold results that break the search, and a second try) can only be judged on real results. The 122 public
 // searches of RESEARCH.md "The Exam" (test/fixtures/exam122.txt, copied below as EXAM_TEXT and held to it by the test; never Alex's) are asked
 // like task 170's card exam (21d-exam.js): through degoog's own /api/search, one at a time (never two asks at once to an
 // engine), only while degoog is idle (prIdle), PROBE_GAP (90 s) apart, each tagged by probeMark (never counted in the real

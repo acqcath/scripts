@@ -18,7 +18,7 @@ const setup = (patch) => {
   const logs = [];
   if (patch) {
     const src = fs.readFileSync(`${__dirname}/../files/inline.js`, "utf8");
-    const i = src.indexOf("// Task 292:"), j = src.indexOf("// v249 (task 55)");
+    const i = src.indexOf("// degoog crashed (uncaught \"EPIPE"), j = src.indexOf("// Images on a phone are 2 columns");
     const part = src.slice(i, j).replace(/\/app\/src\/server\/extensions\/compatibility-layer\/rpc\.ts/g, rpc);
     const run = () => vm.runInNewContext(part, { fs, console: { log: (m) => logs.push(m) } });
     run(); run();

@@ -10,7 +10,7 @@ const slSearch = (host) => {
   f.addEventListener("submit", (e) => {
     e.preventDefault();
     const q = `${i.value.trim() || curQ()} site:${host}`;
-    const to = goTo(q); if (!goSearch(to)) location.href = to; // task 344.5: in place, as a tab
+    const to = goTo(q); if (!goSearch(to)) location.href = to; // in place, as a tab
   });
   return f;
 };
@@ -37,7 +37,7 @@ const forumName = (u, h) => {
   if (/\.stackexchange\.com$/.test(h) && /^\/questions\/\d+/.test(p)) return h.replace(/\.stackexchange\.com$/, "").replace(/^./, (c) => c.toUpperCase()) + " Stack Exchange";
   if (/(^|\.)quora\.com$/.test(h) && p.length > 1 && !/^\/(profile|topic|search)\b/.test(p)) return "Quora";
   if (/(^|\.)github\.com$/.test(h) && /^\/[^/]+\/[^/]+\/discussions\/\d+/.test(p)) return `GitHub · ${p.split("/")[2]}`;
-  if (/^\/post\/\d+\/?$/.test(p) && /(^|\.)lemmy\.|^(?:sh\.itjust\.works|programming\.dev|lemm\.ee|beehaw\.org|feddit\.[a-z.]+|sopuli\.xyz|slrpnk\.net|infosec\.pub|discuss\.tchncs\.de)$/.test(h)) return h; // task 167: Lemmy
+  if (/^\/post\/\d+\/?$/.test(p) && /(^|\.)lemmy\.|^(?:sh\.itjust\.works|programming\.dev|lemm\.ee|beehaw\.org|feddit\.[a-z.]+|sopuli\.xyz|slrpnk\.net|infosec\.pub|discuss\.tchncs\.de)$/.test(h)) return h; // Lemmy
   if ((h === "lobste.rs" && p.startsWith("/s/")) || (h === "tildes.net" && p.length > 1)) return h;
   if (/^(forums?|community|communities|discuss|discussions?|discourse|boards)\./.test(h) || /\/(forums?|threads?)\/[^/]|showthread\.php|viewtopic\.php|\/community\/[^/]+\/(td-p|m-p)\/|\/t\/[^/]+\/\d+/.test(p)) return h;
   return "";
@@ -130,7 +130,7 @@ const scroller = () => {
 };
 // ⚑ report (Alex, 2026-12-11: "a lot of things popping up in discussions and forums ... lets keep it to 3"): a list box
 // (threads, papers) on Web holds at most 3; worth still decides how many up to it; "More …" opens the full tab.
-// task 265 (Alex: "it just goes on for so long", the same box again): 2, shared by every list box (threads, papers, a
+// (Alex: "it just goes on for so long", the same box again): 2, shared by every list box (threads, papers, a
 // site's "More from"). Why 2: a row is ~150 px on a phone (source line, 2-line title, 3-line snippet, padding), so 3 rows +
 // heading + "More" fill two thirds of an 846 px screen (the report's), 2 under half; a box never grows after it is shown,
 // what is cut is one tap away ("More ..." opens the tab, a site's rest stays in its fold line). Row taps are kept on the
@@ -141,12 +141,12 @@ const section = (cls, title) => { const s = fadeIn(mk("section", `ct-grp ${cls}`
 const COUNT = /(\d[\d,.]*\s*[kK]?)\+?\s+(comments?|answers?|replies|reply|posts?|votes?)\b/i;
 const forumRow = (r) => {
   const a = mk("a", "ct-fi"); a.href = r.href;
-  // task 44: the same source line as the result rows: comment count shortened; a paper's journal, year, citations
+  // the same source line as the result rows: comment count shortened; a paper's journal, year, citations
   const sci = globalThis.__ctMETAW?.get(aiKey(r.href))?.s;
   const meta = mk("span", "ct-meta"); meta.append(favImg(r.fav), mk("span", "ct-src", (sci && sci.j) || r.forum));
   const cc = CT.commentCut(r.snippet), com = r.el && r.el.dataset.ctCom;
   const n = cc || com ? null : COUNT.exec(r.snippet);
-  // task 167: the reply count last ("· 3 yr · 84 replies"); one that comes later is added by page/02 comPut
+  // the reply count last ("· 3 yr · 84 replies"); one that comes later is added by page/02 comPut
   const cnt = com ? CT.commentLabel(+com) : cc ? CT.commentLabel(cc.n) : n ? `${n[1].trim()} ${n[2].toLowerCase()}` : "";
   const bits = [CT.sciBits(sci), sci && sci.y ? "" : ago(r.w)].filter(Boolean);
   if (bits.length) meta.append(mk("span", "ct-when", bits.join(" · ")));
@@ -176,7 +176,7 @@ const videoCard = (r) => {
   }
   pic.append(mk("span", "ct-play"));
   if (r.dur) pic.append(mk("span", "ct-dur", r.dur));
-  // task 44: the channel in place of the site, then the upload age
+  // the channel in place of the site, then the upload age
   const ch = globalThis.__ctCHW?.get(aiKey(r.href)), up = globalThis.__ctMETAW?.get(aiKey(r.href))?.u;
   const meta = mk("span", "ct-meta"); meta.append(favImg(r.fav), mk("span", "ct-src", ch || siteName(r.h)));
   const age = up ? CT.ageShort(up) : r.w ? ago(r.w) : "";
@@ -193,7 +193,7 @@ const storyCard = (r) => {
   return a;
 };
 
-// Web's Videos box stacks like the Videos tab (v173, the offer left open since v162): a video from the same channel
+// Web's Videos box stacks like the Videos tab (the offer left open since v162): a video from the same channel
 // (server oEmbed, __ctCHW) or with a similar title (CT.vidSimilar) as an earlier card in the box goes under that card
 // as "+N" on its picture; a tap puts them right after it. Copies never get here (core planPage hides them).
 const vidBoxStack = (s, r) => {
@@ -239,16 +239,16 @@ const placeAt = (worth, share, fmt = fmtNow()) => {
   const i = CT.boxSpot(CT.boxAt(fmt, rels, worth), v.length, (k) => { let p = v[k].previousElementSibling; while (p && p.style && p.style.display === "none") p = p.previousElementSibling; return isBox(p); });
   // at the end it pushes down the next page's results, which rank below the last one here
   const ri = rels[Math.min(i, v.length - 1)], nw = typeof ri === "number" ? fmt.text * ri : null;
-  // v229: every result it would push down, in order (CT.blockPick: each item must beat the next one it costs)
+  // every result it would push down, in order (CT.blockPick: each item must beat the next one it costs)
   const nws = rels.slice(Math.min(i, v.length - 1)).map((r) => (typeof r === "number" ? fmt.text * r : null));
   return i >= v.length ? { after: v[v.length - 1], nw, share, nws } : { before: v[i], nw, share, nws };
 };
 
-// v207 (NEXT task 14): where the search's best result really landed (server/15-rk: counts only, kept on this server).
+// where the search's best result really landed (server/15-rk: counts only, kept on this server).
 // Once per Web search, 5 s after its first pass (boxes placed, folds done): the first 10 things in the list top to
 // bottom, a result as [its address], a box as ["box", its addresses...]. Page 1 only (endless scroll adds below).
 let RKS = "";
-// task 248: which kind of box (server RKB names)
+// which kind of box (server RKB names)
 const rkBox = (el) => { const c = el.classList; return c.contains("ct-forum") ? "forum" : c.contains("ct-video") ? "video" : c.contains("ct-news") ? "news" : c.contains("ct-paper") ? "paper" : c.contains("ct-site") ? "site" : c.contains("ct-sl") ? "sl" : el.id === "ct-qa" ? "paa" : c.contains("ct-kp") ? "kp" : c.contains("ct-grp") ? "fold" : "other"; };
 const rkSlots = (list) => {
   const out = [];
@@ -268,7 +268,7 @@ const rkReport = (key) => {
       if (searchId() !== key || !webTab) return;
       const q = qRaw(), list = document.getElementById("results-list");
       if (!q || !list || pageOf() > 1) return;
-      const h = [...list.querySelectorAll(".result-item")].filter((el) => el.style.display === "none").slice(0, 30).map((el) => { const x = el.querySelector("a.result-title"); return x ? x.href : ""; }).filter(Boolean); // v211: results the page hid (cap, copies)
+      const h = [...list.querySelectorAll(".result-item")].filter((el) => el.style.display === "none").slice(0, 30).map((el) => { const x = el.querySelector("a.result-title"); return x ? x.href : ""; }).filter(Boolean); // results the page hid (cap, copies)
       bridge("rkp", { q }, JSON.stringify({ s: rkSlots(list), h })).catch(() => {});
     } catch {}
   }, 5000);
@@ -289,7 +289,7 @@ const groups = () => {
   let top = rows.find((r) => shown(r.el));
   if (!top) return;
   // A thread leading a search for content it doesn't hold (lyrics, recipe, specs: CT.contentAsk) isn't exempt from
-  // the Discussions box (v173): the first result that isn't a thread or a video leads, the thread joins the box or,
+  // the Discussions box: the first result that isn't a thread or a video leads, the thread joins the box or,
   // alone, goes right under that result. First paint only; Google's order otherwise stays as it is.
   let lead = null;
   if (top.forum && SHOW.forum && !shaped() && !(G.old.has(top.el)) && CT.contentAsk(qRaw())) {
@@ -308,7 +308,7 @@ const groups = () => {
   const late = rows.some((r) => painted(r.el));
 
   // Sitelinks: the top result's other pages from your results, under it (they leave the list, so no repeats)
-  // Task 86 slice b (⚑ 'desmos'): on a site search (planPage's ctx.navSite, page 1) they go under the site
+  // Task 86 slice b ('desmos'): on a site search (planPage's ctx.navSite, page 1) they go under the site
   // meant's own first row, wherever it ranks, and are its other pages in the engines' order, up to 6, with no worth
   // check against the result below: the AI scored all 30 'desmos' results 0.97-1.0, so "fits better than what it
   // pushes down" dropped them and the site's pages became one "N more from desmos.com" line. They are what a site
@@ -324,7 +324,7 @@ const groups = () => {
     const same = rows.filter((r) => r !== slH && (navRow ? onNav(r) && !r.el.dataset.ctUnrel : r.h === slH.h) && !used(r.el) && !r.video && !r.forum && r.href.split("#")[0] !== base);
     const have = G.sl ? G.sl.querySelectorAll(".ct-sl-i").length : 0;
     // each sitelink is worth its place only if it fits better than the result it pushes down (no AI: up to SL_MAX)
-    // ⚑ 1797707770454 ('dkms': 6 sitelinks + 2 more under one result, "keep three and then have a thing where it
+    // ('dkms': 6 sitelinks + 2 more under one result, "keep three and then have a thing where it
     // searches just based on that website alone"): at most 3 everywhere; a site search also gets a "Search <site>" box
     // under them (Bing's and Google's sitelinks search box), which reaches the rest of the site's pages
     const below = rows.find((r) => r !== slH && shown(r.el) && !same.includes(r));
@@ -351,13 +351,13 @@ const groups = () => {
     let s = G[kind];
     if (painted(s)) return; // on screen already: never grows
     let c = rows.filter((r) => r !== top && test(r) && !used(r.el) && !r.el.dataset.ctUnrel && !painted(r.el));
-    // v229: items fetched from another search join only when their worth is known (no scores = only what the engines
+    // items fetched from another search join only when their worth is known (no scores = only what the engines
     // ranked here gets grouped; nothing fetched is shown on a guess)
     if (!s && extra && extra.length && at && typeof at.nw === "number") {
       const have = new Set(rows.map((r) => r.href.split("#")[0]));
       c = c.concat(extra.filter((r) => !have.has(r.href.split("#")[0]) && have.add(r.href.split("#")[0])));
     }
-    // task 139 (c): a crosspost (same post, other subreddit) once: the best-ranked copy is the candidate; the other
+    // (c): a crosspost (same post, other subreddit) once: the best-ranked copy is the candidate; the other
     // copies leave the list only once their twin is in the box (below)
     const twins = new Map();
     if (kind === "forum") {
@@ -402,7 +402,7 @@ const groups = () => {
         w: x.publishedAt ? { t: Date.parse(`${x.publishedAt}T12:00:00Z`), exact: false } : null, ai: typeof x.ctRel === "number" ? x.ctRel : undefined, forum: forumOf(u, h) };
     }).filter((r) => r && r.title && relOk(r.title, r.href));
   };
-  if (SHOW.forum && (G.forum || CT.forumsAsked(needs))) { // task 139 (b): one rule for every web search (core forumsAsked)
+  if (SHOW.forum && (G.forum || CT.forumsAsked(needs))) { // (b): one rule for every web search (core forumsAsked)
     const ex = G.forum ? [] : fetched("forums", (u, h) => forumName(u, h) || siteName(h));
     const fs = bShare("forums");
     let at = fs == null || G.forum ? null : place(worthOf(fs, rows.filter((r) => r.forum && r !== top).map((r) => r.ai).concat(ex.map((r) => r.ai))), fs);
@@ -437,7 +437,7 @@ const groups = () => {
     const th = visThr();
     const pics = j ? (j.results || []).filter((x) => x && x.thumbnail && x.url && relOk(x.title, x.url) && !(th && VS.p.get(origOf(x.thumbnail)) < th.low) && !aiImg(hostOf(x.url))).slice(0, 12) : [];
     // pictures: the same rule as every box (worth the result pushed down); without the AI, a full row as before
-    // v229 (SPEC.md, Alex: "same with images cant this be better somehow", stock photos on a discomfort question):
+    // (SPEC.md, Alex: "same with images cant this be better somehow", stock photos on a discomfort question):
     // the row shows only when the search's needs say pictures help and they're worth the results they push down; no
     // worth data = no row (it used to show a full row on a guess). The Images tab is one tap away either way.
     const keep = at && typeof at.nw === "number" ? new Set(CT.blockPick(pics.map((x) => ({ x, ai: x.ctRel })), at.share, at.nw, pics.length).map((p) => p.x)) : null;
@@ -446,7 +446,7 @@ const groups = () => {
       const s = section("ct-imgs", "Images");
       const [wrap, row] = scroller();
       const wait = new Set();
-      // task 60: a tile takes its picture's true width only where that moves nothing in view: right of what the row
+      // a tile takes its picture's true width only where that moves nothing in view: right of what the row
       // shows, or the whole row off screen; the rest keep the frame (picture whole inside) until scrolled past
       const fit = () => {
         const rr = row.getBoundingClientRect(), off = rr.bottom < 0 || rr.top > innerHeight;
@@ -455,7 +455,7 @@ const groups = () => {
       row.addEventListener("scroll", () => { if (wait.size) fit(); }, { passive: true });
       for (const x of pics) {
         const a = mk("a", "ct-im"); a.href = x.url; a.rel = "noopener"; a.dataset.ctV = origOf(x.thumbnail);
-        a.title = String(x.title || ""); const kr = x.ctAR && Math.min(2, Math.max(0.5, 1 / x.ctAR)); a.style.setProperty("--ct-w", kr ? kr.toFixed(3) : "1.400"); // task 60: the frame before its picture arrives
+        a.title = String(x.title || ""); const kr = x.ctAR && Math.min(2, Math.max(0.5, 1 / x.ctAR)); a.style.setProperty("--ct-w", kr ? kr.toFixed(3) : "1.400"); // the frame before its picture arrives
         const i = mk("img"); i.alt = String(x.title || ""); i.decoding = "async"; i.loading = "lazy";
         i.onload = () => {
           i.classList.add("ct-on");

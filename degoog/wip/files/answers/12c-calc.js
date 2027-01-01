@@ -1,4 +1,4 @@
-// ----- answers/12c-calc.js: more calculator words (task 336): bases, roman and number words, number theory, statistics,
+// ----- answers/12c-calc.js: more calculator words: bases, roman and number words, number theory, statistics,
 // constants, geometry, loans, BMI / pace / due date -----
 // Alex 2026-12-29 ("first seven groups"): pure math, conversion and on-page tools are computed locally; a fact is looked up
 // live at a named official source and the box names it (source down = no box); no fact tables in the code; the existing
@@ -198,7 +198,7 @@ const mcGeo = (s) => {
   if (t.replace(re, "").replace(/\s+/g, "").length) return null;
   const u = unit ? ` ${unit}` : "", u2 = unit ? ` ${unit}²` : "", u3 = unit ? ` ${unit}³` : "";
   const pick = (...names) => { for (const nm of names) if (nm in dims) return dims[nm]; return nums.length ? nums.shift() : undefined; };
-  // task 351: the line says how it was worked out, not the answer again with more digits (copy keeps them all)
+  // the line says how it was worked out, not the answer again with more digits (copy keeps them all)
   const out = (label, v, how, uu) => mcCard(label, `${fmtNum(v, 8)}${uu}`, how, plain(v));
   const F = (x) => fmtNum(x, 12);
   if (sh === "circle" || sh === "sphere" || sh === "cylinder" || sh === "cone") {

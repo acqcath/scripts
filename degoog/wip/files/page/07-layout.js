@@ -1,9 +1,7 @@
 // ----- page/07-layout.js: empty boxes, loading skeletons in the real shape, picture loading -----
 // ===== Space between the parts of the page =====
 // One rule, all in custom.css ("Space between the parts"): every part has its space UNDER it and none above, so a part that is
-// hidden, empty or gone takes its space with it. Nothing is measured. Up to v613 a script measured the first text under the
-// tabs and pushed the page to fit after every change; the blank band it left was fixed at least 9 times (v72, v115, v131,
-// v135, v142, v146, v160, v196, v495) and came back each time in another place.
+// hidden, empty or gone takes its space with it. Nothing is measured.
 // What CSS can't see: a box degoog put above the results with nothing in it (an empty or failed panel). It is taken out until it
 // has something to show. Placeholders that mean "coming" are never touched. All reads first, then all writes.
 const emptyBoxes = () => {
@@ -23,7 +21,7 @@ const emptyBoxes = () => {
 // device and width: list tabs replay the measured boxes of the last real results (favicon, each text line at its
 // real width, thumbnail, row heights and gaps). Images: the real grid's own CSS and columns with ONE fixed pattern of
 // mixed heights (IMPAT) and the title/site lines under each: the same at the first paint, while loading and as the
-// frames of pictures still on their way, so nothing changes until a picture itself arrives (⚑ 1798691289416, Alex:
+// frames of pictures still on their way, so nothing changes until a picture itself arrives (Alex:
 // "whys there two loading screens now. goes from tall to short to variable"; the shapes used to follow the last search's).
 const IMPAT = [1, 1.68, 1.05, 0.75, 1.3, 1, 0.8, 1.45]; // height / width
 const imPat = (c, r) => IMPAT[(c + 2 * r) % IMPAT.length]; // column, row
@@ -32,7 +30,7 @@ const skelGet = () => { try { return JSON.parse(localStorage.getItem(SKEL) || "{
 const skelPut = (k, v) => { const all = skelGet(); all[k] = v; try { localStorage.setItem(SKEL, JSON.stringify(all)); } catch {} };
 const skelKey = (w) => `${curType()}|${PHONE.matches ? "p" : "d"}|${Math.round(w / 50)}`;
 // Where a box's text starts (letters, not line spacing), so a placeholder sits exactly where the results will
-// Where a box sits at rest: its rectangle without the entrance animation's rise (v133: everything enters with a 6 px
+// Where a box sits at rest: its rectangle without the entrance animation's rise (everything enters with a 6 px
 // rise, and a gap or a placeholder measured mid-rise came out 6 px off, then moved the page when measured again).
 // Only boxes inside an entering one (.ct-in) pay the style read.
 const restRect = (e) => {
@@ -105,16 +103,15 @@ const skelDefRows = (w) => {
   const c = Math.min(w, 704);
   return [{ h: 106, gap: 24, ut: 2, top: 0, b: [[0, 3, 16, 16, 8], [24, 6, Math.round(c * 0.2), 10, 4], [0, 32, Math.round(c * 0.68), 15, 4], [0, 64, Math.round(c * 0.96), 10, 4], [0, 86, Math.round(c * 0.74), 10, 4]] }];
 };
-// Task 157 (⚑ 1797713370864, Alex 2026-12-21): placeholders at the address bar's first paint, none on a switch whose
+// (Alex 2026-12-21): placeholders at the address bar's first paint, none on a switch whose
 // results are in hand. (1) Each drawn placeholder's boxes, where they sit on the page (first 1.2 screens), are kept per
 // tab|phone/PC|window width: the early listener (inline.js, top of <head>) replays them over the page at its first
 // paint, ~0.5 s before degoog's own script starts the search; absolutely placed, so nothing moves, and dropped as soon as
 // the real placeholder (or a result) is drawn here. Its paint time goes to the speed report (spd ph).
-// The copy and the placeholder that replaces it are the same picture (⚑ 1798691289416): b = the boxes with no pill row
+// The copy and the placeholder that replaces it are the same picture: b = the boxes with no pill row
 // above, h = the pill row's height; both follow the last finished search (sk0Learn, the moment its rows are kept), and
 // the placeholder that takes over from a copy keeps the copy's room instead of guessing anew (SKC).
 const SK0 = "ct-skel4";
-try { for (const k of ["ct-skel", "ct-skel0", "ct-skel1"]) localStorage.removeItem(k); } catch {} // up to v613: boxes at the old spacing
 const sk0All = () => { try { return JSON.parse(localStorage.getItem(SK0) || "{}") || {}; } catch { return {}; } };
 const pillH = () => { const r = document.querySelector("#results-main > .ct-mean, #results-list > .ct-mean"); return r && r.getClientRects().length ? r.getBoundingClientRect().height + (parseFloat(getComputedStyle(r).marginBottom) || 0) : 0; };
 let SKC = null; // { key, h }: this search's loading screen took over from a copy
@@ -184,8 +181,8 @@ const skel = (root) => {
     sk0Drop();
     const w = g.clientWidth || document.getElementById("results-list")?.clientWidth || innerWidth;
     if (g.classList.contains("skeleton-image-grid")) {
-      // Task 304 (Alex 2026-12-27: "sometimes images load in as four column rather than 2 on phone initially"; before:
-      // v237, ⚑ 1797708068601): the count of columns is never picked here. The tiles carry degoog's most (6) and the
+      // (Alex 2026-12-27: "sometimes images load in as four column rather than 2 on phone initially"; before:
+      // v237): the count of columns is never picked here. The tiles carry degoog's most (6) and the
       // grid's own CSS (custom.css, ct-img) shows as many as the pictures will have at the width the list has right
       // now; degoog's grid reads the same rules (inline.js). A width read here could be an early ~980 px iPhone layout,
       // a hidden tab or a page that narrows later, and nothing would put it right afterwards.
@@ -218,7 +215,7 @@ const skel = (root) => {
       continue;
     }
     // List tabs: the measured rows, repeated until the screen is full (the "more results" placeholder keeps its count).
-    // Nothing measured yet on this device/width (v237 ⚑ "loading screens not unified across all tabs"): a standard
+    // Nothing measured yet on this device/width ("loading screens not unified across all tabs"): a standard
     // result row (icon + site, title, two snippet lines) in the same look as everywhere else, not degoog's own grey cards
     const t = skelGet()[skelKey(w)], rowsOf = t && t.rows && t.rows.length ? t.rows : skelDefRows(w);
     const more = g.classList.contains("skeleton-results--more"), n = more ? g.children.length || 3 : 0, cards = [];
@@ -234,19 +231,19 @@ const skel = (root) => {
       y += s.h + s.gap;
     }
     g.classList.add("ct-skel-m");
-    // task 76: the first result's offset (what sits above it: meanings row, a list card) as this search's word class
+    // the first result's offset (what sits above it: meanings row, a list card) as this search's word class
     // predicts it (predTop); no agreement yet = the measured last offset (no data) or the smallest one (a neutral slot)
     const top = more ? 0 : predTop(rowsOf[0].top || 0, SKC && SKC.key === searchId());
     if (top) g.style.paddingTop = `${top}px`;
     g.replaceChildren(...cards);
   }
 };
-// ===== Right expectations before anything loads (task 76) =====
+// ===== Right expectations before anything loads =====
 // Per tab|phone/PC|word class (CT.predClass, from the search words only), this device keeps the last finals: m = a
 // meanings row came (0/1), top = the first result's offset in the list (px). The skeleton uses a value only when
 // CT.predPick finds PRED_RATE agreement; the search's report (page/04 spdSend -> /spd) carries predicted vs final, so
 // the feed's spd.pred gives the match rate per class and the mean shift in px. Only the class and numbers are sent.
-const PRED = "ct-pred2"; // v402: the meanings row left the list (above the box), so older tops counted it
+const PRED = "ct-pred2"; // the meanings row left the list (above the box), so older tops counted it
 const predGet = () => { try { return JSON.parse(localStorage.getItem(PRED) || "{}") || {}; } catch { return {}; } };
 const predK = (cls, ty = curType()) => `${ty}|${PHONE.matches ? "p" : "d"}|${cls}`;
 let SKP = null; // this search's skeleton: what it predicted
@@ -270,7 +267,7 @@ const predFinal = (q) => {
   const r = [...list.children].find((e) => e.classList.contains("result-item") && e.style.display !== "none");
   if (!r) return out;
   const top = Math.round(restRect(r).top - list.getBoundingClientRect().top), fm = document.querySelector(".ct-mean") ? 1 : 0;
-  // task 82 (b): the top box measured the same way, predicted only, not drawn yet: 0 none / 1 card / 2 AI answer + its height
+  // (b): the top box measured the same way, predicted only, not drawn yet: 0 none / 1 card / 2 AI answer + its height
   const g = document.getElementById("at-a-glance"), gr = g && g.getClientRects().length ? g.getBoundingClientRect() : null;
   const fbh = gr && gr.height >= 8 ? Math.round(gr.height) : 0, fb = !fbh ? 0 : g.querySelector(".ct-aiw, .ct-ans") ? 2 : 1;
   Object.assign(out, { pm: s.pm, fm, pt: s.pt, sh: Math.abs(top - (s.top || 0)), pb: s.pb, fb, bsh: s.pbh != null ? Math.abs(fbh - s.pbh) : null });
@@ -282,10 +279,10 @@ const predFinal = (q) => {
 };
 // Pictures shimmer in place (same tile as the placeholder) until they've loaded and the image AI has answered,
 // then fade in; the first screen's pictures load first instead of waiting for the browser's lazy start
-// v148 ⚑ (Images, Videos: "the item frames when they load, so I know something is coming there"): every tile gets its
-// frame at once, shimmering. Task 356: in its picture's shape when an engine said it (ctAR: server/18, inline.js
-// __ctIMAR), kept after the load (a thumbnail has its picture's shape, task 305), so nothing moves; else the loading
-// tile's shape (IMPAT) until the picture arrives (v269, task 64, Alex: "completely get rid of that square bullshit")
+// (Images, Videos: "the item frames when they load, so I know something is coming there"): every tile gets its
+// frame at once, shimmering. in its picture's shape when an engine said it (ctAR: server/18, inline.js
+// __ctIMAR), kept after the load (a thumbnail has its picture's shape), so nothing moves; else the loading
+// tile's shape (IMPAT) until the picture arrives (Alex: "completely get rid of that square bullshit")
 const IMAR = globalThis.__ctIMAR || (globalThis.__ctIMAR = new Map());
 const picAR = (im) => { const raw = im.getAttribute("src") || ""; return IMAR.get(raw) || IMAR.get(origOf(raw)) || IMAR.get(im.dataset.fallback || ""); };
 const frameAR = (el) => { // the loading tile's own shape at the same place in the grid

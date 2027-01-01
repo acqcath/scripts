@@ -2,11 +2,11 @@
 // Two unknowns, measured on public exam searches only (RESEARCH.md "The Exam"; never Alex's), asked like the exam recorder
 // (21e-examrec.js): through degoog's /api/search, one at a time, only while idle (prIdle), PROBE_GAP apart, probeMark-tagged.
 // (1) rows 1-100: Startpage's top 10 (ctPos key /startpage/) against our Bing engine's list (ctPos key /bing/). Per search:
-//     g = Startpage's top-10 results Bing does not list at all (Google-only), both = Bing lists it too, b = Bing's top 10
-//     that Startpage does not list (Bing-only), like = 1 when 8+ of Startpage's top 10 are Bing's AND the shared ones come in
-//     Bing's order (a page that is mostly Bing's). Finding only, no fix: our code still treats every Startpage position as Google's.
+// g = Startpage's top-10 results Bing does not list at all (Google-only), both = Bing lists it too, b = Bing's top 10
+// that Startpage does not list (Bing-only), like = 1 when 8+ of Startpage's top 10 are Bing's AND the shared ones come in
+// Bing's order (a page that is mostly Bing's). Finding only, no fix: our code still treats every Startpage position as Google's.
 // (2) rows 61-73 (official pages) and 107-112 (language, place, local): per engine, the top 10's country (address ending) and
-//     language (stop words of title + snippet; Cyrillic/Ukrainian letters), and the Pittsburgh rows' hits on "Pittsburgh".
+// language (stop words of title + snippet; Cyrillic/Ukrainian letters), and the Pittsburgh rows' hits on "Pittsburgh".
 // Kept in engsplit.json in the plugin folder after every row. Feed: probe.m179 = {st, n: "done/of", sp, eng: {startpage, bing}}.
 const ES_V = 1, ES_TRIES = 3;
 const ES_ROWS = () => EX_ROWS.filter((r) => r.i <= 100 || (r.i >= 107 && r.i <= 112));

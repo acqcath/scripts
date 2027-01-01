@@ -1,5 +1,5 @@
-// ----- answers/10-expect.js: right expectations before anything loads (task 76) -----
-// ===== Right expectations before anything loads (task 76) =====
+// ----- answers/10-expect.js: right expectations before anything loads -----
+// ===== Right expectations before anything loads =====
 // The skeleton drawn before the engines answer predicts the page from the search's words alone, locally and
 // deterministically: predClass puts the search in a word-shape class; this device keeps the last PRED_N finals per
 // tab|phone/PC|class (page/07 predLog: meanings row 0/1, the first result's offset in px); predPick says a piece only

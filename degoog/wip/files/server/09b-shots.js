@@ -1,5 +1,5 @@
 // ----- server/09b-shots.js: ⚑ pictures of the screen (parts, ntfy links) -----
-// ===== Pictures of the screen (NEXT task 36, v236) =====
+// ===== Pictures of the screen =====
 // Each ⚑ says how many pictures follow (`shots`, page/06 shotSend); they come as base64 parts through /flagshot and are
 // kept as <DIR>/shots/<flag id>-<closed|open>.png, never in flags.json (nor the repo, nor the status feed). A report
 // waits for its pictures at most SHOT_WAIT after it was saved, then goes without the missing ones.
@@ -15,7 +15,7 @@ export const shotPart = (F, b, now = Date.now()) => {
   const cid = String((b && b.cid) || "").slice(0, 40), state = b && b.state === "open" ? "open" : "closed";
   const f = cid && F.list.find((x) => x.cid === cid);
   if (!f) return "no report";
-  if (f.kind === "results" || f.kind === "loading") return "done"; // task 153: these kinds carry no pictures
+  if (f.kind === "results" || f.kind === "loading") return "done"; // these kinds carry no pictures
   f.shots = f.shots || {};
   if (f.shots[state]) return "done";
   const ms = Number.isFinite(+b.ms) ? Math.max(0, Math.min(60000, Math.round(+b.ms))) : null;
@@ -43,7 +43,7 @@ export const shotPrune = (list, now = Date.now()) => {
 // Handing a picture to a task: encrypted here (AES-256-GCM, a fresh key per picture: iv 12 bytes | ciphertext | tag 16 bytes) and posted
 // to ntfy.sh as an attachment (kept 3 h); the prompt carries its link and key, ../runner.js `reportText` opens it on the PC. ntfy only
 // ever holds random bytes.
-// Task 111 (audit SA17): the topic used to sit in this public repo, so anyone could fill it or read the ciphertext.
+// the topic used to sit in this public repo, so anyone could fill it or read the ciphertext.
 // Now it is derived from the PC's private feed key (12-routes feedKey, never leaves the PC): nobody else can name it.
 // Links reach the task chat only inside the server's own signed-off report prompt (url + key), never from the topic.
 export const shotTopic = () => `degoog-ct-shots-${createHash("sha256").update("shots\n").update(feedKey().priv.export({ type: "pkcs8", format: "der" })).digest("hex").slice(0, 32)}`;
@@ -72,7 +72,7 @@ export const shotLinks = async (f, put, now = Date.now()) => {
   }
   return out;
 };
-// Quota (task 59): ntfy.sh counts every message (a picture too) against ~250 per IP in a ROLLING 24 h (not reset at
+// Quota: ntfy.sh counts every message (a picture too) against ~250 per IP in a ROLLING 24 h (not reset at
 // 00:00 UTC: v240 resumed at 00:00 and hit 429 again 31 min later). Every send is logged here; the status feed
 // (12-routes.js) may use FEED_DAY of them, so the rest stays for pictures; a 429 from either stops the feed for 3 h.
 // Kept in a file (2026-12-23): in memory it began at 0 after every install, so on a day with 22 releases the limit never held,

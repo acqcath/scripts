@@ -1,14 +1,14 @@
 // Runs inside the degoog container (docker exec ... bun /tmp/ct-wait.js), started by the PC's watcher, and sleeps
 // until there's something to do; then prints one JSON line and exits. Nothing is checked on a timer:
-//   {"kind":"reports","rev":"..."} a ⚑ was saved (pc.json rev changed from the one the watcher last handled)
-//   {"kind":"update","id":"..."}   a release or new tasks: branch main or wake moved on GitHub (asked once a minute, two lines of text), or
-//                                  the release check's ntfy ping (faster, but ntfy refuses messages over its daily limit)
-//   {"kind":"timer"}               the job asked to run again at a time (a failed install, the AI still building)
-//   {"kind":"idle"}                mode due (an install waits): degoog has been unused for 10 min (pc.json last)
+// {"kind":"reports","rev":"..."} a ⚑ was saved (pc.json rev changed from the one the watcher last handled)
+// {"kind":"update","id":"..."} a release or new tasks: branch main or wake moved on GitHub (asked once a minute, two lines of text), or
+// the release check's ntfy ping (faster, but ntfy refuses messages over its daily limit)
+// {"kind":"timer"} the job asked to run again at a time (a failed install, the AI still building)
+// {"kind":"idle"} mode due (an install waits): degoog has been unused for 10 min (pc.json last)
 // Every event carries idle: true = unused for 10 min, so an install may restart degoog now. An install makes search unavailable for ~13 s;
 // with 15 s of quiet as the rule Alex kept running into it between two searches (2026-12-23). Tasks and ⚑ never wait for it.
-//   {"kind":"signin","id","code"}  the control chat sent "signin <code>" (or a bare "signin": a fresh sign-in URL) on
-//                                  the topic (NEXT task 10)
+// {"kind":"signin","id","code"} the control chat sent "signin <code>" (or a bare "signin": a fresh sign-in URL) on
+// the topic
 // modes: start = report an update at once (the watcher just began), wait, due
 // args: plugin dir, ntfy topic, ntfy since (last ping id or ""), handled rev, ms until the job's timer (0 = none), mode
 import fs from "node:fs";

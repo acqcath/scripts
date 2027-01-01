@@ -320,7 +320,7 @@ export const calAnswer = (cq, d) => {
   if (cq.k === "eclipse") {
     const e = Array.isArray(d.e) ? d.e.filter((x) => x && x.year && /eclipse/i.test(x.event || "")) : [];
     if (!e.length) return null;
-    // task 354: the label says "solar eclipse" and the year once: each line names only its kind ("Annular") and day
+    // the label says "solar eclipse" and the year once: each line names only its kind ("Annular") and day
     const a = c5ymd(e[0]), kindOf = (x) => String(x.event).replace(/ of .*$/, "").replace(/\s*solar eclipse$/i, "") || "Solar eclipse";
     return { kind: "cal", label: cq.y ? `Solar eclipses ${cq.y}` : "Next solar eclipse", src: "U.S. Naval Observatory", value: `${kindOf(e[0])} · ${calShort(a, !cq.y)}`, parts: e.slice(1, 3).map((x) => `${kindOf(x)} · ${calShort(c5ymd(x), c5ymd(x).getFullYear() !== (cq.y || a.getFullYear()))}`), copy: `${e[0].event}`, cal: { d: calIso(a) } };
   }
@@ -328,12 +328,12 @@ export const calAnswer = (cq, d) => {
     const h = Array.isArray(d.h) ? d.h.filter((x) => x && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && x.name) : [];
     if (!h.length || !d.country) return null;
     const day = (x) => { const [y, mo, da] = x.date.split("-").map(Number); return new Date(y, mo - 1, da); };
-    // task 347: nationwide days, and days in most regions with the few they are (not) in ("not in Scotland")
+    // nationwide days, and days in most regions with the few they are (not) in ("not in Scotland")
     const nat = h.filter((x) => x.global !== false), list = nat.length ? h.filter((x) => x.global !== false || x.where) : h;
     const one = (x, at) => `${at} ${x.name}${x.where ? ` (${x.where})` : ""}`;
     const md = (x) => day(x).toLocaleDateString("en-US", { month: "short", day: "numeric" });
     const today = d.today ? c5ymd(d.today) : null, next = today && list.find((x) => day(x) >= today);
-    // task 354: the next day is named once (above the list, not in it), its year only when not the label's
+    // the next day is named once (above the list, not in it), its year only when not the label's
     const nx = next && !cq.y ? next : null;
     return { kind: "cal", label: `Public holidays · ${d.country} ${d.y}`, src: "Nager.Date", value: nx ? `Next: ${one(nx, "").trim()} · ${calShort(day(nx), day(nx).getFullYear() !== +d.y)}` : `${(nat.length ? nat : list).length} nationwide public holidays`, parts: list.filter((x) => x !== nx).map((x) => one(x, md(x))), copy: list.map((x) => one(x, x.date)).join("\n") };
   }
@@ -347,7 +347,7 @@ export const calAnswer = (cq, d) => {
       if (!pick.length) return null;
       return { kind: "cal", label: `${cq.y ? `${date}, ${cq.y}` : `On this day · ${date}`}`, src: "Wikipedia", value: c5yr(pick[0]), detail: pick[0].text.replace(/ \([^()]*pictured\)/g, ""), copy: pick.slice(0, 4).map((x) => `${c5yr(x)}: ${x.text}`).join("\n") };
     }
-    // task 354: Wikipedia's "(died 1954)" / "(born 1927)" become the years of the life ("1869–1954"); the label already
+    // Wikipedia's "(died 1954)" / "(born 1927)" become the years of the life ("1869–1954"); the label already
     // says born or died, so the line doesn't again
     const other = (x) => { const m = /\((?:died|born|d\.|b\.) (?:c\. )?(\d+(?: BC)?)\)/.exec(String(x.text)); return m ? m[1] : ""; };
     const bare = (t) => t.replace(/\s*\((?:died|born|d\.|b\.) [^()]*\)/g, "").trim();

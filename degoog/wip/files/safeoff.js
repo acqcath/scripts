@@ -26,12 +26,12 @@ for (const d of dirs) {
   store[key] = { ...cur, safeSearch: "off" };
   changed.push(`${d.replace(/^degoog-org-official-extensions-/, "")} (was ${cur.safeSearch || "its default"})`);
 }
-// Wikipedia engine's User-Agent (v144): degoog's stock one ("degoog/1.0 (+github)") is shared by every degoog install,
+// Wikipedia engine's User-Agent: degoog's stock one ("degoog/1.0 (+github)") is shared by every degoog install,
 // and through WARP it also shares Cloudflare's exit addresses; Wikimedia throttles/refuses generic agents from busy
 // shared addresses, so the engine came back with 0 results while the same API answered directly. Our own plugin's
 // Wikipedia asks (unique agent, same WARP) work, so the engine gets a unique agent too. Reapplied on every install
 // (an engine update rewrites the file).
-// v249 (task 62): the agent Wikimedia accepts through WARP's shared exits flips over time (v144: stock refused, ours
+// the agent Wikimedia accepts through WARP's shared exits flips over time (stock refused, ours
 // answered; 2026-12-09: ours hung, stock answered), so no fixed string is right. At install each candidate asks the
 // API through ct-warp and the first that returns hits is kept (logged here, named by the self-check row). If none
 // answers (WARP down at install), the one already installed stays, else ours.
@@ -40,7 +40,7 @@ const WIKI_UAS = [
   ["stock", "degoog/1.0 (+https://github.com/degoog-org/degoog)"],
   ["contact", "degoog-clean-titles/1.0 (https://github.com/acqcath/scripts; self-hosted search engine, wikipedia engine)"],
 ];
-// task 141 (shared 42): the candidates ask at once (was one after another, up to 3 x 8 s at every install when WARP is
+// (shared 42): the candidates ask at once (was one after another, up to 3 x 8 s at every install when WARP is
 // slow), the installed one first in the order, so the stable case keeps it and a bad WARP costs one 8 s wait, not 24
 const wikiHits = (ua) => new Promise((res) => {
   try {
@@ -84,19 +84,19 @@ for (const code of sx) {
 }
 // One rule for every installed engine, set from the user's own recorded searches (60 web searches, 2026-11-23):
 // - score: general web engines 1; specialist sources (Wikipedia, Reddit, Hacker News, Lemmy, The Guardian, archives,
-//   media libraries) 0.25. degoog ranks by (10 - position) x score; with the ~30 results a first page has here, a
-//   specialist's best hit lands at #17 at 0.25 (#12 at 0.5, #2 at 1): on the first page, under the general answers.
-//   The knowledge panel already brings Wikipedia's summary to the top for things and people, so the article itself
-//   doesn't need to be high, and for other searches a specialist's loose match is mostly noise.
+// media libraries) 0.25. degoog ranks by (10 - position) x score; with the ~30 results a first page has here, a
+// specialist's best hit lands at #17 at 0.25 (#12 at 0.5, #2 at 1): on the first page, under the general answers.
+// The knowledge panel already brings Wikipedia's summary to the top for things and people, so the article itself
+// doesn't need to be high, and for other searches a specialist's loose match is mostly noise.
 // - timeout 2000 ms. It only matters when an engine misbehaves (hangs, rate-limits, serves a captcha): then every
-//   search waits the full timeout and shows the other engines' results. So it should be as short as possible without
-//   cutting a healthy answer. Measured worst cases on this server: Bing 674 ms, Startpage 625 ms (60 searches each),
-//   Brave News 1,029 ms. A blocked first try retried with curl ("curl-fallback") takes about two normal requests,
-//   ~1.3 s for the web engines, so 2 s keeps those and caps a bad case at 2 s instead of degoog's default 10 s.
+// search waits the full timeout and shows the other engines' results. So it should be as short as possible without
+// cutting a healthy answer. Measured worst cases on this server: Bing 674 ms, Startpage 625 ms (60 searches each),
+// Brave News 1,029 ms. A blocked first try retried with curl ("curl-fallback") takes about two normal requests,
+// ~1.3 s for the web engines, so 2 s keeps those and caps a bad case at 2 s instead of degoog's default 10 s.
 // - outgoing client: the engine's own setting is kept (the user picked what works); unset -> "curl-fallback".
-//   Brave always "curl-impersonate": measured on the user's server, Brave returned 0 results with curl-fallback
-//   (it turns away anything that doesn't look like a browser). Wikipedia "fetch": an official API that wants its own
-//   User-Agent header, which the curl retry path can't be relied on to keep; it returned 0 results on curl-fallback.
+// Brave always "curl-impersonate": measured on the user's server, Brave returned 0 results with curl-fallback
+// (it turns away anything that doesn't look like a browser). Wikipedia "fetch": an official API that wants its own
+// User-Agent header, which the curl retry path can't be relied on to keep; it returned 0 results on curl-fallback.
 const SPECIAL = /(?:^|-)(?:wikipedia|reddit|hacker-news|lemmy|the-guardian|internet-archive|wikimedia-commons|openverse|nasa-images|immich)$/i;
 const tuned = [];
 for (const d of dirs) {
@@ -109,11 +109,11 @@ for (const d of dirs) {
   store[key] = { ...cur, ...want };
   tuned.push(`${d.replace(/^degoog-org-official-extensions-/, "")} (${diff.map(([k, v]) => `${k} ${cur[k] ?? "default"} -> ${v}`).join(", ")})`);
 }
-// Task 122 (Alex 2026-12-11: "can ours do better, so I can drop them?"): degoog's built-in and store plugins that our own
+// (Alex 2026-12-11: "can ours do better, so I can drop them?"): degoog's built-in and store plugins that our own
 // cards now cover are switched off here, like the engine rules above (degoog's "disabled" setting; the Settings list then
-// shows only what is used). Per-plugin reasons: NOTES.md "Built-in plugins". Task 128: At a Glance off too (its box was
+// shows only what is used). Per-plugin reasons: NOTES.md "Built-in plugins". At a Glance off too (its box was
 // already hidden by custom.css, yet it fetched a result's page on every search; a real-degoog run with it off kept
-// #at-a-glance in place, our cards in it and store slots placed in it). Task 132: AI Summary off too (the AI spot is our
+// #at-a-glance in place, our cards in it and store slots placed in it). AI Summary off too (the AI spot is our
 // own streamed answer, server/11-aiw + page/09; its panel was hidden and its model call doubled the GPU queue). Kept on
 // purpose: No-JS page (not asked).
 // [folder name in data/plugins or built-in id, kind]: store plugins are found by folder (any prefix), built-ins by fixed id
@@ -138,7 +138,7 @@ for (const id of offIds) {
   store[key] = { ...cur, disabled: "true" };
   dropped.push(id);
 }
-// task 146: degoog keeps the whole settings store in memory and rewrites the whole file on any settings save, so an edit made
+// degoog keeps the whole settings store in memory and rewrites the whole file on any settings save, so an edit made
 // here while it runs can be written over by its older copy. The installer runs this once more after the restart with
 // --again: if any plugin had come back on, it is switched off again and the exit code is 3 (the installer restarts degoog).
 if (process.argv.includes("--again") && dropped.length) { process.exitCode = 3; console.log(`Built-in plugins: came back on after the restart: ${dropped.join(", ")}`); }

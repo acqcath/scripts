@@ -1,5 +1,5 @@
 // ----- page/09d-convert.js: converter card (units, cooking, currency, time zones) + FX chart -----
-// ===== Converter card (Round 5 5.1.4/5/7, task 85; SPEC.md Category cards: value size, flat card, one piece = the converter) =====
+// ===== Converter card (Round 5 5.1.4/5/7; SPEC.md Category cards: value size, flat card, one piece = the converter) =====
 // Units, cooking, currency and time zones are one card: head "Inches to centimeters" in title size (source at the
 // right: "ECB · Dec 10"), the lead line "[12] [inches] =" whose amount and unit are edited in place, the answer in
 // value size (tap it to pick the other unit; ⇅ swaps), then the rule line ("1 in = 2.54 cm"). Everything is worked out
@@ -23,13 +23,13 @@ const cvBody = (box, label, a) => {
   const lead = mk("div", "ct-cv-lead"), n = mk("input", "ct-cv-n");
   n.type = "text"; n.value = c.n; n.inputMode = c.set === "tz" ? "text" : "decimal"; n.autocomplete = "off"; n.spellcheck = false;
   n.setAttribute("aria-label", c.set === "tz" ? "Time" : "Amount"); n.size = Math.max(2, c.n.length);
-  // task 357: a one-digit amount is a 20 px field; the gap after it takes the tap too (a label focuses its field), so a finger hits it
+  // a one-digit amount is a 20 px field; the gap after it takes the tap too (a label focuses its field), so a finger hits it
   const nl = mk("label", "ct-cv-nl"); nl.append(n);
   lead.append(nl, cvPick("ct-cv-from", cvOpts(a), c.from, "Convert from", c.lead), mk("span", "ct-cv-eq", "="));
   const val = mk("div", "ct-cv-val");
   const sw = mk("button", "ct-cv-swap", "⇅"); sw.type = "button"; sw.setAttribute("aria-label", "Swap");
   val.append(cvPick("ct-cv-to", cvOpts(a), c.to, "Convert to", a.value), sw);
-  // task 349: a rule that only says the answer again ("1 dozen = 12" under 12) isn't drawn, for the card's whole life
+  // a rule that only says the answer again ("1 dozen = 12" under 12) isn't drawn, for the card's whole life
   // (redrawn from the pickers, so the card never grows a line while it's used)
   const dup = c.n === "1" && String(c.rule || "").endsWith(`= ${a.value}`);
   box.append(lead, val);

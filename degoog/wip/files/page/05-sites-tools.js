@@ -3,7 +3,7 @@
 const rowHost = (x) => { const w = x.querySelector(".result-actions"); return w ? w.dataset.host || "" : ""; };
 // ===== Sites: Show / Hide, one rounded group in each result's menu =====
 // Stored in degoog's own block list, through degoog's Settings routes with your Settings sign-in, so
-// degoog applies it on the server on every tab. Task 88 (Alex 2026-12-11, ranking rework): your side is Hide only.
+// degoog applies it on the server on every tab. (Alex 2026-12-11, ranking rework): your side is Hide only.
 // Prefer and Lower left the menu and the order; entries saved before stay in degoog's score list, unapplied
 // (reversible), and show here as Show.
 const SITE_CHOICES = [["normal", "Show"], ["hide", "Hide"]];
@@ -115,7 +115,7 @@ onClick(".ct-seg-b", async (e, b) => {
   [...list.querySelectorAll(".result-item")].filter((x) => siteOf(rowHost(x)) === site).forEach((x) => { x.style.display = "none"; x.dataset.ctHide = "1"; });
 }, true);
 
-// People also ask: tap a question to see the best answer degoog finds for it. Placed like every box (v199, page/08
+// People also ask: tap a question to see the best answer degoog finds for it. Placed like every box (page/08
 // placeAt): its worth = the needs call's "questions" block share x the mean fit of its best 3 questions (the answer
 // AI scores them against the search in /qs, the results' own scale); before the first result worth less, not drawn
 // when it beats none of them; only questions worth the result they push down stay (CT.blockPick). No AI: after the
@@ -172,13 +172,13 @@ const paa = () => {
         const at = placeAt(worth, share, fmt);
         if (at) {
           if (!at.before) return; // worth more than none of the results: not drawn
-          qs = CT.blockPick(j.q.map((t, i) => ({ t, ai: j.s[i] })), share, at.nw, 4, 2, at.nws).map((x) => x.t); // v229: count by worth, no cap
+          qs = CT.blockPick(j.q.map((t, i) => ({ t, ai: j.s[i] })), share, at.nw, 4, 2, at.nws).map((x) => x.t); // count by worth, no cap
           if (qs.length < 2) return;
           paaAt = { worth, share };
         }
       }
-      if (!CT.dictAsk(q)) qs = qs.filter((t) => !CT.dictAsk(t)); // v216 (task 17): no "what does x mean?" unless asked
-      { const w = CT.relWords(q); if (w.length) qs = qs.filter((t) => CT.matchShare(w, t) > 0); } // v256 (task 58): a question naming none of the search's content words ("Why is it called tailgating?") never shows
+      if (!CT.dictAsk(q)) qs = qs.filter((t) => !CT.dictAsk(t)); // no "what does x mean?" unless asked
+      { const w = CT.relWords(q); if (w.length) qs = qs.filter((t) => CT.matchShare(w, t) > 0); } // a question naming none of the search's content words ("Why is it called tailgating?") never shows
       if (qs.length < 2) return;
       const box = document.createElement("div");
       box.id = "ct-qa";
@@ -228,7 +228,7 @@ const paa = () => {
         const body = document.createElement("div");
         body.className = "ct-qa-a";
         d.append(s, body);
-        // The answer is drawn into the closed row as soon as it arrives (v147 ⚑: "load them before I tap, in the
+        // The answer is drawn into the closed row as soon as it arrives ("load them before I tap, in the
         // background"): opening shows it at once. Only a tap before it arrived shows the wait.
         const fill = (top) => {
             if (body.dataset.done) return;
@@ -252,7 +252,7 @@ const paa = () => {
             const dm = /^([A-Z][a-z]{2,8}\.? \d{1,2}, \d{4})\s*(?:\.\.\.|…|·|-|—)\s*/.exec(t);
             if (dm) { t = t.slice(dm[0].length); const ds = document.createElement("span"); ds.className = "result-date"; ds.textContent = `${dm[1]} · `; p.append(ds); }
             p.append(t);
-            // The source: one tappable row (v147 ⚑ "the answers' UI"): icon, then the page title over the site name,
+            // The source: one tappable row ("the answers' UI"): icon, then the page title over the site name,
             // sized like a sitelink, not a second full-size result under the answer
             const src = document.createElement("a");
             src.className = "ct-qa-src";
@@ -298,12 +298,12 @@ const advParse = (q) => {
   o.all = s.replace(/\s+/g, " ").trim();
   return o;
 };
-// v226 (task 18): the tab strip swipes on a phone, so the tab in use (Videos, last) could sit off screen with no tab
+// the tab strip swipes on a phone, so the tab in use (Videos, last) could sit off screen with no tab
 // looking selected. Brought into view once per drawn tab, so it never fights a swipe; only the strip moves.
 const tabSee = () => {
   const row = document.getElementById("results-tabs"), a = row && row.querySelector(".results-tab.active");
   if (!a || a.__ctSeen) return;
-  a.__ctSeen = true; // task 358: measured in the next frame, before its paint (here it forced a whole-page layout mid-pass)
+  a.__ctSeen = true; // measured in the next frame, before its paint (here it forced a whole-page layout mid-pass)
   requestAnimationFrame(() => { const r = row.getBoundingClientRect(), t = a.getBoundingClientRect(); if (!r.width) a.__ctSeen = false; else if (t.left < r.left || t.right > r.right) row.scrollLeft += t.left - r.left - (r.width - t.width) / 2; });
 };
 const tools = () => {
@@ -351,7 +351,7 @@ const tools = () => {
       if (v("site")) parts.push(`site:${v("site").replace(/^https?:\/\//, "").replace(/\/.*$/, "")}`);
       if (v("ft")) parts.push(`filetype:${v("ft").replace(/^\./, "")}`);
       const nq = parts.filter(Boolean).join(" ");
-      if (nq) { const to = goTo(nq); if (!goSearch(to)) location.href = to; } // task 344.5: in place, as a tab
+      if (nq) { const to = goTo(nq); if (!goSearch(to)) location.href = to; } // in place, as a tab
     });
     tabs.after(f);
     if (!TOUCH.matches) f.elements.all.focus();

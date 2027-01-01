@@ -1,4 +1,4 @@
-// ----- server/05-wx.js: weather card data (Round 5, task 85): place -> position on this server, Open-Meteo forecast -----
+// ----- server/05-wx.js: weather card data (Round 5): place -> position on this server, Open-Meteo forecast -----
 // SPEC.md Category cards 2 + V5: the place word is resolved HERE from GeoNames' cities file (cities over 15,000 people,
 // downloaded once, kept in the data dir, refreshed monthly); Open-Meteo's geocoder only for a place not in it (then
 // kept forever in wx-geo.json). Only a position rounded to 0.1° (~10 km) goes to Open-Meteo; replies are cached per

@@ -96,7 +96,7 @@ export const sportsFor = async (q, now = Date.now()) => {
     const evs = r.status === 200 ? JSON.parse(r.text).events : null;
     const ev = evs ? pickGame(evs, now) : null;
     let g = ev && espnGame(ev, _sign);
-    // Round 5 sports (task 85): the day's scoreboard for a live or just-finished game (line score, last play)
+    // Round 5 sports: the day's scoreboard for a live or just-finished game (line score, last play)
     let board = "";
     if (g && g.id && (g.state === "in" || (g.state === "post" && now - Date.parse(g.date) < 30 * 3600000))) {
       const b = await net(`${ESPN}/${t.league}/scoreboard?dates=${etDay(Date.parse(g.date))}`, { timeout: 2500, max: 8_000_000, accept: "application/json", headers: QV_UA, imp: true });
@@ -116,9 +116,9 @@ export const sportsFor = async (q, now = Date.now()) => {
 };
 
 // ===== Is the AI on? (so the page reserves the AI spot only when an answer can come) =====
-// Task 132: our own models only (Settings aiBase + aiModel, or ct-vision's chat model): ai-summary's settings are no
+// our own models only (Settings aiBase + aiModel, or ct-vision's chat model): ai-summary's settings are no
 // longer read (safeoff.js switches it off; its panel isn't the AI spot's text any more). Only yes/no leaves the server.
 export const aiStatus = () => { const model = !!(AICL.base && AICL.model); return { on: model, model }; };
-// v172: ct-vision's own chat model answers too (server/08a aiAsk, server/11 /aiw), so the AI isn't "off"
+// ct-vision's own chat model answers too (server/08a aiAsk, server/11 /aiw), so the AI isn't "off"
 export const aiWith = (st, chat = visChatName) => { const m = st.model || !!chat(); return { ...st, on: m, model: m }; };
 

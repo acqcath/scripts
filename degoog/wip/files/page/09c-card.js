@@ -8,18 +8,18 @@ const ansCard = (a) => {
   box.append(label);
   if (a.kind === "nosnip" || a.kind === "info") {
     // The sentence as the page wrote it, then the page itself (title link, like a result)
-    // Same size as the AI summary's spot (v150 ⚑): three lines, filled with the sentences that follow on the same page;
-    // snipFit hides the ones that don't fit whole (never cut mid-sentence by them). v161 ⚑: the whole card is one fixed
+    // Same size as the AI summary's spot: three lines, filled with the sentences that follow on the same page;
+    // snipFit hides the ones that don't fit whole (never cut mid-sentence by them). the whole card is one fixed
     // size in every case (label, three lines, one footer line: exactly the AI spot's 122 px), so the snippet, the
     // "random letters" note and its loading lines never move anything.
     const tx = mk("div", "ct-ans-text ct-snip");
     snipBody(tx, a);
     box.append(tx);
-    // v187 ⚑ (the user: "i dont think we need a source at all ... like a wiki card"): no source footer.
-    // Task 220 (Alex 2026-12-23, "yes i love d"): no switch to the AI any more; the facts box ends in "Ask a follow-up"
+    // (the user: "i dont think we need a source at all ... like a wiki card"): no source footer.
+    // (Alex 2026-12-23, "yes i love d"): no switch to the AI any more; the facts box ends in "Ask a follow-up"
     // (factsAsk, page/09m) and the AI writes nothing for it until something is asked. A search with no card (nosnip)
     // is the AI answer box itself (aiwOn, its "✦ AI answer" heading).
-    // task 85 (Round 5): Watch (film) service icons from the results sit at the top right too;
+    // (Round 5): Watch (film) service icons from the results sit at the top right too;
     // --ct-xw adds their width to the first line's float, so no line moves
     if (a.kind === "info" && a.g && a.g.svc && a.g.svc.length) {
       const verb = "Watch";
@@ -44,8 +44,8 @@ const ansCard = (a) => {
   }
   if (a.detail && !a.cv && a.kind !== "sports" && a.kind !== "nosnip" && a.kind !== "timer") box.append(ansLine(mk("div", "ct-ans-detail"), a.detail, 30));
   if (a.cal && a.kind === "date") calBody(box, a.cal);
-  // task 332: the food card's facts line (portion, per 100 g, the other nutrients, USDA's entry), whole items only;
-  // task 337: the developer tools' facts the same way (a subnet's mask, hosts and kind never cut mid-word on a phone)
+  // the food card's facts line (portion, per 100 g, the other nutrients, USDA's entry), whole items only;
+  // the developer tools' facts the same way (a subnet's mask, hosts and kind never cut mid-word on a phone)
   if ((a.kind === "food" || a.kind === "cal" || a.kind === "pattern") && Array.isArray(a.parts) && a.parts.length) { const l = mk("div", "ct-ans-detail ct-fit ct-fit-drop"); a.parts.forEach((x) => l.append(mk("span", "ct-it", x))); box.append(l); }
   if (a.kind === "sports") spBody(box, a);
   if (a.kind === "cmu") {
@@ -68,7 +68,7 @@ const ansCard = (a) => {
   }
   return box;
 };
-// Task 351 (pictures of every box at 390 px): a line of text breaks between its items, never inside one. "Wednesday, June
+// (pictures of every box at 390 px): a line of text breaks between its items, never inside one. "Wednesday, June
 // 9, 2027" broke at "June / 9" beside the date's calendar, "interest / 382,633.47" and "(2005– / 2013)" in a detail line.
 // An item (cut after ", " " – " in a value, after " · " in a detail) up to `max` letters keeps its words on one line
 // (a longer one wraps at its words, so nothing runs out of the box); a year range "1977–1982" is one word too.
@@ -93,10 +93,10 @@ const fitLine = (line) => {
   line.classList.remove("ct-fit-wrap");
   let hid = 0;
   while (line.scrollWidth > line.clientWidth + 1 && hid < its.length - 1) { its[its.length - 1 - hid].hidden = true; hid++; if (more) { more.hidden = false; more.textContent = `+${hid}`; } }
-  // task 354: one item wider than the line wraps at its words, never cut
+  // one item wider than the line wraps at its words, never cut
   if (line.scrollWidth > line.clientWidth + 1) line.classList.add("ct-fit-wrap");
 };
-// Task 324 (Alex approved: a small month calendar in the top box for date searches): the month of the answer's day,
+// (Alex approved: a small month calendar in the top box for date searches): the month of the answer's day,
 // that day marked, the days from today to it tinted (when today is in those weeks), today ringed. Always 6 weeks (8 rows of 18 px = 6 lines of 24),
 // so every date card is the same height whatever the month; drawn with the card, never redrawn. Floats right of
 // the card's text (CSS .ct-has-cal), which wraps beside it on a phone.

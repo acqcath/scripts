@@ -78,12 +78,12 @@ const parse = (toks) => {
   return v;
 };
 // Things that look like sums but aren't: phone numbers, dates, ZIP+4, course numbers, version numbers, ranges; a number
-// with two dots anywhere is an address or a version, never a number ("10.0.0.0/8" read as 1000 ÷ 8, task 337)
+// with two dots anywhere is an address or a version, never a number ("10.0.0.0/8" read as 1000 ÷ 8)
 const NOT_MATH = /^24\/7$|^\d{2}-\d{3}$|^\d{3}-\d{3}-\d{4}$|^\d{5}-\d{4}$|^\d{4}-\d{1,2}-\d{1,2}$|^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$|^\d+(?:\.\d+){2,}$|^\d+-\d+$|\d\.\d+\.\d/;
 export const calc = (q) => {
   const low = String(q).trim().toLowerCase(), asked = /^(?:what(?:'s| is)|whats|calculate|calc|compute|solve)\s/.test(low);
   let s = low.replace(/^(?:what(?:'s| is)|whats|calculate|calc|compute|solve)\s+/, "").replace(/\s*=\s*\??$|\?$/, "").trim();
-  // task 240: number words between numbers ("45 times 12"); a bare "9/11" or "24/7" reads as a date or a ratio, not a sum
+  // number words between numbers ("45 times 12"); a bare "9/11" or "24/7" reads as a date or a ratio, not a sum
   s = s.replace(/(\d)\s+(?:times|multiplied by)\s+(?=[\d(])/g, "$1 * ").replace(/(\d)\s+plus\s+(?=[\d(])/g, "$1 + ").replace(/(\d)\s+minus\s+(?=[\d(])/g, "$1 - ").replace(/(\d)\s+divided by\s+(?=[\d(])/g, "$1 / ");
   if (!asked && /^\d{1,2}\s*\/\s*\d{1,2}$/.test(s)) return null;
   if (!s || s.length > 120 || NOT_MATH.test(s)) return null;
@@ -97,14 +97,14 @@ export const calc = (q) => {
   // The sum as read: "12 × 350", "√" kept as the function name, π for pi, spaced operators
   const shown = toks.map((k, n) => {
     if (k.t === "n") return k.c ? (k.c === "e" ? "e" : "π") : exact(k.v);
-    if (k.t === "f") return toks[n + 1] && toks[n + 1].t === "n" ? `${k.v} ` : k.v; // task 349: "sqrt 144", never "sqrt14 4"
+    if (k.t === "f") return toks[n + 1] && toks[n + 1].t === "n" ? `${k.v} ` : k.v; // "sqrt 144", never "sqrt14 4"
     const o = { "*": " × ", "/": " ÷ ", "-": n === 0 || (toks[n - 1].t === "o" && toks[n - 1].v !== ")" && toks[n - 1].v !== "!") ? MINUS : ` ${MINUS} `, "+": " + " }[k.v];
     return o || k.v;
   }).join("").replace(/(\d)(?=[π(a-z])/g, "$1").trim();
   return { kind: "calc", label: "Calculator", value: fmtNum(v, 10), detail: `${shown} = ${exact(v)}`, copy: plain(v) };
 };
 
-// ----- Balance a chemical equation (task 334): "balance h2+o2=h2o" -> 2H₂ + O₂ → 2H₂O. Pure math, nothing looked up:
+// ----- Balance a chemical equation: "balance h2+o2=h2o" -> 2H₂ + O₂ → 2H₂O. Pure math, nothing looked up:
 // atoms counted per element (per letter when typed all lowercase, which keeps every real balance), the one integer
 // solution of the counts' null space; none or more than one = no box.
 const ONE_LETTER = /^[hbcnofpskvyiwu]+$/; // the elements written with one letter: lowercase input made of only these reads as capitals

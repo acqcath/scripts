@@ -4,7 +4,7 @@ import { createHash, createCipheriv, createDecipheriv, randomBytes, generateKeyP
 import { lookup } from "node:dns/promises";
 import { createServer as netServer } from "node:net";
 
-// task 240: the one card gate and the live types' rules, shared with the page (answers/13-snip.js puts them on cardGood)
+// the one card gate and the live types' rules, shared with the page (answers/13-snip.js puts them on cardGood)
 export const { cardUseful, snipWord, snipTypeOf, SNIP_TYPES, wxQuery, wdQuery, wdAnswer, cmuAnswer, stkQuery, stkAnswer, wxAnswer, sportsAnswer, dictQuery, dictAnswer, eolQuery, eolAnswer, foodQuery, foodAnswer, FOOD_NUT_NUMS, calQuery, calAnswer, tzCity, cstQuery, cstAnswer } = cardGood.live;
 
 const INFO_HTML =
@@ -34,7 +34,7 @@ const braveOriginal = (u) => {
   return /^https?:\/\/[^\s]+$/i.test(out) ? out : null;
 };
 
-// ===== One bounded cache (audit U1: SA4, SA23, SB32; task 129) =====
+// ===== One bounded cache (audit U1: SA4, SB32) =====
 // Lru(n): a Map that keeps its n most recently used entries: get and set refresh an entry, the least recently used one
 // goes past n (one at a time: never the old whole-cache clear() that dropped every hit at once, and no FIFO by accident).
 // memoHit/memoPut: the {t, v} entry the lookup caches keep: fresh for ttl, a failure (no v) for NEG_MS (10 min) only.
@@ -107,7 +107,7 @@ export const pagePartMissing = (html, exists = (p) => fs.existsSync(p)) => {
   if (html.includes('<script type="module" id="ct-inline">')) return false; // older installs: page script inline
   const c = /<script type="module" src="\/public\/ct\/(ct\.[0-9a-f]+\.js)" id="ct-inline"><\/script>/.exec(html);
   if (!c || !exists(`/app/src/public/ct/${c[1]}`)) return true;
-  const s = /<link rel="stylesheet" href="\/public\/ct\/(css\.[0-9a-f]+\.css)" id="ct-css">/.exec(html); // v335: custom.css as a file
+  const s = /<link rel="stylesheet" href="\/public\/ct\/(css\.[0-9a-f]+\.css)" id="ct-css">/.exec(html); // custom.css as a file
   return !!s && !exists(`/app/src/public/ct/${s[1]}`);
 };
 let _pageHtml; try { _pageHtml = fs.readFileSync(PAGE_FILE, "utf8"); } catch {}
@@ -131,7 +131,7 @@ export const sitesOfRows = (raw) => {
   const out = {};
   for (const r of rows) {
     const d = cleanSite(r && r.site), c = String((r && r.choice) || "").toLowerCase();
-    if (plainHost(d) && c === "hide") out[d] = c; // task 88: Hide only (an old Prefer/Lower row reads as Normal)
+    if (plainHost(d) && c === "hide") out[d] = c; // Hide only (an old Prefer/Lower row reads as Normal)
   }
   return out;
 };
@@ -139,7 +139,7 @@ export const rowsOfSites = (sites) => JSON.stringify(Object.keys(sites).sort().m
 const sameSites = (a, b) => rowsOfSites(a) === rowsOfSites(b);
 // The lists' text with each changed site set to its new choice; every other line (patterns, comments) untouched.
 // Each choice edits one list: hide/show your block list, lower/normal the score lines anti-SEO's auto-Lower writes
-// (server/06). So showing a site never erases a "domain|N" line saved before task 88 (SA2). Score lines change no
+// (server/06). So showing a site never erases a "domain|N" line saved before task 88. Score lines change no
 // order: degoog adds them only with domainScoreEnabled, which the install leaves off; they stay readable (reversible).
 export const SEO_LOWER = -40;
 export const applySites = (block, score, delta) => {
@@ -178,7 +178,7 @@ const mirrorFile = () => `${DIR}/sites-mirror.json`;
 const readMirror = () => { try { const j = JSON.parse(fs.readFileSync(mirrorFile(), "utf8")); return j && typeof j === "object" && !Array.isArray(j) ? j : null; } catch { return null; } };
 let _sitesQ = Promise.resolve();
 const queueSites = (fn) => (_sitesQ = _sitesQ.then(fn).catch(() => {}));
-// Task 88: the Settings list shows Hide only; stored Prefer/Lower rows stay in degoog's score list untouched (unapplied)
+// the Settings list shows Hide only; stored Prefer/Lower rows stay in degoog's score list untouched (unapplied)
 export const hideOnly = (sites) => Object.fromEntries(Object.entries(sites || {}).filter(([, c]) => c === "hide"));
 const showSites = async (dg, sites) => { const h = hideOnly(sites); await dg.setSettings(SID, { sites: rowsOfSites(h) }); fs.writeFileSync(mirrorFile(), JSON.stringify(h)); };
 // The Settings list shows these sites from now on (after a page load read the lists)
@@ -188,7 +188,7 @@ export const mirrorTo = (sites) => queueSites(async () => {
   const dg = await degoog();
   if (dg) await showSites(dg, sites);
 });
-// Task 287 (Alex 2026-12-27: "we shouldnt have wikipedia completely blocked ... it was only bad because it took up
+// (Alex 2026-12-27: "we shouldnt have wikipedia completely blocked ... it was only bad because it took up
 // space in results where it did not belong"): Wikipedia is never hidden as a site and never lifted; it keeps the
 // place the engines gave it, and an off-point article folds like any other off-point row. The lists' text without
 // a plain wikipedia.org line (any subdomain, block and score lists); patterns and every other line untouched.

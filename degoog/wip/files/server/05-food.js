@@ -1,4 +1,4 @@
-// ----- server/05-food.js: food calories and nutrients (task 332): USDA FoodData Central, looked up live -----
+// ----- server/05-food.js: food calories and nutrients: USDA FoodData Central, looked up live -----
 // Alex 2026-12-29: no fact tables in the code; a fact is looked up live at a named official source when searched and the
 // box names it; source down = no box. Only the food's words go out (with the public DEMO_KEY), one SR Legacy search a food
 // (+ its portions when one food is asked about). Only an exact generic food is answered: the entry's name starts with the
@@ -6,7 +6,7 @@
 // baby food or a dried/canned/cooked form. DEMO_KEY allows few asks (USDA: 30 an hour, 50 a day; the reply's header said
 // 10 an hour on 2026-12-30), so answers are kept 30 days (USDA's SR Legacy no longer changes), "no such food" 7 days,
 // asks are counted under both caps, and a refusal (429) stops asking for an hour. Counted in WHY.food.
-// Task 347: everyday foods USDA keeps only by kind or as eaten (rice, bread, milk, tomato, bell pepper) have no plain raw
+// everyday foods USDA keeps only by kind or as eaten (rice, bread, milk, tomato, bell pepper) have no plain raw
 // SR Legacy entry; then the food is looked up in USDA's survey foods (FNDDS, what people eat), whose entry named only by the
 // food with "raw" or USDA's own "not further specified" mark (NFS, "NS as to ...") is the food as people mean it; the card
 // names what it is made of ("Rice, white, cooked"). The weekly answer-box check (server/21d-exam) may use 3 asks a day.
@@ -18,7 +18,7 @@ const fdcWords = (s) => String(s || "").toLowerCase().replace(/\([^)]*\)/g, " ")
 const FDC_FORM = /^(?:babyfood|dried|dehydrated|canned|frozen|juice|juiced|sweetened|breaded|added|fried|stewed|boiled|microwave|microwaved|braised|cooked|roasted|grilled|baked|without|powder|mix|prepared|enriched|salted|pickled|candied|cured|smoked|solution|chip|sauce|spread|drink|beverage|dessert|pie|fast|imitation|substitute)$/;
 // a segment naming only a part people don't mean by the food ("Potatoes, raw, skin"), or the plain food itself
 const FDC_PART = /^(?:skin|skin only|peel|seeds?|separable fat|giblets|leaves|stems?)$/, FDC_PLAIN = /^(?:raw|whole|fresh|all .*)$/;
-// right after the food's name, not a kind of it (task 354): the whole food as eaten ("Potatoes, flesh and skin", "Cucumber,
+// right after the food's name, not a kind of it: the whole food as eaten ("Potatoes, flesh and skin", "Cucumber,
 // with peel") and USDA's own default class of a meat ("Chicken, broilers or fryers", which the box's name drops too)
 const FDC_WHOLE = /^(?:with (?:skin|peel)|flesh and skin)$/, FDC_DEFAULT = /^broilers? or fryers$/i;
 // The search's food words + USDA's search rows -> the one exact generic entry, or null
@@ -35,7 +35,7 @@ export const foodPick = (name, foods) => {
     if (!head.length || head.some((w) => !qs.has(w)) || q.some((w) => !all.includes(w))) continue;
     if (all.some((w) => !qs.has(w) && FDC_FORM.test(w)) || segs.some((x) => FDC_PART.test(x))) continue;
     // anything right after the food's name but its plain form is a kind of it ("Pepper, banana", "Lettuce, red leaf",
-    // "Lettuce, iceberg (includes ...)"): one kind is not the food people mean (task 354: "lettuce" showed red leaf), so
+    // "Lettuce, iceberg (includes ...)"): one kind is not the food people mean ("lettuce" showed red leaf), so
     // no SR entry; the survey foods' plain one ("Lettuce, raw") is asked next, else no box. The whole food as eaten and USDA's
     // default class of a meat are not kinds (FDC_WHOLE, FDC_DEFAULT).
     if (segs[1] && !FDC_PLAIN.test(segs[1]) && !FDC_WHOLE.test(segs[1]) && !FDC_DEFAULT.test(segs[1]) && !fdcWords(segs[1]).every((w) => qs.has(w))) continue;
@@ -88,7 +88,7 @@ export const foodNutr = (f) => {
   return n;
 };
 // a food's portions -> the one a person means by "a banana": "medium", else one named by the food's own word ("breast")
-// (task 347: a survey food's "1 whole" / "1 regular" is that too: "1 plum tomato" is one kind's)
+// (a survey food's "1 whole" / "1 regular" is that too: "1 plum tomato" is one kind's)
 export const foodPortion = (portions, name, survey = false) => {
   const q = fdcWords(name), ps = (Array.isArray(portions) ? portions : []).filter((p) => p && p.gramWeight > 0 && p.amount > 0 && typeof p.modifier === "string");
   const t = (p) => p.modifier.replace(/\s*\([^)]*\)/g, "").replace(/\s*\d+(?:-\d+\/\d+)?"[^,]*/g, "").split(",")[0].trim();

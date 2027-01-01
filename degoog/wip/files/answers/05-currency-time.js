@@ -9,7 +9,7 @@ const CUR = { usd: "USD", "us dollar": "USD", "us dollars": "USD", dollar: "USD"
   sgd: "SGD", hkd: "HKD", thb: "THB", baht: "THB", idr: "IDR", rupiah: "IDR", myr: "MYR", ringgit: "MYR", php: "PHP", ils: "ILS", shekel: "ILS", shekels: "ILS" };
 const SYM = { USD: "$", EUR: "€", GBP: "£", JPY: "¥", INR: "₹" };
 const CUR_NAMES = Object.keys(CUR).sort((a, b) => b.length - a.length).map((n) => n.replace(/[$€£¥₹]/g, "\\$&")).join("|");
-// Task 331: any other ISO code ("aed", "vnd") counts too when a rate source has it (checked in currency())
+// any other ISO code ("aed", "vnd") counts too when a rate source has it (checked in currency())
 const CUR_ANY = `${CUR_NAMES}|[a-z]{3}`;
 const CUR_RE = new RegExp(`^(?:convert\\s+)?(${CUR_ANY})?\\s*(${NUM})\\s*(${CUR_ANY})?\\s+(?:to|in|into|=)\\s+(${CUR_ANY})\\s*\\??$`, "i");
 // Decimals: the currency's own (Intl: 0 for VND, 3 for KWD; 0 for the few the ECB card always rounded); an amount that
@@ -30,7 +30,7 @@ const CUR_NAME = { AUD: ["Australian dollar"], BGN: ["Bulgarian lev", "Bulgarian
 // Other codes: Intl's English name, singular or plural ("UAE dirham" / "UAE dirhams"); no list kept here
 const intlCur = (c, many) => { try { const p = new Intl.NumberFormat("en-US", { style: "currency", currency: c, currencyDisplay: "name", minimumFractionDigits: 0, maximumFractionDigits: 0 }).formatToParts(many ? 2 : 1).find((x) => x.type === "currency"); return p && p.value !== c ? p.value : ""; } catch { return ""; } };
 const curName = (c, many) => { const n = CUR_NAME[c]; if (!n) return intlCur(c, many) || c; return many ? n[1] || `${n[0]}s` : n[0]; };
-// Task 331: the rate source for a pair. The ECB's when it has both (euro based), else ExchangeRate-API's (fx.o, USD
+// the rate source for a pair. The ECB's when it has both (euro based), else ExchangeRate-API's (fx.o, USD
 // based) while under 3 days old; null = no answer (source down = no box).
 const FXO_AGE = 3 * 86400000;
 const fxSource = (fx, a, b, now) => {
@@ -48,7 +48,7 @@ export const cvCurrencies = (fx) => {
 export const currency = (q, fx, now = Date.now()) => {
   if (!fx || !(fx.rates || fx.o)) return null;
   let t = String(q).trim().toLowerCase().replace(/\s+/g, " ");
-  if (/^[a-z]{3} (?:to|in) [a-z]{3}$/.test(t)) t = `1 ${t}`; // task 240: "usd to gbp" = the rate
+  if (/^[a-z]{3} (?:to|in) [a-z]{3}$/.test(t)) t = `1 ${t}`; // "usd to gbp" = the rate
   const m = CUR_RE.exec(t);
   if (!m || !(m[1] || m[3])) return null;
   const code = (w) => CUR[w] || (/^[a-z]{3}$/.test(w) ? w.toUpperCase() : "");
@@ -115,7 +115,7 @@ export const tzConvert = (q, now = Date.now()) => {
     cv: { head: "Time zones", n: hm(h, mi).replace(/ (AM|PM)$/, (x) => x.toLowerCase().replace(" ", "")), lead: A, value, rule, from: m[4], to: m[5], set: "tz", src: "" } };
 };
 
-// ----- Task 122: the cards degoog's Time, UUID, IP Lookup and Speed Test plugins gave, now ours (they are switched off) -----
+// ----- the cards degoog's Time, UUID, IP Lookup and Speed Test plugins gave, now ours (they are switched off) -----
 // Time in a place: Intl's own zone list (a city = the last part of "Asia/Tokyo": ~400 cities) + the names above; 0 ms, local.
 // A place Intl has no zone for (a small town) gets no card and the results answer it, like Google does.
 const CITY = (() => {

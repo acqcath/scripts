@@ -3,7 +3,7 @@ const FLAG_NOTE_MAX = 20000; // only an accident guard: a long note never sends 
 // ⚑ at the right end of the tab row (phone and PC): "What's wrong? (optional)" + Save keeps the search, your note and
 // its top 10 results on your server. Nothing else shows (no count, no send link): the PC's watcher sends it to the
 // Report session as soon as it's saved. Anything about the box itself goes in the same box.
-// The whole results page in order, one short line per block, as it reads on screen (v116: a report about something
+// The whole results page in order, one short line per block, as it reads on screen (a report about something
 // below the visible part had nothing to show what it looked like): results with site, title and snippet start,
 // folds, rows and boxes with their heading and size
 const flagPage = () => {
@@ -37,7 +37,7 @@ const flagTop = () => {
   }
   return out;
 };
-// Task 100: the full text of each top box (#at-a-glance child) as drawn, and what the page was handed for this search
+// the full text of each top box (#at-a-glance child) as drawn, and what the page was handed for this search
 // but didn't show: per fetched route, the data fields whose text appears nowhere on the page
 const flagGlance = () => {
   const g = document.getElementById("at-a-glance"), out = [];
@@ -94,7 +94,7 @@ const flagCtx = () => {
   }
   // the 8 passes that took longest on this search (ms, all runs added up) and how many observer runs it took
   const passes = Object.fromEntries([...PASS_MS].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => [k, Math.round(v * 10) / 10]));
-  // Why the page looks the way it does (v135: a report couldn't say whether the engines got a rewritten search, or
+  // Why the page looks the way it does (a report couldn't say whether the engines got a rewritten search, or
   // why there was no AI spot): the search the engines were given when the typo fixer changed it, the AI spot's
   // decision, how many results the reranker scored, whether a glance card's data came, boxes taken out as empty
   const why = {};
@@ -110,7 +110,7 @@ const flagCtx = () => {
   return { ver: typeof CT_VER === "string" ? CT_VER : "", vw: innerWidth, vh: innerHeight, dpr: devicePixelRatio, phone: PHONE.matches, load, boxes, passes, batches: BATCHES, why };
 };
 // ===== Layout snapshot: what the screen showed, as text, and anything that looks broken (any device) =====
-// As text (the picture, drawn by the page itself, is further down: shotTake, v236): every visible
+// As text (the picture, drawn by the page itself, is further down: shotTake): every visible
 // thing on screen with its place, size and text, and checks that name a problem outright: something sticking out
 // past the screen edge, text cut off, things overlapping, pictures that failed, placeholders still showing, recent
 // jumps (layout shift), page errors, and the focused box hidden by the keyboard. Taken when ⚑ is tapped (box closed)
@@ -125,13 +125,13 @@ const snapName = (n) => {
   const c = typeof n.className === "string" ? n.className.trim().split(/\s+/).filter((x) => x && !/^(degoog|ct-in$)/.test(x)).slice(0, 2).join(".") : "";
   return `${n.tagName.toLowerCase()}${n.id ? "#" + n.id : ""}${c ? "." + c : ""}`;
 };
-// ===== Interaction log (v111): the last 15 s of what happened, sent with each ⚑ as `log`, so a phone bug can be
+// ===== Interaction log: the last 15 s of what happened, sent with each ⚑ as `log`, so a phone bug can be
 // replayed headless (test/headless/replay.cjs) instead of described. Passive listeners that only push a few numbers
 // (no layout reads, except on a tap); cleared when a new search starts. Entries: [ms, kind, ...]:
 // vv h top (visible area) | sc y (page scroll) | f / b name (focus / blur) | d x y name near (finger down; near = the
 // tappable thing within 16 px when the finger missed one) | c name (click) | m name top h (a plugin element moved or
 // changed size) | x v name dy dh (layout shift) | e text (page error) | p name (the browser took the finger for a pan or
-// swipe: pointercancel) | hs name x (a box scrolled sideways, e.g. the meanings row) | k name (typing in a field, task 60). `base` = the visible area and scroll at the window's start.
+// swipe: pointercancel) | hs name x (a box scrolled sideways, e.g. the meanings row) | k name (typing in a field). `base` = the visible area and scroll at the window's start.
 const REC = { ev: [], base: {}, sid: "" };
 const recPush = (...a) => {
   const now = performance.now();
@@ -155,13 +155,13 @@ const recDump = () => {
   const vvRec = () => recPush("vv", Math.round(vv.height), Math.round(vv.offsetTop));
   if (vv) { vv.addEventListener("resize", vvRec, { passive: true }); vv.addEventListener("scroll", vvRec, { passive: true }); }
   addEventListener("scroll", () => recPush("sc", Math.round(scrollY)), { passive: true });
-  // v161 ⚑: a swipe on a sideways-scrolling row (the meanings row) is a pan, not a tap: logged, so it never reads as
+  // a swipe on a sideways-scrolling row (the meanings row) is a pan, not a tap: logged, so it never reads as
   // "tap did nothing" or "tap missed" (element scrolls don't reach the window's scroll listener)
   addEventListener("pointercancel", (e) => recPush("p", snapName(e.target)), P);
   let hsAt = 0;
   document.addEventListener("scroll", (e) => { const t = e.target; if (!t || t === document || t.nodeType !== 1) return; const n = performance.now(); if (n - hsAt < 150) return; hsAt = n; recPush("hs", snapName(t), Math.round(t.scrollLeft || 0)); }, P);
   addEventListener("focusin", (e) => recPush("f", snapName(e.target)), P);
-  // k name: typing in a field (task 60: what makes a scroll "while typing"); at most one entry per 250 ms
+  // k name: typing in a field (what makes a scroll "while typing"); at most one entry per 250 ms
   let kAt = 0;
   addEventListener("input", (e) => { const n = performance.now(); if (n - kAt < 250) return; kAt = n; recPush("k", snapName(e.target)); }, P);
   addEventListener("focusout", (e) => recPush("b", snapName(e.target)), P);
@@ -180,7 +180,7 @@ const recDump = () => {
   try { new PerformanceObserver((l) => { for (const e of l.getEntries()) for (const s of (e.sources || []).slice(0, 2)) { const n = snapName(s.node); recPush("x", Math.round(e.value * 1000) / 1000, n, Math.round(s.currentRect.y - s.previousRect.y), Math.round(s.currentRect.height - s.previousRect.height)); } }).observe({ type: "layout-shift" }); } catch {}
 }
 const recBox = (el) => { try { const ro = new ResizeObserver(() => { if (!el.isConnected) { ro.disconnect(); return; } recPush("m", "#" + el.id, Math.round(el.getBoundingClientRect().top), Math.round(el.offsetHeight)); }); ro.observe(el); } catch {} };
-// Bugs read off the log (v111): the page scrolled while the note was being typed, a tap that did nothing or landed
+// Bugs read off the log: the page scrolled while the note was being typed, a tap that did nothing or landed
 // on something else than where the finger went down, a tap just beside a button, the gap under the tabs jumping
 const TAPRE = /^(button|a|label|summary)(?=[#.]|$)/;
 const recBugs = (ev, base, end) => {
@@ -188,7 +188,7 @@ const recBugs = (ev, base, end) => {
   let typing = "", keyAt = -1e9, y = base && base.sc ? base.sc[0] : 0;
   for (let i = 0; i < ev.length; i++) {
     const [t, k, a, b, c, d] = ev[i];
-    // task 60: "while typing" = within 1.5 s of a key/input in the focused field; a wheel or finger scroll with the
+    // "while typing" = within 1.5 s of a key/input in the focused field; a wheel or finger scroll with the
     // box merely focused (30 false reports from one smooth wheel scroll) is the user scrolling, not a bug
     if (k === "f") { typing = /^textarea|^input/.test(a) ? a : ""; keyAt = -1e9; }
     else if (k === "b") typing = "";
@@ -229,14 +229,14 @@ const snapTake = (state) => {
   const all = document.body.querySelectorAll("*");
   for (const e of all) {
     if (e.closest("script, style, svg, template")) continue;
-    // v155: the inside of a closed <details> (People also ask answers waiting in their rows) is not drawn, though it has a box
+    // the inside of a closed <details> (People also ask answers waiting in their rows) is not drawn, though it has a box
     const dt = e.closest("details"); if (dt && !dt.open && !e.closest("summary") && e !== dt) continue;
     const r = e.getBoundingClientRect();
     if (r.width < 1 || r.height < 1 || r.bottom < 0 || r.top > H || r.right < 0 || r.left > W) continue;
-    if (!seenRect(e, r)) continue; // task 60: scrolled out of a sideways row (tiles "at x -72") isn't on screen
+    if (!seenRect(e, r)) continue; // scrolled out of a sideways row (tiles "at x -72") isn't on screen
     const cs = getComputedStyle(e);
     if (cs.visibility === "hidden" || +cs.opacity === 0) continue;
-    // task 139 (f): a screen-reader-only label (1x1 box, clipped on purpose: .ct-ai-label) is not drawn, so not "cut off"
+    // (f): a screen-reader-only label (1x1 box, clipped on purpose) is not drawn, so not "cut off"
     if ((r.width <= 1 && r.height <= 1) || /inset\(50%\)/.test(cs.clipPath) || /rect\(0(px)?,? 0(px)?,? 0(px)?,? 0(px)?\)/.test(cs.clip)) continue;
     const txt = own(e), media = /^(IMG|VIDEO|CANVAS|INPUT|TEXTAREA|BUTTON|SELECT)$/.test(e.tagName);
     const boxy = cs.backgroundColor !== "rgba(0, 0, 0, 0)" || parseFloat(cs.borderTopWidth) > 0 || cs.position === "fixed" || cs.position === "sticky";
@@ -253,12 +253,12 @@ const snapTake = (state) => {
   for (let i = 0; i < texty.length && bugs.length < 40; i++) for (let j = i + 1; j < texty.length; j++) {
     const [a, ra0] = texty[i], [b, rb0] = texty[j];
     if (a.contains(b) || b.contains(a)) continue;
-    // v191: only the drawn part counts (a value clipped with "…" by an overflow-hidden ancestor has a wider box)
+    // only the drawn part counts (a value clipped with "…" by an overflow-hidden ancestor has a wider box)
     const ra = seenRect(a, ra0), rb = seenRect(b, rb0);
     if (!ra || !rb) continue;
     const ix = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left), iy = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
     if (!(ix > 4 && iy > 4 && ix * iy > 0.25 * Math.min(ra.width * ra.height, rb.width * rb.height))) continue;
-    // two inline runs of one paragraph (v182 ⚑: a snippet's two sentences) share a line, so their outer boxes cross
+    // two inline runs of one paragraph (a snippet's two sentences) share a line, so their outer boxes cross
     // though no letters do: compare their line boxes instead
     const lines = (e, r) => (getComputedStyle(e).display === "inline" ? [...e.getClientRects()].map((x) => seenRect(e, x)).filter(Boolean) : [r]);
     if (!lines(a, ra).some((x) => lines(b, rb).some((y) => Math.min(x.right, y.right) - Math.max(x.left, y.left) > 4 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 4))) continue;
@@ -285,7 +285,7 @@ const snapTake = (state) => {
   return { state, at: Math.round(performance.now()), view: `${W}x${H}${vv ? ` visible ${Math.round(vv.width)}x${Math.round(vv.height)}+${Math.round(vv.offsetTop)}` : ""} scroll ${Math.round(scrollY)} dpr ${devicePixelRatio}`,
     ua: navigator.userAgent.slice(0, 160), gap, bugs: [...new Set(bugs)].slice(0, 30), errors: SNAP_ERR.slice(-10), shifts: shifts.slice(-8), items: lines };
 };
-// ===== Picture of the screen (NEXT task 36, v236): every ⚑ carries what the screen showed, drawn by the page =====
+// ===== Picture of the screen: every ⚑ carries what the screen showed, drawn by the page =====
 // A page can't take a real screenshot without a prompt each time (none at all on iPhone), so it draws itself: a copy
 // of the live page (shotTake, synchronous, so it's exactly the moment) with the page's own stylesheets as text, laid
 // out at the viewport's size inside an SVG foreignObject and painted to a canvas -> PNG (shotDraw, later, off the tap).
@@ -429,7 +429,7 @@ const shotSend = (cid, shots) => Promise.all(shots).then((all) => {
   }
   outFlush();
 }).catch(() => {});
-// The click that follows a tap the box handled on pointerdown is eaten wherever it lands (v111: Send closes the box
+// The click that follows a tap the box handled on pointerdown is eaten wherever it lands (Send closes the box
 // on pointerdown, so its click hit the page under the finger, e.g. a result link; found by the headless replay)
 let flagEat = -1e9;
 document.addEventListener("click", (e) => { if (performance.now() - flagEat < 600) { flagEat = -1e9; e.preventDefault(); e.stopPropagation(); } }, true);
@@ -438,7 +438,7 @@ const FLAG_DRAFT = "ct-flagdraft";
 const flagBox = (btn) => {
   let box = document.getElementById("ct-flagbox");
   // A floating card (popover under the ⚑ on PC, bottom sheet on phone): never pushes the results down
-  // The draft (note + chosen chips) outlives closing the box (v135): kept for this search in this browser tab only
+  // The draft (note + chosen chips) outlives closing the box: kept for this search in this browser tab only
   // (sessionStorage, keyed by the search, so every degoog tab of the same search shares it), gone once sent
   let keep = () => {};
   const close = () => {
@@ -456,13 +456,13 @@ const flagBox = (btn) => {
   const still = (e) => { if (!typing()) return; if (e.target === t && t.scrollHeight > t.clientHeight) return; e.preventDefault(); };
   const follow = () => { place(); rafId = typing() ? requestAnimationFrame(follow) : 0; };
   const esc = (e) => { if (e.key === "Escape") { close(); btn.focus(); } };
-  // Leaving Safari for another app and coming back (v122: the sheet came back half in typing mode, the page hidden or
+  // Leaving Safari for another app and coming back (the sheet came back half in typing mode, the page hidden or
   // shifted): leaving puts the keyboard away cleanly, and coming back lays the sheet out again from what's on screen.
-  // Declared with the other handlers, before anything can call close() (v131: close() read it too early and threw)
+  // Declared with the other handlers, before anything can call close() (close() read it too early and threw)
   const appBack = () => { if (document.visibilityState === "hidden") { if (typing()) t.blur(); } else { place(); setTimeout(place, 300); } };
   const vv = window.visualViewport;
   // A tap outside while typing only puts the keyboard away (the box stays); otherwise it closes the box
-  // A tap outside the box while typing is the keyboard's Done (v146 ⚑): handled where the finger goes down, so the
+  // A tap outside the box while typing is the keyboard's Done: handled where the finger goes down, so the
   // keyboard goes away at once and nothing under the finger (a link, a result) reacts; the box stays open
   const outDown = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || e.target.closest?.("#ct-flagbox") || !typing()) return; e.preventDefault(); t.blur(); flagEat = performance.now(); };
   const outside = (e) => { const b = document.getElementById("ct-flagbox"); if (!b || e.target.closest?.("#ct-flagbox") || btn.contains(e.target)) return; e.preventDefault(); e.stopPropagation(); if (typing()) { t.blur(); return; } close(); };
@@ -475,12 +475,12 @@ const flagBox = (btn) => {
       b.style.left = "";
       // Typing: the sheet becomes the whole visible area (from the top of what you see down to the keyboard), and its
       // colour covers everything around it, so no results show between Send and the keyboard or by Safari's bar
-      // (v114). Not typing: plain CSS bottom: 0, so it stays glued to the bottom while Safari's bars move, with no
+      //. Not typing: plain CSS bottom: 0, so it stays glued to the bottom while Safari's bars move, with no
       // script lagging behind (it trailed while scrolling).
       const kb = !!vv && typing();
       b.classList.toggle("ct-kb", kb);
       // and the page itself is hidden while typing (kept in place, so nothing moves): Safari shows the page through its
-      // address bar and the keyboard's bar below the visible area, where no element of ours can paint (v115)
+      // address bar and the keyboard's bar below the visible area, where no element of ours can paint
       document.documentElement.classList.toggle("ct-typing", kb);
       if (kb) {
         b.style.top = `${Math.round(vv.offsetTop)}px`; b.style.height = `${Math.round(vv.height)}px`; b.style.bottom = "auto";
@@ -502,7 +502,7 @@ const flagBox = (btn) => {
   box.id = "ct-flagbox"; box.ctClose = close;
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", "Report a problem");
-  // task 153: one optional choice, what kind of problem it is (tap the picked one again = none = everything goes)
+  // one optional choice, what kind of problem it is (tap the picked one again = none = everything goes)
   const chips = mk("div", "ct-flag-cats", "");
   chips.setAttribute("role", "group");
   chips.setAttribute("aria-label", "What kind of problem? (optional)");
@@ -512,7 +512,7 @@ const flagBox = (btn) => {
     c.addEventListener("click", () => flagPick(chips, c.getAttribute("aria-pressed") === "true" ? "" : id));
     chips.append(c);
   }
-  // task 153: Fix now = sent to Claude at once; off (the default) = it waits for the control chat, no Claude run
+  // Fix now = sent to Claude at once; off (the default) = it waits for the control chat, no Claude run
   const fixL = mk("label", "ct-flag-fix", ""), fix = document.createElement("input");
   fix.type = "checkbox"; fixL.append(fix, document.createTextNode("Fix now"));
   const l = mk("label", "", "");
@@ -536,12 +536,12 @@ const flagBox = (btn) => {
   };
   const save = mk("button", "", "Send");
   save.type = "submit";
-  // Typing on the phone: every button in the box works on the first tap (⚑ 1797708068601: a category or × first only
+  // Typing on the phone: every button in the box works on the first tap (a category or × first only
   // put the keyboard away, then needed a second tap). The tap keeps the note focused, so nothing moves under the
   // finger: Send sends, a kind pill or Fix now is set with the keyboard still up, × closes. A tap on the box's empty space
   // only puts the keyboard away.
   box.addEventListener("pointerdown", (e) => {
-    // a tap just outside the note (its edge, the gap around it) goes to the note (v135: a tap 3 px under it was lost)
+    // a tap just outside the note (its edge, the gap around it) goes to the note (a tap 3 px under it was lost)
     if (!typing() && e.target !== t && !e.target.closest?.("button, a, input, textarea")) {
       const r = t.getBoundingClientRect();
       if (e.clientX > r.left - 16 && e.clientX < r.right + 16 && e.clientY > r.top - 16 && e.clientY < r.bottom + 16) { e.preventDefault(); t.focus(); }
@@ -557,7 +557,7 @@ const flagBox = (btn) => {
   });
   const st = mk("span", "ct-flag-st", "");
   const acts = mk("div", "ct-flag-acts", "");
-  // no version text in the row (task 36): the report carries it (ctx.ver)
+  // no version text in the row: the report carries it (ctx.ver)
   acts.append(save, fixL, st);
   const head = mk("div", "ct-flag-top", "");
   const x = mk("button", "ct-flag-x", "×");
@@ -575,7 +575,7 @@ const flagBox = (btn) => {
     const shot1 = shotStart("open");
     const cid = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     const body = JSON.stringify({ cid, at: Date.now(), q: curQ(), type: curType(), cats, ...(kind ? { kind } : {}), note, ctx: flagCtx(), top: flagTop(), glance: flagGlance(), unshown: flagUnshown(), page: flagPage(), snap: [snap0, snap1].filter(Boolean), log, shots: pics ? 2 : 0 });
-    // Gone the moment Send is tapped (v110); sent in the background from the outbox below, which holds on to it
+    // Gone the moment Send is tapped; sent in the background from the outbox below, which holds on to it
     // until degoog answers. The box only comes back if degoog refuses it. The pictures follow once drawn.
     sent = true; t.blur(); close();
     outAdd("flag", body); outFlush();
@@ -591,7 +591,7 @@ const flagBox = (btn) => {
   document.addEventListener("visibilitychange", appBack);
   addEventListener("pageshow", appBack);
   // Safari scrolls the page under the sheet while typing (60 px per line): it goes back where it was when the
-  // keyboard goes away, so the report never moves your results (v117)
+  // keyboard goes away, so the report never moves your results
   let keepY = null;
   t.addEventListener("focus", () => { if (TOUCH.matches) { if (keepY === null) keepY = scrollY; if (!rafId) follow(); } });
   t.addEventListener("blur", () => { if (keepY !== null) { const y = keepY; keepY = null; setTimeout(() => scrollTo(0, y), 60); } });
@@ -600,7 +600,7 @@ const flagBox = (btn) => {
   if (!TOUCH.matches) t.focus();
 };
 // A refused report is never lost: on its own search the box comes back with it, elsewhere it waits as that draft
-// ⚑ kind pills (task 153): at most one pressed; flagPick presses one ("" = none), flagPicked reads it ("" = none),
+// ⚑ kind pills: at most one pressed; flagPick presses one ("" = none), flagPicked reads it ("" = none),
 // flagCatOf reads a draft's or refused report's cats (old two-value drafts: Fix now wins, as the server does)
 const flagPick = (chips, id) => { if (!chips) return; for (const c of chips.children) c.setAttribute("aria-pressed", id && c.dataset.kind === id ? "true" : "false"); };
 const flagPicked = (chips) => { const c = chips.querySelector('[aria-pressed="true"]'); return c ? c.dataset.kind : ""; };
@@ -620,7 +620,7 @@ const flagRefused = (body) => {
   flagPick(b.querySelector(".ct-flag-cats"), d.kind); b.querySelector(".ct-flag-fix input").checked = flagCatOf(d.cats) === "fix";
   const s2 = b.querySelector(".ct-flag-st"); if (s2) s2.textContent = "Couldn't send. Try again.";
 };
-// ===== Outbox: what you sent never fails because degoog is restarting for an update (NEXT task 33) =====
+// ===== Outbox: what you sent never fails because degoog is restarting for an update =====
 // A report, a Prefer/Lower/Hide choice or "Not for this topic" that degoog didn't answer stays on this device and is
 // sent by itself once it answers (retried while this page is open, and by the next degoog page), then forgotten.
 // A sender answers "" = done, null = no answer yet, anything else = degoog said no (never retried).
@@ -675,7 +675,7 @@ const flagPlace = () => {
   const f = document.getElementById("ct-flag"), g = document.getElementById("nav-settings-results");
   if (!f || !g) return;
   // phone: the gear is pinned to the header's top right, so ⚑ is pinned just left of it at the same height (same order as PC)
-  // and both are centred on the logo's row, like the PC header lines them up with the search bar (v119: they sat at
+  // and both are centred on the logo's row, like the PC header lines them up with the search bar (they sat at
   // the row's top edge, above the logo's middle)
   const lg = document.querySelector("#results-header .results-logo");
   if (PHONE.matches) {

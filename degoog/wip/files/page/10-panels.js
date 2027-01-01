@@ -95,14 +95,14 @@ const starsPass = () => {
   }).catch(() => {}), 0);
 };
 
-// Meanings row (spec 9, v105; v232 SPEC.md Meanings): when the search's words name several things, ONE row of
+// Meanings row (spec 9; v232 SPEC.md Meanings): when the search's words name several things, ONE row of
 // pills right under the tabs, on every tab, phone and PC, never inside the box or anywhere else. No "All" pill: the
 // first meaning (most of the top results) is the plain search and is marked by default; every other pill switches the
 // WHOLE search to it ("mercury planet": engines, results, box, every tab). The row is kept for this browser tab
 // (sessionStorage ct-mean: {base, chips}), so a switched search and every tab show the same row with that pill
 // marked. A new row is drawn in the pass that draws the results only (its data comes with them: server ctResults waits
-// for it), never later: it never moves what's on screen; a kept row is drawn at once (task 344.5). One meaning: no row.
-// Task 163: this search as meant (server/07 meantSwap / readMeant): pills and cards are judged by it, not by a typed
+// for it), never later: it never moves what's on screen; a kept row is drawn at once. One meaning: no row.
+// this search as meant (server/07 meantSwap / readMeant): pills and cards are judged by it, not by a typed
 // word nobody writes. "Search instead" = as typed.
 const meantQ = (q = curQ()) => { try { const m = globalThis.__ctMEANT; return m && m.to && m.q === lower(q) && !new URL(location.href).searchParams.has("ct_keep") ? m.to : q; } catch { return q; } };
 let meanKey = "";
@@ -122,12 +122,12 @@ const meanTop = (list, el) => { const m = list.firstElementChild; if (m && m.cla
 const meanKept = (q) => { try { const st = JSON.parse(sessionStorage.getItem(MEAN_KEY) || "null"); return (st && st.base && CT.meaningRow(st.chips, st.base, q)) || null; } catch { return null; } };
 // This search's own row from its meanings (kp.alts + the /embed shares kp.ms); kept for the pills' searches and tabs
 const meanOwn = (q, kp, rows) => {
-  const ch = kp && kp.alts ? CT.meanOther(CT.meaningSwitch(q, kp.alts, rows.map((x) => x.textContent || ""), kp.ms), kp.oth) : null; // task 158: + the Other pill
+  const ch = kp && kp.alts ? CT.meanOther(CT.meaningSwitch(q, kp.alts, rows.map((x) => x.textContent || ""), kp.ms), kp.oth) : null; // + the Other pill
   const row = ch && CT.meaningRow(ch, q, q);
   if (row) try { sessionStorage.setItem(MEAN_KEY, JSON.stringify({ base: q.trim(), chips: ch })); } catch {}
   return row;
 };
-// task 44: a tapped meaning pill searches its words, but the box keeps what you typed ("mercury", not "mercury planet")
+// a tapped meaning pill searches its words, but the box keeps what you typed ("mercury", not "mercury planet")
 const meanBox = () => {
   const box = document.getElementById("results-search-input");
   if (!box || box === document.activeElement) return;
@@ -135,7 +135,7 @@ const meanBox = () => {
   const typed = st && CT.meaningTyped(st.chips, st.base, curQ());
   if (typed && box.value !== typed) box.value = typed;
 };
-// ⚑ 1797708227452 ("the pill row should always be on top of everything"): the row goes above the answer box and
+// ("the pill row should always be on top of everything"): the row goes above the answer box and
 // the typo line too (#results-main's first box), not into the results list under them
 const meanDraw = (row) => {
   document.querySelectorAll(".ct-mean").forEach((x) => x.remove());
@@ -143,7 +143,7 @@ const meanDraw = (row) => {
   const main = document.getElementById("results-main"), list = document.getElementById("results-list"), r = row.nodeType ? row : meanRow(row);
   if (main && list && main.contains(list)) main.prepend(r); else if (list) list.prepend(r);
 };
-// Task 344.5: while a search is loading, room for a row only when this device's last searches of the kind had one (the
+// while a search is loading, room for a row only when this device's last searches of the kind had one (the
 // skeleton's own guess, page/07 predTop: a read of what is saved here, no request, no wait): the row's height, empty
 let meanHoldKey = "";
 const meanHold = (key, list) => {
@@ -156,7 +156,7 @@ const meanHold = (key, list) => {
   meanDraw(likely ? meanRoom() : null);
 };
 const meanRoom = () => { const h = mk("nav", "ct-mean ct-mean-hold"); h.setAttribute("aria-hidden", "true"); h.style.visibility = "hidden"; h.append(mk("span", "ct-mean-a", " ")); return h; };
-// Task 358: a press loading other words decides the row with its loading screen, by meanHold's rule (the old row stayed, then went)
+// a press loading other words decides the row with its loading screen, by meanHold's rule (the old row stayed, then went)
 const meanAt = (q, ty) => { if (SHOW.mean !== false && !meanKept(q)) meanDraw(CT.predPick((predGet()[predK(CT.predClass(q), ty)] || {}).m) === 1 ? meanRoom() : null); };
 const meanPass = () => {
   if (SHOW.mean !== false) meanBox();
@@ -166,7 +166,7 @@ const meanPass = () => {
   const rows = [...list.querySelectorAll(".result-item, .image-card, .video-card")].filter((x) => x.style.display !== "none");
   const q = meantQ();
   let row = meanKept(q);
-  // Task 344.5 (Alex: "the pills shouldnt disappear while loading"): a search the kept row belongs to (a tapped pill, a
+  // (Alex: "the pills shouldnt disappear while loading"): a search the kept row belongs to (a tapped pill, a
   // tab, a reload) shows it at once, before the first paint, the tapped pill marked; never another search's row
   if (!rows.length) {
     if (row) { meanKey = key; meanDraw(row); } else meanHold(key, list);
@@ -197,7 +197,7 @@ onClick("a.ct-mean-a", (e, a) => {
   a.setAttribute("aria-current", "true");
 });
 
-// ===== Glance card (v104; replaces the knowledge and product panels) =====
+// ===== Glance card (replaces the knowledge and product panels) =====
 // One card, the same on phone and PC and on every tab it shows on: name, a muted what-it-is line, a few decision facts
 // ranked against the search (CT.glanceFacts), one action button + the source on the right. At the top of the results
 // (no side column). Data: Wikidata/Wikipedia (kp, asked at page load), the top pages' JSON-LD (product) and, for a
@@ -210,14 +210,14 @@ const kpWanted = (q, anyTab) => {
   try { if (CT.namedSites(q, PSL()).size) return false; } catch {}
   return true;
 };
-// v194: a search worded any other way gets the card of what its results are about (kp.res): only searches that no
+// a search worded any other way gets the card of what its results are about (kp.res): only searches that no
 // other answer, site or plain-list mode owns
 const kpAny = (q) => webTab && !!q && !shaped(q) && !bangFor(q) && !q.startsWith("!") && !CT.answer(q, Date.now(), { fx: FX }) && (() => { try { return !CT.namedSites(q, PSL()).size; } catch { return true; } })();
 let kpKey = "";
-// v253 (Round 2 rule 3): action buttons carry a stroke icon (inline SVG, no request): doc = Manual, play = Listen/Trailer,
+// (Round 2 rule 3): action buttons carry a stroke icon (inline SVG, no request): doc = Manual, play = Listen/Trailer,
 // pin = Directions, download, else the link arrow
 const GL_ICON = [[/manual|docs|guide/i, "M6 3h9l3 3v15H6zM9 11h6M9 15h6"], [/listen|trailer|watch|play/i, "M7 4l13 8-13 8z"], [/direction|map/i, "M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11zM12 10h.01"], [/download/i, "M12 4v11M7 11l5 5 5-5M5 20h14"]];
-// v254 (rule 3): fact labels carry meaning icons too: clock = Total time/Length/Hours, people = Serves, flame = Calories,
+// (rule 3): fact labels carry meaning icons too: clock = Total time/Length/Hours, people = Serves, flame = Calories,
 // pin/phone replace the Address/Phone label (the label stays as the icon's name)
 const FL_ICON = { "Total time": "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", Length: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", Hours: "M12 7v5l3 2M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18z", Serves: "M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M17 6a3 3 0 0 1 0 5M18 15c2 .6 3 2.2 3 5", Calories: "M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 1-9z", Address: "M12 21s-6-6-6-11a6 6 0 0 1 12 0c0 5-6 11-6 11zM12 10h.01", Phone: "M5 4h4l2 5-2.5 1.500a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z" };
 const FL_ONLY = { Address: 1, Phone: 1 };
@@ -239,7 +239,7 @@ const glanceCard = (g, kind) => {
   if (g.what) head.append(mk("div", "ct-kp-type", g.what));
   box.append(head);
   if (g.facts && g.facts.length) {
-    // v238 (Round 2 rule 4): 2 columns on PC when every value is short (more facts in the same height); else the first
+    // (Round 2 rule 4): 2 columns on PC when every value is short (more facts in the same height); else the first
     // GLANCE_ROWS only (CSS hides the .ct-gl-x rows; phone always 1 column of GLANCE_ROWS)
     const facts = mk("dl", CT.glanceTwo(g.facts) ? "ct-gl-facts ct-gl-2c" : "ct-gl-facts");
     g.facts.forEach((f, i) => { const r = mk("div", CT.glanceExtra(i) ? "ct-gl-f ct-gl-x" : "ct-gl-f"); const dt = mk("dt", "", FL_ICON[f.k] && FL_ONLY[f.k] ? "" : f.k); if (FL_ICON[f.k]) { dt.prepend(glIcon(f.k, FL_ICON[f.k])); if (FL_ONLY[f.k]) { dt.title = f.k; dt.setAttribute("aria-label", f.k); } } r.append(dt, mk("dd", "", f.v)); facts.append(r); });
@@ -249,34 +249,34 @@ const glanceCard = (g, kind) => {
   if (g.act && /^https?:\/\//.test(g.act.u)) { const b = mk("a", "ct-gl-act"); b.append(glIcon(g.act.t), g.act.t); b.href = g.act.u; b.rel = "noopener"; foot.append(b); }
   if (g.src && /^https?:\/\//.test(g.src.u)) { const s = mk("a", "ct-gl-src", `${g.src.t} ↗`); s.href = g.src.u; s.rel = "noopener"; foot.append(s); }
   if (foot.childElementCount) box.append(foot);
-  box.append(factsAsk(g)); // task 220: the same "Ask a follow-up" as every facts box (no ✦ swap any more)
+  box.append(factsAsk(g)); // the same "Ask a follow-up" as every facts box (no ✦ swap any more)
   return box;
 };
 const glanceOn = (list) => [...list.children].find((x) => x.classList.contains("ct-glance")) || document.querySelector('#at-a-glance > .ct-ans[data-kind="info"]');
-// The top spot of Web (v140): the card when there is one, else the AI answer (page/09a: its spot is drawn from the
+// The top spot of Web: the card when there is one, else the AI answer (page/09a: its spot is drawn from the
 // first paint at its final size). The card goes in only in the pass that draws the results, never after (zero
 // layout shift): its data comes with the results (server ctResults, inline.js early), so a reload or a tab switch
 // decides the same way.
 let kpLateKey = "";
-// task 165: the last card turned down for not being good, per search (headless checks, the report box): {key, from, name, why}
+// the last card turned down for not being good, per search (headless checks, the report box): {key, from, name, why}
 const cardWhy = (key, from, g, why) => { globalThis.__ctCardWhy = { key, from, name: (g && g.name) || "", kind: (g && g.kind) || "", why }; };
 const kpPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
   if (kpKey !== key) { kpKey = key; document.querySelectorAll(".ct-glance").forEach((x) => x.remove()); }
-  // v213 (NEXT task 19, speed): the results no longer wait for the card's data; when it lands after they're drawn it
+  // (speed): the results no longer wait for the card's data; when it lands after they're drawn it
   // still fills the top box, in place (same size: nothing moves), once per search; no list card, meaning row or hidden
   // result then (those would move what's already on screen)
   const late = drawnFor === key;
   if (!list || !webTab || SHOW.kp === false || glanceOn(list) || (late && kpLateKey === key)) return;
   const d = ready("kp", key), kp0 = d && d.kp;
-  // task 228: a field question ("qellan bridge height") is the fact answer's while it holds an answer (or is on its way);
+  // a field question ("qellan bridge height") is the fact answer's while it holds an answer (or is on its way);
   // when it has none, the card of the thing keeps its good data (it used to be dropped)
   const wdE = early.get("wd"), wdOwns = !!((early.get("kp") || {}).wdOwn && wdE && wdE.key === key && (wdE.data === undefined || (wdE.data && wdE.data.d)));
   if (!kp0 || (early.get("kp") || {}).meanOnly || wdOwns || CT.vsQuery(curQ())) return; // "X vs Y": the AI answer's spot
   kpLateKey = key; // data in hand: decided once (in the pass that draws, or the first after it)
   const rows = [...list.querySelectorAll(".result-item")];
   if (!rows.length) return;
-  // Which meaning (v232, rule 1): the meanings row's first pill (the one most of the results are about), the same one
+  // Which meaning (rule 1): the meanings row's first pill (the one most of the results are about), the same one
   // the row marks; a switched search ("mercury planet") is its own search with its own card
   const q = meantQ();
   const cards = { ...(kp0.cards || {}) };
@@ -286,14 +286,14 @@ const kpPass = () => {
   const urls = rows.map((r) => r.querySelector("a.result-title")?.href || "");
   let kp = best ? cards[best.id] || null : kp0;
   let m = kp && kp.title && kp.name ? CT.kpMatch(kp.title, urls, kp.hosts, kp.desc) : { ok: false, wiki: [] };
-  // v194: the name's own card isn't what the results hold (or the search isn't a bare name): the card of what the
+  // the name's own card isn't what the results hold (or the search isn't a bare name): the card of what the
   // results are about (server kp.res), when its article is among them, in the same top box and layout
-  // v229: only a thing the search names (CT.namesIt), the same rule as every other card
+  // only a thing the search names (CT.namesIt), the same rule as every other card
   const r0 = kp0.res, mr = !m.ok && r0 && r0.title && r0.name && CT.namesIt(q, r0.name, "") ? CT.kpMatch(r0.title, urls, r0.hosts, r0.desc) : null;
   if (mr && mr.ok) { kp = r0; m = mr; }
-  // v234 (Round 2 rule 10): a cut kind (animal, "other": no CARD_KINDS kind) has no card; its row data stays (meanPass)
+  // (Round 2 rule 10): a cut kind (animal, "other": no CARD_KINDS kind) has no card; its row data stays (meanPass)
   if (!kp || !kp.title || !kp.name || !CT.cardKind(kp.type)) return;
-  // v234 (task 41(d), the perfume search that got a plant card): only when the search names the thing AND the page-1
+  // (task 41(d), the perfume search that got a plant card): only when the search names the thing AND the page-1
   // results clearly agree on it and its kind (CT.kpAgree: most of the top 5), or the meaning holds most of the top
   // results by meaning vectors (sc > 1/2). Else no card.
   const top5 = rows.slice(0, 5).map((r, i) => ({ url: urls[i], text: r.textContent || "" }));
@@ -304,18 +304,18 @@ const kpPass = () => {
   // names it: most of the search's words are the thing's name or description ("apple watch band" is not Apple Inc.)
   if (!CT.namesIt(q, `${kp.name} ${kp.desc || ""}`, "") || !agree) return;
   const res = rows.filter((r) => r.style.display !== "none").map((r) => { const t = r.querySelector("a.result-title"); return { url: (t && t.href) || "", title: (t && t.textContent) || "" }; });
-  // task 165: right AND good (CT.cardGood: holds the field the search asks for and its kind's must-haves), else the AI
+  // right AND good (CT.cardGood: holds the field the search asks for and its kind's must-haves), else the AI
   // answer keeps the box (decided here, in the pass that draws: nothing swaps later)
-  const gl = CT.kpGlance(kp, q, res), bad = CT.cardUseful(gl, q, { off: kp0.off, res, at: kp0.at }); // task 240: the one gate (about it, 3+ useful facts, units, fresh, results agree)
+  const gl = CT.kpGlance(kp, q, res), bad = CT.cardUseful(gl, q, { off: kp0.off, res, at: kp0.at }); // the one gate (about it, 3+ useful facts, units, fresh, results agree)
   if (bad) { cardWhy(key, "kp", gl, bad); return; }
   if (late) { if (infoTop(gl, "kp")) spdMark("kpLate"); return; }
-  // task 287: the article's row keeps the place the engines gave it (the card no longer hides it: fold, never hide)
-  // v172 ⚑ (one box on top, never a snippet and a card: "that snippet could be product info, song info, or ai
+  // the article's row keeps the place the engines gave it (the card no longer hides it: fold, never hide)
+  // (one box on top, never a snippet and a card: "that snippet could be product info, song info, or ai
   // summary"): the card's data goes in the top box; the list card only when an answer holds the top
   const put = infoTop(gl, "kp");
   if (!put) list.prepend(glanceCard(gl, "kp"));
   // the meanings row goes above it in the same pass (meanPass runs after this one)
-  // v160 ⚑: the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
+  // the snippet / AI spot above stays: the card goes under it, never in its place ("there should always be a
   // reserved space for snippet")
 };
 
@@ -324,21 +324,21 @@ const kpPass = () => {
 // are drawn, so it goes in before paint only when it can (never pushing seen results): otherwise at the first result
 // below the screen. One card per search: a knowledge card already shown wins.
 const PD = { key: "", asked: false, d: null, done: false };
-// v165 ⚑ (a made-up word got a GitHub repo card): a card shows only when the search names its subject (CT.namesIt)
+// (a made-up word got a GitHub repo card): a card shows only when the search names its subject (CT.namesIt)
 const prodAbout = (d, q0, off) => {
   if (!d) return null;
   const q = meantQ(q0);
-  // v229 (SPEC.md: a swimming-goggles paper topped "wearing sports goggles uncomfy" on the one word "goggles"; its
+  // (SPEC.md: a swimming-goggles paper topped "wearing sports goggles uncomfy" on the one word "goggles"; its
   // page was about the search, so the old "page is about it" fallback let it in): the search must name the card's thing
   if (!CT.namesIt(q, d.name, `${d.link || ""} ${d.what || ""}`)) return null;
-  // task 165: about it AND good (CT.cardGood), else no card: the AI answer keeps the box
-  const bad = CT.cardUseful(d, q, { off, at: d.at || Date.now() }); // task 240 (the pages' own data, read for this search)
+  // about it AND good (CT.cardGood), else no card: the AI answer keeps the box
+  const bad = CT.cardUseful(d, q, { off, at: d.at || Date.now() }); // (the pages' own data, read for this search)
   if (bad) { cardWhy(searchId(), "prod", d, bad); return null; }
   return d;
 };
-// v220 (task 21): no product/repo: a top page's JSON-LD kind card (recipe, film, book, app, shop: CT.ldGlance)
+// no product/repo: a top page's JSON-LD kind card (recipe, film, book, app, shop: CT.ldGlance)
 const prodCard = (j, q) => (prodAbout(j && j.src && j.src.name ? CT.srcGlance(j.src, q) : j && j.ld ? CT.ldGlance(j.ld, q) : null, q, j && j.off));
-// v149: the card's data when it came with the results (server prodWith -> inline.js __ctPRW), else undefined
+// the card's data when it came with the results (server prodWith -> inline.js __ctPRW), else undefined
 const prodEarly = (key) => {
   try {
     const u = keyURL(key), w = globalThis.__ctPRW;
@@ -351,7 +351,7 @@ const productPass = () => {
   const key = searchId(), list = document.getElementById("results-list");
   if (PD.key !== key) { Object.assign(PD, { key, asked: false, d: null, done: false }); document.querySelectorAll(".ct-gl-prod").forEach((x) => x.remove()); }
   if (!webTab || SHOW.kp === false || PD.done || !list) return;
-  if (recipeSearch(curQ())) { PD.done = true; return; } // the "Top recipes" card replaces one recipe's facts (task 85)
+  if (recipeSearch(curQ())) { PD.done = true; return; } // the "Top recipes" card replaces one recipe's facts
   if (!PD.asked) {
     const pe = list.querySelector(".result-item") ? prodEarly(key) : undefined;
     if (pe) { PD.asked = true; PD.d = pe; }
@@ -372,12 +372,12 @@ const productPass = () => {
   }
   if (!PD.d) return;
   if (glanceOn(list)) { PD.done = true; return; }
-  // v172 ⚑: product / repo / package facts are the top box (in place, same size: fine even after paint)
+  // product / repo / package facts are the top box (in place, same size: fine even after paint)
   const put = infoTop(PD.d, "prod");
   if (put) { PD.done = true; return; }
   const card = glanceCard(PD.d, "prod");
   if (drawnFor !== key) {
-    // In the pass that draws the results it goes on top of the results (v149), under the snippet / AI spot (v160)
+    // In the pass that draws the results it goes on top of the results, under the snippet / AI spot
     PD.done = true; meanTop(list, card);
     return;
   }
@@ -391,14 +391,14 @@ const productPass = () => {
 addEventListener("scroll", () => { if (PD.d && !PD.done) safe("prod", productPass); }, { passive: true });
 
 
-// Sideways rows on a mouse (v139): the meanings row and every other row that scrolls sideways (overflow-x auto, no
+// Sideways rows on a mouse: the meanings row and every other row that scrolls sideways (overflow-x auto, no
 // vertical scroll) scrolls with a plain wheel and with a click-drag, like a trackpad swipe does on the Mac. Found by
 // computed style, not by class, so any such row works. The wheel only takes over while the row can still move that
 // way (at either end the page scrolls as usual); a drag of more than a few pixels never counts as a tap on a chip.
 const sideRow = (t) => {
   for (let e = t instanceof Element ? t : null; e && e !== document.body; e = e.parentElement) {
     if (e.scrollWidth <= e.clientWidth + 1) continue;
-    // v187 ⚑ ("can't scroll it on PC", reproduced in headless: wheel and drag moved it 0 px): overflow-x auto makes the
+    // ("can't scroll it on PC", reproduced in headless: wheel and drag moved it 0 px): overflow-x auto makes the
     // computed overflow-y auto too (CSS), so the old overflowY test rejected every row. "No vertical scroll" = its
     // content doesn't overflow it vertically.
     if (e.scrollHeight > e.clientHeight + 1) continue;

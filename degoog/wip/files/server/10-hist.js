@@ -102,7 +102,7 @@ export const histImport = async (buf) => {
 const histLines = () => { try { return fs.readFileSync(HIST_IMP(), "utf8").split("\n").filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); } catch { return []; } };
 export const histCount = () => histLines().length;
 // The page Settings links to: import a file, delete everything kept.
-// v246 (task 18, principle Consistency 2): degoog itself is always Catppuccin Mocha (custom.css top block, whatever
+// (principle Consistency 2): degoog itself is always Catppuccin Mocha (custom.css top block, whatever
 // the device's light/dark setting), so this page uses the same colours and pill-shaped buttons like its others,
 // instead of Google's palette that turned white on a light-mode device.
 export const histPage = () => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Browser history</title>

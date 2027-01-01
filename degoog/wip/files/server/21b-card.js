@@ -1,15 +1,14 @@
 // ----- server/21b-card.js: the card the page would show for a search, and one public search with its card data -----
-// Used by the card exam (21d-exam.js). Task 154's samples and task 162's reads, which
-// measured the removed small chat models, lived in this file and 21c-reads.js until task 280.
+// Used by the card exam (21d-exam.js).
 let SM_SEARCH = null;
 export const _smSet = (o) => { ({ search: SM_SEARCH = SM_SEARCH } = o || {}); }; // tests
 // ----- the card the page would show for this answer -----
 // The page's own rules, on data (page/10 kpPass, vsPass, productPass): change them there, change them here.
 // o.off = the kinds with no card now (cxOff); o.held gets {kind, name, why} of a card that was right but not good enough
-// o.lost (task 176): why no card at all, the first step that dropped the name's card (the exam's "none" rows)
+// o.lost: why no card at all, the first step that dropped the name's card (the exam's "none" rows)
 const lose0 = (o, w) => { if (!o.lost) o.lost = w; return null; };
 export const smCard = (q, results, kp0, prod, o = {}) => {
-  const good = (g) => { const why = cardUseful(g, q, { off: o.off, res: rs, at: (kp0 && kp0.at) || (prod && (prod.at || Date.now())) }); // (the pages' data was read for this search) // task 240: the page's one gate
+  const good = (g) => { const why = cardUseful(g, q, { off: o.off, res: rs, at: (kp0 && kp0.at) || (prod && (prod.at || Date.now())) }); // (the pages' data was read for this search) // the page's one gate
     if (why && o.held) o.held.push({ kind: glanceKind(g), name: g.name, why }); return !why; };
   const rs = (results || []).filter((r) => r && r.url), urls = rs.map((r) => r.url), text = rs.map((r) => `${stripT(r.title || "")} ${stripT(r.snippet || "")}`);
   const top5 = rs.slice(0, 5).map((r, i) => ({ url: r.url, text: text[i] }));
@@ -30,7 +29,7 @@ export const smCard = (q, results, kp0, prod, o = {}) => {
     if (!agree) return lose(shared ? "meaning" : "results disagree");
     if (!namesIt(q, `${kp.name} ${kp.desc || ""}`, "")) return lose("not named");
     const g = kpGlance(kp, q, []);
-    return good(g) ? g : null; // task 165: the page's own "good" check
+    return good(g) ? g : null; // the page's own "good" check
   })();
   const kpc = out("kp", kpg);
   if (kpc) return kpc;

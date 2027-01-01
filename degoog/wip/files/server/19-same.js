@@ -1,13 +1,13 @@
 
-// ===== Sameness (task 69, Alex 2026-12-10): same input -> same page, by function, never a frozen page =====
+// ===== Sameness (Alex 2026-12-10): same input -> same page, by function, never a frozen page =====
 // What the engines return over time is the only allowed change. Two sources of OUR variation are removed here:
 // - per-load randomness: every coin degoog flips (interleaving, layout trials) comes from seedRnd(key), a fixed
-//   sequence per key (the search words, plus the stored profile's counts where they matter), never Math.random;
+// sequence per key (the search words, plus the stored profile's counts where they matter), never Math.random;
 // - which engine answered in time: degoog's search asks each engine through hedge() (install patch in inline.js,
-//   "engine hedge"): a slow engine's second try starts IN PARALLEL at 60% of its timeout (never after it, so no
-//   added wait), a quick transient failure (timeout / network / parse error) is retried once at once, and the first
-//   good answer wins. Transient failures are no longer kept in degoog's engine cache (2 min of pages missing that
-//   engine); a block, captcha or rate limit still is (asking again would only hurt).
+// "engine hedge"): a slow engine's second try starts IN PARALLEL at 60% of its timeout (never after it, so no
+// added wait), a quick transient failure (timeout / network / parse error) is retried once at once, and the first
+// good answer wins. Transient failures are no longer kept in degoog's engine cache (2 min of pages missing that
+// engine); a block, captcha or rate limit still is (asking again would only hurt).
 const fnv = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 export const seedRnd = (key) => mulberry(fnv(key)); // uniforms in [0, 1) seeded by the key's hash
 // task r20261231: parse_error is not transient: the same page comes back at once (Startpage's captcha-block page for the
@@ -37,7 +37,7 @@ const restNote = (id, r, now = Date.now()) => {
   restSave();
 };
 export const restStatus = () => Object.fromEntries(Object.entries(restAll()).filter(([, e]) => Date.now() < e.until).map(([id, e]) => [e.name || id, { until: new Date(e.until).toISOString(), status: e.status, n: e.n, skip: e.skip }]));
-// Counters live in SPDS.hedge (saved with the speed counters, task 93): kept in memory only they restarted at 0 on every
+// Counters live in SPDS.hedge (saved with the speed counters): kept in memory only they restarted at 0 on every
 // install (a release every ~10 min), so task 93's "re-read at n >= 150" could never be reached. n counts every engine
 // ask (installer self-check ones included: they time the same engines).
 const hedgeC = () => { const o = SPDS.hedge && typeof SPDS.hedge === "object" ? SPDS.hedge : (SPDS.hedge = {}); for (const k of ["n", "hedged", "retried", "saved"]) if (typeof o[k] !== "number") o[k] = 0; return o; };

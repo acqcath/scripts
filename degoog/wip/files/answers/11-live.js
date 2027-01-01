@@ -1,5 +1,5 @@
 // ----- answers/11-live.js: dictionary, food and recipes cards from the server's data -----
-// ----- Dictionary card (Round 5 5.1.9, task 85) from the server's /dict (Wiktionary, cached forever there) -----
+// ----- Dictionary card (Round 5 5.1.9) from the server's /dict (Wiktionary, cached forever there) -----
 // Only on a search that asks about a word (the 2026-12-07 rule; a test checks each match also passes core dictAsk), and only when the word itself can be
 // read off the wording: "define x", "x def/definition/meaning", "meaning/definition of x", "what does x mean",
 // "x synonym(s)", "synonym(s) for x", "another word for x", "how to pronounce x", "x pronunciation", "how do you say x",
@@ -32,16 +32,16 @@ export const dictQuery = (q) => {
     const m = re.exec(s);
     if (!m) continue;
     const w = m[1].replace(/^(?:the word|word|a|an|the)\s+/, "").replace(/^'(.+)'$/, "$1").trim();
-    if (!w || w.split(" ").length > (mode === "def" ? 2 : 3) || /(?:^| )(?:done|ready|success|life|christmas|easter|love|the|a|an)(?: |$)/.test(w) /* task 240: a question about it, not the word */ || !/^[\p{L}][\p{L}' -]*$/u.test(w) || DICT_NOTW.test(w)) return null;
+    if (!w || w.split(" ").length > (mode === "def" ? 2 : 3) || /(?:^| )(?:done|ready|success|life|christmas|easter|love|the|a|an)(?: |$)/.test(w) /* a question about it, not the word */ || !/^[\p{L}][\p{L}' -]*$/u.test(w) || DICT_NOTW.test(w)) return null;
     return { w, mode };
   }
   return null;
 };
-// Round 5 recipes (task 85): the server's rows -> the "Top recipes" card. "4.8 ★ (1,243)" -> "4.8 ★ (1.2k)"
+// Round 5 recipes: the server's rows -> the "Top recipes" card. "4.8 ★ (1,243)" -> "4.8 ★ (1.2k)"
 export const recipesAnswer = (list) => {
   const short = (s) => String(s || "").replace(/\(([\d,]+)\)/, (m, d) => { const n = Number(d.replace(/,/g, "")); return n < 1000 ? m : `(${n < 1e6 ? `${+(n / 1000).toFixed(n < 1e4 ? 1 : 0)}k` : `${+(n / 1e6).toFixed(1)}M`})`; });
   const ok = (Array.isArray(list) ? list : []).filter((x) => x && x.n && /^https?:\/\//.test(x.u || ""));
-  const dr = ok.filter((x) => x.drink && Array.isArray(x.i) && x.i.length >= 2).slice(0, 2); // task 99: drinks lead with ingredients + method
+  const dr = ok.filter((x) => x.drink && Array.isArray(x.i) && x.i.length >= 2).slice(0, 2); // drinks lead with ingredients + method
   if (dr.length) return { kind: "recipes", label: "Recipe", rows: dr.map((x) => ({ n: String(x.n), u: x.u, facts: "", ing: x.i.map(String).join(" · "), how: String(x.m || "") })) };
   const rows = ok.slice(0, 3)
     .map((x) => ({ n: String(x.n), u: x.u, facts: [short(x.r), x.t, x.c].filter(Boolean).join(" · ") }));
@@ -60,7 +60,7 @@ export const dictAnswer = (d, mode = "def") => {
     copy: `${d.w}${d.ipa ? ` ${d.ipa}` : ""}: ${groups[0].items[0].t}`,
   };
 };
-// ----- Food calories and nutrients (task 332): the server's USDA FoodData Central entry (server/05-food) -----
+// ----- Food calories and nutrients: the server's USDA FoodData Central entry (server/05-food) -----
 // Asked only in the wordings that ask what is in a food: "calories in a banana", "how much protein in chicken breast",
 // "banana calories", "nutrition facts banana", "banana vs apple calories". food = 1-3 plain words; nothing else is sent.
 // The nutrients by USDA's nutrient number: [number, word, unit]
@@ -98,8 +98,8 @@ const foodShort = (w) => w.charAt(0).toUpperCase() + w.slice(1);
 const foodFmt = (v, unit) => { const x = unit === "kcal" || v >= 100 ? Math.round(v) : Math.round(v * 10) / 10; return x.toLocaleString("en-US"); };
 const foodSay = (k, v) => { const [, word, unit] = FOOD_NUT[k]; return unit === "kcal" ? `${foodFmt(v, unit)} calories` : `${foodFmt(v, unit)} ${unit} ${word}`; };
 // fq: foodQuery; d: the server's reply { f: [entry per food] } (an entry: { d, n, p, w } or { nf }). No exact food, or USDA
-// didn't answer = no card. w = the entry's form (task 347: "raw", "cooked" or "" for a survey food like bread; no w = raw).
-// task 351: USDA's entry name is left out when it is the box's own name in another number ("Bananas, raw" under "Banana, raw")
+// didn't answer = no card. w = the entry's form ("raw", "cooked" or "" for a survey food like bread; no w = raw).
+// USDA's entry name is left out when it is the box's own name in another number ("Bananas, raw" under "Banana, raw")
 const foodSame = (d, label) => [/s\b/g, /es\b/g].some((re) => String(d).toLowerCase().replace(re, "") === String(label).toLowerCase().replace(re, ""));
 const foodForm = (f) => (f.w == null ? "raw" : String(f.w));
 export const foodAnswer = (fq, d) => {
