@@ -821,3 +821,4 @@
 {"t":1798833209862,"k":"end","id":"362.2","h":"320fea5ef9","cost":0.0684,"turns":7,"refused":[],"did":"test/pcjob.test.js now cuts the WakeRule code off at the real code line \"public static class GameRule\" instead of the comment text \"// Task 291 (ShareX\", and it strips comments before trimming the closing brace. All 24 pcjob tests pass. I didn't run the full suite or show the test failing without the change.","more":[],"say":[],"out":"done","v":"v645","pr":1449,"worked":true,"auto":1,"fu":"362","min":7.5,"est":60}
 {"t":1798833214154,"k":"pc","id":"pc","busy":false,"ver":"v645"}
 {"t":1798833214154,"k":"start","id":"pause-seats","h":"bf2c5c8423","m":"sonnet"}
+{"t":1798833557153,"k":"start","id":"r1798833545840","h":"0ca3176429","m":"sonnet","title":"fix: report 1798833545840","min":25}
