@@ -251,8 +251,11 @@ test("task oneapp-pages: the chat app's page read drops menus by one rule (nearl
 // on Qwen Thinking, needed facts kept). One system prompt for both entries, given once, only to a row that has none.
 test("task oneapp-short: both entries get the short-answers system prompt once; a row with his own prompt, or one he cleared, is left alone", () => {
   const seed = (ps.match(/\n\$chatSeed = @'\n([\s\S]*?)\n'@\n/) || ["", ""])[1];
-  const sp = (seed.match(/\nSHORT = '''([\s\S]*?)'''\n/) || ["", ""])[1];
-  expect(sp.replace(/[^A-Za-z]/g, "").length).toBeLessThanOrEqual(600);
+  const sp0 = (seed.match(/\nSHORT = '''([\s\S]*?)'''\n/) || ["", ""])[1];
+  const wr = (seed.match(/\nWRITE = '''([\s\S]*?)'''\n/) || ["", ""])[1];
+  expect(wr).toBe(readFileSync(join(import.meta.dir, "writeup/write.txt"), "utf8").trim()); // the bench tests these very words
+  const sp = sp0 + "\n\n" + wr; // task oneapp-writeup: the short-answers prompt + the write-up how-to
+  expect(sp0.replace(/[^A-Za-z]/g, "").length).toBeLessThanOrEqual(600);
   expect(sp).toMatch(/safety warning/); // warnings and steps are never what gets cut
   expect(sp).toMatch(/the answer is the first line/);
   const fs = require("fs"), os = require("os");
@@ -294,6 +297,15 @@ print(c.execute("select params from model where id='qwen4-think'").fetchone()[0]
     sql(`update model set params='{"reasoning_effort": "low"}' where id='qwen4-think'`);
     run();
     expect(sys()["qwen4-think"] == null).toBe(true); // cleared after the once: stays cleared
+    // task oneapp-writeup: a row made by oneapp-short (exactly the short prompt, marked short_seeded only) gets the write-up how-to once;
+    // one he edited stays; after the once it is left alone
+    sql(`update model set params='{"reasoning_effort": "none", "system": ${JSON.stringify(sp0).replace(/'/g, "''")}}', meta='{"short_seeded": true}' where id='qwen4'`);
+    sql(`update model set params='{"reasoning_effort": "low", "system": "Be rude."}', meta='{"short_seeded": true}' where id='qwen4-think'`);
+    run();
+    expect(sys()).toEqual({ qwen4: sp, "qwen4-think": "Be rude." });
+    sql(`update model set params='{"reasoning_effort": "none", "system": ${JSON.stringify(sp0).replace(/'/g, "''")}}' where id='qwen4'`);
+    run();
+    expect(sys().qwen4).toBe(sp0); // already marked: a later change of his (back to the short one) is not undone
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
 

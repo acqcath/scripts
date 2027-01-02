@@ -1149,11 +1149,11 @@ body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; 
 .ct-mean-cur { color: var(--text-primary) !important; border-color: transparent; font-weight: 500; }
 @media (pointer: coarse) { .ct-mean-a { min-height: 44px; border-radius: 22px; padding: 0 14px; } }
 /* task 370: the first pill, to type words that are added to the search; one fixed width, so the row never shifts while typing */
-.ct-mean-in { box-sizing: border-box; width: 96px; height: 32px; margin: 0; background: transparent; color: var(--text-primary); font: inherit; font-size: 14px; -webkit-appearance: none; appearance: none; outline: none; }
+.ct-mean-in { box-sizing: border-box; width: 92px; height: 32px; margin: 0; padding: 0 14px 0 30px; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%238b90a0' stroke-width='1.5' stroke-linecap='round'%3E%3Cpath d='M6 1.5v9M1.5 6h9'/%3E%3C/svg%3E") no-repeat 12px 50% / 12px 12px; color: var(--text-primary); font: inherit; font-size: 14px; -webkit-appearance: none; appearance: none; outline: none; border-style: dashed; transition: border-color var(--ct-dur) var(--ct-ease), background-color var(--ct-dur) var(--ct-ease); }
 .ct-mean-in::placeholder { color: var(--text-secondary); opacity: 1; }
 .ct-mean-in::-webkit-search-cancel-button { display: none; }
-.ct-mean-in:focus { border-color: var(--text-secondary); }
-@media (pointer: coarse) { .ct-mean-in { height: 44px; font-size: 16px; } }
+.ct-mean-in:focus { border-style: solid; border-color: var(--text-secondary); background-color: var(--bg-hover); }
+@media (pointer: coarse) { .ct-mean-in { height: 44px; font-size: 16px; width: 96px; background-position: 14px 50%; padding-left: 34px; } }
 
 
 /* Site icons are back (user, 2026-11-23): a 16px icon in a fixed box before the site name, from degoog's own

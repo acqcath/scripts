@@ -1581,7 +1581,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `tmBody` :70
   - `tmOf` :93
 
-## page/10-panels.js (487 lines)
+## page/10-panels.js (491 lines)
 - **Quick view (spec 11): your tap opens it under the result (it grows: your action), tap again to close** :2
   - `qvBox` :4
   - `qvs` :67
@@ -1591,28 +1591,28 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `meanPick` :120
   - `meanInput` :143
   - `meanRow` :157
-  - `meanTop` :169
-  - `meanKept` :170
-  - `meanNext` :172
-  - `meanOwn` :177
-  - `meanBox` :184
-  - `meanDraw` :193
-  - `meanShow` :202
-  - `meanAt` :214
-  - `meanPass` :215
-- **Glance card (replaces the knowledge and product panels)** :253
-  - `kpWanted` :261
-  - `kpAny` :268
-  - `glIcon` :277
-  - `glanceCard` :284
-  - `glanceOn` :308
-  - `cardWhy` :315
-  - `kpPass` :316
-  - `prodAbout` :381
-  - `prodCard` :393
-  - `prodEarly` :395
-  - `productPass` :403
-  - `sideRow` :451
+  - `meanTop` :173
+  - `meanKept` :174
+  - `meanNext` :176
+  - `meanOwn` :181
+  - `meanBox` :188
+  - `meanDraw` :197
+  - `meanShow` :206
+  - `meanAt` :218
+  - `meanPass` :219
+- **Glance card (replaces the knowledge and product panels)** :257
+  - `kpWanted` :265
+  - `kpAny` :272
+  - `glIcon` :281
+  - `glanceCard` :288
+  - `glanceOn` :312
+  - `cardWhy` :319
+  - `kpPass` :320
+  - `prodAbout` :385
+  - `prodCard` :397
+  - `prodEarly` :399
+  - `productPass` :407
+  - `sideRow` :455
 
 ## page/11-init.js (217 lines)
   - `tabKind` :2
