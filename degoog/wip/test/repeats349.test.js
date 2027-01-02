@@ -15,6 +15,7 @@ const fx = { date: "2026-11-20", rates: { USD: 1.08, GBP: 0.85, JPY: 160 } };
 const ALLOW = [
   [/prime$/, "prime", "the head asks the question; the line names the next prime, another fact"],
   [/l\/100 ?km/, "100", "the unit's own name (L/100 km)"],
+  [/password/, "*", "a random password can hold any number, also the length it is said to have"],
   [/^random number/, "*", "the range and a number drawn from it can meet by chance"],
   [/^html entities/, "26", "the same code written the ways a page takes it (&#38; hex &#x26; U+0026)"],
   [/^rot13/, "13", "the line says what the 13 of the name means"],
@@ -90,6 +91,13 @@ test("task 349/354: every answer box says each thing once, live ones too, no emp
   const missing = [...kinds].filter((k) => !drawn.has(k));
   expect(missing).toEqual([]);
 }, 60000);
+test("task 373.1: a random password holding its own length (16) is not a repeat, whatever the draw", () => {
+  const p = R.page(390), a = p.answer("random password 16", now);
+  a.value = "k16Xq!9#mZr2@vTb";
+  const box = p.ansCard(a); p.win.document.body.append(box);
+  expect(R.repeats(box).map(([f]) => f)).toContain("16"); // the box does repeat it, so the search must be allowed
+  expect(ALLOW.some(([re, fa]) => re.test("random password 16") && (fa === "*" || fa === "16"))).toBe(true);
+});
 test("task 349: the timer's corner says its state, the timer has no line under the clock", () => {
   const p = R.page(390);
   const box = p.ansCard(p.answer("timer 5 minutes", now)); p.win.document.body.append(box);
