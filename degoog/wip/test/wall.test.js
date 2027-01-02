@@ -266,6 +266,9 @@ test("task oneapp-wall-on: degoog in its container sees the wall off without a p
     writeFileSync(PJ, JSON.stringify(proofOk({ at: new Date(Date.now() - 15 * 86400000).toISOString() })));
     expect(look()).toEqual([false, false]);                                                  // an old proof
     expect(S.wallStatus().why).toBe("leak test too old");
+    { const { cfg: _c, ...old } = proofOk(); writeFileSync(PJ, JSON.stringify(old)); }
+    expect(look()).toEqual([false, false]);                                                  // a proof from before the fingerprint: off, and says what to do
+    expect(S.wallStatus().why).toMatch(/run leaktest\.js again/);
     writeFileSync(PJ, JSON.stringify(proofOk()));
     expect(look()).toEqual([true, true]);                                                    // a fresh one for this wall.json
     writeFileSync(WJ, JSON.stringify({ ...cfg0, on: true, allowed_out: [["127.0.0.1", 18095], ["127.0.0.1", 4444], ["10.0.0.5", 443]] }));
