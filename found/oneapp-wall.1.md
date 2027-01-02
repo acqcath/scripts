@@ -1,0 +1,1 @@
+Open WebUI's setup (files/chatapp.ps1) can be edited without the lock. The container copy step and the phone-approval route need the locked job script.
