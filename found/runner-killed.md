@@ -1,0 +1,1 @@
+The watcher's new file-wake code is a small C# helper compiled with Add-Type, and I never ran it inside the real watcher. Only the test ran it, in a separate PowerShell. If the compile fails, the watcher logs "file wake:" in its own log and behaves as before.

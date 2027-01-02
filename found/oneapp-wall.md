@@ -1,0 +1,3 @@
+Running the real Open Terminal through the guard turned up two bugs in my own script, both fixed. The helper is started with `open_terminal run`, not a bare flag list. Python's `-I` ignores PYTHONUTF8, so Open Terminal crashed printing its banner when its output isn't a console. The fix is `-X utf8`.
+
+Windows' own DNS Client service does a program's name lookups, outside any per-account firewall rule. A secret can leave in a lookup even with the internet blocked. The leak test checks this, and if it leaks, the wall stays off. The fix then is a separate sealed place, not more firewall rules.
