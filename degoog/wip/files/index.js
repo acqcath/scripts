@@ -12935,6 +12935,9 @@ const rankPart = async (result, q, rs, type, pub = "") => {
 // and the address carries the secret) and search words (the engines see them).
 export const WALL_VECTORS = ["web", "dns", "pagelink", "picture", "reader", "search", "folder", "secrets"];
 export const WALL_PROOF_DAYS = 14;
+// what a proof was made for: wall.json without the switch (files/wall/leaktest.js and wallguard.py make the same text)
+const wallCanon = (x) => Array.isArray(x) ? `[${x.map(wallCanon).join(",")}]` : x && typeof x === "object" ? `{${Object.keys(x).sort().map((k) => `${wallCanon(k)}:${wallCanon(x[k])}`).join(",")}}` : JSON.stringify(x).replace(/[\u007f-\uffff]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+export const wallCfgPrint = (cfg) => { const { on, testing, ...r } = cfg || {}; return createHash("sha256").update(wallCanon(r)).digest("hex"); };
 // the ONE rule for "may the wall be on": files/wall/wallguard.py has the same rule (test/wall.test.js runs both on the same table)
 export const wallGate = (cfg, proof, now = Date.now()) => {
   if (!cfg || cfg.on !== true) return { on: false, why: "off" };
@@ -12942,6 +12945,7 @@ export const wallGate = (cfg, proof, now = Date.now()) => {
   const at = Date.parse(proof.at);
   if (!(at <= now + 60000) || now - at > WALL_PROOF_DAYS * 86400000) return { on: false, why: "leak test too old" };
   if (!cfg.helper || proof.helper !== cfg.helper) return { on: false, why: "leak test was for another helper" };
+  if (proof.cfg !== wallCfgPrint(cfg)) return { on: false, why: "wall.json changed since the leak test" };
   const v = proof.vectors || {};
   for (const k of WALL_VECTORS) if (!v[k] || v[k].tried !== true || v[k].leaked !== false) return { on: false, why: `${k}: ${v[k] && v[k].leaked ? "leaked" : "not tried"}` };
   return { on: true, why: "" };
@@ -12957,7 +12961,7 @@ export const wallOn = () => {
   }
   return WALL_ON;
 };
-export const _setWall = (on) => { WALL_AT = Date.now() + 1e9; WALL_ON = !!on; WALL_USER = []; }; // tests
+export const _setWall = (on) => { if (on === null) { WALL_AT = 0; return; } WALL_AT = Date.now() + 1e9; WALL_ON = !!on; WALL_USER = []; }; // tests
 // addresses of the results degoog gave the app (exact text), and any Alex put in wall-links.json (a file on the PC the helper can't reach)
 const WALL_SEEN = new Map();
 export const wallSeen = (urls) => { const n = Date.now(); for (const u of urls) WALL_SEEN.set(String(u), n); if (WALL_SEEN.size > 3000) for (const k of [...WALL_SEEN.keys()].slice(0, 1000)) WALL_SEEN.delete(k); };
@@ -12972,6 +12976,26 @@ export const wallQueryOk = (q) => {
   return !/[A-Za-z0-9+\/=_-]{24,}/.test(s.replace(/\b\p{L}{1,23}(?:-\p{L}{1,23})*\b/gu, " "));
 };
 export const WALL_REFUSED = "This page was not opened: its address did not come from a search or from Alex. Say so and ask him to paste it.";
+// ----- the PC job's copies (autoupdate-job.ps1 Push-Wall puts wall.json, wall-proof.json and wall-pending.json in this folder) and approvals from the page -----
+// An approval goes PC-ward once: the page asks (wallApprove: only while the wall is on, only for an id the PC listed as waiting), the
+// PC job takes the queue (wallTake empties it in the same step), makes approve\<id> and drops the waiting request.
+const WALL_ID = /^[0-9a-f]{12}$/;
+export const wallPending = () => { const a = wallRead("wall-pending.json"); return (Array.isArray(a) ? a : []).filter((x) => x && WALL_ID.test(String(x.id))).slice(0, 20).map((x) => ({ id: String(x.id), kind: String(x.kind || "").slice(0, 40), request: String(x.request || "").slice(0, 300) })); };
+export const wallStatus = () => { const c = wallRead("wall.json"), g = c && c.testing === true ? { on: true, why: "" } : wallGate(c, wallRead("wall-proof.json")); return { on: g.on, why: g.why, pending: g.on ? wallPending() : [] }; };
+export const wallApprove = (id) => {
+  id = String(id || "");
+  if (!WALL_ID.test(id) || !wallStatus().on || !wallPending().some((x) => x.id === id)) return { ok: false };
+  const q = wallRead("wall-approve.json"), a = Array.isArray(q) ? q.filter((x) => WALL_ID.test(String(x))) : [];
+  if (!a.includes(id)) { a.push(id); fs.writeFileSync(`${DIR}/wall-approve.json`, JSON.stringify(a)); }
+  return { ok: true };
+};
+export const wallTake = () => {
+  const f = `${DIR}/wall-approve.json`, t = `${f}.taken`;
+  try { fs.renameSync(f, t); } catch { return { ids: [] }; } // nothing waiting, or another take got it first
+  let a = []; try { a = JSON.parse(fs.readFileSync(t, "utf8")); } catch {}
+  try { fs.unlinkSync(t); } catch {}
+  return { ids: (Array.isArray(a) ? a : []).map(String).filter((x) => WALL_ID.test(x)) };
+};
 // ----- server/12-feed.js: the status feed (statusNow/statusPush, signed ntfy posts, quota) -----
 // ===== Status feed =====
 // ----- Status: the same health /status shows, also posted to a public ntfy feed so Claude can check degoog
@@ -13343,6 +13367,24 @@ export const routes = [
     method: "post",
     path: "/aiw",
     async handler(req) { const b = await bodyOf(req); return jsonOut(await aiwPoll(b)); },
+  },
+  {
+    // the one app's wall (server/11b-wall.js): is it on and proven, and what waits for Alex's yes
+    method: "get",
+    path: "/wall",
+    async handler() { return jsonOut(wallStatus()); },
+  },
+  {
+    // Alex's yes from the page for one waiting request: body {id} -> {ok}
+    method: "post",
+    path: "/wallok",
+    async handler(req) { const b = await bodyOf(req); return jsonOut(wallApprove(b.id)); },
+  },
+  {
+    // the PC job takes the yes's (once: the queue is emptied as it is read) -> {ids}
+    method: "get",
+    path: "/walltake",
+    async handler() { return jsonOut(wallTake()); },
   },
   {
     // the chat app's (Open WebUI on the PC) web search, in SearXNG's JSON shape: ?q= -> {query, results}

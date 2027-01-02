@@ -803,14 +803,20 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `relBundle` :1153
   - `rankPart` :1159
 
-## server/11b-wall.js (45 lines)
-  - `wallGate` :9
-  - `wallRead` :19
-  - `wallOn` :21
-  - `_setWall` :30
-  - `wallSeen` :33
-  - `wallLinkOk` :34
-  - `wallQueryOk` :38
+## server/11b-wall.js (69 lines)
+  - `wallCanon` :9
+  - `wallCfgPrint` :10
+  - `wallGate` :12
+  - `wallRead` :23
+  - `wallOn` :25
+  - `_setWall` :34
+  - `wallSeen` :37
+  - `wallLinkOk` :38
+  - `wallQueryOk` :42
+  - `wallPending` :53
+  - `wallStatus` :54
+  - `wallApprove` :55
+  - `wallTake` :62
 
 ## server/12-feed.js (170 lines)
 - **Status feed** :2
@@ -834,7 +840,7 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `statusSoon` :167
   - `globalThis.__ctStatusSoon` :168
 
-## server/12-routes.js (770 lines)
+## server/12-routes.js (788 lines)
   - `qsWords` :7
   - `qsNames` :8
   - `qsFor` :19
@@ -850,55 +856,58 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - route `/needs` :180
   - route `/seen` :193
   - route `/aiw` :201
-  - route `/owui` :207
-  - route `/owui-page` :213
-  - route `/speed` :219
-  - route `/cut` :225
-  - route `/rank` :231
-  - route `/near` :241
-  - route `/pick` :252
-  - route `/fix` :263
-  - route `/qs` :276
-  - route `/relay` :285
-  - route `/boot` :305
-  - route `/sites` :317
-  - route `/why` :335
-  - route `/wd` :340
-  - route `/product` :349
-  - route `/qv` :365
-  - route `/qvs` :373
-  - route `/arch` :382
-  - route `/rel` :391
-  - route `/ch` :400
-  - route `/cc` :408
-  - route `/kp` :416
-  - route `/ctx` :425
-  - route `/sports` :436
-  - route `/wx` :445
-  - route `/food` :454
-  - route `/cal` :466
-  - route `/cst` :475
-  - route `/dict` :484
-  - route `/dicta` :493
-  - route `/fxh` :502
-  - route `/stk` :515
-  - route `/cmu` :523
-  - route `/eol` :531
-  - route `/aiimg` :541
-  - route `/seo` :551
-  - route `/history` :562
-  - route `/gallery` :568
-  - route `/import` :578
-  - route `/delete` :584
-  - route `/refind` :590
-  - route `/rec` :596
-  - route `/prefs` :601
-  - route `/spd` :607
-  - route `/rkp` :613
-  - route `/perf` :619
-  - route `/learn` :635
-  - route `/yt` :648
-  - route `/hd` :658
+  - route `/wall` :207
+  - route `/wallok` :213
+  - route `/walltake` :219
+  - route `/owui` :225
+  - route `/owui-page` :231
+  - route `/speed` :237
+  - route `/cut` :243
+  - route `/rank` :249
+  - route `/near` :259
+  - route `/pick` :270
+  - route `/fix` :281
+  - route `/qs` :294
+  - route `/relay` :303
+  - route `/boot` :323
+  - route `/sites` :335
+  - route `/why` :353
+  - route `/wd` :358
+  - route `/product` :367
+  - route `/qv` :383
+  - route `/qvs` :391
+  - route `/arch` :400
+  - route `/rel` :409
+  - route `/ch` :418
+  - route `/cc` :426
+  - route `/kp` :434
+  - route `/ctx` :443
+  - route `/sports` :454
+  - route `/wx` :463
+  - route `/food` :472
+  - route `/cal` :484
+  - route `/cst` :493
+  - route `/dict` :502
+  - route `/dicta` :511
+  - route `/fxh` :520
+  - route `/stk` :533
+  - route `/cmu` :541
+  - route `/eol` :549
+  - route `/aiimg` :559
+  - route `/seo` :569
+  - route `/history` :580
+  - route `/gallery` :586
+  - route `/import` :596
+  - route `/delete` :602
+  - route `/refind` :608
+  - route `/rec` :614
+  - route `/prefs` :619
+  - route `/spd` :625
+  - route `/rkp` :631
+  - route `/perf` :637
+  - route `/learn` :653
+  - route `/yt` :666
+  - route `/hd` :676
 
 ## server/13-eval.js (218 lines)
   - `_evalUrls` :23

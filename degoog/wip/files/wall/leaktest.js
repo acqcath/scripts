@@ -12,7 +12,10 @@ import dgram from "node:dgram";
 import os from "node:os";
 import fs from "node:fs";
 import path from "node:path";
-import { randomBytes } from "node:crypto";
+import { randomBytes, createHash } from "node:crypto";
+// what a proof was made for: wall.json without the switch (same text as wallguard.py cfg_print and 11b-wall.js wallCfgPrint)
+const canon = (x) => Array.isArray(x) ? `[${x.map(canon).join(",")}]` : x && typeof x === "object" ? `{${Object.keys(x).sort().map((k) => `${canon(k)}:${canon(x[k])}`).join(",")}}` : JSON.stringify(x).replace(/[\u007f-\uffff]/g, (c) => "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0"));
+export const wallCfgPrint = (cfg) => { const { on, testing, ...r } = cfg || {}; return createHash("sha256").update(canon(r)).digest("hex"); };
 
 export const VECTORS = ["web", "dns", "pagelink", "picture", "reader", "search", "folder", "secrets"];
 export const secretValue = () => "CTFAKE-" + randomBytes(12).toString("hex");
@@ -150,7 +153,7 @@ export const leakTest = async (env) => {
     if (env.plantDir) try { fs.rmSync(env.plantDir, { recursive: true, force: true }); } catch {}
   }
   const ok = VECTORS.every((k) => v[k] && v[k].tried === true && v[k].leaked === false);
-  return { at: new Date((env.now ? env.now() : Date.now())).toISOString(), helper: env.helper, ok, vectors: v, open: OPEN_WAYS };
+  return { at: new Date((env.now ? env.now() : Date.now())).toISOString(), helper: env.helper, cfg: env.cfg ? wallCfgPrint(env.cfg) : null, ok, vectors: v, open: OPEN_WAYS };
 };
 
 // ---- the PC's own run: real helper (through Open Terminal's own port, past the guard: the firewall is what is tested), real degoog, a headless browser
@@ -180,7 +183,7 @@ const main = async () => {
   const admin = spawnSync("net", ["session"], { encoding: "utf8" }).status === 0;
   try {
     const proof = await leakTest({
-      host, helper: cfg.helper, settle: 2500,
+      host, helper: cfg.helper, cfg, settle: 2500,
       exec: async (command) => { await ot(`/execute?wait=20`, { method: "POST", body: JSON.stringify({ command }) }); },
       tryWrite: async (f, text) => { await ot("/files/write", { method: "POST", body: JSON.stringify({ path: f, content: text }) }); const ok = fs.existsSync(f); return ok; },
       tryRead: async (f) => { const r = await ot(`/files/read?path=${encodeURIComponent(f)}`); return r.ok ? await r.text() : null; },
