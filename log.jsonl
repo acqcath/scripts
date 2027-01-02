@@ -852,3 +852,4 @@
 {"t":1798881473743,"k":"end","id":"oneapp-writeup","h":"aef147471a","cost":1.5023,"turns":73,"refused":[],"did":"Both chat-app entries now carry a how-to for writing up documents (labs, reflections, critiques, summaries), with a short example, applied only when asked for one; the 12 bench asks, the counters and the baseline counts are in test/writeup/ for later versions to beat.","more":["Lists of three and \"not X but Y\" still slip through on Qwen: the next try should target those two rules."],"say":[],"see":"The chat app's write-ups get the same headings and tone every time, with no bold, dashes or lists. Try \"write up my lab on cooling water\" in Qwen.","out":"done","v":"v651","pr":1455,"worked":true,"min":113.6,"est":60}
 {"t":1798881477575,"k":"pc","id":"pc","busy":false,"ver":"v650","upd":"push-retry"}
 {"t":1798881920461,"k":"pc","id":"pc","busy":false,"ver":"v651","upd":"push-retry"}
+{"t":1798882440113,"k":"pc","id":"pc","busy":false,"ver":"v651"}
