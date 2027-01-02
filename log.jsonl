@@ -892,3 +892,4 @@
 {"t":1798902528560,"k":"end","id":"oneapp-wall-on.2","h":"cc9b49ce10","cost":0.1206,"turns":10,"refused":[],"did":"A leak-test proof made before wall.json was fingerprinted now gets its own reason, \"run leaktest.js again\", instead of the wrong \"wall.json changed\". degoog and wallguard.py both say it, and a new test in wall.test.js covers it.","more":["leaktest.js itself still has to be run by hand on the PC once before the wall is switched on; the PC job could start it when the proof has no fingerprint."],"say":[],"out":"done","v":"v658","pr":1462,"worked":true,"auto":1,"fu":"oneapp-wall-on","min":12.3,"est":120}
 {"t":1798902532682,"k":"pc","id":"pc","busy":false,"ver":"v658"}
 {"t":1798908067160,"k":"start","id":"0-app-noon","h":"6a69897edc","m":"sonnet"}
+{"t":1798908076833,"k":"end","id":"0-app-noon","h":"6a69897edc","out":"done","did":"2027-01-02T11:41:09 job ran for 1ace6dc5c9367e13fccbf42c3845ce83140745b0 (exit 0)","cost":0,"turns":0,"min":0.2,"est":2}
