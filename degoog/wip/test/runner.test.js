@@ -37,6 +37,7 @@ if (act === "nap") out({ is_error: true, result: "Claude needs a breather on thi
 if (act === "work") { put(); form({ more: ["also do Y"], say: ["look at X"] }); }
 if (act === "clash") { require("child_process").execSync("rm -rf ${T}/oth && git clone -q ${T}/remote.git ${T}/oth && cd ${T}/oth && echo theirs > degoog/wip/files/core.js && git -c user.name=o -c user.email=o@o commit -qam other && git push -q origin main"); put(); form({ did: "Mine." }); }
 if (act === "join") { const t = fs.readFileSync("degoog/wip/files/core.js", "utf8"); if (!/<<<<<<< [\\s\\S]*theirs/.test(t)) process.exit(3); fs.writeFileSync("degoog/wip/files/core.js", "theirs and mine\\n"); form({ did: "Mine." }); }
+if (act === "pausemid") { const cp = require("child_process"); for (const c of [["pause", "--for", "ps3", "x"], ["run"]]) { try { cp.execFileSync("${fwd(process.execPath)}", ["${fwd(RUN)}", ...c], { stdio: "pipe", env: { ...process.env, ...JSON.parse(fs.readFileSync("${T}/chatenv.json", "utf8")) } }); } catch {} } Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500); put(); form({}); }
 if (act === "lie") form({});
 if (act === "nul") { put(); fs.writeFileSync("degoog/wip/NUL", "x"); form({}); }
 if (act === "nulstop") { put(); fs.writeFileSync("degoog/wip/NUL", "x"); form({ done: false, did: "half", needs: "Something." }); }
@@ -82,7 +83,7 @@ beforeAll(async () => {
     if (u.pathname === "/feed" || u.pathname === "/wake") return new Response("");
     if (p === "pulls" && q.method === "GET") return Response.json(prs.filter((x) => `acqcath:${x.head}` === u.searchParams.get("head") && (u.searchParams.get("state") === "all" || x.state === "open")));
     if (p === "pulls") { const b = await q.json(); const pr = { number: prs.length + 1, state: "open", c: [], ...b }; prs.push(pr); return Response.json(pr); }
-    if (p.endsWith("/dispatches")) { const pr = prs[Number((await q.json()).inputs.pr) - 1]; dispatched++; const body = verdict(pr); if (body) { pr.c.push({ body }); if (body.startsWith("Released")) pr.state = "closed"; } return new Response(null, { status: 204 }); }
+    if (p.endsWith("/dispatches")) { fs.appendFileSync(`${T}/disp`, "x\n"); const pr = prs[Number((await q.json()).inputs.pr) - 1]; dispatched++; const body = verdict(pr); if (body) { pr.c.push({ body }); if (body.startsWith("Released")) pr.state = "closed"; } return new Response(null, { status: 204 }); }
     if (u.pathname === "/repos/acqcath/scripts") return Response.json({ permissions: { push: true } });
     if (p === "commits") return Response.json(mainLog.map((message) => ({ commit: { message } })));
     if (q.method === "PATCH") { prs[Number(p.split("/")[1]) - 1].state = "closed"; return Response.json({}); }
@@ -474,6 +475,18 @@ test("runner: a pause for one task lets only it run, holds installs, can't be li
   // only when Alex said yes to exactly that
   reset(); await run("pg9", "echo x"); await cmd(["pause", "--for", "pg9", "x"]); expect((await cmd(["go", "--anyway"])).code).toBe(0); expect(Q()).not.toContain("pause");
 }, 120000);
+
+// 2026-12-31: two finished tasks waited for the pause of a third to end, kept both seats, and the third never started
+test("runner: tasks that only wait to release under a pause for another task hold no seat: the guarded one starts, releases come after it", async () => {
+  reset(); fs.rmSync(`${T}/disp`, { force: true });
+  fs.writeFileSync(`${T}/ps3.md`, `title: run: the guarded one\narea: ps3\nmin: 15\n---\n\`\`\`sh\nsleep 1; echo "released while it ran: $(cat ${T}/disp 2>/dev/null | wc -l)"\n\`\`\`\nDone when: a number\n`);
+  fs.writeFileSync(`${T}/chatenv.json`, JSON.stringify(Object.fromEntries(Object.entries(env()).filter(([k, v]) => /^CTR_/.test(k) && v)))); // the chat runs without the runner's own settings
+  await add("ps1", "pausemid"); await add("ps2", "pausemid"); expect((await cmd(["add", `${T}/ps3.md`])).code).toBe(0); // the third has no seat: the first two take both
+  const p = spawn(process.execPath, [RUN, "run"], { env: env({ CTR_SLOTS: "2" }), stdio: "ignore" }), stop = setTimeout(() => p.kill(), 40000);
+  await new Promise((r) => p.on("close", r)); clearTimeout(stop);
+  expect(ends("ps3")[0]?.out).toBe("done"); expect(sh(`git -C ${T}/remote.git show queue:found/ps3.md`)).toContain("released while it ran: 0");
+  expect(ends("ps1")[0].out).toBe("done"); expect(ends("ps2")[0].out).toBe("done"); expect(fs.readFileSync(`${T}/disp`, "utf8").trim().split("\n").length).toBe(2);
+}, 60000);
 
 test("runner: a script that switches path conversion off must give curl -o a Windows path (259's first try saved nothing)", () => {
   const L = (f) => R.lint(R.parseTask("259", fs.readFileSync(path.join(import.meta.dir, "fixtures", f), "utf8")));
