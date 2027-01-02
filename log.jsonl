@@ -840,3 +840,4 @@
 {"t":1798879364446,"k":"start","id":"0-which-model","h":"5725087186","m":"sonnet"}
 {"t":1798879416371,"k":"end","id":"0-which-model","h":"5725087186","out":"done","did":"with the app's instruction, thinking: refused 0 of 8, no answer 0","cost":0,"turns":0,"min":0.9,"est":6}
 {"t":1798879420685,"k":"start","id":"0-why-offline","h":"84a57196a4","m":"sonnet"}
+{"t":1798879432227,"k":"end","id":"0-why-offline","h":"84a57196a4","out":"done","did":"ct-chat Up 13 hours","cost":0,"turns":0,"min":0.2,"est":4}
