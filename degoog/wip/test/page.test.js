@@ -155,6 +155,20 @@ test("page: meaning switcher at the top on every tab; after a tap the same row w
   expect(a.errors.concat(n.errors, s2.errors, one.errors)).toEqual([]);
 });
 
+test("page r1798833584466: the pills come in like results (rise + fade); the pill to type in is plain text with no animation", async () => {
+  const alts = [{ label: "Python", desc: "general-purpose programming language" }, { label: "Python", desc: "genus of reptiles" }, { label: "Pythonidae", desc: "family of snakes" }];
+  const res = Array.from({ length: 8 }, (_, i) => ({ title: `Python tutorial ${i}`, url: `https://site${i}.com/python-${i}`, snippet: "Learn the programming language step by step.", sources: ["bing"] }));
+  const a = await run("python", { res, engines: 40, bridge: { kp: { data: { kp: { alts } }, delay: 5 } } });
+  const row = a.document.querySelector("#results-main > .ct-mean");
+  const pills = [...row.querySelectorAll(".ct-mean-a:not(.ct-mean-in)")];
+  expect(pills.length).toBe(3);
+  expect(pills.every((p) => p.classList.contains("ct-in"))).toBe(true);
+  expect(pills.map((p) => p.style.getPropertyValue("--ct-d"))).toEqual(["20ms", "40ms", "60ms"]);
+  expect(row.querySelector(".ct-mean-in").classList.contains("ct-in")).toBe(false);
+  expect(row.querySelector(".ct-mean-in").placeholder).toBe("Add");
+  expect(a.errors).toEqual([]);
+});
+
 test("page: a doi.org result shows the site the DOI leads to (server), else doi.org", async () => {
   const res = [
     { title: "Kalimba tines and vibration modes", url: "https://doi.org/10.9999/kal.1", snippet: "Tine length sets the pitch.", sources: ["bing"] },
