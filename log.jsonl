@@ -839,3 +839,4 @@
 {"t":1798879359624,"k":"end","id":"pause-seats","h":"bf2c5c8423","cost":0.4259,"turns":6,"refused":[],"did":"A finished task that only waits for a pause on another task to send its release now gives up its seat, so the paused task starts and no release happens until it ends. I also fixed the two clock-dependent test failures the check hit.","more":[],"say":[],"out":"failed","why":"GitHub's check refused it: Nothing differs from main.; its work is kept on PR #1454","pr":1454,"worked":true,"min":769.1,"est":25}
 {"t":1798879364446,"k":"start","id":"0-which-model","h":"5725087186","m":"sonnet"}
 {"t":1798879416371,"k":"end","id":"0-which-model","h":"5725087186","out":"done","did":"with the app's instruction, thinking: refused 0 of 8, no answer 0","cost":0,"turns":0,"min":0.9,"est":6}
+{"t":1798879420685,"k":"start","id":"0-why-offline","h":"84a57196a4","m":"sonnet"}
