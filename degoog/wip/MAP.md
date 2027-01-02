@@ -803,20 +803,20 @@ Server = files/server/NN*-*.js (built into files/index.js), page = files/page/NN
   - `relBundle` :1153
   - `rankPart` :1159
 
-## server/11b-wall.js (69 lines)
+## server/11b-wall.js (70 lines)
   - `wallCanon` :9
   - `wallCfgPrint` :10
   - `wallGate` :12
-  - `wallRead` :23
-  - `wallOn` :25
-  - `_setWall` :34
-  - `wallSeen` :37
-  - `wallLinkOk` :38
-  - `wallQueryOk` :42
-  - `wallPending` :53
-  - `wallStatus` :54
-  - `wallApprove` :55
-  - `wallTake` :62
+  - `wallRead` :24
+  - `wallOn` :26
+  - `_setWall` :35
+  - `wallSeen` :38
+  - `wallLinkOk` :39
+  - `wallQueryOk` :43
+  - `wallPending` :54
+  - `wallStatus` :55
+  - `wallApprove` :56
+  - `wallTake` :63
 
 ## server/12-feed.js (170 lines)
 - **Status feed** :2

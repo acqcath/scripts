@@ -26,6 +26,7 @@ def gate(cfg, proof, now=None):
     except Exception: return False, "no clean leak test"
     if at > now + 60 or now - at > PROOF_DAYS * 86400: return False, "leak test too old"
     if not cfg.get("helper") or proof.get("helper") != cfg.get("helper"): return False, "leak test was for another helper"
+    if not proof.get("cfg"): return False, "leak test made before wall.json was fingerprinted: run leaktest.js again"
     if proof.get("cfg") != cfg_print(cfg): return False, "wall.json changed since the leak test"
     v = proof.get("vectors") or {}
     for k in VECTORS:

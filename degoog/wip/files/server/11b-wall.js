@@ -15,6 +15,7 @@ export const wallGate = (cfg, proof, now = Date.now()) => {
   const at = Date.parse(proof.at);
   if (!(at <= now + 60000) || now - at > WALL_PROOF_DAYS * 86400000) return { on: false, why: "leak test too old" };
   if (!cfg.helper || proof.helper !== cfg.helper) return { on: false, why: "leak test was for another helper" };
+  if (!proof.cfg) return { on: false, why: "leak test made before wall.json was fingerprinted: run leaktest.js again" };
   if (proof.cfg !== wallCfgPrint(cfg)) return { on: false, why: "wall.json changed since the leak test" };
   const v = proof.vectors || {};
   for (const k of WALL_VECTORS) if (!v[k] || v[k].tried !== true || v[k].leaked !== false) return { on: false, why: `${k}: ${v[k] && v[k].leaked ? "leaked" : "not tried"}` };
