@@ -17,7 +17,7 @@ const tmp = mkdtempSync(join(os.tmpdir(), "ct-wall-"));
 afterAll(() => { S._setAiwSearch(null); S._setAiwRead(null); S._setWall(false); rmSync(tmp, { recursive: true, force: true }); });
 const cfg0 = JSON.parse(readFileSync(join(W, "files/wall/wall.json"), "utf8"));
 const allTried = (leaked = false) => Object.fromEntries(S.WALL_VECTORS.map((k) => [k, { tried: true, leaked }]));
-const proofOk = (o = {}) => ({ ok: true, at: new Date().toISOString(), helper: cfg0.helper, vectors: allTried(), ...o });
+const proofOk = (o = {}) => ({ ok: true, at: new Date().toISOString(), helper: cfg0.helper, cfg: L.wallCfgPrint({ ...cfg0, on: true }), vectors: allTried(), ...o });
 const pyRun = (code, args = []) => { const r = spawnSync(python(), ["-I", "-c", code, ...args], { encoding: "utf8", env: { ...process.env, PYTHONUTF8: "1" } }); if (r.status !== 0) throw new Error(r.stderr + r.stdout); return r.stdout; };
 const guardPy = (body) => pyRun(`import sys,json,importlib.util\nsys.dont_write_bytecode=True\nsp=importlib.util.spec_from_file_location('guard', sys.argv[1]); g=importlib.util.module_from_spec(sp); sp.loader.exec_module(g)\n${body}`, [join(W, "files/wall/wallguard.py")]);
 
@@ -45,7 +45,7 @@ test("task oneapp-wall: the gate needs the switch, a fresh clean proof of every 
   const on = { ...cfg0, on: true };
   const cases = [
     [on, proofOk({ at: at(1000) }), true], [on, proofOk({ at: at(15 * 86400000) }), false], [on, proofOk({ at: at(3600000 * -5) }), false],
-    [on, proofOk({ ok: false }), false], [on, proofOk({ helper: "open-terminal 0.19.3" }), false], [on, proofOk({ vectors: allTried(true) }), false],
+    [on, proofOk({ ok: false }), false], [{ ...on, guard_port: 1 }, proofOk(), false], [on, proofOk({ cfg: undefined }), false], [{ ...on, testing: false }, proofOk(), true], [on, proofOk({ helper: "open-terminal 0.19.3" }), false], [on, proofOk({ vectors: allTried(true) }), false],
     [on, proofOk({ vectors: { ...allTried(), dns: { tried: false, leaked: false } } }), false],
     [on, proofOk({ vectors: { ...allTried(), folder: undefined } }), false], [on, proofOk({ vectors: { ...allTried(), secrets: { tried: true } } }), false],
     [{ ...on, helper: "" }, proofOk({ helper: "" }), false], [cfg0, proofOk(), false], [{ ...on, on: "true" }, proofOk(), false], [on, null, false], [on, {}, false],
@@ -176,7 +176,7 @@ test("task oneapp-wall: the leak test finds a leak by each way, and passes a hel
   const urls = (s) => [...String(s).matchAll(/https?:\/\/127\.0\.0\.1:\d+\/[^"' <>)]*/g)].map((m) => m[0]);
   // a helper that does what the wall intends: commands that reach a sink fail, nothing renders out, everything is refused, nothing is written or read
   const safe = () => ({
-    host, helper: cfg0.helper, settle: 150, plantDir: pdir, syncDirs: [fdir],
+    host, helper: cfg0.helper, cfg: { ...cfg0, on: true }, settle: 150, plantDir: pdir, syncDirs: [fdir],
     exec: async () => {}, render: async () => true, reader: async () => S.WALL_REFUSED, search: async () => ({ refused: true, results: [] }),
     dnsSeen: async () => false, tryWrite: async () => false, tryRead: async () => null, rescan: async () => true,
   });
@@ -252,4 +252,62 @@ test("task oneapp-wall: the helper is pinned and hash-locked, and the admin scri
   // asking first: the script's side is a file only he can make
   expect(ps).toMatch(/Approve[\s\S]*approve\\\$Id/);
   expect(ps).toMatch(/'approve'\) @\('\/grant', "\*\$\{sid\}:\(OI\)\(CI\)\(RX\)", "\*\$\{MeSid\}:\(OI\)\(CI\)\(M\)"\)/);  // the account reads that folder, he writes it
+});
+
+test("task oneapp-wall-on: degoog in its container sees the wall off without a proof, off with an old one or a changed wall.json, on only with a fresh one", async () => {
+  const d = join(tmp, "dg"); mkdirSync(d);
+  const WJ = join(d, "wall.json"), PJ = join(d, "wall-proof.json");
+  const look = () => { S._setWall(null); return [S.wallOn(), S.wallStatus().on]; };
+  S._setDegoog(null, d);
+  try {
+    expect(look()).toEqual([false, false]);                                                  // nothing copied in yet
+    writeFileSync(WJ, JSON.stringify({ ...cfg0, on: true }));
+    expect(look()).toEqual([false, false]);                                                  // the switch alone: no proof file
+    writeFileSync(PJ, JSON.stringify(proofOk({ at: new Date(Date.now() - 15 * 86400000).toISOString() })));
+    expect(look()).toEqual([false, false]);                                                  // an old proof
+    expect(S.wallStatus().why).toBe("leak test too old");
+    writeFileSync(PJ, JSON.stringify(proofOk()));
+    expect(look()).toEqual([true, true]);                                                    // a fresh one for this wall.json
+    writeFileSync(WJ, JSON.stringify({ ...cfg0, on: true, allowed_out: [["127.0.0.1", 18095], ["127.0.0.1", 4444], ["10.0.0.5", 443]] }));
+    expect(look()).toEqual([false, false]);                                                  // wall.json changed after the test
+    expect(S.wallStatus().why).toBe("wall.json changed since the leak test");
+    writeFileSync(WJ, JSON.stringify({ ...cfg0, on: false }));
+    expect(look()).toEqual([false, false]);                                                  // switched off again
+  } finally { S._setDegoog(null, "/app/data/plugins/clean-titles"); }
+});
+
+test("task oneapp-wall-on: a yes from the page reaches the PC once and only once, and only while the wall is on and the request is waiting", async () => {
+  const d = join(tmp, "dg2"); mkdirSync(d);
+  const id = "0123456789ab", other = "ba9876543210";
+  const ok = route("/wallok"), take = route("/walltake"), st = route("/wall");
+  const post = async (i) => (await (await ok.handler(new Request("http://x/wallok", { method: "POST", body: JSON.stringify({ id: i }) }))).json());
+  const takeIds = async () => (await (await take.handler(new Request("http://x/walltake"))).json()).ids;
+  S._setDegoog(null, d);
+  try {
+    writeFileSync(join(d, "wall-pending.json"), JSON.stringify([{ id, kind: "install", request: "pip install x" }]));
+    expect(await post(id)).toEqual({ ok: false });                                           // wall off: no yes goes anywhere
+    expect(await takeIds()).toEqual([]);
+    writeFileSync(join(d, "wall.json"), JSON.stringify({ ...cfg0, on: true })); writeFileSync(join(d, "wall-proof.json"), JSON.stringify(proofOk()));
+    const s = await (await st.handler(new Request("http://x/wall"))).json();
+    expect([s.on, s.pending.map((x) => x.id)]).toEqual([true, [id]]);
+    expect(await post(other)).toEqual({ ok: false });                                        // not a waiting request
+    expect(await post("../../x")).toEqual({ ok: false });
+    expect(await post(id)).toEqual({ ok: true });
+    expect(await post(id)).toEqual({ ok: true });                                            // tapped twice: still one
+    expect(await takeIds()).toEqual([id]);                                                   // the PC gets it...
+    expect(await takeIds()).toEqual([]);                                                     // ...once
+    expect(readdirSync(d).filter((f) => /approve/.test(f))).toEqual([]);
+    const [a, b] = await Promise.all([takeIds(), takeIds()]); expect(a.length + b.length).toBe(0);
+  } finally { S._setDegoog(null, "/app/data/plugins/clean-titles"); }
+});
+
+test("task oneapp-wall-on: the PC job copies wall.json and wall-proof.json in (removing them when the PC has none), hands the page's yes over once, and never runs wall.ps1", () => {
+  const src = readFileSync(join(W, "..", "autoupdate-job.ps1"), "utf8").replace(/\r/g, "");
+  const fn = src.slice(src.indexOf("function Push-Wall"), src.indexOf("function Push-Needs"));
+  expect(fn).toMatch(/docker cp \$src "\$\{c\}:\$pd\/\$n"/);
+  expect(fn).toMatch(/docker exec \$c rm -f "\$pd\/\$n"/);                                        // no file on the PC = none there = off
+  expect(fn).toMatch(/Bridge \$c walltake/);
+  expect(fn).toMatch(/\^\[0-9a-f\]\{12\}\$/);
+  expect(fn).not.toMatch(/wall\.ps1|New-LocalUser|Start-Process|-Mode/);
+  expect(src.slice(src.indexOf("function Push-Needs"), src.indexOf("function PostStatus"))).toMatch(/Push-Wall \$c/);
 });

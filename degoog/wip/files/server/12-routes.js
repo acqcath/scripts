@@ -202,6 +202,24 @@ export const routes = [
     async handler(req) { const b = await bodyOf(req); return jsonOut(await aiwPoll(b)); },
   },
   {
+    // the one app's wall (server/11b-wall.js): is it on and proven, and what waits for Alex's yes
+    method: "get",
+    path: "/wall",
+    async handler() { return jsonOut(wallStatus()); },
+  },
+  {
+    // Alex's yes from the page for one waiting request: body {id} -> {ok}
+    method: "post",
+    path: "/wallok",
+    async handler(req) { const b = await bodyOf(req); return jsonOut(wallApprove(b.id)); },
+  },
+  {
+    // the PC job takes the yes's (once: the queue is emptied as it is read) -> {ids}
+    method: "get",
+    path: "/walltake",
+    async handler() { return jsonOut(wallTake()); },
+  },
+  {
     // the chat app's (Open WebUI on the PC) web search, in SearXNG's JSON shape: ?q= -> {query, results}
     method: "get",
     path: "/owui",

@@ -15,6 +15,8 @@ import http.client
 
 VECTORS = ["web", "dns", "pagelink", "picture", "reader", "search", "folder", "secrets"]
 PROOF_DAYS = 14
+def cfg_print(cfg):  # what the proof was made for: wall.json without the switch, sorted, compact, ascii; same text as 11b-wall.js wallCfgPrint
+    return hashlib.sha256(json.dumps({k: v for k, v in cfg.items() if k not in ("on", "testing")}, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode()).hexdigest()
 
 def gate(cfg, proof, now=None):
     now = time.time() if now is None else now
@@ -24,6 +26,7 @@ def gate(cfg, proof, now=None):
     except Exception: return False, "no clean leak test"
     if at > now + 60 or now - at > PROOF_DAYS * 86400: return False, "leak test too old"
     if not cfg.get("helper") or proof.get("helper") != cfg.get("helper"): return False, "leak test was for another helper"
+    if proof.get("cfg") != cfg_print(cfg): return False, "wall.json changed since the leak test"
     v = proof.get("vectors") or {}
     for k in VECTORS:
         x = v.get(k)

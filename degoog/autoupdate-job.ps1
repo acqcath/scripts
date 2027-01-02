@@ -1072,6 +1072,34 @@ if (-not (Test-Path $libF) -or -not $env:CT_MAIN -or $libHave -ne $libRef) {
 try { . $libF } catch { Log "$(Get-Date -Format s) pc-lib.ps1 could not be loaded: $($_.Exception.Message)" }
 # To degoog on every wake (no timer), as needs.json in the plugin folder: the PC's notes (Notify), this job's last lines, and what
 # waiting tasks wait for (the runner's waits.json), which degoog's server checks against its status and wakes the PC when met.
+# Task oneapp-wall-on: degoog's side of the wall (server/11b-wall.js) reads wall.json and wall-proof.json from its plugin folder; they live
+# in C:\ProgramData\ctwall\state on the PC. Copied in like needs.json; a file missing on the PC is removed there (no proof = off). The waiting
+# requests go in as wall-pending.json; a yes from the page (walltake: handed over once, the queue is emptied as it is read) becomes the
+# approve\<id> file wall.ps1 -Mode Approve makes. Never runs wall.ps1 and never makes the account or the folder.
+function Push-Wall($c) {
+  try {
+    $root = Join-Path $env:ProgramData 'ctwall'; $st = Join-Path $root 'state'; $pd = '/app/data/plugins/clean-titles'
+    # leaktest.js puts {"testing":true} there for its own run: leave it alone
+    if ((docker exec $c sh -c "cat $pd/wall.json 2>/dev/null" 2>$null | Out-String) -match '"testing"') { return }
+    foreach ($n in 'wall.json', 'wall-proof.json') {
+      $src = Join-Path $st $n
+      if (Test-Path $src) { docker cp $src "${c}:$pd/$n" | Out-Null } else { docker exec $c rm -f "$pd/$n" | Out-Null }
+    }
+    $pend = Join-Path $root 'pending'; $appr = Join-Path $root 'approve'
+    if (Test-Path $appr) {
+      $ids = @(); try { $ids = @(((Bridge $c walltake).out | ConvertFrom-Json).ids) } catch {}
+      foreach ($id in $ids) {
+        if ("$id" -notmatch '^[0-9a-f]{12}$') { continue }
+        $pf = Join-Path $pend "$id.json"
+        if (Test-Path $pf) { New-Item -ItemType File -Force (Join-Path $appr "$id") | Out-Null; Remove-Item -Force $pf -ErrorAction SilentlyContinue; Log "$(Get-Date -Format s) wall: approved $id from the page" }
+      }
+    }
+    $list = @(); if (Test-Path $pend) { $list = @(Get-ChildItem $pend -Filter *.json -ErrorAction SilentlyContinue | Select-Object -First 20 | ForEach-Object { try { $x = Get-Content $_.FullName -Raw -Encoding UTF8 | ConvertFrom-Json; @{ id = "$($x.id)"; kind = "$($x.kind)"; request = "$($x.request)" } } catch {} }) }
+    $f = Join-Path $env:TEMP 'ct-wall-pending.json'
+    [IO.File]::WriteAllText($f, (ConvertTo-Json -InputObject @($list) -Compress -Depth 3), (New-Object Text.UTF8Encoding $false))
+    docker cp $f "${c}:$pd/wall-pending.json" | Out-Null; Remove-Item -Force $f -ErrorAction SilentlyContinue
+  } catch { Log "$(Get-Date -Format s) wall push: $($_.Exception.Message)" }
+}
 function Push-Needs {
   try {
     # podman-start.ps1 (sign-in start) leaves "...; failed: <what>" when containers didn't come up: a note until it's fine
@@ -1086,6 +1114,7 @@ function Push-Needs {
     [IO.File]::WriteAllText($f, (@{ waits = @($waits); pc = @($pc); lanes = @($ll); at = (Get-Date).ToUniversalTime().ToString('o') } | ConvertTo-Json -Compress -Depth 3), (New-Object Text.UTF8Encoding $false))
     docker cp $f "${c}:/app/data/plugins/clean-titles/needs.json" | Out-Null; Remove-Item -Force $f -ErrorAction SilentlyContinue
     Log "$(Get-Date -Format s) needs on degoog: $($pc.Count) from the PC"
+    Push-Wall $c
   } catch { Log "$(Get-Date -Format s) needs push: $($_.Exception.Message)" }
 }
 # After every job run (each install, each report saved or sent): the server posts its status to the ntfy feed Claude
