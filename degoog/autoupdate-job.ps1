@@ -554,6 +554,7 @@ public static class Game {
 public static class ModelRule {
   public const string Want = @"models\Qwen4-35B-A3B-Uncensored-STQ-3.000bpw-16GB.basalt", Old = @"models\stq3.basalt";
   public static string Mark(long size) { return Want + " " + size; }
+  public static bool Retry(bool marked, double minutesOld) { return marked && minutesOld > 60; }
   public static string Pick(bool wantThere, long wantSize, string failed) { return wantThere && failed != Mark(wantSize) ? Want : Old; }
   // Task 318.1 found a watcher that adopts a running Basalt never applied a changed config. running = the config the running
   // one was started with (null = unknown: started before this rule): a different one restarts it once, when no answer is
@@ -624,6 +625,9 @@ public static class Basalt {
   }
   static void Boot() {
     var w = B(ModelRule.Want); var fm = B("model-failed.txt");
+    // Alex 2027-01-02 ("why is my uncensored model censoring itself"): one failed load kept the normal model for good, also when
+    // the cause had passed (a PC short of memory). A mark over an hour old is dropped: each start of this watcher tries again
+    try { if (ModelRule.Retry(File.Exists(fm), (DateTime.Now - File.GetLastWriteTime(fm)).TotalMinutes)) { Log("the last failed load is over an hour old, trying again: " + File.ReadAllText(fm).Trim()); File.Delete(fm); } } catch {}
     long ws = File.Exists(w) ? new FileInfo(w).Length : 0; var failed = File.Exists(fm) ? File.ReadAllText(fm).Trim() : "";
     model = B(ModelRule.Pick(File.Exists(w), ws, failed));
     if (model != w) Log((File.Exists(w) ? ModelRule.Want + " failed to load before (" + failed + ")" : ModelRule.Want + " is missing") + ": starting " + ModelRule.Old);
