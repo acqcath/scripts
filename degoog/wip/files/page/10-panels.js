@@ -144,7 +144,7 @@ const meanInput = () => {
   if (meanIn) return meanIn;
   const i = mk("input", "ct-mean-a ct-mean-in");
   i.type = "search"; i.enterKeyHint = "search"; i.autocomplete = "off"; i.spellcheck = false;
-  i.placeholder = "+ Add"; i.setAttribute("aria-label", "Add words to this search");
+  i.placeholder = "Add"; i.setAttribute("aria-label", "Add words to this search");
   i.addEventListener("keydown", (e) => {
     if (e.key !== "Enter" || e.isComposing) return;
     const v = i.value.trim().replace(/\s+/g, " ");
@@ -158,11 +158,15 @@ const meanRow = (chips) => {
   const row = mk("nav", "ct-mean");
   row.setAttribute("aria-label", "Meanings");
   row.append(meanInput());
+  // task r1798833584466: a pill that was not in the row on screen comes in like a result (rise + fade, 20 ms apart); the ones already up, and the pill to type in, never replay
+  const had = new Set([...document.querySelectorAll(".ct-mean .ct-mean-a:not(.ct-mean-in)")].map((x) => x.textContent));
+  let fresh = 0;
   for (const c of chips || []) {
     const a = mk(c.cur ? "span" : "a", `ct-mean-a${c.cur ? " ct-mean-cur" : ""}${c.next ? " ct-mean-nx" : ""}`, c.text);
     if (c.cur) a.setAttribute("aria-current", "true"); else a.href = goTo(c.q);
     if (c.title) a.title = c.title;
     row.append(a);
+    if (!had.has(c.text)) fadeIn(a, ++fresh);
   }
   return edgeRow(row);
 };
