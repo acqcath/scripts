@@ -164,10 +164,10 @@ export const followUps = (tasks, log, now, dropped = []) => {
 // a report sent with Fix now on (r<number>, made on the PC) goes before everything queued and gets a place of its own beside the usual ones
 const urgent = (t) => /^r\d{4,}$/.test(t.id);
 const first = (a) => [...a.filter(urgent), ...a.filter((t) => !urgent(t))];
-export const plan = ({ tasks, all = tasks, log, feed, now, paused, hold, busy = [], slots = cfg.slots }) => {
+export const plan = ({ tasks, all = tasks, log, feed, now, paused, hold, busy = [], idle = [], slots = cfg.slots }) => {
   const g = guardOf(paused, all, log); if (g?.over) paused = "";
   const start = [], why = {}, expire = [], done = doneIds(all, log), areas = new Set(busy.map((t) => t.area)), ag = autoGuard(log, now);
-  let free = slots - busy.filter((t) => !urgent(t)).length;
+  let free = slots - busy.filter((t) => !urgent(t) && !idle.includes(t.id)).length; // idle: finished, only waiting for a pause to send its release: no seat
   for (let t of first(tasks)) {
     const s = stateOf(t, log);
     if (t.kind === "talk" || s.st === "done" || busy.some((b) => b.id === t.id)) continue;
@@ -464,6 +464,7 @@ export const paperwork = (why) => /main changed meanwhile|main's notes changed i
 export const gist = (t) => { const l = String(t).split("\n").map((x) => x.replace(/^[\s|]+/, "").trim()), f = [...new Set(l.filter((x) => /^\(fail\) /.test(x)).map((x) => x.replace(/^\(fail\) | \[[\d.]+m?s\]$/g, "")))]; return short(f.length ? `GitHub's check failed: ${f.slice(0, 3).join("; ")}${f.length > 3 ? ` and ${f.length - 3} more` : ""}` : l.filter((x) => x && !/^(?:```|\*\*Not released)/.test(x)).join(" "), 400); };
 // is it out? main itself says so ("v421: … (#1127)"), also when the check's answer never came (v421)
 const out = async (pr) => (await gh("GET", "commits?sha=main&per_page=50")).map((c) => String(c.commit?.message).split("\n")[0].match(/^(v\d+): .*\(#(\d+)\)$/)).find((m) => m && Number(m[2]) === pr)?.[1];
+const parked = new Set();
 const release = async (t, dir, did) => {
   const b = `${t.system ? "system" : "task"}/${t.id}-${t.h.slice(0, 4)}`;
   const all = await gh("GET", `pulls?state=all&head=acqcath:${encodeURIComponent(b)}`), open = all.filter((p) => p.state === "open");
@@ -472,7 +473,9 @@ const release = async (t, dir, did) => {
   git(dir, ["push", "-q", "-f", cfg.repo, `HEAD:refs/heads/${b}`]);
   const pr = open[0]?.number || (await gh("POST", "pulls", { title: t.local ? `fix: ${short(did, 90)}` : t.title, head: b, base: "main", body: `Task ${t.id}. ${did}` })).number;
   const old = (await gh("GET", `issues/${pr}/comments?per_page=100`)).length;
-  while (/^[^:]+/.test(read(guardF())) && read(guardF()).split(":")[0] !== t.id) await sleep(cfg.poll); // a pause guards another task: no release under it
+  // a pause guards another task: no release under it. Waiting here holds no seat (2026-12-31: two finished tasks kept both, the guarded one never started)
+  if (/^[^:]+/.test(read(guardF())) && read(guardF()).split(":")[0] !== t.id) { parked.add(t.id); poked = true; poke?.(); }
+  try { while (/^[^:]+/.test(read(guardF())) && read(guardF()).split(":")[0] !== t.id) await sleep(cfg.poll); } finally { parked.delete(t.id); }
   await gh("POST", "actions/workflows/degoog-release.yml/dispatches", { ref: "main", inputs: { pr: String(pr) } });
   for (let n = 1, end = Date.now() + 60 * MIN; Date.now() < end; n++, await sleep(cfg.poll)) {
     if (n % 8 === 0) { let v; try { v = await out(pr); } catch {} if (v) { try { await gh("PATCH", `pulls/${pr}`, { state: "closed" }); await main(["wake"]); } catch {} return { v, pr }; } }
@@ -756,7 +759,7 @@ const loop = async () => {
       // started by a runner that died: it goes on (runTask resumes its chat); its line in the log stays "running"
       for (const t of gone([...live.values()], s.tasks)) if (!stopping.has(t.id)) { stopping.add(t.id); say(`stop ${t.id}: dropped or changed`); try { killTree(JSON.parse(read(path.join(cfg.home, "runs", `${t.id}.json`))).pid); } catch {} }
       const orphan = s.tasks.filter((t) => !live.has(t.id) && stateOf(t, s.log).st === "running");
-      const p = plan({ all: s.tasks, tasks: s.tasks.filter((t) => !orphan.includes(t)), log: s.log, feed: f.st, now, paused: s.paused, hold, busy: [...live.values(), ...orphan] });
+      const p = plan({ all: s.tasks, tasks: s.tasks.filter((t) => !orphan.includes(t)), log: s.log, feed: f.st, now, paused: s.paused, hold, busy: [...live.values(), ...orphan], idle: [...parked] });
       if (p.expire.length) q.log(...p.expire.map(({ t, why }) => ({ t: now, k: "end", id: t.id, h: t.h, out: "needs", why })));
       const busy = p.start.length + orphan.length > 0 && gaming();
       const pc = s.log.filter((r) => r.k === "pc").at(-1) || {}, ver = installed() || pc.ver;
