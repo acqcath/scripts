@@ -863,3 +863,4 @@
 {"t":1798886378295,"k":"pc","id":"pc","busy":false,"ver":"v652","upd":"oneapp-turn2"}
 {"t":1798886694104,"k":"pc","id":"pc","busy":false,"ver":"v652"}
 {"t":1798886694104,"k":"start","id":"373.1","h":"9953dc4274","m":"sonnet","auto":1,"fu":"373"}
+{"t":1798887372954,"k":"end","id":"373.1","h":"9953dc4274","cost":0.1258,"turns":14,"refused":[],"did":"The repeat check in test/repeats349.test.js no longer fails at random on a password that contains its own length (for example \"16\"). \"random password\" searches are now allowed to repeat a number, and a new test forces that case.","more":[],"say":[],"out":"done","v":"v653","pr":1457,"worked":true,"auto":1,"fu":"373","min":11.3,"est":75}
