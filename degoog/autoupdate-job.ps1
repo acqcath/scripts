@@ -310,6 +310,71 @@ function Main-Sha {
   WLog "main's commit unreadable: $($script:mainWhy)"
   ''
 }
+# Task net-rejoin (2026-01-01: wifi said connected from 2:59 PM to 2:19 AM but no name could be looked up; one reconnect at 2:19 brought
+# everything back). Hooked into the wake that already reads main's commit: no timer, no second program. When no name resolves on
+# two wakes in a row (two unrelated names, so GitHub being down is not it) while wifi is up, a fresh address + emptied name cache
+# first, then one reconnect to the same saved network (no admin needed). Still nothing: again after 30 min, then every hour.
+# Never when wifi is off or was disconnected by hand, when a cable carries the internet, or when names resolve. The log has
+# times and outcomes only, never the network's name.
+# The decision, from a state: names (any resolves), wifi ('connected' or else), hand (wifi is off or was disconnected by hand),
+# cable (a cable has the internet), strikes (wakes in a row with no name, this one included), fails (attempts that did not help),
+# minSince (minutes since the last attempt). -> ok | skip | wait | try
+function Net-Decide($n) {
+  if ($n.names) { return 'ok' }
+  if ($n.wifi -ne 'connected' -or $n.hand -or $n.cable) { return 'skip' }
+  if ($n.strikes -lt 2) { return 'wait' }
+  if ($n.fails -lt 1) { return 'try' }
+  $need = if ($n.fails -eq 1) { 30 } else { 60 }
+  if ($n.minSince -ge ($need - 2)) { return 'try' } else { return 'wait' }   # wakes are ~10 min apart: 2 min of slack
+}
+$script:netStrikes = 0; $script:netFails = 0; $script:netLast = $null; $script:netOurs = $false
+function Names-Resolve {
+  foreach ($h in @('www.microsoft.com', 'www.google.com')) {
+    try { $t = [Net.Dns]::GetHostAddressesAsync($h); if ($t.Wait(8000) -and $t.Result.Count -gt 0) { return $true } } catch {}
+  }
+  $false
+}
+function Wifi-Info {
+  $r = Timed 'netsh.exe' 'wlan show interfaces' 20; $st = ''; $pr = ''; $off = $false
+  foreach ($l in ($r.out -split "`r?`n")) {
+    if (-not $st -and $l -match '^\s*State\s*:\s*(.+?)\s*$') { $st = $Matches[1].ToLower() }
+    elseif (-not $pr -and $l -match '^\s*Profile\s*:\s*(.+?)\s*$') { $pr = $Matches[1] }
+    elseif ($l -match '(Software|Hardware)\s+Off') { $off = $true }
+  }
+  @{ state = $st; profile = $pr; off = $off }
+}
+function Cable-Up {
+  try { @(Get-NetAdapter -Physical -ErrorAction Stop | Where-Object { $_.Status -eq 'Up' -and $_.MediaType -eq '802.3' -and (Get-NetIPConfiguration -InterfaceIndex $_.ifIndex -ErrorAction SilentlyContinue).IPv4DefaultGateway }).Count -gt 0 } catch { $false }
+}
+# $failed: this wake's Main-Sha could not read main (CT_NET_FORCE=1 acts as if it could not, for a test on the real PC)
+function Net-Watch($failed) {
+  try {
+    if (-not $failed) { $script:netStrikes = 0; $script:netFails = 0; $script:netOurs = $false; return }
+    $w = Wifi-Info; $names = Names-Resolve
+    $wifi = if ($w.state -eq 'connected') { 'connected' } else { 'down' }
+    $hand = $w.off -or ($w.state -eq 'disconnected' -and -not $script:netOurs) -or -not $w.state
+    $cable = Cable-Up
+    if (-not $names -and -not ($hand -or $cable -or $wifi -ne 'connected')) { $script:netStrikes++ }
+    $mins = if ($script:netLast) { ((Get-Date) - $script:netLast).TotalMinutes } else { 0 }
+    $dec = Net-Decide @{ names = $names; wifi = $wifi; hand = $hand; cable = $cable; strikes = $script:netStrikes; fails = $script:netFails; minSince = $mins }
+    if ($dec -eq 'ok' -or $dec -eq 'skip') { $script:netStrikes = 0; $script:netFails = 0; $script:netOurs = $false; return }
+    if ($dec -ne 'try') { return }
+    $script:netLast = Get-Date
+    WLog "no name resolves for $($script:netStrikes) wakes while wifi is connected: fresh address and empty name cache"
+    Timed 'ipconfig.exe' '/flushdns' 30 | Out-Null; Timed 'ipconfig.exe' '/renew' 60 | Out-Null; Start-Sleep -Seconds 5
+    if (Names-Resolve) { WLog 'names resolve again after the fresh address'; $script:netStrikes = 0; $script:netFails = 0; return }
+    if (-not $w.profile) { WLog 'wifi reconnect skipped: no saved network name read'; $script:netFails++; return }
+    WLog 'still no name: reconnecting wifi to the same saved network'
+    $script:netOurs = $true
+    Timed 'netsh.exe' 'wlan disconnect' 30 | Out-Null; Start-Sleep -Seconds 3
+    Timed 'netsh.exe' "wlan connect name=`"$($w.profile)`"" 30 | Out-Null
+    $up = $false; for ($i = 0; $i -lt 15 -and -not $up; $i++) { Start-Sleep -Seconds 2; $up = ((Wifi-Info).state -eq 'connected') }
+    if ($up) { $script:netOurs = $false }
+    Start-Sleep -Seconds 5
+    if (Names-Resolve) { WLog 'names resolve again after the wifi reconnect'; $script:netStrikes = 0; $script:netFails = 0 }
+    else { $script:netFails++; WLog "still no name after the wifi reconnect (wifi $(if ($up) { 'back' } else { 'not back' }); next try in $(if ($script:netFails -eq 1) { 30 } else { 60 }) min)" }
+  } catch { WLog "net check error: $($_.Exception.Message)" }
+}
 # one file of main at $ref by raw.githubusercontent, else git (the job's sparse clone in repo\), else GitHub's API
 # (NEXT task 45: raw alone is rate-limited per internet address, and a failed download kept the old job running)
 function Fetch($path, $ref, $file) {
@@ -897,6 +962,7 @@ while ($true) {
     if ($ev.kind -eq 'idle' -and $game) { Start-Sleep -Seconds 60; continue }
     # NEXT task 45: an unreadable main commit is '' (main by name), never the last one seen (that froze installs)
     $sha = Main-Sha
+    Net-Watch ($script:mainWhy -ne '' -or $env:CT_NET_FORCE -eq '1')
     $pre = Rev $c
     if ($quiet) { $mode = 'wait' } else { $mode = 'due'; $env:CT_BUSY = '1' }
     Run-Job $sha
