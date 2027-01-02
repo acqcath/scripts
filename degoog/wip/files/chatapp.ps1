@@ -162,6 +162,22 @@ rows = [
 # with and without it: Qwen 3988 -> 1753 words, Qwen Thinking 7222 -> 1897, every needed fact kept; the 40 sums/code/letter questions
 # (normal 607 vs 608 right of 640, thinking 80 vs 61-68 of 80). Given once to a row with no system prompt; his own edit stays.
 SHORT = '''Be brief: as few words as you can, only what is needed. For facts, choices and how-to, the answer is the first line. For sums, puzzles, counting and what code prints, first go through the items one at a time (each list item, each letter, each step) in short lines, never skipping one, then end with the last line "Answer: ...". Use plain everyday words and short sentences. No greeting, no praise, no repeating the question, no closing summary, no offer of more help. Never cut a safety warning or a step the task needs. For code, give the code and at most one line about it.'''
+# task oneapp-writeup: the write-up how-to (test/writeup/write.txt, the same words) follows SHORT in the same system prompt; it says
+# itself it is for write-ups only. Bench 12 made-up write-up asks x3 x both entries, with and without: test/writeup/README.md.
+WRITE = '''Write-ups: only when the user asks you to write a document of a named kind (write up my lab, a reflection, a design critique, a research summary, a report, an essay, a letter), usually with the material to write it from. Any other ask (a question, an explanation, a comparison, a list of tips, a plot summary, a sum) is not one: answer it exactly as above, with no headings, table or bold. Only inside a write-up is the length the one asked for instead of as short as possible. Tone: plain, clear, polished; first person where the task asks for it (my own lab, my own reflection), otherwise no "I". Form: always at least two simple "## Heading" lines, even in a short piece, each followed by connected sentences. Each point is one claim and one concrete example taken from the task. No bold, no bullets, and a table only for results. Cover every point the task asks for, in its order, and nothing extra: no introduction about what you will do, no closing summary, no advice nobody asked for. Keep to the length asked, within a tenth, so a short ask gets short paragraphs. Never use em dashes, semicolons, "not X but Y", lists of three for effect, or words like crucial, delve, robust, landscape, pivotal, foster, leverage, testament, highlight. Never make up a source, quote, name or number: use only what the task gives. When a fact the task asks for is missing, still write the whole piece and say in one plain sentence where it belongs that the fact is missing; never ask a question back.
+Example of a write-up only, for "Lab write-up, first person: does the mass of a pendulum bob change its period? 50 g and 100 g bobs on a 1.0 m string, ten swings timed: 20.1 s and 20.2 s.":
+## Aim
+I wanted to find out whether the mass of a pendulum bob changes how long one swing takes.
+## Method
+I hung a 50 g bob and then a 100 g bob from the same 1.0 m string and timed ten swings of each with a phone stopwatch.
+## Results
+| Bob | Time for ten swings |
+|---|---|
+| 50 g | 20.1 s |
+| 100 g | 20.2 s |
+## Conclusion
+The two times differ by 0.1 s, which is about the error of starting and stopping a stopwatch by hand, so I found no effect of mass. The task gives no number of repeats, so I cannot say how steady these times are.'''
+FULL = SHORT + "\n\n" + WRITE
 n = 0
 # task 338: the entry added by task 316 under its old name gets the new name and description once; a name he chose stays
 for r in c.execute("select meta from model where id='qwen4-think' and name='Qwen, think harder'").fetchall():
@@ -183,10 +199,16 @@ for i, b, name, params, d in rows:
             if not (pj.get("system") or '').strip():
                 pj["system"] = SHORT
                 c.execute("update model set params=? where id=?", (json.dumps(pj), i))
+        # task oneapp-writeup: a row still on exactly the short-answers prompt gets the write-up how-to added, once; his own edit stays
+        if not m.get("writeup_seeded"):
+            m["writeup_seeded"] = True; ch = True
+            if (pj.get("system") or '').strip() == SHORT:
+                pj["system"] = FULL
+                c.execute("update model set params=? where id=?", (json.dumps(pj), i))
         if ch:
             c.execute("update model set meta=?, updated_at=? where id=?", (json.dumps(m), now, i))
         continue
-    m = dict(meta); m["description"] = d; m["short_seeded"] = True; params = dict(params); params["system"] = SHORT
+    m = dict(meta); m["description"] = d; m["short_seeded"] = True; m["writeup_seeded"] = True; params = dict(params); params["system"] = FULL
     c.execute("insert into model (id,user_id,base_model_id,name,params,meta,updated_at,created_at,is_active,version_id) values (?,?,?,?,?,?,?,?,1,?)",
               (i, u[0], b, name, json.dumps(params), json.dumps(m), now, now, str(uuid.uuid4())))
     c.execute("insert into access_grant (id,resource_type,resource_id,principal_type,principal_id,permission,created_at) values (?,?,?,?,?,?,?)",
