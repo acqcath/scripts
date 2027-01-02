@@ -269,7 +269,7 @@ function Sync-ChatModels {
 # removed: everything still works by its address. His own instance, one person (LICENSE: branding may change up to 50 users).
 $chatCss = @'
 /* one quiet look for the chat app: system font, one grey scale, only the controls that get used */
-:root{--ct-bg:#0f0f10;--ct-side:#0b0b0c;--ct-field:#1b1b1d;--ct-line:#2a2a2d;--ct-text:#ececee;--ct-dim:#98989f}
+:root{--ct-bg:#121212;--ct-side:#0d0d0e;--ct-field:#1b1b1d;--ct-line:#2a2a2d;--ct-text:#ececee;--ct-dim:#98989f}
 html.dark,html.dark body{--color-base-900:var(--ct-bg);--color-base-950:var(--ct-side);background:var(--ct-bg)}
 body,button,input,textarea,.markdown-prose,.input-prose{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI",Inter,system-ui,sans-serif!important;-webkit-font-smoothing:antialiased}
 /* home: nothing but the box */
@@ -314,6 +314,15 @@ button[aria-label=Tabs],button[aria-label=Status]{display:none!important}
 #sidebar [data-id]>a,#sidebar [data-id]>button{height:40px!important}
 #sidebar-chat-item{padding-top:9px!important;padding-bottom:9px!important;border-radius:10px!important}
 #sidebar-chats-content h3{font-size:13px!important;padding-bottom:6px}
+/* feels like an app (Alex 2027-01-02): the page never bounces or zooms, controls don't select like text, a press shows at once */
+html,body{overscroll-behavior:none}
+@media (hover:none) and (pointer:coarse){
+ button,a,nav,label,summary,[role=button],[role=menuitem],#sidebar{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+ .markdown-prose a{-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}
+ #sidebar{touch-action:pan-y}
+ #sidebar .overflow-y-auto,#messages-container{overscroll-behavior:contain}
+ button:active,[role=button]:active,[role=menuitem]:active,#sidebar a:active{opacity:.55}
+}
 /* phone: box at the thumb, 44 px targets */
 @media (max-width:767px){
  #chat-pane:has([aria-label=Widgets])>.flex.h-full{align-items:flex-end!important}
@@ -326,14 +335,74 @@ button[aria-label=Tabs],button[aria-label=Status]{display:none!important}
 #sidebar-library-button,#sidebar-workspace-button,a[href="/library"],a[href="/workspace"]{display:none!important}
 #sidebar .justify-between.h-6:has(#sidebar-folders-button),#sidebar .justify-between.h-6:has(#sidebar-chats-button){display:none!important}
 '@
-function Sync-ChatLook {
+# The Home Screen app's behaviour (loaded by every page as static/loader.js, empty as shipped) and its "PC isn't answering" screen
+$chatAppJs = @'
+// on his Home Screen only: behaves like an app (Alex 2027-01-02). In a browser tab this does nothing
+(() => {
+  if (!(navigator.standalone === true || matchMedia('(display-mode: standalone)').matches)) return;
+  const L = localStorage, S = sessionStorage, get = (k) => { try { return JSON.parse(L.getItem(k)); } catch { return null; } };
+  // PC not answering: our own screen instead of Safari's error
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/ct-sw.js').catch(() => {});
+  // iOS may start it afresh instead of waking it: back to the chat he left (within the hour) and what he had typed
   try {
-    $c = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($chatCss.Replace("`r", '')))
-    $r = Invoke-ChatPy ("import os,base64`nc=base64.b64decode('$c')`nn=0`nfor d in ('/app/build/static','/app/backend/open_webui/static'):`n  f=d+'/custom.css'`n  if os.path.isdir(d):`n    n+=1`n    if not os.path.exists(f) or open(f,'rb').read()!=c: open(f,'wb').write(c); print('look set')`nif n<2: print('look folder missing')")
-    if ($null -eq $r) { 'chat app: the look was not checked (no answer in 60 s)' }
-    elseif ($r -match 'look folder missing|Error') { 'chat app: the look did not go in: its folder moved' }
-    elseif ($r -match 'look set') { 'chat app: the cleaner look is in' }
+    const fresh = !S.getItem('ct-open'); S.setItem('ct-open', '1');
+    if (fresh) {
+      for (const [k, v] of Object.entries(get('ct-drafts') || {})) if (S.getItem(k) === null) S.setItem(k, v);
+      const last = get('ct-last');
+      if (location.pathname === '/' && !location.search && last && Date.now() - last.t < 36e5 && /^\/c\/[\w-]+$/.test(last.p)) location.replace(last.p);
+    }
   } catch {}
+  const save = () => { try {
+    L.setItem('ct-last', JSON.stringify({ p: location.pathname, t: Date.now() }));
+    const d = {}; for (let i = 0; i < S.length; i++) { const k = S.key(i), v = S.getItem(k); if (k.startsWith('chat-input') && v.length < 1e5) d[k] = v; }
+    L.setItem('ct-drafts', JSON.stringify(d));
+  } catch {} };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
+  addEventListener('pagehide', save);
+  // iOS can leave the page short after the keyboard closes: measured again only when it did
+  const tall = {}, side = () => (innerWidth > innerHeight && !document.activeElement?.isContentEditable ? 'wide' : 'tall') + innerWidth;
+  const note = () => { tall[side()] = Math.max(tall[side()] || 0, innerHeight); };
+  note(); addEventListener('resize', note);
+  document.addEventListener('focusout', () => setTimeout(() => {
+    const a = document.activeElement; if (a && (a.isContentEditable || /^(INPUT|TEXTAREA)$/.test(a.tagName))) return;
+    if (innerHeight >= (tall[side()] || 0) - 4) return;
+    const root = document.querySelector('.app') || document.body.firstElementChild, m = document.getElementById('messages-container'), y = m?.scrollTop;
+    if (!root) return; const was = root.style.display; root.style.display = 'none'; void root.offsetHeight; root.style.display = was; if (m) m.scrollTop = y;
+  }, 300));
+})();
+'@
+$chatSw = @'
+// the Home Screen app's own screen for when the PC does not answer. It keeps nothing of the chats and touches only page openings
+const PAGE = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name=theme-color content=#121212><title>Qwen</title>
+<style>html,body{height:100%;margin:0;background:#121212;color:#ececee;font:16px/1.5 -apple-system,system-ui,sans-serif;overscroll-behavior:none}body{display:grid;place-content:center;text-align:center;padding:0 32px;-webkit-user-select:none;user-select:none}h1{font-size:20px;font-weight:600;margin:0 0 6px}p{margin:0;color:#98989f}i{width:22px;height:22px;margin:0 auto 20px;border:2px solid #2a2a2d;border-top-color:#98989f;border-radius:50%;animation:t 1s linear infinite}@keyframes t{to{transform:rotate(1turn)}}</style>
+<i></i><h1>Your PC isn't answering</h1><p>Trying again by itself. If it stays like this, check that Tailscale is on and the PC is online.</p>
+<script>let b=0;const t=async()=>{if(b||document.hidden)return;b=1;try{const c=new AbortController,x=setTimeout(()=>c.abort(),5000),r=await fetch('/health',{cache:'no-store',signal:c.signal});clearTimeout(x);if(r.ok)return location.reload()}catch{}b=0};setInterval(t,3000);document.addEventListener('visibilitychange',t)</script>`;
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', (e) => {
+  if (e.request.mode !== 'navigate') return;
+  e.respondWith((async () => {
+    try {
+      const r = await Promise.race([fetch(e.request), new Promise((_, no) => setTimeout(no, 8000))]);
+      if (r.status < 502 || r.status > 504) return r;
+    } catch {}
+    return new Response(PAGE, { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+  })());
+});
+'@
+function Sync-ChatLook {
+  $said = @()
+  foreach ($x in @(@('custom.css', $chatCss, 'static'), @('loader.js', $chatAppJs, 'static'), @('ct-sw.js', $chatSw, 'root'))) {
+    try {
+      $c = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($x[1].Replace("`r", '')))
+      $to = if ($x[2] -eq 'root') { "('/app/build',)" } else { "('/app/build/static','/app/backend/open_webui/static')" }
+      $r = Invoke-ChatPy ("import os,base64`nc=base64.b64decode('$c')`nn=0`nt=$to`nfor d in t:`n  f=d+'/$($x[0])'`n  if os.path.isdir(d):`n    n+=1`n    if not os.path.exists(f) or open(f,'rb').read()!=c: open(f,'wb').write(c); print('look set')`nif n<len(t): print('look folder missing')")
+      if ($null -eq $r) { $said += "$($x[0]) not checked (no answer in 60 s)" }
+      elseif ($r -match 'look folder missing|Error') { $said += "$($x[0]) did not go in: its folder moved" }
+      elseif ($r -match 'look set') { $said += "$($x[0]) is in" }
+    } catch {}
+  }
+  if ($said.Count) { 'chat app look: ' + ($said -join '; ') }
 }
 $script:chatTalk = $false; Sync-ChatVoice
 Sync-ChatApp
