@@ -842,3 +842,4 @@
 {"t":1798879420685,"k":"start","id":"0-why-offline","h":"84a57196a4","m":"sonnet"}
 {"t":1798879432227,"k":"end","id":"0-why-offline","h":"84a57196a4","out":"done","did":"ct-chat Up 13 hours","cost":0,"turns":0,"min":0.2,"est":4}
 {"t":1798879436675,"k":"start","id":"pause-seats","h":"bf2c5c8423","m":"sonnet","auto":1,"rep":1}
+{"t":1798880596529,"k":"end","id":"pause-seats","h":"bf2c5c8423","cost":0.1225,"turns":10,"refused":[],"did":"A finished task that only waits for a pause on another task to send its release now gives up its seat, so the paused task starts, no release happens while it runs, and both release after it.","more":[],"say":[],"out":"done","v":"v649","pr":1454,"worked":true,"auto":1,"rep":1,"min":19.3,"est":25}
