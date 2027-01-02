@@ -1,0 +1,1 @@
+The real reconnect is unproven. I did not run ipconfig or the wifi disconnect and connect on his real wifi, because the task allows that only between 2 and 7 AM ET. Only the decision ran, on made-up states.
