@@ -33,6 +33,7 @@ const cfg = {
   next: E.CTR_NEXT || "", // the job's next-run.txt: when the PC should look again
   port: Number(E.CTR_PORT || 47119), // held while running: the one-at-a-time lock, gone with the process
   poll: Number(E.CTR_POLL || 15000), slots: Number(E.CTR_SLOTS || 2),
+  retry: Number(E.CTR_RETRY_MS || 60000), // the first wait after a stop over an error; doubles, at most 30 min (task push-retry)
 };
 // On the PC (the job sets CTR_HOME) git's sign-in comes from files made here. Never through empty variables: PowerShell drops
 // those, git then refused every command and the first start on the PC ended with no trace (2026-12-22, v419).
@@ -736,16 +737,48 @@ const grab = () => { try { return Bun.listen({ hostname: "127.0.0.1", port: cfg.
 // true = the running one heard it
 const pokeIt = () => new Promise((done) => { const t = setTimeout(() => done(false), 3000), end = (v) => { clearTimeout(t); done(v); }; try { Bun.connect({ hostname: "127.0.0.1", port: cfg.port, socket: { data() { end(true); }, close() {}, error() { end(false); }, connectError() { end(false); } } }).catch(() => end(false)); } catch { end(false); } });
 const SELF = import.meta.path, BORN = read(SELF);
+// Task push-retry: a stop over an error sets its own next try: 1, 2, 4, 8, 16, then every 30 min, until the work goes through
+export const retryGap = (n) => Math.min(30 * MIN, cfg.retry * 2 ** n);
+// only Alex's pause (with nothing running or unsent) ends it without a next try; a game and the sign-in hold are not errors and never get here
+export const comesBack = (paused, running, unsent) => !paused || running > 0 || unsent > 0;
+// the runner holds the sign-in the job gave it at its start (GH_TOKEN); a refused push/fetch asks gh for its current one, as the job's Pick-Token does
+const authRefused = (m) => /Invalid username or token|Authentication failed|could not read Username|Bad credentials|Permission denied|HTTP 40[13]/i.test(String(m));
+const freshToken = () => {
+  try {
+    const env = { ...E }; delete env.GH_TOKEN; delete env.GITHUB_TOKEN;
+    const r = spawnSync("gh", ["auth", "token"], { encoding: "utf8", windowsHide: true, timeout: 20000, env });
+    const t = r.status === 0 ? String(r.stdout).trim() : "";
+    if (t && t !== E.GH_TOKEN) { E.GH_TOKEN = t; return true; }
+  } catch {}
+  return false;
+};
 const auto = (t) => ({ ...(t.rep || t.fu ? { auto: 1 } : {}), ...(t.rep ? { rep: 1 } : {}), ...(t.fu ? { fu: t.fu } : {}) });
 const loop = async () => {
   let lock = null;
   for (let i = 0; !lock; i++) { lock = grab(); if (lock) break; if (await pokeIt()) return "already running"; if (i >= 20) return "the port is taken, and nobody answers on it"; await sleep(500); }
   const say = (x) => { fs.mkdirSync(cfg.home, { recursive: true }); fs.appendFileSync(path.join(cfg.home, "runner.log"), `${new Date().toISOString()} ${x}\n`); };
   const q = new Queue(path.join(cfg.home, "queue")), live = new Map();
-  let beat = 0, last = null;
+  let beat = 0, last = null, fails = 0, stopWhy = "";
+  const unsent = []; // finished tasks whose end row the queue refused: sent again, never run again
   say("started");
+  const flush = () => {
+    while (unsent.length) {
+      const { row, found, t } = unsent[0];
+      q.push(`${row.id} ${row.out}`, (d) => {
+        fs.appendFileSync(path.join(d, "log.jsonl"), `${hide(JSON.stringify(row))}
+`);
+        if (found?.trim()) { fs.mkdirSync(path.join(d, "found"), { recursive: true }); fs.writeFileSync(path.join(d, "found", `${row.id}.md`), hide(found)); }
+      });
+      unsent.shift();
+      say(`end ${row.id} ${row.out} ${short(row.why, 200)}${row.kept ? ` kept ${row.kept}${row.pc ? " (only on the PC, never pushed)" : ""}` : ""}`);
+      if (row.out !== "held") clean(t); // a held one keeps its chat and copy
+    }
+  };
   try {
     for (;;) {
+      let threw = false;
+      try {
+        flush();
       if (Date.now() - beat > 30 * MIN) { beat = Date.now(); wakeAt(beat + 35 * MIN); } // if this process dies, the job starts it again and the cut-off task goes on
       await takeReports(say);
       const s = (last = q.pull()), now = Date.now(); s.tasks.push(...localTasks(s)); s.tasks.push(...followUps(s.tasks, s.log, now, s.dropped));
@@ -801,12 +834,20 @@ const loop = async () => {
       if (e.t.kind === "drill" && o.out === "signin") { row.out = "failed"; delete row.until; fs.rmSync(path.join(cfg.home, "signed-out"), { force: true }); }
       if (/^(?:failed|needs)$/.test(row.out) && !row.pr) { const b = keep(e.t); if (b) { row.kept = b; if (e.t.local || e.t.report) row.pc = 1; } }
       if (row.until) fs.writeFileSync(holdF(), String(row.until));
-      q.push(`${row.id} ${row.out}`, (d) => {
-        fs.appendFileSync(path.join(d, "log.jsonl"), `${hide(JSON.stringify(row))}\n`);
-        if (found?.trim()) { fs.mkdirSync(path.join(d, "found"), { recursive: true }); fs.writeFileSync(path.join(d, "found", `${row.id}.md`), hide(found)); }
-      });
-      say(`end ${row.id} ${row.out} ${short(row.why, 200)}${row.kept ? ` kept ${row.kept}${row.pc ? " (only on the PC, never pushed)" : ""}` : ""}`);
-      if (row.out !== "held") clean(e.t); // a held one keeps its chat and copy
+      unsent.push({ row, found, t: e.t });
+      flush();
+      } catch (e) {
+        threw = true;
+        // paused, and nothing running or unsent: the pause is the reason to end; anything else comes back by itself
+        if (!comesBack(last?.paused, live.size, unsent.length)) throw e;
+        if (authRefused(e.message)) freshToken();
+        const gap = retryGap(fails++), at = Date.now() + gap;
+        fs.writeFileSync(path.join(cfg.home, "error.txt"), short(e.message)); wakeAt(at);
+        if (fails === 1) { stopWhy = short(e.message, 200); say(`stopped: ${short(e.stack || e.message, 400)}; trying again at ${new Date(at).toISOString()}, then 2x longer apart, at most every 30 min, until it goes through`); }
+        await nap(at);
+      } finally {
+        if (!threw && fails) { say(`back after ${fails} tries (it had stopped over: ${stopWhy})`); fails = 0; fs.rmSync(path.join(cfg.home, "error.txt"), { force: true }); }
+      }
     }
   } catch (e) { say(`error ${e.stack || e.message}`); fs.writeFileSync(path.join(cfg.home, "error.txt"), short(e.message)); wakeAt(Date.now() + 10 * MIN); throw e; }
   finally { lock.stop(true); say("ended"); }

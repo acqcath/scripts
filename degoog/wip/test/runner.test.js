@@ -504,7 +504,11 @@ test("runner: its check names what is missing before any task starts; a stop lea
   expect(JSON.parse(fs.readFileSync(`${T}/home/waits.json`, "utf8"))).toEqual([{ n: "w1", when: "probe.x>=1" }]); await cmd(["drop", "w1"]);
   expect((await cmd(["check"], { CTR_CLAUDE: `${T}/nope` })).t).toMatch(/^not ready: the Claude CLI doesn't run/);
   expect((await cmd(["check"], { CTR_REPO: `${T}/gone.git` })).t).toMatch(/^not ready: git push/);
-  const r = await cmd(["run"], { CTR_HOME: `${T}/home2`, CTR_REPO: `${T}/gone.git` }); expect(r.code).not.toBe(0);
+  // push-retry: it no longer ends over this: it says one line and tries again later (killed here after its first stop)
+  const pg = spawn(process.execPath, [RUN, "run"], { env: env({ CTR_HOME: `${T}/home2`, CTR_REPO: `${T}/gone.git`, CTR_PORT: String(20000 + ((process.pid + 7) % 20000)), CTR_RETRY_MS: "60000" }), stdio: "ignore" });
+  for (let i = 0; i < 100 && !fs.existsSync(`${T}/home2/error.txt`); i++) await Bun.sleep(100);
+  pg.kill(); await new Promise((r) => pg.on("close", r));
+  expect(fs.readFileSync(`${T}/home2/runner.log`, "utf8")).toMatch(/ stopped: .*git clone.*trying again at/);
   expect(fs.readFileSync(`${T}/home2/error.txt`, "utf8")).toContain("git clone");
 }, 60000);
 
@@ -866,3 +870,76 @@ test("runner: an add task on the page needs a Done when that says what the box s
   expect(R.brief({ id: "x", title: "add: a", kind: "add", text: "Done when: a" })).toContain("never its empty places");
   expect(R.brief({ id: "x", title: "find: a", kind: "find", text: "Done when: a" })).not.toContain("empty places");
 });
+
+// task push-retry: the runner of 2027-01-01 stopped at 2:50 AM over "Invalid username or token" and nothing tried again for 8 hours.
+// Every stop over an error now sets its own next try (1, 2, 4... min, at most 30, until it goes through); only his pause ends it.
+test("push-retry: the spacing doubles to 30 min; only a pause with nothing running or unsent ends without a next try", () => {
+  expect([0, 1, 2, 3, 4, 5, 6, 20].map((n) => R.retryGap(n) / 60000)).toEqual([1, 2, 4, 8, 16, 30, 30, 30]);
+  expect([R.comesBack("", 0, 0), R.comesBack("why", 0, 0), R.comesBack("why", 1, 0), R.comesBack("why", 0, 1)]).toEqual([true, false, true, true]);
+});
+test("push-retry: pushes refused 12 times (two full rounds) and the runner comes back by itself, sends what finished once, starts the next task", async () => {
+  reset(); const hook = `${T}/remote.git/hooks/pre-receive`, cnt = `${T}/refuse`;
+  fs.writeFileSync(hook, `#!/bin/sh
+n=$(cat ${cnt} 2>/dev/null || echo 0)
+if [ "$n" -gt 0 ] && grep -q refs/heads/queue; then echo $((n-1)) > ${cnt}; echo "remote: Invalid username or token. Password authentication is not supported for Git operations." >&2; exit 1; fi
+`, { mode: 0o755 });
+  const one = (id) => { fs.writeFileSync(`${T}/${id}.md`, `title: run: ${id}
+area: ${id}
+min: 15
+---
+\`\`\`sh
+echo ${id} >> ${T}/pr-ran; echo ${id}-ok
+\`\`\`
+Done when: a number
+`); return cmd(["add", `${T}/${id}.md`]); };
+  fs.rmSync(`${T}/pr-ran`, { force: true }); await one("pr1"); await one("pr2");
+  const rlen = fs.existsSync(`${T}/home/runner.log`) ? fs.statSync(`${T}/home/runner.log`).size : 0;
+  fs.writeFileSync(cnt, "12"); // with no outside wake: nobody runs `wake`, the PC's job is never started again
+  const p = spawn(process.execPath, [RUN, "run"], { env: env({ CTR_SLOTS: "1", CTR_RETRY_MS: "50" }), stdio: "ignore" }), stop = setTimeout(() => p.kill(), 90000);
+  await new Promise((r) => p.on("close", r)); clearTimeout(stop);
+  expect(ends("pr1")[0]?.out).toBe("done"); expect(ends("pr2")[0]?.out).toBe("done");
+  expect(ends("pr1").length).toBe(1); expect(fs.readFileSync(`${T}/pr-ran`, "utf8").trim().split("\n").sort()).toEqual(["pr1", "pr2"]); // done once each, never again
+  const rl = fs.readFileSync(`${T}/home/runner.log`, "utf8").slice(rlen).split("\n");
+  expect(rl.filter((l) => / stopped: /.test(l)).length).toBe(1); // one line per stop, not per try
+  expect(rl.some((l) => / back after \d+ tries/.test(l))).toBe(true);
+  fs.rmSync(hook);
+}, 120000);
+test("push-retry: a finished task's end row refused at the end stays and is sent when the queue takes pushes again", async () => {
+  reset(); const hook = `${T}/remote.git/hooks/pre-receive`, cnt = `${T}/refuse`;
+  fs.writeFileSync(hook, `#!/bin/sh
+n=$(cat ${cnt} 2>/dev/null || echo 0)
+if [ "$n" -gt 0 ] && grep -q refs/heads/queue; then echo $((n-1)) > ${cnt}; echo "remote: Invalid username or token." >&2; exit 1; fi
+`, { mode: 0o755 });
+  fs.writeFileSync(`${T}/pr3.md`, `title: run: pr3
+area: pr3
+min: 15
+---
+\`\`\`sh
+echo 7 > ${cnt}; echo pr3-ok
+\`\`\`
+Done when: a number
+`);
+  expect((await cmd(["add", `${T}/pr3.md`])).code).toBe(0); fs.writeFileSync(cnt, "0");
+  const p = spawn(process.execPath, [RUN, "run"], { env: env({ CTR_SLOTS: "1", CTR_RETRY_MS: "50" }), stdio: "ignore" }), stop = setTimeout(() => p.kill(), 90000);
+  await new Promise((r) => p.on("close", r)); clearTimeout(stop);
+  expect(ends("pr3").length).toBe(1); expect(ends("pr3")[0].out).toBe("done");
+  fs.rmSync(hook);
+}, 120000);
+test("push-retry: any other stop (the queue unreachable: no internet, an unknown error) comes back by itself too", async () => {
+  reset(); fs.writeFileSync(`${T}/pr4.md`, `title: run: pr4
+area: pr4
+min: 15
+---
+\`\`\`sh
+sleep 1; echo pr4-ok
+\`\`\`
+Done when: a number
+`);
+  expect((await cmd(["add", `${T}/pr4.md`])).code).toBe(0);
+  const gone = `${T}/remote-away.git`;
+  const p = spawn(process.execPath, [RUN, "run"], { env: env({ CTR_SLOTS: "1", CTR_RETRY_MS: "50" }), stdio: "ignore" }), stop = setTimeout(() => p.kill(), 90000);
+  await Bun.sleep(400); fs.renameSync(`${T}/remote.git`, gone); await Bun.sleep(2500); fs.renameSync(gone, `${T}/remote.git`);
+  await new Promise((r) => p.on("close", r)); clearTimeout(stop);
+  expect(ends("pr4")[0]?.out).toBe("done");
+  expect(fs.readFileSync(`${T}/home/runner.log`, "utf8")).toMatch(/ stopped: .*trying again at/);
+}, 120000);
