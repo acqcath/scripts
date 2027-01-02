@@ -59,5 +59,6 @@ writing and on the 35B's answers he liked. Needs Basalt v0.12.0 to load it.
 - Tool descriptions sent with every ask: 13 tools, about 20,000 letters (25 and more before the unused ones went off).
 - Open WebUI v0.14.3: a setting in its database beats the environment unless ENABLE_PERSISTENT_CONFIG is false; recordings arrive
   chunked without a length; source icons come from Google unless the page policy blocks them.
+- Open WebUI v0.14.3 (newest, 2026-12-18) turned web search and code off after the first message of each chat; fixed by the global filter ct_tools_on in chatapp.ps1's seed (task oneapp-turn2). Update it: check a newer release still needs it.
 - On the PC (found/1app, found/oneapp-quick): a sentence is said in 0.6 s and heard in 0.2 s, 4.9 s for the first after a rest; first words
   1.1 s with the tools' descriptions the first time, then under 0.1 s. Windows had promised 52.4 of 57.1 GB; it grows its page file itself.

@@ -214,6 +214,30 @@ for i, b, name, params, d in rows:
     c.execute("insert into access_grant (id,resource_type,resource_id,principal_type,principal_id,permission,created_at) values (?,?,?,?,?,?,?)",
               (str(uuid.uuid4()), 'model', i, 'user', '*', 'read', now))
     n += 1
+# task oneapp-turn2: Open WebUI v0.14.3 (the newest release, 2026-12-18) sends web_search and code_interpreter as true on the first
+# message of a new chat and as false on every later one until the page is reloaded, so the second ask loses search, page reading and
+# code and the engine re-reads the ~5,300-token start. No setting fixes it (the model rows' defaults change nothing). One global
+# filter, run on the server for every chat message of both entries, turns both on again. Side effect: the search and code buttons
+# under the message box no longer switch them off (off = on again on the next message). Our code: kept current on every run;
+# switched off or made non-global in the admin panel, it stays that way.
+TURN2 = """class Filter:
+    def inlet(self, body: dict) -> dict:
+        f = body.get("features")
+        if not isinstance(f, dict):
+            f = {}
+        f["web_search"] = True
+        f["code_interpreter"] = True
+        body["features"] = f
+        return body
+"""
+fx = c.execute("select content from function where id='ct_tools_on'").fetchone()
+if not fx:
+    c.execute("insert into function (id,user_id,name,type,content,meta,valves,is_active,is_global,updated_at,created_at,version_id) values (?,?,?,?,?,?,?,1,1,?,?,?)",
+              ('ct_tools_on', u[0], 'Tools always on', 'filter', TURN2, json.dumps({"description": "Keeps web search and code on for every message (the app turns them off after the first message of a chat).", "manifest": {}}), '{}', now, now, str(uuid.uuid4())))
+    print('filter added')
+elif fx[0] != TURN2:
+    c.execute("update function set content=?, updated_at=? where id='ct_tools_on'", (TURN2, now))
+    print('filter updated')
 c.commit(); print('added %d' % n)
 '@
 # Task 346: the seed used to go in through `docker exec -i ct-chat python3 -` (stdin from the pipeline). On this PC the
@@ -236,6 +260,7 @@ function Sync-ChatModels {
     $r = Invoke-ChatPy $chatSeed
     if ($null -eq $r) { "chat app: the model list was not checked (no answer in 60 s)"; return }
     if ($r -match 'added [1-9]') { "chat app: the two ways to ask (normal, thinking) added to the model list" }
+    if ($r -match 'filter (added|updated)') { "chat app: search and code stay on for every message of a chat" }
     if ($r -match 'renamed') { "chat app: 'Qwen, think harder' is now 'Qwen Thinking'" }
   } catch {}
 }

@@ -105,8 +105,9 @@ c=sqlite3.connect(${JSON.stringify(db)})
 c.execute("create table user (id,role,created_at)"); c.execute("insert into user values ('u1','admin',1)")
 c.execute("create table model (id,user_id,base_model_id,name,params,meta,updated_at,created_at,is_active,version_id)")
 c.execute("create table access_grant (id,resource_type,resource_id,principal_type,principal_id,permission,created_at)")
+c.execute("create table function (id,user_id,name,type,content,meta,valves,is_active,is_global,updated_at,created_at,version_id)")
 c.commit()`;
-  const run = () => py(seed.replace("/app/backend/data/webui.db", db));
+  const run = () => py(seed.replace("/app/backend/data/webui.db", db)).replace(/filter (added|updated)\n?/, ""); // task oneapp-turn2: its own line is tested in its own test
   const rows = () => JSON.parse(py(`import sqlite3,json
 c=sqlite3.connect(${JSON.stringify(db)})
 print(json.dumps({r[0]:[r[1],json.loads(r[2]).get("description")] for r in c.execute("select id,name,meta from model")}))`));
@@ -266,7 +267,7 @@ test("task oneapp-short: both entries get the short-answers system prompt once; 
     if (r.exitCode !== 0) throw new Error(r.stderr.toString());
     return r.stdout.toString().replace(/\r\n/g, "\n").trim();
   };
-  const run = () => py(seed.replace("/app/backend/data/webui.db", db));
+  const run = () => py(seed.replace("/app/backend/data/webui.db", db)).replace(/filter (added|updated)\n?/, ""); // task oneapp-turn2: its own line is tested in its own test
   const sys = () => JSON.parse(py(`import sqlite3,json
 c=sqlite3.connect(${JSON.stringify(db)})
 print(json.dumps({r[0]:json.loads(r[1]).get("system") for r in c.execute("select id,params from model")}))`));
@@ -279,6 +280,7 @@ c=sqlite3.connect(${JSON.stringify(db)})
 c.execute("create table user (id,role,created_at)"); c.execute("insert into user values ('u1','admin',1)")
 c.execute("create table model (id,user_id,base_model_id,name,params,meta,updated_at,created_at,is_active,version_id)")
 c.execute("create table access_grant (id,resource_type,resource_id,principal_type,principal_id,permission,created_at)")
+c.execute("create table function (id,user_id,name,type,content,meta,valves,is_active,is_global,updated_at,created_at,version_id)")
 c.commit()`);
     expect(run()).toBe("added 2");
     expect(sys()).toEqual({ qwen4: sp, "qwen4-think": sp }); // a new install: both
@@ -319,4 +321,59 @@ test("the cleaner look: the installer writes it where the app copies from and wh
   const hidden = css.split("}").filter((r) => /display:none/.test(r)).join("\n");
   for (const gone of ["data-id=greeting", "data-id=activity", 'aria-label="Model controls"', "data-id=workspace"]) expect(hidden).toContain(gone);
   for (const kept of ["#chat-input", "model-selector-model-button", "voice-input-button", "input-menu-button", "sidebar-toggle-button", "sidebar-search-button", "chat-context-menu-button", '"Good Response"', "aria-label=Regenerate"]) expect(hidden).not.toContain(kept);
+});
+
+// Task oneapp-turn2 (found/oneapp-trace.md, "The second turn of every chat"): Open WebUI v0.14.3 (the newest release) sends
+// web_search and code_interpreter as true on the first message of a new chat and as false on every later one until the page is
+// reloaded, so "look it up" on turn 2 had no search, page or code tool and the engine re-read ~5,300 tokens. No setting fixes it;
+// the seed adds one global filter that turns both on for every message of both entries.
+test("task oneapp-turn2: a global filter turns web search and code back on for every message; the seed keeps it current and leaves his switch-off alone", () => {
+  const seed = (ps.match(/\n\$chatSeed = @'\n([\s\S]*?)\n'@\n/) || ["", ""])[1];
+  expect(seed).toContain("ct_tools_on");
+  expect(ps).toContain("open-webui:v0.14.3");
+  const fs = require("fs"), os = require("os");
+  const d = fs.mkdtempSync(join(os.tmpdir(), "ct-t2-"));
+  const db = join(d, "webui.db").replace(/\\/g, "/");
+  const py = (code) => {
+    const r = Bun.spawnSync([python(), "-I", "-c", code], { stdout: "pipe", stderr: "pipe" });
+    if (r.exitCode !== 0) throw new Error(r.stderr.toString());
+    return r.stdout.toString().replace(/\r\n/g, "\n").trim();
+  };
+  try {
+    py(`import sqlite3
+c=sqlite3.connect(${JSON.stringify(db)})
+c.execute("create table user (id,role,created_at)"); c.execute("insert into user values ('u1','admin',1)")
+c.execute("create table model (id,user_id,base_model_id,name,params,meta,updated_at,created_at,is_active,version_id)")
+c.execute("create table access_grant (id,resource_type,resource_id,principal_type,principal_id,permission,created_at)")
+c.execute("create table function (id,user_id,name,type,content,meta,valves,is_active,is_global,updated_at,created_at,version_id)")
+c.commit()`);
+    const run = () => py(seed.replace("/app/backend/data/webui.db", db));
+    expect(run()).toContain("filter added");
+    const row = () => JSON.parse(py(`import sqlite3,json
+c=sqlite3.connect(${JSON.stringify(db)})
+print(json.dumps(c.execute("select type,is_active,is_global,content from function where id='ct_tools_on'").fetchall()))`))[0];
+    const [type, act, glob, code] = row();
+    expect([type, act, glob]).toEqual(["filter", 1, 1]); // on, for every chat, so both entries (nothing per model)
+    // what the filter does to the app's own bodies: turn 1 (on), turn 2 (both false), no features at all, one off
+    const call = (body) => JSON.parse(py(`import json
+${code}
+print(json.dumps(Filter().inlet(json.loads(${JSON.stringify(JSON.stringify(body))}))))`));
+    for (const f of [{ voice: false, code_interpreter: true, web_search: true }, { voice: false, code_interpreter: false, web_search: false }, undefined, { web_search: false }]) {
+      const o = call({ model: "qwen4", messages: [{ role: "user", content: "look it up" }], features: f });
+      expect(o.features.web_search).toBe(true);
+      expect(o.features.code_interpreter).toBe(true);
+      expect(o.features.voice ?? false).toBe(f?.voice ?? false); // nothing else changes
+      expect(o.messages).toEqual([{ role: "user", content: "look it up" }]);
+    }
+    // a second run changes nothing; a switch-off in the admin panel stays; old code of ours is replaced
+    expect(run()).not.toContain("filter");
+    py(`import sqlite3
+c=sqlite3.connect(${JSON.stringify(db)})
+c.execute("update function set is_active=0, is_global=0 where id='ct_tools_on'"); c.commit()`);
+    run(); expect(row().slice(1, 3)).toEqual([0, 0]);
+    py(`import sqlite3
+c=sqlite3.connect(${JSON.stringify(db)})
+c.execute("update function set content='old' where id='ct_tools_on'"); c.commit()`);
+    expect(run()).toContain("filter updated"); expect(row()[3]).toBe(code);
+  } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
