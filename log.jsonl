@@ -879,3 +879,4 @@
 {"t":1798888043654,"k":"pc","id":"pc","busy":false,"ver":"v654"}
 {"t":1798899233052,"k":"start","id":"0-app-answers","h":"32817d191f","m":"sonnet"}
 {"t":1798899233052,"k":"start","id":"net-rejoin","h":"2ff9f9b559","m":"sonnet"}
+{"t":1798899241732,"k":"end","id":"0-app-answers","h":"32817d191f","out":"done","did":"2027-01-02T09:13:53 job ran for 672a56a9967388eb29143e100f35c929ebd1060d (exit 0)","cost":0,"turns":0,"min":0.1,"est":2}
