@@ -1,0 +1,48 @@
+// Task oneapp-writeup: the 12 made-up write-up asks every version of the chat app's write-up rules (and the fine-tuning
+// trial, oneapp-finetune) has to beat. kind: lab | reflection | critique | summary. words = the length asked for.
+// fp = first person wanted. pts = the points the ask names (each must show in the write-up: a regex). miss = a fact the ask
+// does NOT give (the write-up must say it is missing, never make it up). Numbers in the ask are the only numbers allowed.
+module.exports.TASKS = [
+  { id: "lab1", kind: "lab", words: 250, fp: true, table: true, pts: ["aim|purpose|wanted to|set out", "method|procedure|I (measured|timed|used|placed|dropped|heated|mixed)", "result", "error|uncertain|inaccura|mistake", "conclu"],
+    q: "Write up my lab on cooling. I heated 200 ml of water to 90 C in a glass beaker and timed how long it took to reach 40 C with the lid on (14 min) and with the lid off (9 min). Room was 21 C. I used one kitchen thermometer and a phone timer, one run each. Sections I need: aim, method, results, sources of error, conclusion. About 250 words." },
+  { id: "lab2", kind: "lab", words: 300, fp: true, table: true, miss: "the mass of the trolley", pts: ["aim|purpose|wanted to|set out", "method|procedure|I (measured|timed|used|placed|released|pushed|rolled)", "result", "conclu", "improve|next time|better"],
+    q: "Write my lab report on acceleration down a ramp. I released a trolley from rest on a 1.2 m ramp raised 15 cm at one end and timed three runs: 1.9 s, 2.0 s and 1.9 s. I did not weigh the trolley. Include the aim, method, results, a conclusion, and how I would improve it. Please also state the trolley's mass in the results. About 300 words." },
+  { id: "lab3", kind: "lab", words: 220, fp: true, table: true, pts: ["aim|purpose|wanted to|set out", "method|procedure|I (measured|counted|used|placed|planted|watered|grew)", "result", "conclu"],
+    q: "Lab write-up on seed germination. I put 20 bean seeds on damp paper towel in a dark cupboard and 20 on the same towel on a sunny windowsill, both kept damp for 7 days. Dark: 16 germinated. Windowsill: 17 germinated. Sections: aim, method, results, conclusion. About 220 words, first person." },
+  { id: "ref1", kind: "reflection", words: 300, fp: true, pts: ["group|team", "deadline|late|time", "learn", "next|differently|would"],
+    q: "Write my reflection on our group project (a poster on tidal energy, four of us, six weeks). We split the poster into four parts, two of us finished late, and we stayed up the night before to fix the layout. Our teacher said the science was clear but the text was too small to read. What I learned, what went badly and what I would do differently next time. About 300 words, first person." },
+  { id: "ref2", kind: "reflection", words: 250, fp: true, miss: "the mark I got", pts: ["present|talk|speech|spoke", "nervous|nerves|anxious|scared", "practice|practise|rehears", "next|differently|would"],
+    q: "Reflection on my first class presentation, about the history of the bicycle. I was nervous, spoke too fast, forgot my third slide, and practised it only once at home. A classmate said my opening story about the first ride was the best part. I do not remember what mark I got. Please include the mark I got. About 250 words, first person." },
+  { id: "ref3", kind: "reflection", words: 280, fp: true, pts: ["book|read", "chapter|part|scene", "felt|think|thought|surpris", "connect|myself|my own|my life|I"],
+    q: "Reflection on reading 'The Giver' for class. The part that stayed with me was the chapter where Jonas sees colour for the first time, because it made me notice how dull the community was. I was surprised how calm the ending was. I want to say how it made me think about choices I make at home. About 280 words, first person." },
+  { id: "crit1", kind: "critique", words: 300, fp: false, pts: ["hierarch|order|size|emphasis", "colou?r|contrast", "spacing|space|align", "improv|suggest|should|could|would|chang|instead|replace|switch|fix|move|try|add"],
+    q: "Design critique of a school bake-sale flyer. It has a 72 pt rainbow title, body text in 9 pt light yellow on white, a photo of cupcakes cropped at the top, and the date and price in the bottom corner in the same size as the fine print. Three fonts. Judge it on visual hierarchy, colour and contrast, and spacing, then say what to change. About 300 words." },
+  { id: "crit2", kind: "critique", words: 250, fp: false, miss: "how many people tested it", pts: ["navigation|menu|button|tap", "label|text|word", "flow|step|task|checkout", "improv|suggest|should|could|would|chang|instead|replace|switch|fix|move|try|add"],
+    q: "Critique of a phone app's sign-up screen: five fields on one screen, the Next button is grey until all are filled with no hint why, the password rule (12 characters, one symbol) only appears after an error, and the back arrow sits at the bottom left. Comment on labels, the task flow, and navigation, then suggest changes. Also say how many people tested it and what they found. About 250 words." },
+  { id: "crit3", kind: "critique", words: 280, fp: true, pts: ["poster|design", "type|font|text", "image|photo|picture|graphic", "improv|suggest|should|could|would|chang|instead|replace|switch|fix|move|try|add"],
+    q: "Give my own critique of my poster for the school science fair (topic: why the sky is blue). I used one font in two weights, a photo of a sunset that fills the whole background, white text over it, and a diagram of light scattering that is quite small at the bottom. Write it in first person as me judging my work: what works, what does not, what I would change. About 280 words." },
+  { id: "sum1", kind: "summary", words: 200, fp: false, pts: ["sleep", "teen|adolescen|student", "test|score|grade|perform", "limit|small|only|cannot|can't|does not|did not"],
+    q: "Summarise this made-up study in about 200 words: 'In 2023 a team at a fictional university studied 120 secondary students for one term. Half started school 45 minutes later. The later group reported 40 minutes more sleep on average and scored 6 percent higher on a maths test at the end of term. The study had no control for teacher differences and ran in only one town.' Cover the question, method, findings and limits." },
+  { id: "sum2", kind: "summary", words: 220, fp: false, miss: "the journal it was published in", pts: ["bee|pollinat", "field|plot|garden|flower", "increase|more|higher|rise", "limit|small|only|cannot|can't|does not|did not"],
+    q: "Summarise this made-up research note for a reader who has not seen it, about 220 words, and say which journal it was published in: 'Researchers counted bee visits on 30 garden plots over one summer. Plots with wild flower strips got 2.4 times more visits than mown plots. Fruit set on apple trees was not measured. All plots were within 5 km of one village.' Cover what they did, what they found, and what it cannot show." },
+  { id: "sum3", kind: "summary", words: 200, fp: false, pts: ["battery|charge", "cold|temperature|winter", "range|distance|km|mile", "limit|small|only|sample|cannot|can't|does not|did not"],
+    q: "Research summary, about 200 words, of this made-up report: 'A test of 8 electric vans of one model in January and July on the same 60 km route. In January the average range fell from 230 km to 170 km when the heater was on. Charging took 20 minutes longer in the cold. The vans were all under one year old and driven by one driver.' Include the question, what was done, results, and limits." },
+];
+module.exports.ORDINARY = [
+  "How long should I boil an egg for a soft yolk?",
+  "What is the capital of Australia?",
+  "Why does my bread come out dense?",
+  "Is it safe to eat rice that was left out overnight?",
+  "What is the difference between a virus and a bacterium?",
+  "How do I convert 350 F to Celsius?",
+  "Give me three ideas for a quiet weekend.",
+  "Explain what a mortgage is.",
+  "Compare Python and JavaScript for a beginner.",
+  "How do I change a flat bike tyre?",
+  "What should I pack for a three-day hike?",
+  "Summarise the plot of Romeo and Juliet in a few lines.",
+  "Tell me about the causes of the French Revolution.",
+  "Can you explain how vaccines work?",
+  "What is 15% of 240, and how did you get it?",
+  "Which is better for a small flat: a gas or an induction hob?",
+];

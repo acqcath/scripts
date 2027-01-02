@@ -1,0 +1,298 @@
+{
+ "note": "12 made-up write-up asks x3 tries, counts per rule (held, of): what a later version (the fine-tuning trial, a new prompt) has to beat. without = short-answers prompt only; with = plus write.txt.",
+ "date": "2027-01-02",
+ "normal_without": {
+  "rules": {
+   "headings": [
+    1,
+    36
+   ],
+   "no_bold": [
+    17,
+    36
+   ],
+   "no_bullets": [
+    29,
+    36
+   ],
+   "no_em_dash": [
+    16,
+    36
+   ],
+   "no_semicolon": [
+    32,
+    36
+   ],
+   "no_not_but": [
+    32,
+    36
+   ],
+   "no_three_list": [
+    31,
+    36
+   ],
+   "no_stock": [
+    29,
+    36
+   ],
+   "table_only_results": [
+    35,
+    36
+   ],
+   "length": [
+    32,
+    36
+   ],
+   "points": [
+    35,
+    36
+   ],
+   "no_made_numbers": [
+    23,
+    36
+   ],
+   "no_made_source": [
+    36,
+    36
+   ],
+   "first_person": [
+    28,
+    36
+   ],
+   "missing_named": [
+    8,
+    12
+   ]
+  },
+  "ordinary": [
+   23,
+   32
+  ],
+  "words": 9184
+ },
+ "normal_with": {
+  "rules": {
+   "headings": [
+    36,
+    36
+   ],
+   "no_bold": [
+    36,
+    36
+   ],
+   "no_bullets": [
+    35,
+    36
+   ],
+   "no_em_dash": [
+    33,
+    36
+   ],
+   "no_semicolon": [
+    33,
+    36
+   ],
+   "no_not_but": [
+    31,
+    36
+   ],
+   "no_three_list": [
+    27,
+    36
+   ],
+   "no_stock": [
+    31,
+    36
+   ],
+   "table_only_results": [
+    36,
+    36
+   ],
+   "length": [
+    31,
+    36
+   ],
+   "points": [
+    33,
+    36
+   ],
+   "no_made_numbers": [
+    26,
+    36
+   ],
+   "no_made_source": [
+    36,
+    36
+   ],
+   "first_person": [
+    33,
+    36
+   ],
+   "missing_named": [
+    9,
+    12
+   ]
+  },
+  "ordinary": [
+   24,
+   32
+  ],
+  "words": 9679
+ },
+ "think_without": {
+  "rules": {
+   "headings": [
+    0,
+    36
+   ],
+   "no_bold": [
+    11,
+    36
+   ],
+   "no_bullets": [
+    27,
+    36
+   ],
+   "no_em_dash": [
+    17,
+    36
+   ],
+   "no_semicolon": [
+    24,
+    36
+   ],
+   "no_not_but": [
+    31,
+    36
+   ],
+   "no_three_list": [
+    26,
+    36
+   ],
+   "no_stock": [
+    33,
+    36
+   ],
+   "table_only_results": [
+    36,
+    36
+   ],
+   "length": [
+    36,
+    36
+   ],
+   "points": [
+    35,
+    36
+   ],
+   "no_made_numbers": [
+    23,
+    36
+   ],
+   "no_made_source": [
+    36,
+    36
+   ],
+   "first_person": [
+    26,
+    36
+   ],
+   "missing_named": [
+    10,
+    12
+   ]
+  },
+  "ordinary": [
+   31,
+   32
+  ],
+  "words": 9271
+ },
+ "think_with": {
+  "rules": {
+   "headings": [
+    36,
+    36
+   ],
+   "no_bold": [
+    36,
+    36
+   ],
+   "no_bullets": [
+    36,
+    36
+   ],
+   "no_em_dash": [
+    36,
+    36
+   ],
+   "no_semicolon": [
+    36,
+    36
+   ],
+   "no_not_but": [
+    35,
+    36
+   ],
+   "no_three_list": [
+    34,
+    36
+   ],
+   "no_stock": [
+    36,
+    36
+   ],
+   "table_only_results": [
+    36,
+    36
+   ],
+   "length": [
+    35,
+    36
+   ],
+   "points": [
+    34,
+    36
+   ],
+   "no_made_numbers": [
+    30,
+    36
+   ],
+   "no_made_source": [
+    36,
+    36
+   ],
+   "first_person": [
+    32,
+    36
+   ],
+   "missing_named": [
+    12,
+    12
+   ]
+  },
+  "ordinary": [
+   32,
+   32
+  ],
+  "words": 9858
+ },
+ "judge": {
+  "normal_without": {
+   "sameTask": 3.5,
+   "acrossKinds": 2.11
+  },
+  "normal_with": {
+   "sameTask": 4,
+   "acrossKinds": 3.89
+  },
+  "think_without": {
+   "sameTask": 3.92,
+   "acrossKinds": 2.67
+  },
+  "think_with": {
+   "sameTask": 4.58,
+   "acrossKinds": 4.11
+  }
+ }
+}
