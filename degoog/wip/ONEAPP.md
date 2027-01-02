@@ -62,3 +62,17 @@ writing and on the 35B's answers he liked. Needs Basalt v0.12.0 to load it.
 - Open WebUI v0.14.3 (newest, 2026-12-18) turned web search and code off after the first message of each chat; fixed by the global filter ct_tools_on in chatapp.ps1's seed (task oneapp-turn2). Update it: check a newer release still needs it.
 - On the PC (found/1app, found/oneapp-quick): a sentence is said in 0.6 s and heard in 0.2 s, 4.9 s for the first after a rest; first words
   1.1 s with the tools' descriptions the first time, then under 0.1 s. Windows had promised 52.4 of 57.1 GB; it grows its page file itself.
+
+## Plan: the chat app on his iPhone feels like an app (researched 2027-01-02; he said yes: 2 to 5 built, the icon waits for his yes to the picture)
+He asked for research and a better plan before building. Step 2 (no bounce, no text selection on controls, press
+feedback, colours matched to the manifest).
+1. Opening: body colour = manifest colour (#121212); own icon and name (shown to him first; iOS reads them when the icon is added, so he adds it once more).
+   No black-translucent status bar: open WebKit bugs 301994, 313800.
+2. Touch: as on the branch.
+3. Keyboard: the page can stay short after the keyboard closes (reported on iOS 17/18): recompute on blur only if it is still short.
+4. Coming back: iOS may start the app fresh: reopen the last chat and keep a half-typed message.
+5. PC offline: own "PC is offline, trying again" screen instead of Safari's error. Needs a service worker; Open WebUI's page calls
+   getRegistrations and unregisters them, so prove this on a copy first.
+6. Later, only if he misses it: notifications when a long answer is done (no push code found in 0.14.3, brief scan).
+Native apps: sign-in reads only Tailscale's header (routers/auths.py, signin), so they should get in with any password; not tried.
+

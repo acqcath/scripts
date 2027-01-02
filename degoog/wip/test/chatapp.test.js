@@ -377,3 +377,28 @@ c.execute("update function set content='old' where id='ct_tools_on'"); c.commit(
     expect(run()).toContain("filter updated"); expect(row()[3]).toBe(code);
   } finally { fs.rmSync(d, { recursive: true, force: true }); }
 });
+
+test("the chat app on a phone acts like an app: no page bounce, controls don't select as text, answers and their links still do", () => {
+  const css = (readFileSync(join(import.meta.dir, "../../install.ps1"), "utf8").match(/\$chatCss = @'\n([\s\S]*?)\n'@/) || [])[1] || "";
+  expect(css).toContain("html,body{overscroll-behavior:none}");
+  const touch = css.slice(css.indexOf("@media (hover:none) and (pointer:coarse){"));
+  const none = touch.split("}").filter((r) => /[^-]user-select:none/.test(r)).join("\n");
+  expect(none).toContain("button,a,nav");
+  for (const kept of ["messages-container", "chat-input", "markdown-prose", "user-message"]) expect(none).not.toContain(kept);
+  expect(touch).toContain(".markdown-prose a{-webkit-user-select:auto");
+});
+
+test("the Home Screen app: its script and its offline screen go in, do nothing in a browser tab and never keep or touch a chat", () => {
+  const ps = readFileSync(join(import.meta.dir, "../../install.ps1"), "utf8"), take = (n) => (ps.match(new RegExp("\\$" + n + " = @'\\n([\\s\\S]*?)\\n'@")) || [])[1] || "";
+  const js = take("chatAppJs"), sw = take("chatSw"), css = take("chatCss");
+  for (const t of [js, sw]) expect(() => new Function(t)).not.toThrow();
+  // each file is one command line: Windows allows 32,767 letters, and the text is packed twice
+  for (const t of [js, sw, css]) expect(Math.ceil((Math.ceil(t.length / 3) * 4 + 700) / 3) * 4).toBeLessThan(30000);
+  const run = (o) => { const L = new Map(Object.entries(o.L || {})), S = new Map(), log = { to: null, sw: 0 }, st = (m) => ({ getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), key: (i) => [...m.keys()][i], get length() { return m.size; } });
+    new Function("navigator", "matchMedia", "localStorage", "sessionStorage", "location", "document", "addEventListener", "innerWidth", "innerHeight", js)({ standalone: o.app, serviceWorker: { register: () => { log.sw++; return Promise.resolve(); } } }, () => ({ matches: false }), st(L), st(S), { pathname: o.at || "/", search: "", replace: (p) => (log.to = p) }, { addEventListener() {} }, () => {}, 393, 852); return { ...log, S }; };
+  const last = (min, p = "/c/ab-1") => ({ "ct-last": JSON.stringify({ p, t: Date.now() - min * 6e4 }), "ct-drafts": JSON.stringify({ "chat-input-ab-1": "half" }) });
+  expect(run({ app: false, L: last(5) })).toMatchObject({ to: null, sw: 0 });
+  const r = run({ app: true, L: last(5) }); expect(r).toMatchObject({ to: "/c/ab-1", sw: 1 }); expect(r.S.get("chat-input-ab-1")).toBe("half");
+  expect(run({ app: true, L: last(90) }).to).toBe(null); expect(run({ app: true, L: last(5), at: "/c/zz" }).to).toBe(null); expect(run({ app: true, L: last(5, "//evil.example") }).to).toBe(null);
+  expect(sw).toContain('e.request.mode !== \'navigate\''); expect(sw).not.toMatch(/caches\.|cache\.put/);
+});
