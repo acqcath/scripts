@@ -83,3 +83,10 @@ really feel like an app rather than a toy project", "look at hella other app des
 glow, one-row pill), Grok, Perplexity, Linear's own glass, Things. Three drawings sent (design/chatapp-directions.py draws them): 1 Calm, 2 Home (recent
 chats, my pick), 3 Glass. Icon refined: design/chatapp-icon.html. design/chatapp-refine.css: the earlier restyle, tested on the real app, parts reusable.
 Build only what he picks; the recent list needs a small script on the home page (the app's /api/v1/chats).
+Alex next (2027-01-02), before picking: "make it less like creepy ai tryna be my friend and more like a tool i canuse for coding and questions", "make sure every
+button actually has a clear purpose and its intuitive and everything is where it ought to be", "i also dont like how it knows my name". So: no greeting, name or
+avatar anywhere (the model was never given the name; the screen got it from Tailscale's header). New drawing: design/chatapp-tool.py. Home = recent list, search,
+settings. Question as the page's heading, no bubbles. Fast | Think switch instead of a model menu. One mic; talking out loud sits in +. + = Camera, Photos,
+Files. Title opens rename, copy, delete. Gone: log-in notice, share, download, archive, tags, machine, compare, set as default, web and code switches (always on).
+"when i swipe right from all the way to the left, it goes back": home must sit behind every chat in the history, also after a fresh start on the last chat,
+so the swipe does what the back button does.
