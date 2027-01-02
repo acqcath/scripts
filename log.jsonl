@@ -824,3 +824,4 @@
 {"t":1798833557153,"k":"start","id":"r1798833545840","h":"0ca3176429","m":"sonnet","title":"fix: report 1798833545840","min":25}
 {"t":1798874519692,"k":"pc","id":"pc","busy":false,"ver":"v647"}
 {"t":1798874583419,"k":"end","id":"oneapp-trace","h":"0d61a01c0b","cost":0.7119,"turns":7,"refused":[],"did":"Measured 17 made-up asks through a throwaway chat app and a counts-only relay in front of the 35B, found the three biggest wastes, and removed all test leftovers.","more":["Find out why the chat app drops web search and code running on the second turn of a new chat (features go true then false); it also makes every second turn re-read about 5,300 tokens.","Give the model only the part of a page that matches the question instead of 25,000 letters; a plain cap made it re-open pages and use more tokens."],"say":[],"out":"done","worked":true,"min":763,"est":60}
+{"t":1798874587497,"k":"start","id":"0-which-model","h":"950ce24181","m":"sonnet"}
