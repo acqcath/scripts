@@ -1,0 +1,1 @@
+The leak test's own wall.json ({"testing":true}) lives in the same container folder, so the new job copy skips while it sees that. The proof now has to carry a fingerprint of wall.json without its switch, so any edit after the test turns the wall off.
