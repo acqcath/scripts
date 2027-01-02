@@ -1,0 +1,41 @@
+/* refined (Alex 2027-01-02: "make it really feel like an app rather than a toy project"): one spacing step (4 px), one icon size, one curve for motion */
+:root{--ct-ease:cubic-bezier(.32,.72,0,1);--ct-press:#ffffff14}
+@media (max-width:767px){
+ /* home: the mark, quiet, where the eye lands; the box below it */
+ #chat-pane:has([aria-label=Widgets])::before{content:"";position:absolute;left:50%;top:42%;width:60px;height:60px;transform:translate(-50%,-50%);background:#3a3a3f;-webkit-mask:var(--ct-mark) center/contain no-repeat;mask:var(--ct-mark) center/contain no-repeat;pointer-events:none}
+ /* top bar: title in the middle, like every iPhone app */
+ nav{background:linear-gradient(var(--ct-bg) 62%,transparent)!important;border:0!important;box-shadow:none!important}
+ nav h1{position:absolute!important;left:108px!important;right:108px!important;top:50%!important;transform:translateY(-50%);width:auto!important;max-width:none!important;text-align:center!important;font-size:16px!important;letter-spacing:-.01em;pointer-events:none}
+ nav{position:relative}
+ nav .lg\:me-1{gap:0!important;margin-right:-4px}
+ nav button svg{width:22px!important;height:22px!important}
+ /* pop-up menus: rows a thumb can hit */
+ [role=menu]{border-radius:16px!important;padding:6px!important;min-width:220px!important;background:#242427!important;border-color:#333338!important}
+ [role=menu] [role=menuitem],[role=menu] button{min-height:42px!important;font-size:16px!important;border-radius:10px!important;gap:12px!important}
+ [role=menu] svg{width:19px!important;height:19px!important}
+ /* the box */
+ #message-input-container{border-radius:26px!important;border-color:transparent!important;background:#1d1d20!important;padding:2px 4px 4px!important}
+ #chat-input,#chat-input p{font-size:17px!important;letter-spacing:-.01em}
+ #input-menu-button svg,#voice-input-button svg,#message-input-container button[aria-label="Voice mode"] svg{width:22px!important;height:22px!important}
+ #send-message-button{width:36px!important;height:36px!important;border-radius:50%!important;background:var(--ct-text)!important;color:#121212!important;display:flex!important;align-items:center;justify-content:center}
+ /* reading */
+ #chat-pane .pt-18{padding-top:56px!important}
+ .markdown-prose div:has(>.sticky .copy-code-button),.markdown-prose .rounded-2xl:has(.copy-code-button){margin:10px 0 14px!important;border-color:transparent!important;background:#1a1a1d!important}
+ .markdown-prose{font-size:17px!important;line-height:1.5!important;letter-spacing:-.011em}
+ .markdown-prose li::marker{color:var(--ct-dim)}
+ .user-message .rounded-3xl,.user-message [class*=rounded-3xl]{font-size:17px!important;line-height:1.4!important;padding:10px 16px!important;border-radius:22px!important;background:#27272b!important}
+ #messages-container button.visible svg{width:19px!important;height:19px!important}
+ /* the menu */
+ #sidebar img{filter:grayscale(1) brightness(.45)}
+ #sidebar-chat-item{background:transparent}
+ #sidebar{width:84vw!important;max-width:340px!important;border:0!important;transition:transform .32s var(--ct-ease)!important}
+ #sidebar>div{width:100%!important;max-width:none!important}
+ #sidebar .sidebar:has(button[aria-label*="idebar"]){align-items:center;height:56px!important;padding:0 8px 0 16px!important;justify-content:space-between!important}
+ #sidebar .sidebar:has(button[aria-label*="idebar"])::before{content:"Qwen";font-size:22px;font-weight:700;letter-spacing:-.02em;color:var(--ct-text)}
+ #sidebar [data-id]>a,#sidebar [data-id]>button,#sidebar-chat-item{min-height:44px!important;border-radius:12px!important}
+ #sidebar [data-id] .leading-5,#sidebar-chat-item div{font-size:16px!important;letter-spacing:-.01em}
+ #sidebar [data-id] svg{width:20px!important;height:20px!important}
+}
+/* a press gives under the finger, then lets go */
+@media (hover:none) and (pointer:coarse){button,a,[role=button]{transition:transform .18s var(--ct-ease),opacity .18s,background-color .18s}button:active,[role=button]:active{transform:scale(.94)}#sidebar a:active,#sidebar button:active{transform:none;background:var(--ct-press)!important}}
+@media (prefers-reduced-motion:no-preference){#messages-container [role=listitem]:last-child{animation:ct-in .28s var(--ct-ease)}@keyframes ct-in{from{opacity:0;transform:translateY(8px)}}}

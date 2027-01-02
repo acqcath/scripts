@@ -76,3 +76,10 @@ feedback, colours matched to the manifest).
 6. Later, only if he misses it: notifications when a long answer is done (no push code found in 0.14.3, brief scan).
 Native apps: sign-in reads only Tailscale's header (routers/auths.py, signin), so they should get in with any password; not tried.
 
+
+## The chat app's redesign (2027-01-02, nothing released, waits for his pick)
+v659 has the behaviour (touch, last chat, offline screen, keyboard). He liked the Q icon ("yeah like ur pick"), then: "could we do even more refined", "make it
+really feel like an app rather than a toy project", "look at hella other app designs first". Seen: ChatGPT (new Home screen, Nov 2026), Claude, Gemini (glass,
+glow, one-row pill), Grok, Perplexity, Linear's own glass, Things. Three drawings sent (design/chatapp-directions.py draws them): 1 Calm, 2 Home (recent
+chats, my pick), 3 Glass. Icon refined: design/chatapp-icon.html. design/chatapp-refine.css: the earlier restyle, tested on the real app, parts reusable.
+Build only what he picks; the recent list needs a small script on the home page (the app's /api/v1/chats).
