@@ -1,1 +1,1 @@
-The full suite passed (824 pass, 0 fail) and the new test fails on main. In the test, the chat process has none of the runner's CTR_* settings, so it must be given them by file.
+Two tests depended on the clock, not on this change. The currency answer ignored the test's fixed "now" and used the real date, so stale-rate checks failed after Jan 1; it now passes "now" through. The runner's fake "resets 3am" limit failed in the minutes after 3 AM ET, so it now resets 3 hours ahead at any hour.
