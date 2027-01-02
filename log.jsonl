@@ -867,3 +867,4 @@
 {"t":1798887376761,"k":"pc","id":"pc","busy":false,"ver":"v653"}
 {"t":1798887376761,"k":"start","id":"oneapp-wall.1","h":"e23b51f46c","m":"sonnet","auto":1,"fu":"oneapp-wall"}
 {"t":1798887413913,"k":"end","id":"oneapp-wall.1","h":"e23b51f46c","cost":0.1063,"turns":9,"refused":[],"did":"Checked: the problem is real, but the missing pieces (copying wall.json and wall-proof.json into degoog's container, and phone approval) sit in autoupdate-job.ps1 and install.ps1, which a normal task may not change. I changed nothing.","more":[],"say":[],"out":"needs","why":"Re-run this task with a `system: yes` line in its header so it may edit autoupdate-job.ps1 (it is where files like needs.json are docker-cp'd into degoog's container), plus patch_installer.py if needed.","worked":true,"auto":1,"fu":"oneapp-wall","min":0.6,"est":120}
+{"t":1798887421429,"k":"start","id":"r1798833545840.1","h":"9f1b481fdd","m":"sonnet","auto":1,"fu":"r1798833545840"}
