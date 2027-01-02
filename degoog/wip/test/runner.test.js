@@ -47,7 +47,8 @@ if (act === "goon") { const t = fs.readFileSync("degoog/wip/files/core.js", "utf
 if (act === "needs") form({ done: false, did: "stopped", needs: "Install the thing on the PC." });
 if (act === "find") form({ found: "# Findings\\nThe quick measurement says forty two, twice over." });
 if (act === "budget") out({ is_error: true, subtype: "error_max_budget_usd" });
-if (act === "limit") out({ is_error: true, result: "You've hit your session limit · resets " + new Date(Date.now() + 3 * 3600000).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric", minute: "2-digit" }).replace(":00", "").replace(" ", "").toLowerCase() }); // task r1798833584466: three hours ahead, never a fixed clock time (a fixed "3am" was minutes ago between 3:00 and 4:00 and broke 19 tests)
+// 5 hours ahead, never a fixed hour: "resets 3am" read as just past between 3 and 4 AM ET and failed every release then (2027-01-02)
+if (act === "limit") out({ is_error: true, result: "You've hit your session limit · resets " + new Date(Date.now() + 5 * 36e5).toLocaleTimeString("en-US", { timeZone: "America/New_York", hour: "numeric" }).replace(/\\s/g, "").toLowerCase() });
 if (act === "signedout") out({ is_error: true, result: "Not logged in · Please run /login" });
 if (act === "lock") { fs.writeFileSync("degoog/runner.js", "mine now"); form({}); }
 if (act === "lost" && !fs.existsSync("${T}/lost-once")) { fs.writeFileSync("${T}/lost-once", ""); fs.unlinkSync(mem); process.exit(1); }
