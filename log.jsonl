@@ -829,3 +829,4 @@
 {"t":1798874636951,"k":"start","id":"0-why-down","h":"9b68a8a192","m":"sonnet"}
 {"t":1798874645125,"k":"end","id":"0-why-down","h":"9b68a8a192","out":"done","did":"2027-01-02T02:22:08 job ran for 7254a65648456efdf5b9de8942b4c17e941a80f0 (exit 0)","cost":0,"turns":0,"min":0.1,"est":4}
 {"t":1798874648968,"k":"start","id":"oneapp-export","h":"15b6dd1eea","m":"sonnet"}
+{"t":1798874655282,"k":"end","id":"oneapp-export","h":"15b6dd1eea","out":"done","did":"NO EXPORT: 1 zips in Downloads, none holds conversations. Nothing was made.","cost":0,"turns":0,"min":0.1,"est":8}
