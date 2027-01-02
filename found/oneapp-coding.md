@@ -1,39 +1,85 @@
-# oneapp-coding: status (no try has run, no pick)
+# oneapp-coding: no pick yet (test ended early, VM hung twice)
 
-## Why it stopped
-- The `podman build` of the Hermes image ran past 10 minutes and was killed. Right after that the Podman VM stopped answering: `podman ps` and `podman machine list` fail with "ssh handshake failed" or "forcibly closed", and a `wsl -e` into it returns nothing.
-- A `wslhost.exe` (PID 20464) was at about 99% CPU.
-- I did not check whether the VM actually ran out of memory (it may be the 2 GiB the machine list shows, or the 4 GB `podman info` reported earlier). So the Hermes build is the suspected cause, not a proven one.
-- I tried `wsl --terminate podman-machine-default` plus `podman machine start`. The classifier denied it, so I did not retry or work around it. Alex's containers (degoog, ct-chat, ct-vision and the rest) are down until the VM is restarted.
+## Result in one line
+Three helpers installed and ran against the 35B, but only 3 tries finished and 2 ended in a VM hang. That is too little to rank them or to pick one.
 
-## Done so far
-- Newest versions (checked 2027-01-01):
-  - Qwen Code 0.36.0 (npm, 2027-01-01 07:03 UTC).
-  - OpenCode 2.7.0 (GitHub release `anomalyco/opencode`, 2026-12-29; the npm `opencode-ai` package is stale at 1.19.6). I installed the linux-x64 tarball from the release.
-  - Hermes Agent v1.1.2 (GitHub, 2026-12-28). PyPI's `hermes-agent` is stale at 0.19.0, and `uv tool install` from git is refused ("distributed via the shell installer"). So the image uses their `install.sh` with `--channel stable --branch v1.1.2` (the 1516-line script is saved as `hinstall.sh`). This is the step that hung.
-- Images built with the internet on: `ctcode-base` (node 22, bun, uv, git, python3, ripgrep, socat), `ctcode-qwen` and `ctcode-oc` both built fine. `ctcode-hermes` did not finish.
-- Basalt v0.11.0 docs: `thinking-loop-tokens` is already ON by default (256), so only `--force-call-on-reopen` (off by default, added in 0.7.0) is a new guard for the winner test. `force-call-on-reopen` applies only to block-based thinking dialects.
-- The 6 past fixes, each with the test it added. The tree before is the fix's parent plus the test file from the fix; the build is `CT_VERSION=v999 python3 build.py` and the run is `bun test --isolate test/<file>`:
-  1. 8e290d0e v460, "file not found error" is not a search that leaves something out (`test/not215.test.js`)
-  2. 4b7c1183 v559, a regional home page counts as the same page (`test/core.test.js`)
-  3. 9428b94a v537, reply counts on Hacker News and Reddit rows (`test/meta.test.js`)
-  4. 23933bc0 v508, the AI answer never names an article that isn't in the results (`test/aiw275.test.js`)
-  5. 4a98a52a v520, the AI box never ends on a half sentence (`test/aiw172.test.js`)
-  6. 3fec7697 v494, "Did you mean" offers a different word than the one meant (`test/typo251.test.js`)
-  These fixes each change 2 to 17 source lines. The trees are extracted in `%TEMP%\s_coding\fx\<hash>\{before,after}`. I have not yet confirmed that each test fails before and passes after.
-- The chat app has no coding agent of its own. Open WebUI (files/chatapp.ps1) only has web search, page read, charts and pyodide Python. "The app's own agent" would have to be built first, so it can't be tested as a fourth helper as the task is written.
+## Versions tested
+The newest release of each on 2027-01-02:
+- **Qwen Code 0.36.1**, npm, published 2027-01-02 04:52 UTC. The earlier note said 0.36.0; 0.36.1 came out during the task and is what ran.
+- **OpenCode 2.7.0**, GitHub release `anomalyco/opencode`, 2026-12-29. The npm `opencode-ai` package is stale at 1.19.6.
+- **Hermes Agent v1.1.3 (2027.1.1)**, published 2027-01-01 19:26 UTC. The earlier note said v1.1.2.
+- The chat app has no coding helper of its own, so three helpers are compared, as the task says.
 
-## Plan once podman answers
-1. Build `ctcode-hermes` with a 15-minute limit and a memory cap, or stop it and report Hermes as not installable.
-2. Run `verify.sh` on all 6 fixes.
-3. Create a network with `--internal` plus a socat forwarder to 192.168.127.254:18095, so the try container reaches only the model. Each try copies its tree in with `podman cp`, so the host is not mounted.
-4. Use one prompt, 3 tries x 6 fixes x 2 efforts per helper, one at a time, and measure tokens sent before the first word and the engine's reuse from serve.log.
-5. Then try the guards on the winner and put the engine back. Then remove the containers, images, network and `%TEMP%\s_coding`.
+## What was set up and worked
+- **The 6 fixes** were verified in memory-capped containers. The test fails on the tree before the fix and passes on the tree after it, for all six:
+  1. 8e290d0e, `not215`
+  2. 4b7c1183, `core`
+  3. 9428b94a, `meta`
+  4. 23933bc0, `aiw275`
+  5. 4a98a52a, `aiw172`
+  6. 3fec7697, `typo251`
+- **Isolation.** Each try ran in a container on an `--internal` network, with `--memory 1200m` and swap equal to that, so no swap past the limit, and a 15 min limit. The container saw only its own copy of the tree, copied in with `podman cp`, and reached nothing but a logging pass-through to the model.
+  - It had no internet, no host address and no degoog, and it held no key; the pass-through added the model key.
+  - The pass-through logged every request's prompt tokens, cached tokens and output tokens.
+- **Same prompt for all helpers.** It names the test file and the build and test commands, and says not to edit tests and to keep the change small. The tree was a git repo with the test already in it. After each try I reverted `test/`, rebuilt and re-ran the test.
+- **Hermes** installed inside the 1200 MB limit, and only from the official `install.sh` at `--channel stable`. It also needed `hermes pm repair`, run inside the same limit. The image was 3.9 GB. The installer is therefore installable here.
+- **Effort.** The effort reached the engine in every helper, as `reasoning_effort` low or high. It is set by an `extra_body` entry in Qwen Code's settings, `reasoningEffort` in OpenCode's provider options, and `--reasoning` in Hermes.
+- **Guards.** Basalt v0.11.0 already has `--thinking-loop-tokens`, on by default at 256. `--force-call-on-reopen` is off by default, was added in 0.7.0, and applies only to block-based thinking dialects. The guard test on a winner was not run, because there is no winner.
 
-## Left on the PC now
-- `%LOCALAPPDATA%\Temp\s_coding` (Containerfiles, fixtures, scripts).
-- Podman images `ctcode-base`, `ctcode-qwen`, `ctcode-oc` and possibly a half-built Hermes layer (I could not list them).
-- Nothing is installed on Windows itself. I did not touch Basalt.
+## Tries that finished (fix 8e290d0e, "file not found error")
+| Helper | Effort | Test | Time | Calls | Reuse by engine |
+|---|---|---|---|---|---|
+| Qwen Code | high | pass | 88 s | 17 | 93% |
+| Qwen Code | low | pass | 163 s | 22 | 85% |
+| OpenCode | low | pass | 186 s | 17 | 94% |
+| OpenCode | high | not finished: VM hung | | | |
+| Hermes | low | not finished: VM hung after 35 messages | about 11 min in | | |
 
-## Result per helper
-Not measured yet: no passes, times or failures to report.
+All three passes changed 4 to 5 files. Most of those are generated files from the helper's own build: `MAP.md`, `ct-page.js` and `ct-page.min.js`. Only `files/server/11-rank.js` and `files/index.js` are source.
+- Qwen high and OpenCode low both reached the same fix: irregular past-participle forms in `notState`.
+- Passed tries per helper and effort: Qwen Code 1 of 1 at high, 1 of 1 at low; OpenCode 1 of 1 at low; Hermes 0 (one try started, none finished).
+- Every other fix (five of six) and every second and third try was **not run**.
+- One try per cell is no basis to rank anything. Qwen high was faster than Qwen low here, but that is one sample.
+
+## Text sent before the first word, and reuse
+These are the first tool-carrying request and the share of prompt tokens the engine reused across the whole try. The pass-through adds no tokens of its own.
+| Helper | First request | Tools | Reuse over a try |
+|---|---|---|---|
+| Qwen Code | 9,125 tokens | 10 | 85 to 93% |
+| OpenCode | 5,101 tokens | 11 | 94% |
+| Hermes | 11,664 tokens | 19 | 94% (partial, 17 calls) |
+
+- OpenCode was the leanest, at about half of Qwen Code.
+- All three call the engine with a cached prefix after the first call.
+- The first request of a try gets 0 cached tokens. The next call reuses nearly all of it.
+- Qwen Code and OpenCode also send a tiny title request with no tools (about 600 and 1,000 tokens).
+
+## Failures in one line each
+- Qwen Code: none in its 2 tries.
+- OpenCode high: no result, the VM hung mid-try.
+- Hermes low: no result. It worked for 35 messages with 19 tools, then the VM hung.
+
+## Why it ended: the live stack went down twice
+- **Twice** `podman ps` lost the VM and degoog stopped answering, and each time the VM came back alone about a minute later.
+  - The first hang came around the end of the Hermes try, the boot ended at 05:13:43. The second came during the OpenCode high try, about 05:30, with degoog answering 000 at 05:35.
+  - I stopped the driver and killed my two processes by PID. degoog and ct-chat answered again at 05:37. The VM reboot at 05:38 was not mine: my processes were already gone, and the containers there (`ct-t2`, `ct-vision`) are not mine.
+- **Likely cause: VM memory.** At 05:12 the VM journal shows Free swap = 0 kB, and it had been in memory pressure since about 03:47, before my tries. The VM has 3.9 GiB (`podman machine list` shows 2 GiB), with degoog, ct-vision, ct-chat, ct-t2 and the others using about 2 GiB.
+  - A `--memory 1200m` cap limits one container but not the VM, which also holds page cache.
+  - The journal has no OOM-kill line, so this is the VM stalling, as on the earlier outage.
+  - The Hermes install and `pm repair` ran inside the cap without a hang. The first hang came later, during a try.
+- Hermes is not shown to be the cause: the second hang happened with OpenCode and no Hermes container. Hermes is still the heaviest, at about 11.7k tokens of first request and 19 tools.
+
+## Which can run inside Open WebUI
+Not tested. The chat app (Open WebUI v0.14.3) has web search, page read, charts and pyodide Python, but no shell or file editing. So none of the three runs inside it without a tool server.
+- **OpenCode** and **Qwen Code** can only be wrapped from outside (their `serve` and API modes). **Hermes** has a gateway.
+- None of that was tried.
+
+## Left on the PC
+Nothing from the test:
+- containers `ctcode-fwd`, `thirsty_blackburn`
+- network `ctcode-net`
+- images `ctcode-base`, `ctcode-qwen`, `ctcode-oc`, `ctcode-hermes`, `node:22-bookworm-slim`, and one dangling layer
+- `%TEMP%\s_coding`
+- `queue/found/oneapp-coding.md`
+
+Basalt was not changed or restarted. A run of the full test would need the VM memory fixed first.
