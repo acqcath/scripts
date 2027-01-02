@@ -877,3 +877,5 @@
 {"t":1798888015118,"k":"start","id":"push-retry.1","h":"190fff713a","m":"sonnet","auto":1,"fu":"push-retry"}
 {"t":1798888037236,"k":"end","id":"push-retry.1","h":"190fff713a","cost":0.0953,"turns":7,"refused":[],"did":"The problem is real, but the fix has to go in the watcher code in degoog/autoupdate-job.ps1, which a normal task may not change.","more":[],"say":[],"out":"needs","why":"Re-run this task with `system: yes` in its header so autoupdate-job.ps1 can be edited. The watcher must also hand a time written to next-run.txt during its sleep to ct-wait.js, for example by copying the file into the plugin folder or polling it. ct-wait.js runs in the container and cannot see Wind…","worked":true,"auto":1,"fu":"push-retry","min":0.4,"est":60}
 {"t":1798888043654,"k":"pc","id":"pc","busy":false,"ver":"v654"}
+{"t":1798899233052,"k":"start","id":"0-app-answers","h":"32817d191f","m":"sonnet"}
+{"t":1798899233052,"k":"start","id":"net-rejoin","h":"2ff9f9b559","m":"sonnet"}
