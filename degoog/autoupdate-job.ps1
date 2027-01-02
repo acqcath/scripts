@@ -99,7 +99,8 @@ $jlog = Join-Path $dir 'job.txt'
 function Log($line) {
   try {
     Add-Content -Path $jlog -Value $line
-    if ((Get-Item $jlog).Length -gt 200KB) { $k = Get-Content $jlog -Tail 200; Set-Content -Path $jlog -Value $k -Encoding UTF8 }
+    # task runner-killed: a night is ~800 lines (200 held only ~6 hours): keep at least a day
+    if ((Get-Item $jlog).Length -gt 2MB) { $k = Get-Content $jlog -Tail 3000; Set-Content -Path $jlog -Value $k -Encoding UTF8 }
   } catch {}
 }
 # The sign-in helper (NEXT task 10): one hidden process (mutex), started by Start-Signin while the CLI is signed out.
@@ -894,13 +895,38 @@ function Container {
     if (-not $c) { $c = docker ps -q 2>$null | Where-Object { (docker inspect $_ --format '{{range .Mounts}}{{.Destination}} {{end}}' 2>$null) -match '/app/data' } | Select-Object -First 1 }
     $c } catch { $null }
 }
+# task runner-killed: ends a program when a file is written (a .NET handler: a PowerShell one can't run while ReadLine blocks)
+try { Add-Type -ErrorAction Stop -TypeDefinition @"
+using System; using System.IO; using System.Diagnostics;
+namespace Ct {
+public class FileWake : IDisposable {
+  FileSystemWatcher w; Process p; public bool Woken;
+  public FileWake(string path, Process proc) {
+    p = proc;
+    w = new FileSystemWatcher(Path.GetDirectoryName(path), Path.GetFileName(path));
+    w.NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size;
+    FileSystemEventHandler h = (o, e) => { Woken = true; try { if (!p.HasExited) p.Kill(); } catch {} };
+    w.Changed += h; w.Created += h;
+    w.EnableRaisingEvents = true;
+  }
+  public void Dispose() { w.EnableRaisingEvents = false; w.Dispose(); }
+}
+}
+"@ } catch { WLog "file wake: $($_.Exception.Message)" }
 # Runs a program and returns its first line of output (blocks until it prints one or ends)
-function First-Line($exe, $argline) {
+# $watch (task runner-killed): a file whose write ends the wait (null line, $script:woken = true). The program in the container can't
+# see Windows' files, so a time written to next-run.txt during the sleep (a runner killed from outside) would wait for the next wake;
+# the OS tells us of the write, nothing is polled
+function First-Line($exe, $argline, $watch) {
+  $script:woken = $false
   $psi = New-Object Diagnostics.ProcessStartInfo $exe, $argline
   $psi.UseShellExecute = $false; $psi.RedirectStandardOutput = $true; $psi.RedirectStandardError = $true; $psi.CreateNoWindow = $true
   $p = [Diagnostics.Process]::Start($psi)
+  $w = $null
+  if ($watch) { try { $w = New-Object Ct.FileWake $watch, $p } catch {} }
   $line = $p.StandardOutput.ReadLine()
   try { if (-not $p.HasExited) { $p.Kill() } } catch {}
+  if ($w) { if ($w.Woken) { $script:woken = $true }; try { $w.Dispose() } catch {} }
   $line
 }
 # degoog isn't running: sleep until docker reports a container start (if docker itself isn't up yet, it comes up
@@ -931,10 +957,11 @@ while ($true) {
     if ($null -eq $handled) { $handled = '' }
     $h = if ($handled) { $handled } else { '-' }; $s = if ($since) { $since } else { '-' }
     $t0 = Get-Date
-    $line = First-Line $ENG "exec $c bun /tmp/ct-wait.js $DIRC $TOPIC $s $h $(Ms-Until-Timer) $mode"
+    $line = First-Line $ENG "exec $c bun /tmp/ct-wait.js $DIRC $TOPIC $s $h $(Ms-Until-Timer) $mode" (Join-Path $d 'next-run.txt')
     $ev = $null; try { $ev = $line | ConvertFrom-Json } catch {}
     if (-not $ev) {
       # degoog restarted (an install) or the exec failed: look again; a quick failure waits a little first
+      if ($script:woken) { WLog 'next-run.txt written: looking again'; continue }
       if (((Get-Date) - $t0).TotalSeconds -lt 10) { Start-Sleep -Seconds 10 }
       continue
     }
