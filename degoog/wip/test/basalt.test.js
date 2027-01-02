@@ -152,6 +152,17 @@ $w = [Ct.ModelRule]::Want
   expect(r.stderr.toString() + r.stdout.toString().trim()).toBe(Array(10).fill("True").join(","));
 }, 120000);
 
+test("a failed load of the uncensored pack is not for good: a mark over an hour old is dropped before the model is picked", () => {
+  const job = fs.readFileSync(new URL("../../autoupdate-job.ps1", import.meta.url), "utf8").replace(/\r\n/g, "\n");
+  const rule = (job.match(/public static bool Retry\(bool marked, double minutesOld\) \{ return ([^;]+); \}/) || [])[1];
+  const retry = new Function("marked", "minutesOld", `return ${rule}`);
+  expect([retry(true, 5), retry(true, 61), retry(false, 9999)]).toEqual([false, true, false]);
+  const boot = job.slice(job.indexOf("static void Boot()"), job.indexOf("static void Mind()"));
+  const drop = boot.search(/ModelRule\.Retry\(File\.Exists\(fm\)[\s\S]*?File\.Delete\(fm\)/);
+  expect(drop).toBeGreaterThan(0);
+  expect(drop).toBeLessThan(boot.indexOf("var failed = File.Exists(fm)"));
+});
+
 // Task 344 (2026-12-30 16:35): a Basalt relaunched by an older watcher ran stq3.basalt while running.json (written at 15:37 for
 // another Basalt) named the new pack, so the next watcher saw "same config" and never restarted it. running.json now counts only
 // for the Basalt whose start (/v1/status "started") the launching watcher recorded; the feed names a loaded file that differs
