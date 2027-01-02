@@ -844,3 +844,4 @@
 {"t":1798879436675,"k":"start","id":"pause-seats","h":"bf2c5c8423","m":"sonnet","auto":1,"rep":1}
 {"t":1798880596529,"k":"end","id":"pause-seats","h":"bf2c5c8423","cost":0.1225,"turns":10,"refused":[],"did":"A finished task that only waits for a pause on another task to send its release now gives up its seat, so the paused task starts, no release happens while it runs, and both release after it.","more":[],"say":[],"out":"done","v":"v649","pr":1454,"worked":true,"auto":1,"rep":1,"min":19.3,"est":25}
 {"t":1798880600954,"k":"start","id":"0-model-file","h":"5bfd04176e","m":"sonnet"}
+{"t":1798880609893,"k":"end","id":"0-model-file","h":"5bfd04176e","out":"done","did":"2027-01-02T03:43:53 started \\(pid","cost":0,"turns":0,"min":0.1,"est":3}
