@@ -872,3 +872,4 @@
 {"t":1798887818153,"k":"pc","id":"pc","busy":false,"ver":"v653","upd":"r1798833545840.1"}
 {"t":1798887982422,"k":"end","id":"r1798833545840.1","h":"9f1b481fdd","cost":0.1834,"turns":19,"refused":[],"did":"I changed nothing, because I can't make this test fail: every date in test/units-more.test.js is fixed (the clock is 2026-12-30 and the rates are dated 2026-12-30), and the code never reads the real date.","more":["The plain `bun test` without --isolate fails 22 tests in other files that share state between files; it's worth checking whether the check that reported this failure ran it that way."],"say":[],"out":"failed","why":"it said done, but changed nothing","worked":true,"auto":1,"fu":"r1798833545840","reps":["1798833545840"],"min":9.3,"est":25}
 {"t":1798887988090,"k":"pc","id":"pc","busy":false,"ver":"v653"}
+{"t":1798887993548,"k":"start","id":"r1798833545840.1","h":"9f1b481fdd","m":"sonnet","auto":1,"rep":1,"fu":"r1798833545840"}
